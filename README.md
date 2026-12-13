@@ -2,6 +2,7 @@
 A complete overhaul of AI on DICE's Refractor Engine.
 
 **-- WHAT THIS MOD IS --**
+
 Unlike a traditional Battlefield 1942 mod which relies on modifying the games code to achieve a desired effect, this mod takes a completely different route. What I have done here, is built a project which takes a DLL, injects it into your BF1942.exe, and then loops that into a python script that runs alongside your BF1942.exe which in turn runs the in-game AI. Think of the DLL as taking over the bot's nervous system, whilst the python script runs the brain. As a result, you now have complete control of the AI and I have been able to build a new AI for BF1942 from the ground up.
 
 **-- FEATURES --**
