@@ -1,19 +1,19 @@
 # Burdy's Battlefield 1942 AI Mod
 A complete overhaul of AI on DICE's Refractor Engine.
 
-**-- WHAT THIS MOD IS --**
+**WHAT THIS MOD IS**
 
 Unlike a traditional Battlefield 1942 mod which relies on modifying the games code to achieve a desired effect, this mod takes a completely different route. What I have done here, is built a project which takes a DLL, injects it into your BF1942.exe, and then loops that into a python script that runs alongside your BF1942.exe which in turn runs the in-game AI. Think of the DLL as taking over the bot's nervous system, whilst the python script runs the brain. As a result, you now have complete control of the AI and I have been able to build a new AI for BF1942 from the ground up.
 
-**-- DISCLAIMER --**
+**DISCLAIMER**
 
 Claude was used heavily in development. Simply put - a project of this magnitude would not be possible without Claude, as a lot of it hinged on decompiling the BF1942 source code to allow the new AI brain access to the game in order to run the new AI system. The mod is in early development as well, so expect bugs. The mod is compatible with any BF1942 mod, but was tested the most extensively on the base game - so expect the base game to be the most bug-free experience. Tested mods include: BF1918, Forgotten Hope 0.7, and Eve of Destruction.
 
-**-- VIDEOS --**
+**VIDEOS**
 
 Videos of the project can be found on my YouTube channel (https://www.youtube.com/@CatnipClipart)
 
-**-- FEATURES --**
+**FEATURES**
 
 - Bots now work as a team. Each side has a commander that sends squads to attack, defend and flank. Squads advance in bounds from cover to cover and call for reinforcements, tanks, planes and artillery by radio.
 - Bots fight like soldiers. They use cover, strafe, jump, throw grenades and flank positions. How careful they are depends on how deadly the weapons of the mod are.
@@ -25,14 +25,14 @@ Videos of the project can be found on my YouTube channel (https://www.youtube.co
 
 Honestly, there are too many features to list. If a player does something in multiplayer that was once impossible for the bots, such as picking up kits, deploying their chutes low to the ground, jumping, landing helicopters, blowing up objects on the map, taking cover, the bots now do it.
 
-**-- WHAT YOU NEED --**
+**WHAT YOU NEED**
 
 - Windows, 64-bit
 - Battlefield 1942 with the 1.61 community master-patch BF1942.exe. Tweaked copies of it, such as ones patched for higher resolutions, are fine as long as the code the AI uses is unchanged. The setup tool checks this for you.
 - Python 3.14, 64-bit, from python.org. The number libraries in the pylib folder are built for exactly this version.
 - Free disk space: about 150 MB for each map you play, on top of the mod itself
 
-**Install**
+**INSTALL**
 
 - Install Python 3.14 (64-bit).
 - Copy the BF42AI folder into your game folder, next to BF1942.exe.
@@ -45,7 +45,7 @@ Start the game as usual and play a single-player round. The AI starts by itself 
 
 If another mod already uses a dinput8.dll, Enable renames it to dinput8_original.dll and keeps it working.
 
-**-- THE FIRST ROUND ON A NEW MAP --**
+**THE FIRST ROUND ON A NEW MAP**
 
 **I strongly suggest setting the game start delay to 30-40s (COOP) so the AI brain has time to load before a match begins. I also suggest resetting the round after the brain loads for the first time on a newly generated map.**
 
@@ -56,7 +56,7 @@ The AI needs its own map of each level and builds it the first time you play the
 
 You can follow the progress in _BF42AI\Maps\<map>\build.log_. If the map or its archives change later, the data is rebuilt automatically.
 
-**-- GIVING ORDERS --**
+**GIVING ORDERS**
 
 Use the normal radio menus. Bots on your team usually answer "Roger" if they can do it and "Negative" if they can't.
 
@@ -75,7 +75,7 @@ Use the normal radio menus. Bots on your team usually answer "Roger" if they can
 
 In a landing craft driven by a bot, press 1 (or F1) to take the wheel. The bot moves to a free seat.
 
-**-- SETTINGS --**
+**SETTINGS**
 
 All settings are in _BF42AI\switches.txt_, one per line: _name = value   # what it does_. Open it in Notepad, change the value and save. Most changes count from the next map or round; the _autobrain_ lines count from the next game start.
 
@@ -93,7 +93,7 @@ These are the ones most players may want to change:
 
 The many other switches are mainly for testing. 1 is on and 0 is off.
 
-**-- TROUBLESHOOTING --**
+**TROUBLESHOOTING**
 
 - _The bots play as before_	- Open BF42AI\brain_status.txt. It says what the AI is doing, or why it is not running.
 -  _brain_status.txt is old or missing_ -	Open BF42AI\BF42AI.log and search for AUTOBRAIN. If there are only failed lines and no started, Python was not found: install Python 3.14. If you have several Python versions, put the full path of the 3.14 python.exe after autobrain_python = in switches.txt.
@@ -104,16 +104,16 @@ The many other switches are mainly for testing. 1 is on and 0 is off.
 
 When you report a problem, send BF42AI.log and bf42brain.log from the BF42AI folder, the map and mod, and roughly when it happened. Copy them before you start the game again, because both files are overwritten.
 
-**-- DISABLING THE MOD --**
+**DISABLING THE MOD**
 
 Close the game, run Burds_BF42AI_Overhaul.exe and click Disable. The game then runs without the mod, and another mod's dinput8.dll is put back. To remove BF42AI completely, delete the BF42AI folder afterwards. This also deletes everything the bots have learned.
 
-**-- GOOD TO KNOW --**
+**GOOD TO KNOW**
 
 - Windows or your antivirus may warn about the setup tool, because it loads a DLL into another program. Only use a copy from a source you trust.
 - Everything runs on your own PC. The internet is needed only if the libraries in pylib are missing or do not match your Python; they are then downloaded once with pip.
 
-**-- FOR DEVELOPERS --**
+**FOR DEVELOPERS**
 
 The mod has two parts. _BF42AI.dll_ (C) hooks the game and passes on what happens in it. The "brain" (_bf42brain.py_ and brainlib\) is a separate Python program that decides what every bot does. They talk over UDP on this PC only. As this mod was built with Claude, I have given the mod repository enough tools that Claude can utilize so anybody running Claude can troubleshoot any problems that may arise. For example, if you notice that bots aren't using a certain vehicle right in Forgotten Hope, you can tell Claude to analyze the round you just played containing said vehicle, and tell Claude to fix said behaviors using the tools I have provided within the mod's repository. This will allow modders to take my mod and expand upon it in order to maximize compatibility across many other mods that I simply have not yet gotten to due to time constraints (i.e Interstate 82). Also, the mod is capable of reading replays from bfstats.io if you want the bots to learn from human players in a quicker manner. To do this, simply download a replay, drop it into the BF42AI folder, and ask Claude to analyze it.
 
@@ -128,6 +128,6 @@ The mod has two parts. _BF42AI.dll_ (C) hooks the game and passes on what happen
 
 Run bf42audit.py after every change to the DLL or the brain; it must report 0 errors.
 
-**-- THIRD-PARTY SOFTWARE --**
+**THIRD-PARTY SOFTWARE**
 
-pylib contains NumPy and SciPy. Their licences are in the dist-info folders there. Battlefield 1942 is a trademark of Electronic Arts. BF42AI is a fan project and is not connected with or endorsed by EA.
+pylib contains NumPy and SciPy. Their licenses are in the dist-info folders there. Battlefield 1942 is a trademark of Electronic Arts. BF42AI is a fan project and is not connected with or endorsed by EA.
