@@ -11,7 +11,7 @@ Unlike a traditional Battlefield 1942 mod which relies on modifying the games co
 - Fight like soldiers. They use cover, strafe, throw grenades and flank positions. How careful they are depends on how deadly the weapons of the mod are.
 - Pick useful kits. Medics heal, engineers repair, lay and clear mines, and anti-tank men turn up when there is armor.
 - Use the whole map. They walk through buildings, up stairs and ladders, and around ship decks.
-- Drive, sail and fly. Tanks, jeeps, APCs, landing craft, warships, planes and helicopters (that they now can land), plus fixed guns and flak. Land vehicles prefer roads, and planes taxi around obstacles to take off.
+- Drive, sail and fly. Tanks, jeeps, APCs, submarines, warships, planes and helicopters (that they now can land), plus fixed guns and flak. Land vehicles prefer roads, and planes taxi around obstacles to take off.
 - Learn. They remember, per map, where they got stuck, which attacks worked and how human players moved. They then use data to re-iterate upon themselves - meaning that the more rounds you play, the better the bots behave.
 - This mod has been designed to work with any mod you throw at it. Thus far, BF1918, Eve of Destruction, and Forgotten Hope have been tested in limited degrees.
 
