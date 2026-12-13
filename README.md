@@ -47,6 +47,8 @@ If another mod already uses a dinput8.dll, Enable renames it to dinput8_original
 
 **-- THE FIRST ROUND ON A NEW MAP --**
 
+**I strongly suggest setting the game start delay to 30-40s (COOP) so the AI brain has time to load before a match begins. I also suggest resetting the round after the brain loads for the first time on a newly generated map.**
+
 The AI needs its own map of each level and builds it the first time you play there. The chat shows _"AI brain: building map data for ...."_
 
 - Walking and driving data comes first. It usually takes a minute or two, then the new AI takes over in the same round. Until then the game's own AI plays. On objective maps the bots wait instead.
