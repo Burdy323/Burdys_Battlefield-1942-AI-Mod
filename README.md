@@ -1,9 +1,17 @@
-# Burdy-s-Battlefield-1942-AI-Mod
+# Burdy's Battlefield 1942 AI Mod
 A complete overhaul of AI on DICE's Refractor Engine.
 
 **-- WHAT THIS MOD IS --**
 
 Unlike a traditional Battlefield 1942 mod which relies on modifying the games code to achieve a desired effect, this mod takes a completely different route. What I have done here, is built a project which takes a DLL, injects it into your BF1942.exe, and then loops that into a python script that runs alongside your BF1942.exe which in turn runs the in-game AI. Think of the DLL as taking over the bot's nervous system, whilst the python script runs the brain. As a result, you now have complete control of the AI and I have been able to build a new AI for BF1942 from the ground up.
+
+**-- DISCLAIMER --**
+
+Claude was used heavily in development. Simply put - a project of this magnitude would not be possible without Claude, as a lot of it hinged on decompiling the BF1942 source code to allow the new AI brain access to the game in order to run the new AI system. The mod is in early development as well, so expect bugs. The mod is compatible with any BF1942 mod, but was tested the most extensively on the base game - so expect the base game to be the most bug-free experience. Tested mods include: BF1918, Forgotten Hope 0.7, and Eve of Destruction.
+
+**-- VIDEOS --**
+
+Videos of the project can be found on my YouTube channel (https://www.youtube.com/@CatnipClipart)
 
 **-- FEATURES --**
 
