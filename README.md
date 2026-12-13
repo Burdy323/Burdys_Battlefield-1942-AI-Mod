@@ -5,13 +5,13 @@ A complete overhaul of AI on DICE's Refractor Engine.
 Unlike a traditional Battlefield 1942 mod which relies on modifying the games code to achieve a desired effect, this mod takes a completely different route. What I have done here, is built a project which takes a DLL, injects it into your BF1942.exe, and then loops that into a python script that runs alongside your BF1942.exe which in turn runs the in-game AI. Think of the DLL as taking over the bot's nervous system, whilst the python script runs the brain. As a result, you now have complete control of the AI and I have been able to build a new AI for BF1942 from the ground up.
 
 **-- FEATURES --**
-***** Bots now work as a team. Each side has a commander that sends squads to attack, defend and flank. Squads advance in bounds from cover to cover and call for reinforcements, tanks, planes and artillery by radio.
-***** Fight like soldiers. They use cover, strafe, throw grenades and flank positions. How careful they are depends on how deadly the weapons of the mod are.
-***** Pick useful kits. Medics heal, engineers repair, lay and clear mines, and anti-tank men turn up when there is armor.
-***** Use the whole map. They walk through buildings, up stairs and ladders, and around ship decks.
-***** Drive, sail and fly. Tanks, jeeps, APCs, landing craft, warships, planes and helicopters (that they now can land), plus fixed guns and flak. Land vehicles prefer roads, and planes taxi around obstacles to take off.
-***** Learn. They remember, per map, where they got stuck, which attacks worked and how human players moved. They then use data to re-iterate upon themselves - meaning that the more rounds you play, the better the bots behave.
-***** This mod has been designed to work with any mod you throw at it. Thus far, BF1918, Eve of Destruction, and Forgotten Hope have been tested in limited degrees.
+- Bots now work as a team. Each side has a commander that sends squads to attack, defend and flank. Squads advance in bounds from cover to cover and call for reinforcements, tanks, planes and artillery by radio.
+- Fight like soldiers. They use cover, strafe, throw grenades and flank positions. How careful they are depends on how deadly the weapons of the mod are.
+- Pick useful kits. Medics heal, engineers repair, lay and clear mines, and anti-tank men turn up when there is armor.
+- Use the whole map. They walk through buildings, up stairs and ladders, and around ship decks.
+- Drive, sail and fly. Tanks, jeeps, APCs, landing craft, warships, planes and helicopters (that they now can land), plus fixed guns and flak. Land vehicles prefer roads, and planes taxi around obstacles to take off.
+- Learn. They remember, per map, where they got stuck, which attacks worked and how human players moved. They then use data to re-iterate upon themselves - meaning that the more rounds you play, the better the bots behave.
+- This mod has been designed to work with any mod you throw at it. Thus far, BF1918, Eve of Destruction, and Forgotten Hope have been tested in limited degrees.
 
 **-- WHAT YOU NEED --**
 ***** Windows, 64-bit
