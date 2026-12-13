@@ -16,12 +16,14 @@ Videos of the project can be found on my YouTube channel (https://www.youtube.co
 **-- FEATURES --**
 
 - Bots now work as a team. Each side has a commander that sends squads to attack, defend and flank. Squads advance in bounds from cover to cover and call for reinforcements, tanks, planes and artillery by radio.
-- Fight like soldiers. They use cover, strafe, throw grenades and flank positions. How careful they are depends on how deadly the weapons of the mod are.
-- Pick useful kits. Medics heal, engineers repair, lay and clear mines, and anti-tank men turn up when there is armor.
-- Use the whole map. They walk through buildings, up stairs and ladders, and around ship decks.
-- Drive, sail and fly. Tanks, jeeps, APCs, submarines, warships, planes and helicopters (that they now can land), plus fixed guns and flak. Land vehicles prefer roads, and planes taxi around obstacles to take off.
-- Learn. They remember, per map, where they got stuck, which attacks worked and how human players moved. They then use data to re-iterate upon themselves - meaning that the more rounds you play, the better the bots behave.
+- Bots fight like soldiers. They use cover, strafe, throw grenades and flank positions. How careful they are depends on how deadly the weapons of the mod are.
+- Bots pick useful kits based on the maps situation. Medics heal, engineers repair, lay and clear mines, and anti-tank men turn up when there is armor.
+- Bots use the whole map. They walk through buildings, up stairs and ladders, and around ship decks.
+- Bots utilize all vehicles. Tanks, jeeps, APCs, submarines, warships, planes and helicopters (that they now can land), plus fixed guns and flak. Land vehicles prefer roads, and planes taxi around obstacles to take off.
+- Bots learn. They remember, per map, where they got stuck, which attacks worked and how human players moved. They then use data to re-iterate upon themselves - meaning that the more rounds you play, the better the bots behave.
 - This mod has been designed to work with any mod you throw at it. Thus far, BF1918, Eve of Destruction, and Forgotten Hope have been tested in limited degrees.
+
+Honestly, there are too many features to list. If a player does something in multiplayer that was once impossible for the bots, such as picking up kits, deploying their chutes low to the ground, landing helicopters, blowing up map objects, taking cover, the bots now do it.
 
 **-- WHAT YOU NEED --**
 
