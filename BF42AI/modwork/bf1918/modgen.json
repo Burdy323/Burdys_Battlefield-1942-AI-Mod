@@ -1,0 +1,81 @@
+{
+ "gen": 13,
+ "sources": [
+  [
+   "Objects.rfa",
+   1284700,
+   1074794536
+  ],
+  [
+   "objects.rfa",
+   12429067,
+   1703474762
+  ],
+  [
+   "Game.rfa",
+   106635,
+   1074794414
+  ],
+  [
+   "game.rfa",
+   1401759,
+   1711442028
+  ],
+  [
+   "standardMesh.rfa",
+   40426408,
+   1029370096
+  ],
+  [
+   "StandardMesh_001.rfa",
+   12781576,
+   1074794574
+  ],
+  [
+   "standardmesh.rfa",
+   397151713,
+   1697423178
+  ],
+  [
+   "standardmesh_001.rfa",
+   7842369,
+   1701047970
+  ]
+ ],
+ "sources_crc": {
+  "objects.rfa|1284700": [
+   498697867
+  ],
+  "objects.rfa|12429067": [
+   1974722074
+  ],
+  "game.rfa|106635": [
+   3656727226
+  ],
+  "game.rfa|1401759": [
+   208604289
+  ],
+  "standardmesh.rfa|40426408": [
+   86105729
+  ],
+  "standardmesh_001.rfa|12781576": [
+   3085119456
+  ],
+  "standardmesh.rfa|397151713": [
+   4148057566
+  ],
+  "standardmesh_001.rfa|7842369": [
+   1503979027
+  ]
+ },
+ "mod": "bf1918",
+ "chain": [
+  "bf1918",
+  "bf1942"
+ ],
+ "vehicles": 656,
+ "items": 206,
+ "weapons": 130,
+ "critical": 309,
+ "seconds": 68
+}

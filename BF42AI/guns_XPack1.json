@@ -1,0 +1,382 @@
+{
+ "Stationary_Browning": {
+  "pco": "Stationary_Browning",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Browning_unlimited",
+  "roundOfFire": 10.0,
+  "velocity": 1000.0,
+  "heatAddWhenFire": 0.04,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": -1.0,
+  "reloadTime": 0.1,
+  "projectile": "Browning_Projectile",
+  "gravityModifier": 0.0,
+  "material": 224.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.5,
+  "fireDev": [
+   0.7,
+   0.3,
+   0.048
+  ],
+  "seat": [
+   0.0,
+   0.0,
+   -0.65
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryBrowningPoint",
+    "min": [
+     -70.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     70.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryBrowningRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_mg42": {
+  "pco": "Stationary_mg42",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "MG42_unlimited",
+  "roundOfFire": 15.0,
+  "velocity": 1000.0,
+  "heatAddWhenFire": 0.04,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": -1.0,
+  "reloadTime": 0.1,
+  "projectile": "mg42_Projectile",
+  "gravityModifier": 0.0,
+  "material": 225.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   -0.05,
+   -0.4
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryMG42Point",
+    "min": [
+     -70.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     70.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryMG42PointRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "AT25": {
+  "pco": "AT25",
+  "vehicleType": "VTATGun",
+  "kind": "at",
+  "exit": [
+   -2.0,
+   0.5,
+   0.0
+  ],
+  "entry": [
+   0,
+   0,
+   0
+  ],
+  "entryRadius": 3.2,
+  "weapon": "AT25Gun",
+  "roundOfFire": 0.35,
+  "velocity": 100.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 500.0,
+  "reloadTime": 0.35,
+  "projectile": "AT25Projectile",
+  "gravityModifier": null,
+  "material": 129.0,
+  "material2": 134.0,
+  "radius": null,
+  "minDev": null,
+  "fireDev": null,
+  "seat": [
+   -0.65,
+   0.326,
+   -0.5
+  ],
+  "bundles": [
+   {
+    "name": "AT25Frame",
+    "min": [
+     -26.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     26.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "AT25Slider",
+    "min": [
+     0.0,
+     -20.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     12.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "AT25Wheel1",
+    "min": [
+     -26.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     26.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     120.0,
+     0.0
+    ]
+   },
+   {
+    "name": "AT25Wheel2",
+    "min": [
+     -26.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     26.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     120.0,
+     0.0
+    ]
+   },
+   {
+    "name": "AT25Handle1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     800.0
+    ]
+   },
+   {
+    "name": "AT25Handle2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     800.0
+    ]
+   }
+  ]
+ },
+ "Pak40": {
+  "pco": "Pak40",
+  "vehicleType": "VTATGun",
+  "kind": "at",
+  "exit": [
+   -2.0,
+   0.5,
+   0.0
+  ],
+  "entry": [
+   0,
+   0,
+   0
+  ],
+  "entryRadius": 3.2,
+  "weapon": "Pak40Gun",
+  "roundOfFire": 0.35,
+  "velocity": 100.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 500.0,
+  "reloadTime": 0.35,
+  "projectile": "Pak40Projectile",
+  "gravityModifier": null,
+  "material": 129.0,
+  "material2": 134.0,
+  "radius": null,
+  "minDev": null,
+  "fireDev": null,
+  "seat": [
+   -0.6,
+   0.36,
+   -1.0
+  ],
+  "bundles": [
+   {
+    "name": "Pak40Mount",
+    "min": [
+     -26.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     26.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Pak40Slider",
+    "min": [
+     0.0,
+     -20.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     12.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Pak40Wheel1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     800.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Pak40Wheel2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     800.0
+    ]
+   }
+  ]
+ }
+}

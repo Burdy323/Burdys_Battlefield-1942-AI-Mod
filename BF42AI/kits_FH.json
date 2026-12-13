@@ -1,0 +1,8619 @@
+{
+"_source": "brainlib/kitdata.py from ['Objects.rfa', 'objects.rfa']",
+"kits": {
+"1auss_closequarterstommygun": {
+"items": [
+"Auss_hat",
+"British_hippack",
+"Chutedisabler",
+"Tommygun",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1Auss_CloseQuartersTommygun",
+"nochute": true
+},
+"1canadian_closequartersstenmk2": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"StenMk2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1Canadian_ClosequartersStenMk2",
+"nochute": true
+},
+"1canadian_closequartersthompson": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"Thompson",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Canadian_ClosequartersThompson",
+"nochute": true
+},
+"1fin_officermp40": {
+"items": [
+"Finn_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"SuomiKP31",
+"Ruby",
+"Binoculars",
+"PuukkoKnife"
+],
+"name": "1Fin_OfficerMP40",
+"nochute": true
+},
+"1fre_assaultmas36": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"Modele37",
+"KnifeAllies"
+],
+"name": "1Fre_AssaultMas36",
+"nochute": true
+},
+"1fre_assaultmas36p": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Mas36",
+"Mas36Grenade",
+"Modele37",
+"KnifeAllies"
+],
+"name": "1Fre_AssaultMas36P",
+"nochute": false
+},
+"1fre_closequartersmas38": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas38",
+"Modele37",
+"KnifeAllies"
+],
+"name": "1Fre_CloseQuartersMas38",
+"nochute": true
+},
+"1fre_closequartersmas38p": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Mas38",
+"Modele37",
+"KnifeAllies"
+],
+"name": "1Fre_CloseQuartersMas38P",
+"nochute": false
+},
+"1gb_assaultno4": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No4Grenade",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_AssaultNo4",
+"nochute": true
+},
+"1gb_assaultno4p": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"No4",
+"No4Grenade",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_AssaultNo4P",
+"nochute": false
+},
+"1gb_assaultno4rg": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"RandomBritGrenadier",
+"KnifeAllies"
+],
+"name": "1GB_AssaultNo4RG",
+"nochute": true
+},
+"1gb_closequartersgreasegun": {
+"items": [
+"brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"Greasegun",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersGreasegun",
+"nochute": true
+},
+"1gb_closequartersgreasegunp": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"Greasegun",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersGreasegunP",
+"nochute": false
+},
+"1gb_closequartersstenmk5": {
+"items": [
+"brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"StenMk2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersStenMk5",
+"nochute": true
+},
+"1gb_closequartersstenmk5g": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"Chutedisabler",
+"StenMk5",
+"No2",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersStenMk5G",
+"nochute": true
+},
+"1gb_closequartersstenmk5p": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"StenMk5",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersStenMk5P",
+"nochute": false
+},
+"1gb_closequartersthompson": {
+"items": [
+"brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"thompson",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersThompson",
+"nochute": true
+},
+"1gb_closequartersthompsonp": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"thompson",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersThompsonP",
+"nochute": false
+},
+"1gb_closequarterstommygun": {
+"items": [
+"brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"Tommygun",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersTommygun",
+"nochute": true
+},
+"1gb_closequarterstommygunp": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"Tommygun",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "1GB_CloseQuartersTommygunP",
+"nochute": false
+},
+"1gb_officerstenmk2": {
+"items": [
+"Brit_Officer_Beret",
+"Chutedisabler",
+"StenMk2",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1GB_OfficerStenMk2",
+"nochute": true
+},
+"1gb_officerstenmk5p": {
+"items": [
+"Brit_Para_Beret",
+"StenMk5",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1GB_OfficerStenMk5P",
+"nochute": false
+},
+"1gb_officerthompson": {
+"items": [
+"Brit_Officer_Beret",
+"Chutedisabler",
+"Tommygun",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1GB_OfficerThompson",
+"nochute": true
+},
+"1gb_officerthompsonp": {
+"items": [
+"Brit_Para_Beret",
+"Thompson",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1GB_OfficerThompsonP",
+"nochute": false
+},
+"1gb_pilotno2": {
+"items": [
+"Brit_Pilot_Helmet",
+"No2",
+"KnifeAllies"
+],
+"name": "1GB_PilotNo2",
+"nochute": false
+},
+"1gb_pilotno2cl": {
+"items": [
+"Brit_Pilot_Helmet",
+"Chutedisabler",
+"No2",
+"KnifeAllies"
+],
+"name": "1GB_PilotNo2CL",
+"nochute": true
+},
+"1german_assault_desertk98": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_Assault_DesertK98",
+"nochute": true
+},
+"1german_assault_desertk98p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_Assault_DesertK98P",
+"nochute": false
+},
+"1german_assault_winterg43": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_Assault_WinterG43",
+"nochute": true
+},
+"1german_assault_winterg43p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_Assault_WinterG43P",
+"nochute": false
+},
+"1german_assault_winterk98": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_Assault_WinterK98",
+"nochute": true
+},
+"1german_assault_winterk98p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_Assault_WinterK98P",
+"nochute": false
+},
+"1german_assaultg43": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_AssaultG43",
+"nochute": true
+},
+"1german_assaultg43nog": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"KnifeAxis"
+],
+"name": "1German_AssaultG43noG",
+"nochute": true
+},
+"1german_assaultg43p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_AssaultG43P",
+"nochute": false
+},
+"1german_assaultk98": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_AssaultK98",
+"nochute": true
+},
+"1german_assaultk98p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_AssaultK98P",
+"nochute": false
+},
+"1german_captainmp40": {
+"items": [
+"GerOfficerCap",
+"Chutedisabler",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "1German_CaptainMp40",
+"nochute": true
+},
+"1german_closequarters_desertmp40": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_CloseQuarters_DesertMp40",
+"nochute": true
+},
+"1german_closequarters_desertmp40p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"MP40",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_CloseQuarters_DesertMp40P",
+"nochute": false
+},
+"1german_closequarters_wintermp40": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_CloseQuarters_WinterMp40",
+"nochute": true
+},
+"1german_closequarters_wintermp40p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MP40",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_CloseQuarters_WinterMp40P",
+"nochute": false
+},
+"1german_closequartersmp40": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_CloseQuartersMp40",
+"nochute": true
+},
+"1german_closequartersmp40nog": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_CloseQuartersMp40noG",
+"nochute": true
+},
+"1german_closequartersmp40p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MP40",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1German_CloseQuartersMp40P",
+"nochute": false
+},
+"1german_closequarterssg44nog": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_CloseQuartersSg44noG",
+"nochute": true
+},
+"1german_grenadierk98rg": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadierRG",
+"KnifeAxis"
+],
+"name": "1German_GrenadierK98RG",
+"nochute": true
+},
+"1german_grenadierk98rgwinter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadierRG",
+"KnifeAxis"
+],
+"name": "1German_GrenadierK98RGWinter",
+"nochute": true
+},
+"1german_officer_desertmp40": {
+"items": [
+"GerOfficerCap",
+"Chutedisabler",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "1German_Officer_DesertMp40",
+"nochute": true
+},
+"1german_officer_desertmp40p": {
+"items": [
+"Germ_DesertParaHelmet",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "1German_Officer_DesertMp40P",
+"nochute": false
+},
+"1german_officer_wintermp40": {
+"items": [
+"GerOfficerCap",
+"Chutedisabler",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "1German_Officer_WinterMp40",
+"nochute": true
+},
+"1german_officer_wintermp40p": {
+"items": [
+"German_ParaHelmet",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "1German_Officer_WinterMp40P",
+"nochute": false
+},
+"1german_officermp40": {
+"items": [
+"GerOfficerCap",
+"Chutedisabler",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "1German_OfficerMp40",
+"nochute": true
+},
+"1german_officermp40p": {
+"items": [
+"German_ParaHelmet",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "1German_OfficerMp40P",
+"nochute": false
+},
+"1german_pilot_winterwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_Pilot_WinterWalterP38",
+"nochute": false
+},
+"1german_pilotwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_PilotWalterP38",
+"nochute": false
+},
+"1german_pilotwalterp38cl": {
+"items": [
+"German_Pilot_Helmet",
+"Chutedisabler",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "1German_PilotWalterP38CL",
+"nochute": true
+},
+"1german_seamank98": {
+"items": [
+"German_Helmet",
+"Chutedisabler",
+"K98",
+"RepairPack",
+"KnifeAxis"
+],
+"name": "1German_SeamanK98",
+"nochute": true
+},
+"1italian_closequarters_desertb38": {
+"items": [
+"itBersaglieri",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"BerettaM1938",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "1Italian_CloseQuarters_DesertB38",
+"nochute": true
+},
+"1jap_assaultarisakawn": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"Grenade97",
+"KnifeAxis"
+],
+"name": "1Jap_AssaultArisakaWN",
+"nochute": true
+},
+"1jap_closequartersmp18": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"MP18",
+"Grenade97",
+"KnifeAxis"
+],
+"name": "1Jap_CloseQuartersMp18",
+"nochute": true
+},
+"1jap_closequartersmp18p": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"MP18",
+"Grenade97",
+"KnifeAxis"
+],
+"name": "1Jap_CloseQuartersMp18P",
+"nochute": false
+},
+"1jap_ijnpilot": {
+"items": [
+"jap_Pilothelmet",
+"Nambu",
+"KnifeAxis"
+],
+"name": "1Jap_IJNPilot",
+"nochute": false
+},
+"1jap_officerarisaka": {
+"items": [
+"Jap_cap",
+"Jap_hip_pack",
+"Chutedisabler",
+"ArisakaCarbine",
+"Nambu",
+"Binoculars",
+"Katana"
+],
+"name": "1Jap_OfficerArisaka",
+"nochute": true
+},
+"1jap_officermp18": {
+"items": [
+"Jap_cap",
+"Jap_Officers_hip_packs",
+"Chutedisabler",
+"MP18",
+"Nambu",
+"Binoculars",
+"Katana"
+],
+"name": "1Jap_OfficerMp18",
+"nochute": true
+},
+"1pol_assaultk98": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz29",
+"Wz29Grenade",
+"Wz1924",
+"KnifeAllies"
+],
+"name": "1Pol_AssaultK98",
+"nochute": true
+},
+"1pol_assaultk98p": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Wz29",
+"Wz29Grenade",
+"No2",
+"Wz1924",
+"KnifeAllies"
+],
+"name": "1Pol_AssaultK98P",
+"nochute": false
+},
+"1pol_closequartersmors": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Mors",
+"Wz1924",
+"KnifeAllies"
+],
+"name": "1Pol_CloseQuartersMors",
+"nochute": true
+},
+"1pol_closequartersmorsp": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Mors",
+"No2",
+"Wz1924",
+"KnifeAllies"
+],
+"name": "1Pol_CloseQuartersMorsP",
+"nochute": false
+},
+"1pol_officermors": {
+"items": [
+"polish_Officer_cap",
+"Chutedisabler",
+"Mors",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1Pol_OfficerMors",
+"nochute": true
+},
+"1pol_officermorsp": {
+"items": [
+"polish_Officer_cap",
+"Mors",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1Pol_OfficerMorsP",
+"nochute": false
+},
+"1rus_assaultnagant": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"NagantGrenade",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_AssaultNagant",
+"nochute": true
+},
+"1rus_assaultnagantp": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"MosinNagant",
+"NagantGrenade",
+"RDG33",
+"Tt33",
+"KnifeAllies"
+],
+"name": "1Rus_AssaultNagantP",
+"nochute": false
+},
+"1rus_assaultrandomppshnagant": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"RandomppshNagant",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_AssaultRandomPPshNagant",
+"nochute": true
+},
+"1rus_assaultsvt40nog": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"SVT40",
+"KnifeAllies"
+],
+"name": "1Rus_AssaultSVT40noG",
+"nochute": true
+},
+"1rus_closequarterspps43": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"PPS43",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPs43",
+"nochute": true
+},
+"1rus_closequarterspps43nog": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"PPS43",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPs43noG",
+"nochute": true
+},
+"1rus_closequartersppsh": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"RandomPPSh",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPsh",
+"nochute": true
+},
+"1rus_closequartersppsh41": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"PPSh",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPsh41",
+"nochute": true
+},
+"1rus_closequartersppsh41p": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"PPSh",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPsh41P",
+"nochute": false
+},
+"1rus_closequartersppsh43": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"PPSh43",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPsh43",
+"nochute": true
+},
+"1rus_closequartersppsh43p": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"PPSh43",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPsh43P",
+"nochute": false
+},
+"1rus_closequartersppshnog": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"RandomPPSh",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPshnoG",
+"nochute": true
+},
+"1rus_closequartersppshp": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"RandomPPSh",
+"RDG33",
+"KnifeAllies"
+],
+"name": "1Rus_CloseQuartersPPshP",
+"nochute": false
+},
+"1rus_officerpps43": {
+"items": [
+"RussKomissarCap",
+"Russian_hippack",
+"Chutedisabler",
+"PPS43",
+"Tt33",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1Rus_OfficerPPS43",
+"nochute": true
+},
+"1rus_officerppsh": {
+"items": [
+"RussKomissarCap",
+"Russian_hippack",
+"Chutedisabler",
+"RandomPPSh",
+"Tt33",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1Rus_OfficerPPSh",
+"nochute": true
+},
+"1snlf_officermp18": {
+"items": [
+"Jap_cap",
+"Jap_Officers_hip_packs",
+"Chutedisabler",
+"MP18",
+"Nambu",
+"Binoculars",
+"Katana"
+],
+"name": "1SNLF_OfficerMp18",
+"nochute": true
+},
+"1us_assaultgarand": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GarandGrenade",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_AssaultGarand",
+"nochute": true
+},
+"1us_assaultgarandp": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"M1Garand",
+"Colt",
+"GarandGrenade",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_AssaultGarandP",
+"nochute": false
+},
+"1us_assaultgarandwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_AssaultGarandWN",
+"nochute": true
+},
+"1us_assaultspringfieldwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_AssaultSpringfieldWN",
+"nochute": true
+},
+"1us_closequartersgreasegun": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Greasegun",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersGreasegun",
+"nochute": true
+},
+"1us_closequartersgreasegunp": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Greasegun",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersGreasegunP",
+"nochute": false
+},
+"1us_closequartersm1carabine": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersM1Carabine",
+"nochute": true
+},
+"1us_closequartersm1carabinep": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"M1A1",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersM1CarabineP",
+"nochute": false
+},
+"1us_closequartersthompson": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Thompson",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersThompson",
+"nochute": true
+},
+"1us_closequartersthompsoncs": {
+"items": [
+"Us_Helmets",
+"US_DDay_BackPack",
+"Us_DDayHip_Pack",
+"Chutedisabler",
+"Thompson",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersThompsonCS",
+"nochute": true
+},
+"1us_closequartersthompsonp": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Thompson",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersThompsonP",
+"nochute": false
+},
+"1us_closequarterstommygun": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Tommygun",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersTommygun",
+"nochute": true
+},
+"1us_closequarterstommygunp": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Tommygun",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1Us_ClosequartersTommygunP",
+"nochute": false
+},
+"1us_officergreasegun": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Greasegun",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1Us_OfficerGreasegun",
+"nochute": true
+},
+"1us_officerthompson": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Thompson",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1Us_OfficerThompson",
+"nochute": true
+},
+"1usmc_earlyassaultspringfield": {
+"items": [
+"brit_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1USMC_EarlyAssaultSpringfield",
+"nochute": true
+},
+"1usmc_earlyofficerspringfield": {
+"items": [
+"brit_Helmet",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1USMC_EarlyOfficerSpringfield",
+"nochute": true
+},
+"1usmc_earlyofficertommygun": {
+"items": [
+"brit_Helmet",
+"US_Hip_Pack",
+"Chutedisabler",
+"Tommygun",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "1USMC_EarlyOfficerTommygun",
+"nochute": true
+},
+"1usmc_officergreasegun": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Greasegun",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1USMC_OfficerGreasegun",
+"nochute": true
+},
+"1usmc_officerm1carbine": {
+"items": [
+"Us_Helmet",
+"Radio",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"Colt",
+"GrenadeAllies",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1USMC_OfficerM1Carbine",
+"nochute": true
+},
+"1usmc_officerspringfield": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1USMC_OfficerSpringfield",
+"nochute": true
+},
+"1usmc_officerthompson": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Thompson",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1USMC_OfficerThompson",
+"nochute": true
+},
+"1usmc_officertommygun": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Tommygun",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "1USMC_OfficerTommygun",
+"nochute": true
+},
+"1usn_pilot": {
+"items": [
+"US_Pilot_Helmet_Navy",
+"Colt",
+"KnifeAllies"
+],
+"name": "1USN_Pilot",
+"nochute": false
+},
+"2auss_assaultno4": {
+"items": [
+"Auss_hat",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No4Grenade",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "2Auss_AssaultNo4",
+"nochute": true
+},
+"2canadian_assaultgarand": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"M1Garand",
+"GarandGrenade",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Canadian_AssaultGarand",
+"nochute": true
+},
+"2canadian_assaultno4": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No4Grenade",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "2Canadian_AssaultNo4",
+"nochute": true
+},
+"2canadian_assaultno4rg": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"RandomBritGrenadier",
+"KnifeAllies"
+],
+"name": "2Canadian_AssaultNo4RG",
+"nochute": true
+},
+"2dak_grenadierk98rg": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadierRG",
+"KnifeAxis"
+],
+"name": "2DAK_GrenadierK98RG",
+"nochute": true
+},
+"2filipino_scoutno4": {
+"items": [
+"brit_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"no4",
+"colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "2Filipino_ScoutNo4",
+"nochute": true
+},
+"2fin_assaultnagant": {
+"items": [
+"Finn_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"MosinNagant",
+"NagantGrenade",
+"GrenadeAxis",
+"PuukkoKnife"
+],
+"name": "2Fin_AssaultNagant",
+"nochute": true
+},
+"2fre_assaultmas36": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"Mas36Grenade",
+"Modele37",
+"KnifeAllies"
+],
+"name": "2Fre_AssaultMas36",
+"nochute": true
+},
+"2fre_assaultmas36p": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Mas36",
+"Mas36Grenade",
+"Modele37",
+"KnifeAllies"
+],
+"name": "2Fre_AssaultMas36P",
+"nochute": false
+},
+"2fre_tankhuntermas36": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"SatchelBrit",
+"SatchelBritshort",
+"KnifeAllies"
+],
+"name": "2Fre_TankhunterMas36",
+"nochute": true
+},
+"2gb_assaultno4": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No4Grenade",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "2GB_AssaultNo4",
+"nochute": true
+},
+"2gb_assaultno4g": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No4Grenade",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "2GB_AssaultNo4G",
+"nochute": true
+},
+"2gb_assaultno4p": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"No4",
+"No4Grenade",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "2GB_AssaultNo4P",
+"nochute": false
+},
+"2gb_assaultno4rg": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"RandomBritGrenadier",
+"KnifeAllies"
+],
+"name": "2GB_AssaultNo4RG",
+"nochute": true
+},
+"2gb_assaultno4rgpara": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"No4",
+"No2",
+"RandomBritGrenadier",
+"KnifeAllies"
+],
+"name": "2GB_AssaultNo4RGPara",
+"nochute": false
+},
+"2gb_pilotno2": {
+"items": [
+"Brit_Pilot_Helmet",
+"No2",
+"KnifeAllies"
+],
+"name": "2GB_PilotNo2",
+"nochute": false
+},
+"2gb_pilotno2cl": {
+"items": [
+"Brit_Pilot_Helmet",
+"Chutedisabler",
+"No2",
+"KnifeAllies"
+],
+"name": "2GB_PilotNo2CL",
+"nochute": true
+},
+"2german_assault_desertg43": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"g43",
+"g43Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_Assault_DesertG43",
+"nochute": true
+},
+"2german_assault_desertg43p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"g43",
+"g43Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_Assault_DesertG43P",
+"nochute": false
+},
+"2german_assault_desertk98": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_Assault_DesertK98",
+"nochute": true
+},
+"2german_assault_desertk98p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_Assault_DesertK98P",
+"nochute": false
+},
+"2german_assault_desertsg44": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_Assault_DesertSg44",
+"nochute": true
+},
+"2german_assault_desertsg44p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"Sg44",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_Assault_DesertSg44P",
+"nochute": false
+},
+"2german_assault_winterg43": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_Assault_WinterG43",
+"nochute": true
+},
+"2german_assault_winterg43p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_Assault_WinterG43P",
+"nochute": false
+},
+"2german_assault_winterk98": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_Assault_WinterK98",
+"nochute": true
+},
+"2german_assault_winterk98p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_Assault_WinterK98P",
+"nochute": false
+},
+"2german_assault_wintersg44": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_Assault_WinterSg44",
+"nochute": true
+},
+"2german_assault_wintersg44p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_Assault_WinterSg44P",
+"nochute": true
+},
+"2german_assaultg43": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_AssaultG43",
+"nochute": true
+},
+"2german_assaultg43p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"G43",
+"G43Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_AssaultG43P",
+"nochute": false
+},
+"2german_assaultg43wn": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_AssaultG43WN",
+"nochute": true
+},
+"2german_assaultg43wnwinter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_AssaultG43WNWinter",
+"nochute": true
+},
+"2german_assaultk98": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_AssaultK98",
+"nochute": true
+},
+"2german_assaultk98p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_AssaultK98P",
+"nochute": false
+},
+"2german_assaultk98rgl": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_AssaultK98RGL",
+"nochute": true
+},
+"2german_assaultsg44": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2German_AssaultSg44",
+"nochute": true
+},
+"2german_assaultsg44p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_AssaultSg44P",
+"nochute": true
+},
+"2german_grenadierk98faust100": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadier100Faust",
+"KnifeAxis"
+],
+"name": "2German_GrenadierK98Faust100",
+"nochute": true
+},
+"2german_grenadierk98faust100winter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadier100Faust",
+"KnifeAxis"
+],
+"name": "2German_GrenadierK98Faust100Winter",
+"nochute": true
+},
+"2german_grenadierk98faust30": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98Sniper",
+"RandomGerGrenadier30Faust",
+"KnifeAxis"
+],
+"name": "2German_GrenadierK98Faust30",
+"nochute": true
+},
+"2german_grenadierk98faust30winter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98Sniper",
+"RandomGerGrenadier30Faust",
+"KnifeAxis"
+],
+"name": "2German_GrenadierK98Faust30Winter",
+"nochute": true
+},
+"2german_grenadierk98rg": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadierRG",
+"KnifeAxis"
+],
+"name": "2German_GrenadierK98RG",
+"nochute": true
+},
+"2german_grenadierk98rgwinter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadierRG",
+"KnifeAxis"
+],
+"name": "2German_GrenadierK98RGWinter",
+"nochute": true
+},
+"2german_pilot_winterwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_Pilot_WinterWalterP38",
+"nochute": false
+},
+"2german_pilotwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"RandomP08P38",
+"KnifeAxis"
+],
+"name": "2German_PilotWalterP38",
+"nochute": false
+},
+"2german_pilotwalterp38cl": {
+"items": [
+"German_Pilot_Helmet",
+"Chutedisabler",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "2German_PilotWalterP38CL",
+"nochute": true
+},
+"2german_seamank98": {
+"items": [
+"German_Helmet",
+"Chutedisabler",
+"K98",
+"RepairPack",
+"KnifeAxis"
+],
+"name": "2German_SeamanK98",
+"nochute": true
+},
+"2italian_assault_desertc91": {
+"items": [
+"itPitHelmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"Carcano",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "2Italian_Assault_DesertC91",
+"nochute": true
+},
+"2jap_assaultarisaka": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"Grenade97",
+"Mortar-G",
+"KnifeAxis"
+],
+"name": "2Jap_AssaultArisaka",
+"nochute": true
+},
+"2jap_assaultarisakawn": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"Grenade97",
+"KnifeAxis"
+],
+"name": "2Jap_AssaultArisakaWN",
+"nochute": true
+},
+"2jap_ijnpilot": {
+"items": [
+"jap_Pilothelmet",
+"Nambu",
+"KnifeAxis"
+],
+"name": "2Jap_IJNPilot",
+"nochute": false
+},
+"2pol_assaultk98": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz29",
+"Wz29Grenade",
+"Wz1924",
+"KnifeAllies"
+],
+"name": "2Pol_AssaultK98",
+"nochute": true
+},
+"2pol_assaultk98p": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Wz29",
+"Wz29Grenade",
+"No2",
+"Wz1924",
+"KnifeAllies"
+],
+"name": "2Pol_AssaultK98P",
+"nochute": false
+},
+"2rus_assaultnagant": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"NagantGrenade",
+"RDG33",
+"KnifeAllies"
+],
+"name": "2Rus_AssaultNagant",
+"nochute": true
+},
+"2rus_assaultnagantp": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"MosinNagant",
+"NagantGrenade",
+"RDG33",
+"Tt33",
+"KnifeAllies"
+],
+"name": "2Rus_AssaultNagantP",
+"nochute": false
+},
+"2rus_assaultsvt40": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"SVT40",
+"RDG33",
+"KnifeAllies"
+],
+"name": "2Rus_AssaultSVT40",
+"nochute": true
+},
+"2rus_assaultsvt40p": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"SVT40",
+"RDG33",
+"Tt33",
+"KnifeAllies"
+],
+"name": "2Rus_AssaultSVT40P",
+"nochute": false
+},
+"2snlf_assaultarisaka": {
+"items": [
+"Jap_ScoutHelm",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"Grenade97",
+"Mortar-G",
+"KnifeAxis"
+],
+"name": "2SNLF_AssaultArisaka",
+"nochute": true
+},
+"2us_assaultgarand": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GarandGrenade",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultGarand",
+"nochute": true
+},
+"2us_assaultgarandcs": {
+"items": [
+"Us_Helmets",
+"US_DDay_BackPack",
+"Us_DDayHip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GarandGrenade",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultGarandCS",
+"nochute": true
+},
+"2us_assaultgarandp": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"M1Garand",
+"Colt",
+"GarandGrenade",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultGarandP",
+"nochute": false
+},
+"2us_assaultgarandrgl": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultGarandRGL",
+"nochute": true
+},
+"2us_assaultgarandwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultGarandWN",
+"nochute": true
+},
+"2us_assaultno4": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"SpringfieldGrenade",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultNo4",
+"nochute": true
+},
+"2us_assaultno4p": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Springfield03",
+"SpringfieldGrenade",
+"Colt",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultNo4P",
+"nochute": false
+},
+"2us_assaultspringfieldwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2Us_AssaultSpringfieldWN",
+"nochute": true
+},
+"2usmc_assaultgarand": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2USMC_AssaultGarand",
+"nochute": true
+},
+"2usmc_assaultspringfield": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2USMC_AssaultSpringfield",
+"nochute": true
+},
+"2usmc_earlyassaultspringfield": {
+"items": [
+"brit_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "2USMC_EarlyAssaultSpringfield",
+"nochute": true
+},
+"2usn_pilot": {
+"items": [
+"US_Pilot_Helmet_Navy",
+"Colt",
+"KnifeAllies"
+],
+"name": "2USN_Pilot",
+"nochute": false
+},
+"3auss_atboys": {
+"items": [
+"Auss_helmet",
+"British_hippack",
+"Chutedisabler",
+"Boys",
+"No2",
+"KnifeAllies"
+],
+"name": "3Auss_ATBoys",
+"nochute": true
+},
+"3auss_atno73": {
+"items": [
+"Auss_helmet",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No73",
+"KnifeAllies"
+],
+"name": "3Auss_ATNo73",
+"nochute": true
+},
+"3canadian_atbazooka": {
+"items": [
+"Canadian_helmet",
+"British_hippack",
+"Bazooka",
+"Colt",
+"KnifeAllies"
+],
+"name": "3Canadian_ATBazooka",
+"nochute": false
+},
+"3canadian_atpiat": {
+"items": [
+"Canadian_helmet",
+"US_Britt_Bacpac",
+"British_hippack",
+"Piat",
+"No2",
+"KnifeAllies"
+],
+"name": "3Canadian_ATPiat",
+"nochute": false
+},
+"3dak_atpzb35(p)mine": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"P08",
+"PzB35(p)",
+"GermanShovel",
+"Landmine"
+],
+"name": "3DAK_ATPzB35(p)Mine",
+"nochute": true
+},
+"3filipino_assaultspringfield": {
+"items": [
+"brit_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "3Filipino_AssaultSpringfield",
+"nochute": true
+},
+"3fin_atpanzerfaust30": {
+"items": [
+"Finn_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"MosinNagant",
+"Panzerfaust30",
+"PuukkoKnife"
+],
+"name": "3Fin_ATPanzerfaust30",
+"nochute": true
+},
+"3fre_atboys": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Boys",
+"Ruby",
+"KnifeAllies"
+],
+"name": "3Fre_ATBoys",
+"nochute": true
+},
+"3fre_atboysp": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Boys",
+"Ruby",
+"KnifeAllies"
+],
+"name": "3Fre_ATBoysP",
+"nochute": false
+},
+"3fre_atpiat": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Piat",
+"Ruby",
+"KnifeAllies"
+],
+"name": "3Fre_ATPiat",
+"nochute": true
+},
+"3fre_atpiatp": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Piat",
+"Ruby",
+"KnifeAllies"
+],
+"name": "3Fre_ATPiatP",
+"nochute": false
+},
+"3fre_tankofficerno2": {
+"items": [
+"Fre_Helmet",
+"RandomFreTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "3Fre_TankofficerNo2",
+"nochute": false
+},
+"3gb_assaultno4g": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No4Grenade",
+"No2",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "3GB_AssaultNo4G",
+"nochute": true
+},
+"3gb_assaultno4rgpara": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No2",
+"RandomBritGrenadier",
+"KnifeAllies"
+],
+"name": "3GB_AssaultNo4RGPara",
+"nochute": true
+},
+"3gb_atboys": {
+"items": [
+"Brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"Boys",
+"No2",
+"KnifeAllies"
+],
+"name": "3GB_ATBoys",
+"nochute": true
+},
+"3gb_atboysp": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"Boys",
+"No2",
+"KnifeAllies"
+],
+"name": "3GB_ATBoysP",
+"nochute": false
+},
+"3gb_atno73": {
+"items": [
+"Brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"No73",
+"KnifeAllies"
+],
+"name": "3GB_ATNo73",
+"nochute": true
+},
+"3gb_atpiat": {
+"items": [
+"Brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"Piat",
+"No2",
+"KnifeAllies"
+],
+"name": "3GB_ATPiat",
+"nochute": true
+},
+"3gb_atpiatp": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"Piat",
+"No2",
+"KnifeAllies"
+],
+"name": "3GB_ATPiatP",
+"nochute": false
+},
+"3gb_pilotno2": {
+"items": [
+"Brit_Pilot_Helmet",
+"No2",
+"KnifeAllies"
+],
+"name": "3GB_PilotNo2",
+"nochute": false
+},
+"3gb_pilotno2cl": {
+"items": [
+"Brit_Pilot_Helmet",
+"Chutedisabler",
+"No2",
+"KnifeAllies"
+],
+"name": "3GB_PilotNo2CL",
+"nochute": true
+},
+"3german_assault_winterk98": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "3German_Assault_WinterK98",
+"nochute": true
+},
+"3german_assaultk98": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "3German_AssaultK98",
+"nochute": true
+},
+"3german_at_desertgeballteladung": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"GeballteLadung",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertGeballteLadung",
+"nochute": true
+},
+"3german_at_desertpanzerfaust100": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust100",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPanzerfaust100",
+"nochute": true
+},
+"3german_at_desertpanzerfaust100p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"K98",
+"Panzerfaust100",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPanzerfaust100P",
+"nochute": false
+},
+"3german_at_desertpanzerfaust30": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust30",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPanzerfaust30",
+"nochute": true
+},
+"3german_at_desertpanzerfaust30p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"K98",
+"Panzerfaust30",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPanzerfaust30P",
+"nochute": false
+},
+"3german_at_desertpanzerschreck": {
+"items": [
+"German_DesertHelmets",
+"Ger_Panzerschreck_Backpack",
+"Chutedisabler",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPanzerschreck",
+"nochute": true
+},
+"3german_at_desertpanzerschreckp": {
+"items": [
+"Germ_DesertParaHelmet",
+"Ger_Panzerschreck_Backpack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPanzerschreckP",
+"nochute": false
+},
+"3german_at_desertpzb35(p)": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"WalterP38",
+"PzB35(p)",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPzB35(p)",
+"nochute": true
+},
+"3german_at_desertpzb35(p)p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"WalterP38",
+"PzB35(p)",
+"KnifeAxis"
+],
+"name": "3German_AT_DesertPzB35(p)P",
+"nochute": false
+},
+"3german_at_wintergeballteladung": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"GeballteLadung",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterGeballteLadung",
+"nochute": true
+},
+"3german_at_winterpanzerfaust100": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust100",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPanzerfaust100",
+"nochute": true
+},
+"3german_at_winterpanzerfaust100nailclub": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust100",
+"Nailclub"
+],
+"name": "3German_AT_WinterPanzerfaust100Nailclub",
+"nochute": true
+},
+"3german_at_winterpanzerfaust100p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"Panzerfaust100",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPanzerfaust100P",
+"nochute": false
+},
+"3german_at_winterpanzerfaust30": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust30",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPanzerfaust30",
+"nochute": true
+},
+"3german_at_winterpanzerfaust30p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"Panzerfaust30",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPanzerfaust30P",
+"nochute": false
+},
+"3german_at_winterpanzerschreck": {
+"items": [
+"German_Helmet",
+"Ger_Panzerschreck_Backpack",
+"Chutedisabler",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPanzerschreck",
+"nochute": true
+},
+"3german_at_winterpanzerschreckp": {
+"items": [
+"German_ParaHelmet",
+"Ger_Panzerschreck_Backpack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPanzerschreckP",
+"nochute": false
+},
+"3german_at_winterpzb35(p)": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"WalterP38",
+"PzB35(p)",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPzB35(p)",
+"nochute": true
+},
+"3german_at_winterpzb35(p)p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"WalterP38",
+"PzB35(p)",
+"KnifeAxis"
+],
+"name": "3German_AT_WinterPzB35(p)P",
+"nochute": false
+},
+"3german_atgeballteladung": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"GeballteLadung",
+"GermanShovel"
+],
+"name": "3German_ATGeballteLadung",
+"nochute": true
+},
+"3german_atgeballteladungg43": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"GeballteLadung1",
+"Binoculars",
+"GermanShovel"
+],
+"name": "3German_ATGeballteLadungG43",
+"nochute": true
+},
+"3german_atpanzerfaust100": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust100",
+"GermanShovel"
+],
+"name": "3German_ATPanzerfaust100",
+"nochute": true
+},
+"3german_atpanzerfaust100nailclub": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust100",
+"Nailclub"
+],
+"name": "3German_ATPanzerfaust100Nailclub",
+"nochute": true
+},
+"3german_atpanzerfaust100nok": {
+"items": [
+"Chutedisabler",
+"Panzerfaust100",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_ATPanzerfaust100noK",
+"nochute": true
+},
+"3german_atpanzerfaust100p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"Panzerfaust100",
+"GermanShovel"
+],
+"name": "3German_ATPanzerfaust100P",
+"nochute": false
+},
+"3german_atpanzerfaust30": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"Panzerfaust30",
+"GermanShovel"
+],
+"name": "3German_ATPanzerfaust30",
+"nochute": true
+},
+"3german_atpanzerfaust30p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"K98",
+"Panzerfaust30",
+"GermanShovel"
+],
+"name": "3German_ATPanzerfaust30P",
+"nochute": false
+},
+"3german_atpanzerschreck": {
+"items": [
+"German_Helmets",
+"Ger_Panzerschreck_Backpack",
+"Chutedisabler",
+"Panzershreck",
+"WalterP38",
+"GermanShovel"
+],
+"name": "3German_ATPanzerschreck",
+"nochute": true
+},
+"3german_atpanzerschreckp": {
+"items": [
+"German_ParaHelmet",
+"Ger_Panzerschreck_Backpack",
+"Panzershreck",
+"WalterP38",
+"GermanShovel"
+],
+"name": "3German_ATPanzerschreckP",
+"nochute": false
+},
+"3german_atpzb35(p)": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"WalterP38",
+"PzB35(p)",
+"GermanShovel"
+],
+"name": "3German_ATPzB35(p)",
+"nochute": true
+},
+"3german_atpzb35(p)mine": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"P08",
+"PzB35(p)",
+"GermanShovel",
+"Landmine"
+],
+"name": "3German_ATPzB35(p)Mine",
+"nochute": true
+},
+"3german_atpzb35(p)minewinter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"P08",
+"PzB35(p)",
+"GermanShovel",
+"Landmine"
+],
+"name": "3German_ATPzB35(p)MineWinter",
+"nochute": true
+},
+"3german_atpzb35(p)p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"WalterP38",
+"PzB35(p)",
+"GermanShovel"
+],
+"name": "3German_ATPzB35(p)P",
+"nochute": false
+},
+"3german_grenadierk98faust100": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadier100Faust",
+"KnifeAxis"
+],
+"name": "3German_GrenadierK98Faust100",
+"nochute": true
+},
+"3german_grenadierk98faust100winter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadier100Faust",
+"KnifeAxis"
+],
+"name": "3German_GrenadierK98Faust100Winter",
+"nochute": true
+},
+"3german_grenadierk98faust30": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadier30Faust",
+"KnifeAxis"
+],
+"name": "3German_GrenadierK98Faust30",
+"nochute": true
+},
+"3german_grenadierk98faust30winter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadier30Faust",
+"KnifeAxis"
+],
+"name": "3German_GrenadierK98Faust30Winter",
+"nochute": true
+},
+"3german_grenadierk98rg": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadierRG",
+"KnifeAxis"
+],
+"name": "3German_GrenadierK98RG",
+"nochute": true
+},
+"3german_grenadierk98rgwinter": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"RandomGerGrenadierRG",
+"KnifeAxis"
+],
+"name": "3German_GrenadierK98RGWinter",
+"nochute": true
+},
+"3german_pilot_winterwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_Pilot_WinterWalterP38",
+"nochute": false
+},
+"3german_pilotwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_PilotWalterP38",
+"nochute": false
+},
+"3german_pilotwalterp38cl": {
+"items": [
+"German_Pilot_Helmet",
+"Chutedisabler",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "3German_PilotWalterP38CL",
+"nochute": true
+},
+"3german_seamank98": {
+"items": [
+"German_Helmet",
+"Chutedisabler",
+"K98",
+"RepairPack",
+"KnifeAxis"
+],
+"name": "3German_SeamanK98",
+"nochute": true
+},
+"3german_spottermp40he111": {
+"items": [
+"Radio",
+"German_Helmets",
+"German_hippack_B",
+"Chutedisabler",
+"Mp40",
+"KnifeAxis",
+"SpotterHe111"
+],
+"name": "3German_SpotterMp40He111",
+"nochute": true
+},
+"3italian_at_desertpzb35(p)": {
+"items": [
+"itHelmet",
+"British_hippack",
+"Chutedisabler",
+"BerettaM1934",
+"PzB35(p)",
+"KnifeAxis"
+],
+"name": "3Italian_AT_DesertPzB35(p)",
+"nochute": true
+},
+"3jap_antitankheat": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"KnifeAxis",
+"ArisakaGrenade"
+],
+"name": "3Jap_AntiTankHEAT",
+"nochute": true
+},
+"3jap_assaultarisakawn": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"Grenade97",
+"KnifeAxis"
+],
+"name": "3Jap_AssaultArisakaWN",
+"nochute": true
+},
+"3jap_ijnpilot": {
+"items": [
+"jap_Pilothelmet",
+"Nambu",
+"KnifeAxis"
+],
+"name": "3Jap_IJNPilot",
+"nochute": false
+},
+"3jap_pilotnambu": {
+"items": [
+"jap_Pilothelmet",
+"Nambu",
+"KnifeAxis"
+],
+"name": "3Jap_PilotNambu",
+"nochute": false
+},
+"3pol_atm35": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"M35",
+"No2",
+"KnifeAllies"
+],
+"name": "3Pol_ATM35",
+"nochute": true
+},
+"3pol_atm35p": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"M35",
+"No2",
+"KnifeAllies"
+],
+"name": "3Pol_ATM35P",
+"nochute": false
+},
+"3rus_assaultnagant": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"NagantGrenade",
+"RDG33",
+"KnifeAllies"
+],
+"name": "3Rus_AssaultNagant",
+"nochute": true
+},
+"3rus_atbazooka": {
+"items": [
+"Russ_Helmet",
+"Bacpac_rus",
+"Russian_hippack",
+"Chutedisabler",
+"Bazooka",
+"TT33",
+"KnifeAllies"
+],
+"name": "3Rus_ATBazooka",
+"nochute": true
+},
+"3rus_atbazookap": {
+"items": [
+"Russ_Helmet",
+"Bacpac_rus",
+"Russian_hippack",
+"Bazooka",
+"TT33",
+"KnifeAllies"
+],
+"name": "3Rus_ATBazookaP",
+"nochute": false
+},
+"3rus_atptrd": {
+"items": [
+"Russ_Helmet",
+"Bacpac_rus",
+"Russian_hippack",
+"Chutedisabler",
+"PTRD",
+"TT33",
+"KnifeAllies"
+],
+"name": "3Rus_ATPTRD",
+"nochute": true
+},
+"3rus_atptrdp": {
+"items": [
+"Russ_Helmet",
+"Bacpac_rus",
+"Russian_hippack",
+"PTRD",
+"TT33",
+"KnifeAllies"
+],
+"name": "3Rus_ATPTRDP",
+"nochute": false
+},
+"3rus_atptrs": {
+"items": [
+"Russ_Helmet",
+"Bacpac_rus",
+"Russian_hippack",
+"Chutedisabler",
+"PTRS",
+"TT33",
+"KnifeAllies"
+],
+"name": "3Rus_ATPTRS",
+"nochute": true
+},
+"3rus_tankhunternagantrpg43": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"KnifeAllies",
+"RPG43"
+],
+"name": "3Rus_TankhunterNagantRPG43",
+"nochute": true
+},
+"3snlf_antitanklandmine": {
+"items": [
+"Jap_ScoutHelm",
+"Jap_hip_pack",
+"BacpacBig_jap",
+"Chutedisabler",
+"Arisaka",
+"KnifeAxis",
+"GrenadeAxis",
+"Landmine"
+],
+"name": "3SNLF_AntiTankLandmine",
+"nochute": true
+},
+"3us_assaultgarandwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "3Us_AssaultGarandWN",
+"nochute": true
+},
+"3us_assaultspringfieldwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "3Us_AssaultSpringfieldWN",
+"nochute": true
+},
+"3us_atbazooka": {
+"items": [
+"Us_Helmets",
+"US_Britt_Bacpac",
+"US_Hip_Pack",
+"Chutedisabler",
+"Bazooka",
+"Colt",
+"KnifeAllies"
+],
+"name": "3Us_ATBazooka",
+"nochute": true
+},
+"3us_atbazookacs": {
+"items": [
+"Us_Helmets",
+"US_DDay_BackPack",
+"Us_DDayHip_Pack",
+"Chutedisabler",
+"Bazooka",
+"Colt",
+"KnifeAllies"
+],
+"name": "3Us_ATBazookaCS",
+"nochute": true
+},
+"3us_atbazookap": {
+"items": [
+"Us_Helmets",
+"US_Britt_Bacpac",
+"US_Hip_Pack",
+"Bazooka",
+"Colt",
+"KnifeAllies"
+],
+"name": "3Us_ATBazookaP",
+"nochute": false
+},
+"3us_engineerm1carabinebangalore": {
+"items": [
+"Us_Helmets",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Bangalore"
+],
+"name": "3US_EngineerM1CarabineBangalore",
+"nochute": true
+},
+"3us_engineerm1carabinelandmine": {
+"items": [
+"Us_Helmets",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "3US_EngineerM1CarabineLandmine",
+"nochute": true
+},
+"3us_spottergarandb17": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"SpotterB17",
+"KnifeAllies"
+],
+"name": "3Us_SpotterGarandB17",
+"nochute": true
+},
+"3usmc_assaultspringfield": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"SpringfieldGrenade"
+],
+"name": "3USMC_AssaultSpringfield",
+"nochute": true
+},
+"3usmc_atbazooka": {
+"items": [
+"Us_Helmet",
+"US_Britt_Bacpac",
+"US_Hip_Pack",
+"Chutedisabler",
+"Bazooka",
+"Colt",
+"KnifeAllies"
+],
+"name": "3USMC_ATBazooka",
+"nochute": true
+},
+"3usmc_atlandmine": {
+"items": [
+"Us_Helmet",
+"US_Hip_Pack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "3USMC_ATLandmine",
+"nochute": true
+},
+"3usmc_earlyantitanklandmine": {
+"items": [
+"brit_Helmet",
+"US_Britt_Bacpac",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"GrenadeAllies",
+"Landmine"
+],
+"name": "3USMC_EarlyAntiTankLandmine",
+"nochute": true
+},
+"3usn_pilot": {
+"items": [
+"US_Pilot_Helmet_Navy",
+"Colt",
+"KnifeAllies"
+],
+"name": "3USN_Pilot",
+"nochute": false
+},
+"4auss_officerthompson": {
+"items": [
+"Brit_TankOfficer_Beret",
+"Chutedisabler",
+"Thompson",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Auss_OfficerThompson",
+"nochute": true
+},
+"4auss_supportbren": {
+"items": [
+"Auss_hat",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"Bren",
+"KnifeAllies"
+],
+"name": "4Auss_SupportBren",
+"nochute": true
+},
+"4can_officerstenmk2": {
+"items": [
+"Brit_Officer_Beret",
+"Chutedisabler",
+"StenMk2",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Can_OfficerStenMk2",
+"nochute": true
+},
+"4canadian_supportbren": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"Bren"
+],
+"name": "4Canadian_SupportBren",
+"nochute": true
+},
+"4canadian_supportjohnson": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"JohnsonLMG"
+],
+"name": "4Canadian_SupportJohnson",
+"nochute": true
+},
+"4fin_assaultnagant": {
+"items": [
+"Finn_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"MosinNagant",
+"NagantGrenade",
+"GrenadeAxis",
+"PuukkoKnife"
+],
+"name": "4Fin_AssaultNagant",
+"nochute": true
+},
+"4fin_supportdp1928": {
+"items": [
+"Finn_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"Dp"
+],
+"name": "4Fin_SupportDP1928",
+"nochute": true
+},
+"4fre_officermas38": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas38",
+"Ruby",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Fre_OfficerMas38",
+"nochute": true
+},
+"4fre_officermas38p": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Mas38",
+"Ruby",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Fre_OfficerMas38P",
+"nochute": false
+},
+"4fre_supportbar": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"BAR1918"
+],
+"name": "4Fre_SupportBAR",
+"nochute": true
+},
+"4fre_supportbarp": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"BAR1918"
+],
+"name": "4Fre_SupportBARP",
+"nochute": false
+},
+"4fre_tankhuntermas36": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"Landmine",
+"KnifeAllies"
+],
+"name": "4Fre_TankhunterMas36",
+"nochute": true
+},
+"4fre_tankhuntermas36satchel": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"SatchelBrit",
+"SatchelBritshort",
+"KnifeAllies"
+],
+"name": "4Fre_TankhunterMas36Satchel",
+"nochute": true
+},
+"4fre_tankhuntermas38": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas38",
+"SatchelBrit",
+"SatchelBritshort",
+"KnifeAllies"
+],
+"name": "4Fre_TankhunterMas38",
+"nochute": true
+},
+"4fre_tankofficerno2": {
+"items": [
+"Fre_Helmet",
+"RandomFreTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "4Fre_TankofficerNo2",
+"nochute": false
+},
+"4gb_assaultno4": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"MillsGrenade",
+"KnifeAllies"
+],
+"name": "4GB_AssaultNo4",
+"nochute": true
+},
+"4gb_officergreasegun": {
+"items": [
+"Brit_Officer_Beret",
+"Chutedisabler",
+"Greasegun",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4GB_OfficerGreasegun",
+"nochute": true
+},
+"4gb_officergreasegunp": {
+"items": [
+"Brit_Para_Beret",
+"Greasegun",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4GB_OfficerGreasegunP",
+"nochute": false
+},
+"4gb_officerstenmk2": {
+"items": [
+"Brit_Officer_Beret",
+"Chutedisabler",
+"StenMk2",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4GB_OfficerStenMk2",
+"nochute": true
+},
+"4gb_officerstenmk5p": {
+"items": [
+"Brit_Para_Beret",
+"StenMk5",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4GB_OfficerStenMk5P",
+"nochute": false
+},
+"4gb_officerthompson": {
+"items": [
+"Brit_Officer_Beret",
+"Chutedisabler",
+"Thompson",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4GB_OfficerThompson",
+"nochute": true
+},
+"4gb_officerthompsonp": {
+"items": [
+"Brit_Para_Beret",
+"Thompson",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4GB_OfficerThompsonP",
+"nochute": false
+},
+"4gb_pilotno2": {
+"items": [
+"Brit_Pilot_Helmet",
+"No2",
+"KnifeAllies"
+],
+"name": "4GB_PilotNo2",
+"nochute": false
+},
+"4gb_pilotno2cl": {
+"items": [
+"Brit_Pilot_Helmet",
+"Chutedisabler",
+"No2",
+"KnifeAllies"
+],
+"name": "4GB_PilotNo2CL",
+"nochute": true
+},
+"4gb_supportbren": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"Bren"
+],
+"name": "4GB_SupportBren",
+"nochute": true
+},
+"4gb_supportbreng": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"Bren"
+],
+"name": "4GB_SupportBrenG",
+"nochute": true
+},
+"4gb_supportbrenp": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"Bren"
+],
+"name": "4GB_SupportBrenP",
+"nochute": false
+},
+"4gb_tankcommanderno2": {
+"items": [
+"Brit_TankOfficer_Beret",
+"Chutedisabler",
+"RandomGBTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "4GB_TankCommanderNo2",
+"nochute": true
+},
+"4gb_tankhuntern04": {
+"items": [
+"brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"Landmine",
+"KnifeAllies"
+],
+"name": "4GB_TankhunterN04",
+"nochute": true
+},
+"4gb_tankhuntern04satchel": {
+"items": [
+"brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"KnifeAllies",
+"SatchelBrit",
+"SatchelBritshort"
+],
+"name": "4GB_TankhunterN04Satchel",
+"nochute": true
+},
+"4gb_tankhunterstenmk5": {
+"items": [
+"brit_Helmet",
+"British_hippack",
+"Chutedisabler",
+"StenMk2",
+"SatchelBrit",
+"SatchelBritshort",
+"KnifeAllies"
+],
+"name": "4GB_TankhunterStenMk5",
+"nochute": true
+},
+"4german_assault_winterk98": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "4German_Assault_WinterK98",
+"nochute": true
+},
+"4german_assault_wintersg44": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "4German_Assault_WinterSg44",
+"nochute": true
+},
+"4german_assault_wintersg44p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "4German_Assault_WinterSg44P",
+"nochute": true
+},
+"4german_assaultk98": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "4German_AssaultK98",
+"nochute": true
+},
+"4german_assaultsg44": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "4German_AssaultSg44",
+"nochute": true
+},
+"4german_assaultsg44p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Chutedisabler",
+"Sg44",
+"GrenadeAxis",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "4German_AssaultSg44P",
+"nochute": true
+},
+"4german_officer_desertmp40": {
+"items": [
+"GerOfficerCap",
+"Chutedisabler",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "4German_Officer_DesertMp40",
+"nochute": true
+},
+"4german_officer_desertmp40p": {
+"items": [
+"Germ_DesertParaHelmet",
+"MP40",
+"RandomP08P38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "4German_Officer_DesertMp40P",
+"nochute": false
+},
+"4german_officer_wintermp40": {
+"items": [
+"GerOfficerCap",
+"Chutedisabler",
+"MP40",
+"RandomP08P38",
+"KnifeAxis",
+"Binoculars"
+],
+"name": "4German_Officer_WinterMp40",
+"nochute": true
+},
+"4german_officer_wintermp40p": {
+"items": [
+"German_ParaHelmet",
+"MP40",
+"RandomP08P38",
+"KnifeAxis",
+"Binoculars"
+],
+"name": "4German_Officer_WinterMp40P",
+"nochute": false
+},
+"4german_officermp40": {
+"items": [
+"GerOfficerCap",
+"Chutedisabler",
+"MP40",
+"RandomP08P38",
+"KnifeAxis",
+"Binoculars"
+],
+"name": "4German_OfficerMp40",
+"nochute": true
+},
+"4german_officermp40p": {
+"items": [
+"German_ParaHelmet",
+"MP40",
+"RandomP08P38",
+"KnifeAxis",
+"Binoculars"
+],
+"name": "4German_OfficerMp40P",
+"nochute": false
+},
+"4german_pilot_winterwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "4German_Pilot_WinterWalterP38",
+"nochute": false
+},
+"4german_pilotwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "4German_PilotWalterP38",
+"nochute": false
+},
+"4german_pilotwalterp38cl": {
+"items": [
+"German_Pilot_Helmet",
+"Chutedisabler",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "4German_PilotWalterP38CL",
+"nochute": true
+},
+"4german_spotter_winterg43ar234": {
+"items": [
+"Radio",
+"GerTankCommCap",
+"Chutedisabler",
+"German_hippack_B",
+"G43",
+"KnifeAxis",
+"SpotterAr234"
+],
+"name": "4German_Spotter_WinterG43Ar234",
+"nochute": true
+},
+"4german_spotterg43ar234": {
+"items": [
+"Radio",
+"German_Helmets",
+"German_hippack_B",
+"Chutedisabler",
+"G43",
+"WalterP38",
+"KnifeAxis",
+"SpotterAr234"
+],
+"name": "4German_SpotterG43Ar234",
+"nochute": true
+},
+"4german_support_desertfg42": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"FG42",
+"FG42Semi"
+],
+"name": "4German_Support_DesertFG42",
+"nochute": false
+},
+"4german_support_desertmg34": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"Mg34"
+],
+"name": "4German_Support_DesertMg34",
+"nochute": true
+},
+"4german_support_desertmg34p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"Mg34"
+],
+"name": "4German_Support_DesertMg34P",
+"nochute": false
+},
+"4german_support_desertmg42": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"Mg42"
+],
+"name": "4German_Support_DesertMg42",
+"nochute": true
+},
+"4german_support_desertmg42p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"Mg42"
+],
+"name": "4German_Support_DesertMg42P",
+"nochute": false
+},
+"4german_support_winterfg42": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"FG42",
+"FG42Semi"
+],
+"name": "4German_Support_WinterFG42",
+"nochute": true
+},
+"4german_support_winterfg42p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"FG42",
+"FG42Semi"
+],
+"name": "4German_Support_WinterFG42P",
+"nochute": false
+},
+"4german_support_wintermg34": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"Mg34"
+],
+"name": "4German_Support_WinterMg34",
+"nochute": true
+},
+"4german_support_wintermg34p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Mg34"
+],
+"name": "4German_Support_WinterMg34P",
+"nochute": false
+},
+"4german_support_wintermg42": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"Mg42"
+],
+"name": "4German_Support_WinterMg42",
+"nochute": true
+},
+"4german_support_wintermg42p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Mg42"
+],
+"name": "4German_Support_WinterMg42P",
+"nochute": false
+},
+"4german_supportfg42": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"FG42",
+"FG42Semi"
+],
+"name": "4German_SupportFG42",
+"nochute": true
+},
+"4german_supportfg42p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"FG42",
+"FG42Semi"
+],
+"name": "4German_SupportFG42P",
+"nochute": false
+},
+"4german_supportmg34": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"Mg34"
+],
+"name": "4German_SupportMg34",
+"nochute": true
+},
+"4german_supportmg34dime": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"Mg34Deploy",
+"P08",
+"Mg34",
+"Binoculars"
+],
+"name": "4German_SupportMg34Dime",
+"nochute": true
+},
+"4german_supportmg34p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Mg34"
+],
+"name": "4German_SupportMg34P",
+"nochute": false
+},
+"4german_supportmg34winterdime": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"Mg34Deploy",
+"P08",
+"Mg34",
+"Binoculars"
+],
+"name": "4German_SupportMg34WinterDime",
+"nochute": true
+},
+"4german_supportmg42": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"Mg42"
+],
+"name": "4German_SupportMg42",
+"nochute": true
+},
+"4german_supportmg42dime": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"Mg42Deploy",
+"WalterP38",
+"Mg42",
+"Binoculars"
+],
+"name": "4German_SupportMg42Dime",
+"nochute": true
+},
+"4german_supportmg42p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Mg42"
+],
+"name": "4German_SupportMg42P",
+"nochute": false
+},
+"4german_supportmg42winterdime": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"Mg42Deploy",
+"WalterP38",
+"Mg42",
+"Binoculars"
+],
+"name": "4German_SupportMg42WinterDime",
+"nochute": true
+},
+"4german_tankcommander_desertwalterp38": {
+"items": [
+"GerDesertTankCommCaps",
+"Chutedisabler",
+"RandomGerTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "4German_TankCommander_DesertWalterP38",
+"nochute": true
+},
+"4german_tankcommander_winterwalterp38": {
+"items": [
+"GertankerCap",
+"Chutedisabler",
+"RandomGerTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "4German_TankCommander_WinterWalterP38",
+"nochute": true
+},
+"4german_tankcommanderluger": {
+"items": [
+"GertankerCap",
+"Chutedisabler",
+"P08",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "4German_TankCommanderLuger",
+"nochute": true
+},
+"4german_tankcommanderwalterp38": {
+"items": [
+"GertankerCap",
+"Chutedisabler",
+"RandomGerTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "4German_TankCommanderWalterP38",
+"nochute": true
+},
+"4german_tankhunter_desertk98": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"Landmine"
+],
+"name": "4German_Tankhunter_DesertK98",
+"nochute": true
+},
+"4german_tankhunter_desertk98satchel": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "4German_Tankhunter_DesertK98Satchel",
+"nochute": true
+},
+"4german_tankhunter_desertmp40": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"KnifeAxis",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "4German_Tankhunter_DesertMp40",
+"nochute": true
+},
+"4german_tankhunter_winterk98": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"Landmine"
+],
+"name": "4German_Tankhunter_WinterK98",
+"nochute": true
+},
+"4german_tankhunter_winterk98satchel": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "4German_Tankhunter_WinterK98Satchel",
+"nochute": true
+},
+"4german_tankhunter_wintermp40": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"KnifeAxis",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "4German_Tankhunter_WinterMp40",
+"nochute": true
+},
+"4german_tankhunterk98satchel": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "4German_TankhunterK98Satchel",
+"nochute": true
+},
+"4german_tankhunterm98": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"Landmine"
+],
+"name": "4German_TankhunterM98",
+"nochute": true
+},
+"4german_tankhuntermp40": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"KnifeAxis",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "4German_TankhunterMp40",
+"nochute": true
+},
+"4italian_desert_bredadeploy": {
+"items": [
+"itHelmet",
+"British_hippack",
+"Chutedisabler",
+"Breda37Deploy",
+"BerettaM1934",
+"KnifeAxis"
+],
+"name": "4Italian_Desert_BredaDeploy",
+"nochute": true
+},
+"4italian_officer_desertb38": {
+"items": [
+"itBersahelmet",
+"Chutedisabler",
+"BerettaM1938",
+"BerettaM1934",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "4Italian_Officer_DesertB38",
+"nochute": true
+},
+"4italian_support_desertmg34": {
+"items": [
+"itPitHelmet",
+"Chutedisabler",
+"Mg34"
+],
+"name": "4Italian_Support_DesertMg34",
+"nochute": true
+},
+"4jap_assaultarisakawn": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"Grenade97",
+"KnifeAxis"
+],
+"name": "4Jap_AssaultArisakaWN",
+"nochute": true
+},
+"4jap_ijnseaman": {
+"items": [
+"Jap_Helmet",
+"Chutedisabler",
+"RepairPack",
+"ArisakaCarbine",
+"KnifeAxis"
+],
+"name": "4Jap_IJNSeaman",
+"nochute": true
+},
+"4jap_supporttype96": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Type96LMG"
+],
+"name": "4Jap_SupportType96",
+"nochute": true
+},
+"4jap_supporttype99": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Type99"
+],
+"name": "4Jap_SupportType99",
+"nochute": true
+},
+"4jap_tankcommandernambu": {
+"items": [
+"Jap_cap",
+"Chutedisabler",
+"RandomJapTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "4Jap_TankCommanderNambu",
+"nochute": true
+},
+"4jap_tankhunterarisaka": {
+"items": [
+"Jap_hip_pack",
+"Chutedisabler",
+"ArisakaCarbine",
+"Landmine",
+"Katana",
+"SuicideBomb"
+],
+"name": "4Jap_TankhunterArisaka",
+"nochute": true
+},
+"4jap_tankhuntermp18": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"MP18",
+"SatchelGer",
+"SatchelGershort",
+"KnifeAxis"
+],
+"name": "4Jap_TankhunterMp18",
+"nochute": true
+},
+"4pol_officermors": {
+"items": [
+"polish_Officer_cap",
+"Chutedisabler",
+"Mors",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Pol_OfficerMors",
+"nochute": true
+},
+"4pol_officermorsp": {
+"items": [
+"polish_Officer_cap",
+"Mors",
+"No2",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Pol_OfficerMorsP",
+"nochute": false
+},
+"4pol_supportbren": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz28"
+],
+"name": "4Pol_SupportBren",
+"nochute": true
+},
+"4pol_supportbrenp": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Wz28"
+],
+"name": "4Pol_SupportBrenP",
+"nochute": false
+},
+"4pol_tankcommanderno2": {
+"items": [
+"Polish_Helmet",
+"Chutedisabler",
+"RandomPolTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "4Pol_TankCommanderNo2",
+"nochute": true
+},
+"4pol_tankhuntermors": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Mors",
+"SatchelBrit",
+"SatchelBritshort",
+"KnifeAllies"
+],
+"name": "4Pol_TankhunterMors",
+"nochute": true
+},
+"4pol_tankhunterwz29": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz29",
+"SatchelBrit",
+"SatchelBritshort",
+"KnifeAllies"
+],
+"name": "4Pol_TankhunterWz29",
+"nochute": true
+},
+"4rus_assaultnagant": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"NagantGrenade",
+"RDG33",
+"KnifeAllies"
+],
+"name": "4Rus_AssaultNagant",
+"nochute": true
+},
+"4rus_officerppsh": {
+"items": [
+"RussKomissarCap",
+"Russian_hippack",
+"Chutedisabler",
+"RandomPPSh",
+"Tt33",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Rus_OfficerPPSh",
+"nochute": true
+},
+"4rus_officerppshp": {
+"items": [
+"RussKomissarCap",
+"Russian_hippack",
+"RandomPPSh",
+"Tt33",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Rus_OfficerPPShP",
+"nochute": false
+},
+"4rus_supportdp1928": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"Chutedisabler",
+"Dp"
+],
+"name": "4Rus_SupportDP1928",
+"nochute": true
+},
+"4rus_supportdp1928p": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"Dp"
+],
+"name": "4Rus_SupportDP1928P",
+"nochute": false
+},
+"4rus_tankcommandertt33": {
+"items": [
+"Russ_Helmets",
+"Chutedisabler",
+"RandomRusTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "4Rus_TankCommanderTT33",
+"nochute": true
+},
+"4rus_tankcommandertt33norandom": {
+"items": [
+"RussKomissarCap",
+"Russian_hippack",
+"Chutedisabler",
+"tt33",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "4Rus_TankCommanderTT33NoRandom",
+"nochute": true
+},
+"4rus_tankhunternagant": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"Landmine",
+"KnifeAllies"
+],
+"name": "4Rus_TankhunterNagant",
+"nochute": true
+},
+"4rus_tankhunternagantnailclub": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"Landmine",
+"Nailclub"
+],
+"name": "4Rus_TankhunterNagantNailclub",
+"nochute": true
+},
+"4rus_tankhunternagantrpg43": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"KnifeAllies",
+"RPG43"
+],
+"name": "4Rus_TankhunterNagantRPG43",
+"nochute": true
+},
+"4rus_tankhunternagantsatchel": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"KnifeAllies",
+"Satchel",
+"Satchelshort"
+],
+"name": "4Rus_TankhunterNagantSatchel",
+"nochute": true
+},
+"4rus_tankhunterppsh": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"PPSh",
+"SatchelBrit",
+"SatchelBritshort",
+"KnifeAllies"
+],
+"name": "4Rus_TankhunterPPsh",
+"nochute": true
+},
+"4snlf_supporttype96": {
+"items": [
+"Jap_ScoutHelm",
+"Jap_hip_pack",
+"Chutedisabler",
+"Type96LMG",
+"KnifeAxis"
+],
+"name": "4SNLF_SupportType96",
+"nochute": true
+},
+"4us_assaultgarandwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "4Us_AssaultGarandWN",
+"nochute": true
+},
+"4us_assaultspringfieldwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "4Us_AssaultSpringfieldWN",
+"nochute": true
+},
+"4us_officergreasegun": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Greasegun",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Us_OfficerGreasegun",
+"nochute": true
+},
+"4us_officergreasegunp": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Greasegun",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Us_OfficerGreasegunP",
+"nochute": false
+},
+"4us_officerm1carabine": {
+"items": [
+"Us_OfficerHelmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Us_OfficerM1Carabine",
+"nochute": true
+},
+"4us_officerm1carabinep": {
+"items": [
+"Us_OfficerHelmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"M1A1",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Us_OfficerM1CarabineP",
+"nochute": false
+},
+"4us_officerthompson": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Thompson",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Us_OfficerThompson",
+"nochute": true
+},
+"4us_officerthompsonp": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Thompson",
+"Colt",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "4Us_OfficerThompsonP",
+"nochute": false
+},
+"4us_spotterm1carbinec47": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"SpotterC47",
+"KnifeAllies"
+],
+"name": "4Us_SpotterM1CarbineC47",
+"nochute": true
+},
+"4us_spotterspringfieldb25": {
+"items": [
+"Us_Officer_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"SpotterB26",
+"KnifeAllies"
+],
+"name": "4Us_SpotterSpringfieldB25",
+"nochute": true
+},
+"4us_supportbar": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Bar1918A2Slow",
+"Bar1918A2Fast"
+],
+"name": "4US_SupportBar",
+"nochute": true
+},
+"4us_supportbarcs": {
+"items": [
+"Us_Helmets",
+"US_DDay_BackPack",
+"Us_DDayHip_Pack",
+"Chutedisabler",
+"Bar1918A2Slow",
+"Bar1918A2Fast"
+],
+"name": "4US_SupportBarCS",
+"nochute": true
+},
+"4us_supportbarp": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Bar1918A2Slow",
+"Bar1918A2Fast"
+],
+"name": "4US_SupportBarP",
+"nochute": false
+},
+"4us_tankcommandercolt": {
+"items": [
+"Us_TankOfficerCap",
+"Chutedisabler",
+"RandomUSTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "4US_TankCommanderColt",
+"nochute": true
+},
+"4us_tankhuntergarand": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"Landmine",
+"KnifeAllies"
+],
+"name": "4Us_TankhunterGarand",
+"nochute": true
+},
+"4us_tankhuntergarandsatchel": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"KnifeAllies",
+"Satchel",
+"Satchelshort"
+],
+"name": "4Us_TankhunterGarandSatchel",
+"nochute": true
+},
+"4us_tankhuntergreasegun": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Greasegun",
+"Satchel",
+"Satchelshort",
+"KnifeAllies"
+],
+"name": "4Us_TankhunterGreasegun",
+"nochute": true
+},
+"4usmc_earlyassaultspringfield": {
+"items": [
+"brit_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "4USMC_EarlyAssaultSpringfield",
+"nochute": true
+},
+"4usmc_earlysupportbar": {
+"items": [
+"brit_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Bar1918A2Slow",
+"Bar1918A2Fast"
+],
+"name": "4USMC_EarlySupportBAR",
+"nochute": true
+},
+"4usmc_supportbar": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Bar1918A1Semi",
+"Bar1918A1Full"
+],
+"name": "4USMC_SupportBAR",
+"nochute": true
+},
+"4usn_seaman": {
+"items": [
+"Us_Helmet",
+"Chutedisabler",
+"RepairPack",
+"Springfield03",
+"KnifeAllies"
+],
+"name": "4USN_Seaman",
+"nochute": true
+},
+"5auss_engineerno4": {
+"items": [
+"Auss_helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"SatchelBrit",
+"SatchelBritshort"
+],
+"name": "5Auss_EngineerNo4",
+"nochute": true
+},
+"5canadian_engineerno4": {
+"items": [
+"Canadian_helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5Canadian_EngineerNo4",
+"nochute": false
+},
+"5fin_engineernagant": {
+"items": [
+"Finn_Helmet",
+"German_hippacks",
+"BacpacBig_rus",
+"Chutedisabler",
+"MosinNagant",
+"PuukkoKnife",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5Fin_EngineerNagant",
+"nochute": true
+},
+"5fre_engineermas36": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"KnifeAllies",
+"RepairPack",
+"SatchelBrit",
+"SatchelBritshort"
+],
+"name": "5Fre_EngineerMas36",
+"nochute": true
+},
+"5fre_engineermas36expack": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5Fre_EngineerMas36Expack",
+"nochute": true
+},
+"5fre_engineermas36expackp": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Mas36",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5Fre_EngineerMas36ExpackP",
+"nochute": false
+},
+"5fre_engineermas36landmine": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5Fre_EngineerMas36Landmine",
+"nochute": true
+},
+"5fre_engineermas36landminep": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Mas36",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5Fre_EngineerMas36LandmineP",
+"nochute": false
+},
+"5fre_engineermas36p": {
+"items": [
+"Fre_Helmet",
+"Fre_Hip_Pack",
+"Mas36",
+"KnifeAllies",
+"RepairPack",
+"SatchelBrit",
+"SatchelBritshort"
+],
+"name": "5Fre_EngineerMas36P",
+"nochute": false
+},
+"5fre_tankofficerno2": {
+"items": [
+"Fre_Helmet",
+"RandomFreTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "5Fre_TankofficerNo2",
+"nochute": false
+},
+"5gb_engineerno4": {
+"items": [
+"brit_Helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"SatchelBrit",
+"SatchelBritshort"
+],
+"name": "5GB_EngineerNo4",
+"nochute": true
+},
+"5gb_engineerno4expack": {
+"items": [
+"brit_Helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5GB_EngineerNo4Expack",
+"nochute": true
+},
+"5gb_engineerno4expackp": {
+"items": [
+"Brit_Para_Beret",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5GB_EngineerNo4ExpackP",
+"nochute": false
+},
+"5gb_engineerno4g": {
+"items": [
+"Brit_Para_Beret",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"SatchelBrit",
+"SatchelBritshort"
+],
+"name": "5GB_EngineerNo4G",
+"nochute": true
+},
+"5gb_engineerno4landmine": {
+"items": [
+"brit_Helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5GB_EngineerNo4Landmine",
+"nochute": true
+},
+"5gb_engineerno4landminep": {
+"items": [
+"Brit_Para_Beret",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5GB_EngineerNo4LandmineP",
+"nochute": false
+},
+"5gb_engineerno4p": {
+"items": [
+"Brit_Para_Beret",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"KnifeAllies",
+"RepairPack",
+"SatchelBrit",
+"SatchelBritshort"
+],
+"name": "5GB_EngineerNo4P",
+"nochute": false
+},
+"5gb_pilotno2": {
+"items": [
+"Brit_Pilot_Helmet",
+"No2",
+"KnifeAllies"
+],
+"name": "5GB_PilotNo2",
+"nochute": false
+},
+"5gb_pilotno2cl": {
+"items": [
+"Brit_Pilot_Helmet",
+"Chutedisabler",
+"No2",
+"KnifeAllies"
+],
+"name": "5GB_PilotNo2CL",
+"nochute": true
+},
+"5gb_tankcommanderno2": {
+"items": [
+"Brit_TankOfficer_Beret",
+"Chutedisabler",
+"RandomGBTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "5GB_TankCommanderNo2",
+"nochute": true
+},
+"5gb_tankcommanderno2p": {
+"items": [
+"Brit_TankOfficer_Beret",
+"RandomGBTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "5GB_TankCommanderNo2P",
+"nochute": false
+},
+"5german_assault_winterg43": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"G43",
+"KnifeAxis"
+],
+"name": "5German_Assault_WinterG43",
+"nochute": true
+},
+"5german_assault_winterk98": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "5German_Assault_WinterK98",
+"nochute": true
+},
+"5german_assaultk98": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"K98",
+"K98Grenade",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "5German_AssaultK98",
+"nochute": true
+},
+"5german_engineer_desertk98": {
+"items": [
+"German_DesertHelmets",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5German_Engineer_DesertK98",
+"nochute": true
+},
+"5german_engineer_desertk98expack": {
+"items": [
+"German_DesertHelmets",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5German_Engineer_DesertK98Expack",
+"nochute": true
+},
+"5german_engineer_desertk98expackp": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippack_B",
+"Bacpac_Big_ger",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5German_Engineer_DesertK98ExpackP",
+"nochute": false
+},
+"5german_engineer_desertk98landmine": {
+"items": [
+"German_DesertHelmets",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"Landmine"
+],
+"name": "5German_Engineer_DesertK98Landmine",
+"nochute": true
+},
+"5german_engineer_desertk98landminep": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippack_B",
+"Bacpac_Big_ger",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"Landmine"
+],
+"name": "5German_Engineer_DesertK98LandmineP",
+"nochute": false
+},
+"5german_engineer_desertk98p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippack_B",
+"Bacpac_Big_ger",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5German_Engineer_DesertK98P",
+"nochute": false
+},
+"5german_engineer_winterk98": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"Chutedisabler",
+"German_hippack_B",
+"k98",
+"KnifeAxis",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5German_Engineer_WinterK98",
+"nochute": true
+},
+"5german_engineer_winterk98expack": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"Chutedisabler",
+"German_hippack_B",
+"k98",
+"KnifeAxis",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5German_Engineer_WinterK98Expack",
+"nochute": true
+},
+"5german_engineer_winterk98expackp": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5German_Engineer_WinterK98ExpackP",
+"nochute": false
+},
+"5german_engineer_winterk98landmine": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"Chutedisabler",
+"German_hippack_B",
+"k98",
+"KnifeAxis",
+"RepairPack",
+"Landmine"
+],
+"name": "5German_Engineer_WinterK98Landmine",
+"nochute": true
+},
+"5german_engineer_winterk98landminep": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"Landmine"
+],
+"name": "5German_Engineer_WinterK98LandmineP",
+"nochute": false
+},
+"5german_engineer_winterk98p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5German_Engineer_WinterK98P",
+"nochute": false
+},
+"5german_engineerk98": {
+"items": [
+"German_Helmets",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"k98",
+"GermanShovel",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5German_EngineerK98",
+"nochute": true
+},
+"5german_engineerk98expack": {
+"items": [
+"German_Helmets",
+"German_hippack_B",
+"Bacpac_Big_ger",
+"Chutedisabler",
+"k98",
+"KnifeAxis",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5German_EngineerK98Expack",
+"nochute": true
+},
+"5german_engineerk98expackp": {
+"items": [
+"German_Helmets",
+"German_hippack_B",
+"Bacpac_Big_ger",
+"k98",
+"KnifeAxis",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5German_EngineerK98ExpackP",
+"nochute": false
+},
+"5german_engineerk98landmine": {
+"items": [
+"German_Helmets",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"k98",
+"KnifeAxis",
+"RepairPack",
+"Landmine"
+],
+"name": "5German_EngineerK98Landmine",
+"nochute": true
+},
+"5german_engineerk98landminep": {
+"items": [
+"German_ParaHelmet",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"K98",
+"KnifeAxis",
+"RepairPack",
+"Landmine"
+],
+"name": "5German_EngineerK98LandmineP",
+"nochute": false
+},
+"5german_engineerk98p": {
+"items": [
+"German_ParaHelmet",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"K98",
+"GermanShovel",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5German_EngineerK98P",
+"nochute": false
+},
+"5german_engineerk98wowrench": {
+"items": [
+"German_Helmets",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"k98",
+"GermanShovel",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5German_EngineerK98wowrench",
+"nochute": true
+},
+"5german_pilot_winterwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "5German_Pilot_WinterWalterP38",
+"nochute": false
+},
+"5german_pilotwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "5German_PilotWalterP38",
+"nochute": false
+},
+"5german_pilotwalterp38cl": {
+"items": [
+"German_Pilot_Helmet",
+"Chutedisabler",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "5German_PilotWalterP38CL",
+"nochute": true
+},
+"5german_seamank98": {
+"items": [
+"German_Helmet",
+"Chutedisabler",
+"K98",
+"RepairPack",
+"KnifeAxis"
+],
+"name": "5German_SeamanK98",
+"nochute": true
+},
+"5german_supportfg42": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"FG42",
+"FG42Semi"
+],
+"name": "5German_SupportFG42",
+"nochute": true
+},
+"5german_supportfg42p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"FG42",
+"FG42Semi"
+],
+"name": "5German_SupportFG42P",
+"nochute": false
+},
+"5german_tankcommander_desertwalterp38": {
+"items": [
+"GerDesertTankCommCaps",
+"Chutedisabler",
+"RandomGerTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "5German_TankCommander_DesertWalterP38",
+"nochute": true
+},
+"5german_tankcommander_desertwalterp38p": {
+"items": [
+"GerDesertTankCommCaps",
+"RandomGerTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "5German_TankCommander_DesertWalterP38P",
+"nochute": false
+},
+"5german_tankcommander_winterwalterp38": {
+"items": [
+"GertankerCap",
+"Chutedisabler",
+"RandomGerTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "5German_TankCommander_WinterWalterP38",
+"nochute": true
+},
+"5german_tankcommanderwalterp38": {
+"items": [
+"GertankerCap",
+"Chutedisabler",
+"RandomGerTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "5German_TankCommanderWalterP38",
+"nochute": true
+},
+"5italian_engineer_desertc38": {
+"items": [
+"itHelmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"CarcanoCarbine",
+"KnifeAxis",
+"RepairPack",
+"SatchelGer",
+"SatchelGerShort"
+],
+"name": "5Italian_Engineer_DesertC38",
+"nochute": true
+},
+"5jap_assaultarisakawn": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Arisaka",
+"Grenade97",
+"KnifeAxis"
+],
+"name": "5Jap_AssaultArisakaWN",
+"nochute": true
+},
+"5jap_engineerarisakaexpack": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"BacpacBig_jap",
+"Chutedisabler",
+"ArisakaCarbine",
+"Nambu",
+"Type99MagneticATGrenade",
+"KnifeAxis",
+"RepairPack"
+],
+"name": "5Jap_EngineerArisakaExpack",
+"nochute": true
+},
+"5jap_engineerturtle": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"BacpacBig_jap",
+"Chutedisabler",
+"ArisakaCarbine",
+"Nambu",
+"KnifeAxis",
+"RepairPack",
+"Type99MagneticATGrenade"
+],
+"name": "5Jap_EngineerTurtle",
+"nochute": true
+},
+"5jap_ijnseaman": {
+"items": [
+"Jap_Helmet",
+"Chutedisabler",
+"RepairPack",
+"ArisakaCarbine",
+"KnifeAxis"
+],
+"name": "5Jap_IJNSeaman",
+"nochute": true
+},
+"5jap_tankcommandernambu": {
+"items": [
+"Jap_cap",
+"Chutedisabler",
+"RandomJapTankcommander",
+"KnifeAxis",
+"RepairPack",
+"Binoculars"
+],
+"name": "5Jap_TankCommanderNambu",
+"nochute": true
+},
+"5pol_engineerk98": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Bac_pac_Big_Pol",
+"Chutedisabler",
+"Wz29",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5Pol_EngineerK98",
+"nochute": true
+},
+"5pol_engineerk98expack": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Bac_pac_Big_Pol",
+"Chutedisabler",
+"Wz29",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5Pol_EngineerK98Expack",
+"nochute": true
+},
+"5pol_engineerk98expackp": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Bac_pac_Big_Pol",
+"Wz29",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5Pol_EngineerK98ExpackP",
+"nochute": false
+},
+"5pol_engineerk98landmine": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Bac_pac_Big_Pol",
+"Chutedisabler",
+"Wz29",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5Pol_EngineerK98Landmine",
+"nochute": true
+},
+"5pol_engineerk98landminep": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Bac_pac_Big_Pol",
+"Wz29",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5Pol_EngineerK98LandmineP",
+"nochute": false
+},
+"5pol_engineerk98p": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Bac_pac_Big_Pol",
+"Wz29",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5Pol_EngineerK98P",
+"nochute": false
+},
+"5pol_tankcommanderno2": {
+"items": [
+"polish_tanker_cap",
+"Chutedisabler",
+"RandomPolTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "5Pol_TankCommanderNo2",
+"nochute": true
+},
+"5rus_assaultnagant": {
+"items": [
+"Russ_Helmets",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"NagantGrenade",
+"RDG33",
+"KnifeAllies"
+],
+"name": "5Rus_AssaultNagant",
+"nochute": true
+},
+"5rus_engineernagant": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"BacpacBig_rus",
+"Chutedisabler",
+"NagantCarbine",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5Rus_EngineerNagant",
+"nochute": true
+},
+"5rus_engineernagantexpack": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"BacpacBig_rus",
+"Chutedisabler",
+"NagantCarbine",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5Rus_EngineerNagantExpack",
+"nochute": true
+},
+"5rus_engineernagantexpackp": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"BacpacBig_rus",
+"NagantCarbine",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5Rus_EngineerNagantExpackP",
+"nochute": false
+},
+"5rus_engineernagantlandminep": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"BacpacBig_rus",
+"NagantCarbine",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5Rus_EngineerNagantLandmineP",
+"nochute": false
+},
+"5rus_engineernagantp": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"BacpacBig_rus",
+"NagantCarbine",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5Rus_EngineerNagantP",
+"nochute": false
+},
+"5rus_tankcommandertt33": {
+"items": [
+"Russ_Helmets",
+"Chutedisabler",
+"RandomRusTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "5Rus_TankCommanderTT33",
+"nochute": true
+},
+"5snlf_engineerexpack": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"BacpacBig_jap",
+"Chutedisabler",
+"ArisakaCarbine",
+"KnifeAxis",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5SNLF_EngineerExpack",
+"nochute": true
+},
+"5us_assaultgarandwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "5Us_AssaultGarandWN",
+"nochute": true
+},
+"5us_assaultspringfieldwn": {
+"items": [
+"Us_Helmets",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "5Us_AssaultSpringfieldWN",
+"nochute": true
+},
+"5us_engineerm1a1": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1A1",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5US_EngineerM1A1",
+"nochute": true
+},
+"5us_engineerm1carabine": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5US_EngineerM1Carabine",
+"nochute": true
+},
+"5us_engineerm1carabinebangalore": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Bangalore"
+],
+"name": "5US_EngineerM1CarabineBangalore",
+"nochute": true
+},
+"5us_engineerm1carabinebangalorecs": {
+"items": [
+"Us_Helmet_Engineer",
+"US_DDay_BackPack",
+"Us_DDayHip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Bangalore"
+],
+"name": "5US_EngineerM1CarabineBangaloreCS",
+"nochute": true
+},
+"5us_engineerm1carabinebangalorep": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"M1A1",
+"KnifeAllies",
+"RepairPack",
+"Bangalore"
+],
+"name": "5US_EngineerM1CarabineBangaloreP",
+"nochute": false
+},
+"5us_engineerm1carabineexpack": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5US_EngineerM1CarabineExpack",
+"nochute": true
+},
+"5us_engineerm1carabineexpackp": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"M1A1",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5US_EngineerM1CarabineExpackP",
+"nochute": false
+},
+"5us_engineerm1carabinelandmine": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5US_EngineerM1CarabineLandmine",
+"nochute": true
+},
+"5us_engineerm1carabinelandminep": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"M1A1",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5US_EngineerM1CarabineLandmineP",
+"nochute": false
+},
+"5us_engineerm1carabinep": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"M1A1",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5US_EngineerM1CarabineP",
+"nochute": false
+},
+"5us_engineerno4": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5US_EngineerNo4",
+"nochute": true
+},
+"5us_engineerno4expack": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5US_EngineerNo4Expack",
+"nochute": true
+},
+"5us_engineerno4expackp": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Detonator",
+"ExpPack"
+],
+"name": "5US_EngineerNo4ExpackP",
+"nochute": false
+},
+"5us_engineerno4landmine": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5US_EngineerNo4Landmine",
+"nochute": true
+},
+"5us_engineerno4landminep": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Landmine"
+],
+"name": "5US_EngineerNo4LandmineP",
+"nochute": false
+},
+"5us_engineerno4p": {
+"items": [
+"Us_Helmet_Engineer",
+"US_Hip_Pack",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5US_EngineerNo4P",
+"nochute": false
+},
+"5us_tankcommandercolt": {
+"items": [
+"Us_TankOfficerCap",
+"Chutedisabler",
+"RandomUSTankcommander",
+"KnifeAllies",
+"RepairPack",
+"Binoculars"
+],
+"name": "5US_TankCommanderColt",
+"nochute": true
+},
+"5usmc_earlyengineerspringfield": {
+"items": [
+"brit_Helmet",
+"US_Hip_Pack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5USMC_EarlyEngineerSpringfield",
+"nochute": true
+},
+"5usmc_engineerm1carbine": {
+"items": [
+"Us_Helmet",
+"US_Hip_Pack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"M1Carbine",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5USMC_EngineerM1Carbine",
+"nochute": true
+},
+"5usmc_engineerspringfield": {
+"items": [
+"Us_Helmet",
+"US_Hip_Pack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"Springfield03",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5USMC_EngineerSpringfield",
+"nochute": true
+},
+"5usmc_randomm1carbinewinchester": {
+"items": [
+"Us_Helmet",
+"US_Hip_Pack",
+"Bac_pac_Big_us_Bri",
+"Chutedisabler",
+"RandomMarineEngineer",
+"KnifeAllies",
+"RepairPack",
+"Satchel",
+"Satchelshort"
+],
+"name": "5USMC_RandomM1CarbineWinchester",
+"nochute": true
+},
+"5usn_seaman": {
+"items": [
+"Us_Helmet",
+"Chutedisabler",
+"RepairPack",
+"Springfield03",
+"KnifeAllies"
+],
+"name": "5USN_Seaman",
+"nochute": true
+},
+"6fre_pilotcolt": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Ruby",
+"KnifeAllies"
+],
+"name": "6Fre_PilotColt",
+"nochute": false
+},
+"6gb_pilotno2": {
+"items": [
+"Brit_Pilot_Helmet",
+"No2",
+"KnifeAllies"
+],
+"name": "6GB_PilotNo2",
+"nochute": false
+},
+"6german_pilot_desertwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "6German_Pilot_DesertWalterP38",
+"nochute": false
+},
+"6german_pilot_winterwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "6German_Pilot_WinterWalterP38",
+"nochute": false
+},
+"6german_pilotwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "6German_PilotWalterP38",
+"nochute": false
+},
+"6jap_paratroopermp18": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"MP18",
+"GrenadeAxis",
+"KnifeAxis"
+],
+"name": "6Jap_ParatrooperMp18",
+"nochute": false
+},
+"6jap_pilotnambu": {
+"items": [
+"jap_Pilothelmet",
+"Nambu",
+"KnifeAxis"
+],
+"name": "6Jap_PilotNambu",
+"nochute": false
+},
+"6jap_sniperarisaka": {
+"items": [
+"Jap_ScoutHelm",
+"Radio",
+"Jap_Hip_Pack",
+"Chutedisabler",
+"ArisakaSniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "6Jap_SniperArisaka",
+"nochute": true
+},
+"6jap_supportmortar": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"MortarDeploy",
+"Nambu"
+],
+"name": "6Jap_SupportMortar",
+"nochute": true
+},
+"6jap_supporttype92": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Chutedisabler",
+"Type92Deploy",
+"Nambu",
+"Landmine"
+],
+"name": "6Jap_SupportType92",
+"nochute": true
+},
+"6pol_pilotno2": {
+"items": [
+"Polish_Cap",
+"No2",
+"KnifeAllies"
+],
+"name": "6Pol_PilotNo2",
+"nochute": false
+},
+"6rus_pilottt33": {
+"items": [
+"Russ_PilotHelmet",
+"Russian_hippack",
+"Tt33",
+"KnifeAllies"
+],
+"name": "6Rus_PilotTT33",
+"nochute": false
+},
+"6us_earlysniperspringfield03": {
+"items": [
+"brit_Scout_Helm",
+"Radio",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03A3",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "6US_EarlySniperSpringfield03",
+"nochute": true
+},
+"6us_pilotcolt": {
+"items": [
+"US_Pilot_Helmet_Navy",
+"Colt",
+"KnifeAllies"
+],
+"name": "6Us_PilotColt",
+"nochute": false
+},
+"6usmc_assaultwinchester": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Winchester",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "6USMC_AssaultWinchester",
+"nochute": true
+},
+"6usmc_cqgreasegun": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Greasegun",
+"GrenadeAllies",
+"KnifeAllies"
+],
+"name": "6USMC_CQGreasegun",
+"nochute": true
+},
+"6usmc_earlysupportbrowning": {
+"items": [
+"brit_Helmet",
+"US_Britt_Bacpac",
+"US_Hip_Pack",
+"Chutedisabler",
+"BrowningDeploy",
+"Colt",
+"Landmine"
+],
+"name": "6USMC_EarlySupportBrowning",
+"nochute": true
+},
+"6usmc_earlysupportmortar": {
+"items": [
+"brit_Helmet",
+"US_Hip_Pack",
+"Chutedisabler",
+"MortarDeploy",
+"Colt"
+],
+"name": "6USMC_EarlySupportMortar",
+"nochute": true
+},
+"6usmc_paratrooperjohnson": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"JohnsonLMG",
+"KnifeAllies"
+],
+"name": "6USMC_ParatrooperJohnson",
+"nochute": false
+},
+"6usmc_sniperspringfield03": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03A3",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "6USMC_SniperSpringfield03",
+"nochute": true
+},
+"6usmc_supportbrowning": {
+"items": [
+"Us_Helmet",
+"US_Hip_Pack",
+"Chutedisabler",
+"BrowningDeploy",
+"Colt",
+"Landmine"
+],
+"name": "6USMC_SupportBrowning",
+"nochute": true
+},
+"6usmc_supportmortar": {
+"items": [
+"Us_Helmet",
+"US_Hip_Pack",
+"Chutedisabler",
+"MortarDeploy",
+"Colt"
+],
+"name": "6USMC_SupportMortar",
+"nochute": true
+},
+"britkit": {
+"items": [
+"BritSoldierHelmet",
+"Backpack",
+"HipPack",
+"Thompson"
+],
+"name": "BritKit",
+"nochute": false
+},
+"can_fortificationmortar": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"MortarDeploy",
+"Colt"
+],
+"name": "Can_FortificationMortar",
+"nochute": true
+},
+"canadian_assault": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"JohnsonLMG",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "Canadian_Assault",
+"nochute": false
+},
+"canadian_at": {
+"items": [
+"Canadian_helmet",
+"British_hippack",
+"Bazooka",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "Canadian_AT",
+"nochute": false
+},
+"canadian_engineer": {
+"items": [
+"Canadian_helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "Canadian_Engineer",
+"nochute": false
+},
+"canadian_medic": {
+"items": [
+"Canadian_helmet",
+"US_Britt_Bacpac",
+"Thompson",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "Canadian_Medic",
+"nochute": false
+},
+"canadian_medicm1carbine": {
+"items": [
+"Canadian_helmet",
+"US_Britt_Bacpac",
+"M1Carbine",
+"MedPack"
+],
+"name": "Canadian_MedicM1Carbine",
+"nochute": false
+},
+"canadian_scout": {
+"items": [
+"Canadian_helmet",
+"Radio",
+"British_hippack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "Canadian_Scout",
+"nochute": false
+},
+"fin_medicnagant": {
+"items": [
+"Medic_helm_ger",
+"german_Medic_hippack",
+"MosinNagant",
+"MedPack"
+],
+"name": "Fin_MedicNagant",
+"nochute": false
+},
+"fre_fortificationbrowning": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"BrowningDeploy",
+"Ruby",
+"Landmine"
+],
+"name": "Fre_FortificationBrowning",
+"nochute": true
+},
+"fre_fortificationbrowningp": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"BrowningDeploy",
+"Ruby",
+"Landmine"
+],
+"name": "Fre_FortificationBrowningP",
+"nochute": false
+},
+"fre_fortificationmortar": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"MortarDeploy",
+"Ruby"
+],
+"name": "Fre_FortificationMortar",
+"nochute": true
+},
+"fre_medicmas36": {
+"items": [
+"Medic_helm_Fre",
+"Fre_Medic_hippack",
+"Fre_Britt_Bacpac",
+"Chutedisabler",
+"Mas36",
+"MedPack"
+],
+"name": "Fre_MedicMas36",
+"nochute": true
+},
+"fre_medicmas36p": {
+"items": [
+"Medic_helm_Fre",
+"Fre_Medic_hippack",
+"Fre_Britt_Bacpac",
+"Mas36",
+"MedPack"
+],
+"name": "Fre_MedicMas36P",
+"nochute": false
+},
+"fre_pilotcolt": {
+"items": [
+"Fre_Helmet",
+"Fre_Assault_BackPack",
+"Ruby",
+"KnifeAllies"
+],
+"name": "Fre_PilotColt",
+"nochute": false
+},
+"fre_sniperno4": {
+"items": [
+"Fre_Scout_Helm",
+"Radio",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas36Sniper",
+"Colt",
+"KnifeAllies"
+],
+"name": "Fre_SniperNo4",
+"nochute": true
+},
+"fre_sniperno4p": {
+"items": [
+"Fre_Scout_Helm",
+"Radio",
+"Fre_Hip_Pack",
+"Mas36Sniper",
+"Colt",
+"KnifeAllies"
+],
+"name": "Fre_SniperNo4P",
+"nochute": false
+},
+"fre_specopsmas38": {
+"items": [
+"Fre_Scout_Helm",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Chutedisabler",
+"Mas38",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Fre_SpecOpsMas38",
+"nochute": true
+},
+"fre_specopsmas38p": {
+"items": [
+"Fre_Scout_Helm",
+"Fre_Assault_BackPack",
+"Fre_Hip_Pack",
+"Mas38",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Fre_SpecOpsMas38P",
+"nochute": false
+},
+"gb_assault": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Bar1918",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "GB_Assault",
+"nochute": false
+},
+"gb_at": {
+"items": [
+"Brit_Helmet",
+"British_hippack",
+"Bazooka",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "GB_AT",
+"nochute": false
+},
+"gb_engineer": {
+"items": [
+"brit_Helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "GB_Engineer",
+"nochute": false
+},
+"gb_fortificationbren": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"BrenDeploy",
+"No2",
+"Landmine"
+],
+"name": "GB_FortificationBren",
+"nochute": true
+},
+"gb_fortificationbrenp": {
+"items": [
+"Brit_Para_Beret",
+"brit_Assault_BackPack",
+"British_hippack",
+"BrenDeploy",
+"No2",
+"Landmine"
+],
+"name": "GB_FortificationBrenP",
+"nochute": false
+},
+"gb_fortificationmortar": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Chutedisabler",
+"MortarDeploy",
+"No2"
+],
+"name": "GB_FortificationMortar",
+"nochute": true
+},
+"gb_medic": {
+"items": [
+"Medic_helm_brit",
+"US_Britt_Bacpac",
+"Thompson",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "GB_Medic",
+"nochute": false
+},
+"gb_medicno4": {
+"items": [
+"Medic_helm_brit",
+"US_Britt_Bacpac",
+"Chutedisabler",
+"No4",
+"MedPack"
+],
+"name": "GB_MedicNo4",
+"nochute": true
+},
+"gb_medicno4p": {
+"items": [
+"Brit_Para_Beret",
+"US_Britt_Bacpac",
+"No4",
+"MedPack"
+],
+"name": "GB_MedicNo4P",
+"nochute": false
+},
+"gb_pilotno2": {
+"items": [
+"Brit_Pilot_Helmet",
+"No2",
+"KnifeAllies"
+],
+"name": "GB_PilotNo2",
+"nochute": false
+},
+"gb_scout": {
+"items": [
+"brit_Scout_Helm",
+"Radio",
+"British_hippack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "GB_Scout",
+"nochute": false
+},
+"gb_sniperno4": {
+"items": [
+"brit_Scout_Helm",
+"Radio",
+"British_hippack",
+"Chutedisabler",
+"No4Sniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "GB_SniperNo4",
+"nochute": true
+},
+"gb_sniperno4p": {
+"items": [
+"brit_Scout_Helm",
+"Radio",
+"British_hippack",
+"No4Sniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "GB_SniperNo4P",
+"nochute": false
+},
+"gb_specopsthompson": {
+"items": [
+"brit_Scout_Helm",
+"British_hippack",
+"Chutedisabler",
+"Thompson",
+"KnifeAllies",
+"Detonator",
+"ExpPack"
+],
+"name": "GB_SpecOpsThompson",
+"nochute": true
+},
+"gb_specopsthompsonp": {
+"items": [
+"Brit_Para_Beret",
+"British_hippack",
+"Thompson",
+"KnifeAllies",
+"Detonator",
+"ExpPack"
+],
+"name": "GB_SpecOpsThompsonP",
+"nochute": false
+},
+"gb_spotterno4wellington": {
+"items": [
+"brit_Helmet",
+"Radio",
+"British_hippack",
+"Chutedisabler",
+"No4",
+"SpotterWellington",
+"KnifeAllies"
+],
+"name": "GB_SpotterNo4Wellington",
+"nochute": true
+},
+"gerkit": {
+"items": [
+"GerSoldierHelmet",
+"Backpack",
+"HipPack",
+"Thompson"
+],
+"name": "GerKit",
+"nochute": false
+},
+"german_assault": {
+"items": [
+"German_Helmet",
+"German_hippack",
+"Sg44",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_Assault",
+"nochute": false
+},
+"german_assault_desert": {
+"items": [
+"Germ_DesertHelmet",
+"German_hippack",
+"Sg44",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_Assault_Desert",
+"nochute": false
+},
+"german_at": {
+"items": [
+"German_Helmet",
+"German_hippack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_AT",
+"nochute": false
+},
+"german_at_desert": {
+"items": [
+"Germ_DesertHelmet",
+"German_hippack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_AT_Desert",
+"nochute": false
+},
+"german_engineer": {
+"items": [
+"German_Helmet",
+"German_hippack",
+"Bacpac_Big_ger",
+"k98",
+"walterp38",
+"KnifeAxis",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "German_Engineer",
+"nochute": false
+},
+"german_engineer_desert": {
+"items": [
+"Germ_DesertHelmet",
+"German_hippack",
+"BacpacBig_Desert_ger",
+"k98",
+"walterp38",
+"KnifeAxis",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "German_Engineer_Desert",
+"nochute": false
+},
+"german_fortification_desertmg34": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"MG34Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_DesertMg34",
+"nochute": true
+},
+"german_fortification_desertmg34p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"MG34Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_DesertMg34P",
+"nochute": false
+},
+"german_fortification_desertmg42": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"MG42Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_DesertMg42",
+"nochute": true
+},
+"german_fortification_desertmg42p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"MG42Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_DesertMg42P",
+"nochute": false
+},
+"german_fortification_desertmortar": {
+"items": [
+"German_DesertHelmets",
+"German_hippacks",
+"Chutedisabler",
+"MortarDeploy",
+"WalterP38"
+],
+"name": "German_Fortification_DesertMortar",
+"nochute": true
+},
+"german_fortification_wintermg34": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"MG34Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_WinterMg34",
+"nochute": true
+},
+"german_fortification_wintermg34p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MG34Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_WinterMg34P",
+"nochute": false
+},
+"german_fortification_wintermg42": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Chutedisabler",
+"MG42Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_WinterMg42",
+"nochute": true
+},
+"german_fortification_wintermg42p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MG42Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_Fortification_WinterMg42P",
+"nochute": false
+},
+"german_fortification_wintermortar": {
+"items": [
+"German_Helmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"MortarDeploy",
+"WalterP38"
+],
+"name": "German_Fortification_WinterMortar",
+"nochute": true
+},
+"german_fortification_wintermortarp": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"MortarDeploy",
+"WalterP38"
+],
+"name": "German_Fortification_WinterMortarP",
+"nochute": false
+},
+"german_fortificationmg34": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"MG34Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_FortificationMg34",
+"nochute": true
+},
+"german_fortificationmg34p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MG34Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_FortificationMg34P",
+"nochute": false
+},
+"german_fortificationmg42": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Chutedisabler",
+"MG42Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_FortificationMg42",
+"nochute": true
+},
+"german_fortificationmg42p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MG42Deploy",
+"WalterP38",
+"Landmine"
+],
+"name": "German_FortificationMg42P",
+"nochute": false
+},
+"german_fortificationmortar": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"Chutedisabler",
+"MortarDeploy",
+"WalterP38"
+],
+"name": "German_FortificationMortar",
+"nochute": true
+},
+"german_fortificationmortarp": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"Bacpac_Big_ger",
+"German_hippack_B",
+"MortarDeploy",
+"WalterP38"
+],
+"name": "German_FortificationMortarP",
+"nochute": false
+},
+"german_medic": {
+"items": [
+"Medic_helm_ger",
+"MP40",
+"walterP38",
+"KnifeAxis",
+"MedPack",
+"GrenadeAxis"
+],
+"name": "German_Medic",
+"nochute": false
+},
+"german_medic_desert": {
+"items": [
+"Medichelm_Desert_ger",
+"german_Medic_hippack",
+"MP40",
+"walterP38",
+"KnifeAxis",
+"MedPack",
+"GrenadeAxis"
+],
+"name": "German_Medic_Desert",
+"nochute": false
+},
+"german_medic_desertk98": {
+"items": [
+"Medic_helm_Desert_ger",
+"Chutedisabler",
+"K98",
+"MedPack"
+],
+"name": "German_Medic_DesertK98",
+"nochute": true
+},
+"german_medic_desertk98p": {
+"items": [
+"Medic_helm_Desert_ger",
+"K98",
+"MedPack"
+],
+"name": "German_Medic_DesertK98P",
+"nochute": false
+},
+"german_medic_winterk98": {
+"items": [
+"Medic_helm_ger",
+"Chutedisabler",
+"K98",
+"MedPack"
+],
+"name": "German_Medic_WinterK98",
+"nochute": true
+},
+"german_medic_winterk98p": {
+"items": [
+"Medic_helm_ger",
+"K98",
+"MedPack"
+],
+"name": "German_Medic_WinterK98P",
+"nochute": false
+},
+"german_medick98": {
+"items": [
+"Medic_helm_ger",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"MedPack"
+],
+"name": "German_MedicK98",
+"nochute": true
+},
+"german_medick98p": {
+"items": [
+"Medic_helm_ger",
+"German_hippack_B",
+"K98",
+"MedPack"
+],
+"name": "German_MedicK98P",
+"nochute": false
+},
+"german_pilot_desertwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "German_Pilot_DesertWalterP38",
+"nochute": false
+},
+"german_pilot_winterwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "German_Pilot_WinterWalterP38",
+"nochute": false
+},
+"german_pilotwalterp38": {
+"items": [
+"German_Pilot_Helmet",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "German_PilotWalterP38",
+"nochute": false
+},
+"german_scout": {
+"items": [
+"german_Scout_Helm",
+"Radio",
+"k98Sniper",
+"walterp38",
+"KnifeAxis",
+"Binoculars",
+"GrenadeAxis"
+],
+"name": "German_Scout",
+"nochute": false
+},
+"german_scout_desert": {
+"items": [
+"Germ_ScoutHelm_Desert",
+"Radio",
+"german_HipPack",
+"k98Sniper",
+"walterp38",
+"KnifeAxis",
+"Binoculars",
+"GrenadeAxis"
+],
+"name": "German_Scout_Desert",
+"nochute": false
+},
+"german_sniper_desertg43": {
+"items": [
+"German_Sniper_Helm_Desert",
+"Radio",
+"Chutedisabler",
+"G43Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_DesertG43",
+"nochute": true
+},
+"german_sniper_desertg43p": {
+"items": [
+"German_Sniper_Helm_Desert",
+"Radio",
+"G43Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_DesertG43P",
+"nochute": false
+},
+"german_sniper_desertk98": {
+"items": [
+"German_Sniper_Helm_Desert",
+"Radio",
+"Chutedisabler",
+"k98Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_DesertK98",
+"nochute": true
+},
+"german_sniper_desertk98p": {
+"items": [
+"German_Sniper_Helm_Desert",
+"Radio",
+"k98Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_DesertK98P",
+"nochute": false
+},
+"german_sniper_desertsg44": {
+"items": [
+"German_Sniper_Helm_Desert",
+"Chutedisabler",
+"Sg44-ZF",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_DesertSg44",
+"nochute": true
+},
+"german_sniper_desertsg44p": {
+"items": [
+"German_Sniper_Helm_Desert",
+"Sg44-ZF",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_DesertSg44P",
+"nochute": false
+},
+"german_sniper_winterg43": {
+"items": [
+"German_Sniper_Helm",
+"Radio",
+"Chutedisabler",
+"G43Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_WinterG43",
+"nochute": true
+},
+"german_sniper_winterg43p": {
+"items": [
+"german_Sniper_Helm",
+"Radio",
+"G43Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_WinterG43P",
+"nochute": false
+},
+"german_sniper_winterk98": {
+"items": [
+"german_Sniper_Helm",
+"Radio",
+"Chutedisabler",
+"k98Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_WinterK98",
+"nochute": true
+},
+"german_sniper_winterk98p": {
+"items": [
+"german_Sniper_Helm",
+"Radio",
+"k98Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_WinterK98P",
+"nochute": false
+},
+"german_sniper_wintersg44": {
+"items": [
+"German_Sniper_Helm",
+"Chutedisabler",
+"Sg44-ZF",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_WinterSg44",
+"nochute": true
+},
+"german_sniper_wintersg44p": {
+"items": [
+"German_Sniper_Helm",
+"Sg44-ZF",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_Sniper_WinterSg44P",
+"nochute": false
+},
+"german_sniperg43": {
+"items": [
+"German_Sniper_Helm",
+"Radio",
+"Chutedisabler",
+"G43Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_SniperG43",
+"nochute": true
+},
+"german_sniperg43p": {
+"items": [
+"german_Sniper_Helm",
+"Radio",
+"G43Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_SniperG43P",
+"nochute": false
+},
+"german_sniperk98": {
+"items": [
+"german_Sniper_Helm",
+"Radio",
+"Chutedisabler",
+"k98Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_SniperK98",
+"nochute": true
+},
+"german_sniperk98p": {
+"items": [
+"german_Sniper_Helm",
+"Radio",
+"k98Sniper",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_SniperK98P",
+"nochute": false
+},
+"german_sniperk98winter": {
+"items": [
+"german_Sniper_Helm",
+"Chutedisabler",
+"k98Sniper",
+"WalterP38",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_SniperK98Winter",
+"nochute": true
+},
+"german_snipersg44": {
+"items": [
+"German_Sniper_Helm",
+"Chutedisabler",
+"Sg44-ZF",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_SniperSg44",
+"nochute": true
+},
+"german_snipersg44p": {
+"items": [
+"German_Sniper_Helm",
+"Sg44-ZF",
+"Binoculars",
+"KnifeAxis"
+],
+"name": "German_SniperSg44P",
+"nochute": false
+},
+"german_specops_desertmp40": {
+"items": [
+"German_Sniper_Helm_Desert",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "German_SpecOps_DesertMp40",
+"nochute": true
+},
+"german_specops_desertmp40p": {
+"items": [
+"Germ_DesertParaHelmet",
+"German_hippacks",
+"MP40",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "German_SpecOps_DesertMp40P",
+"nochute": false
+},
+"german_specops_wintermp40": {
+"items": [
+"german_Sniper_Helm",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "German_SpecOps_WinterMp40",
+"nochute": true
+},
+"german_specops_wintermp40p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MP40",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "German_SpecOps_WinterMp40P",
+"nochute": false
+},
+"german_specopsmp40": {
+"items": [
+"german_Sniper_Helm",
+"German_hippacks",
+"Chutedisabler",
+"MP40",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "German_SpecOpsMp40",
+"nochute": true
+},
+"german_specopsmp40p": {
+"items": [
+"German_ParaHelmet",
+"German_hippacks",
+"MP40",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "German_SpecOpsMp40P",
+"nochute": false
+},
+"german_spotter_desertk98he111": {
+"items": [
+"Radio",
+"German_DesertHelmets",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SpotterHe111"
+],
+"name": "German_Spotter_DesertK98He111",
+"nochute": true
+},
+"german_spotter_desertk98ju88": {
+"items": [
+"Radio",
+"German_DesertHelmets",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SpotterJu88"
+],
+"name": "German_Spotter_DesertK98Ju88",
+"nochute": true
+},
+"german_spotter_desertk98stuka": {
+"items": [
+"Radio",
+"German_DesertHelmets",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SpotterStuka"
+],
+"name": "German_Spotter_DesertK98Stuka",
+"nochute": true
+},
+"german_spotterk98he111": {
+"items": [
+"Radio",
+"German_Helmets",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SpotterHe111"
+],
+"name": "German_SpotterK98He111",
+"nochute": true
+},
+"german_spotterk98ju88": {
+"items": [
+"Radio",
+"German_Helmets",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SpotterJu88"
+],
+"name": "German_SpotterK98Ju88",
+"nochute": true
+},
+"german_spotterk98stuka": {
+"items": [
+"Radio",
+"German_Helmets",
+"German_hippack_B",
+"Chutedisabler",
+"K98",
+"KnifeAxis",
+"SpotterStuka"
+],
+"name": "German_SpotterK98Stuka",
+"nochute": true
+},
+"jap_assault": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Type99",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "Jap_Assault",
+"nochute": false
+},
+"jap_at": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "Jap_AT",
+"nochute": false
+},
+"jap_engineer": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"BacpacBig_jap",
+"Type5",
+"walterp38",
+"KnifeAxis",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "Jap_Engineer",
+"nochute": false
+},
+"jap_medic": {
+"items": [
+"Medichelm_jap",
+"Jap_Medic_hippack",
+"MP18",
+"walterP38",
+"KnifeAxis",
+"MedPack",
+"GrenadeAxis"
+],
+"name": "Jap_Medic",
+"nochute": false
+},
+"jap_medicarisaka": {
+"items": [
+"Medichelm_jap",
+"Jap_Medic_hippack",
+"ArisakaCarbine",
+"MedPack"
+],
+"name": "Jap_MedicArisaka",
+"nochute": false
+},
+"jap_medicarisakap": {
+"items": [
+"Medichelm_jap",
+"Jap_Medic_hippack",
+"ArisakaCarbine",
+"MedPack"
+],
+"name": "Jap_MedicArisakaP",
+"nochute": false
+},
+"jap_scout": {
+"items": [
+"Jap_ScoutHelm",
+"Radio",
+"Jap_Hip_Pack",
+"k98Sniper",
+"walterp38",
+"KnifeAxis",
+"GrenadeAxis",
+"Binoculars"
+],
+"name": "Jap_Scout",
+"nochute": false
+},
+"jap_specopsmp18": {
+"items": [
+"Jap_ScoutHelm",
+"Jap_hip_pack",
+"Chutedisabler",
+"MP18",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "Jap_SpecOpsMp18",
+"nochute": true
+},
+"jap_specopsmp18p": {
+"items": [
+"Jap_ScoutHelm",
+"Jap_hip_pack",
+"MP18",
+"Detonator",
+"ExpPack",
+"KnifeAxis"
+],
+"name": "Jap_SpecOpsMp18P",
+"nochute": false
+},
+"jap_spotterarisakabetty": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Radio",
+"Chutedisabler",
+"Arisaka",
+"Nambu",
+"SpotterBetty",
+"KnifeAxis"
+],
+"name": "Jap_SpotterArisakaBetty",
+"nochute": true
+},
+"japkit": {
+"items": [
+"JapSoldierHelmet",
+"Backpack",
+"HipPack",
+"Thompson"
+],
+"name": "JapKit",
+"nochute": false
+},
+"pol_fortificationbren": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz30Deploy",
+"No2",
+"Landmine"
+],
+"name": "Pol_FortificationBren",
+"nochute": true
+},
+"pol_fortificationbrenp": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Wz30Deploy",
+"No2",
+"Landmine"
+],
+"name": "Pol_FortificationBrenP",
+"nochute": false
+},
+"pol_fortificationmortar": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"MortarDeploy",
+"No2"
+],
+"name": "Pol_FortificationMortar",
+"nochute": true
+},
+"pol_fortificationwz30": {
+"items": [
+"Polish_Helmet",
+"Polish_Assault_BackPack",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz30Deploy",
+"No2",
+"Landmine"
+],
+"name": "Pol_Fortificationwz30",
+"nochute": true
+},
+"pol_medick98": {
+"items": [
+"Medic_helm_Polish",
+"Pol_Medic_hippack",
+"Pol_Britt_Bacpac",
+"Chutedisabler",
+"Wz29",
+"MedPack"
+],
+"name": "Pol_MedicK98",
+"nochute": true
+},
+"pol_medick98p": {
+"items": [
+"Medic_helm_Polish",
+"Pol_Medic_hippack",
+"Pol_Britt_Bacpac",
+"Wz29",
+"MedPack"
+],
+"name": "Pol_MedicK98P",
+"nochute": false
+},
+"pol_pilotno2": {
+"items": [
+"Polish_Cap",
+"No2",
+"KnifeAllies"
+],
+"name": "Pol_PilotNo2",
+"nochute": false
+},
+"pol_sniperk98": {
+"items": [
+"Polish_Scout_Helm",
+"Radio",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz29Sniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "Pol_SniperK98",
+"nochute": true
+},
+"pol_sniperk98p": {
+"items": [
+"Polish_Scout_Helm",
+"Radio",
+"Polish_Hip_Pack",
+"Wz29Sniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "Pol_SniperK98P",
+"nochute": false
+},
+"pol_specopsmors": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Mors",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Pol_SpecOpsMors",
+"nochute": true
+},
+"pol_specopsmorsp": {
+"items": [
+"Polish_Helmet",
+"Polish_Hip_Pack",
+"Mors",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Pol_SpecOpsMorsP",
+"nochute": false
+},
+"pol_spotterwz29pzl37": {
+"items": [
+"Polish_Helmet",
+"Radio",
+"Polish_Hip_Pack",
+"Chutedisabler",
+"Wz29",
+"SpotterPzl37",
+"KnifeAllies"
+],
+"name": "Pol_SpotterWz29Pzl37",
+"nochute": true
+},
+"rus_assault": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"DP",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "Rus_Assault",
+"nochute": false
+},
+"rus_at": {
+"items": [
+"Russ_Helmet",
+"Bacpac_rus",
+"Russian_hippack",
+"Bazooka",
+"KnifeAllies",
+"Colt",
+"GrenadeAllies"
+],
+"name": "Rus_AT",
+"nochute": false
+},
+"rus_engineer": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"BacpacBig_rus",
+"No4",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "Rus_Engineer",
+"nochute": false
+},
+"rus_fortificationdp1928": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"Chutedisabler",
+"MG34Deploy",
+"Tt33",
+"Landmine"
+],
+"name": "Rus_FortificationDp1928",
+"nochute": true
+},
+"rus_fortificationdp1928p": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"MG34Deploy",
+"Tt33",
+"Landmine"
+],
+"name": "Rus_FortificationDp1928P",
+"nochute": false
+},
+"rus_fortificationmortar": {
+"items": [
+"Russ_Helmet",
+"Russian_hippack",
+"Chutedisabler",
+"MortarDeploy",
+"Tt33"
+],
+"name": "Rus_FortificationMortar",
+"nochute": true
+},
+"rus_medic": {
+"items": [
+"medichelm_Russ",
+"Russian_Medic_hippack",
+"MP18",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "Rus_Medic",
+"nochute": false
+},
+"rus_medicnagant": {
+"items": [
+"medichelm_Russ",
+"Russian_Medic_hippack",
+"NagantCarbine",
+"MedPack"
+],
+"name": "Rus_MedicNagant",
+"nochute": false
+},
+"rus_medicnagantp": {
+"items": [
+"medichelm_Russ",
+"Russian_Medic_hippack",
+"NagantCarbine",
+"MedPack"
+],
+"name": "Rus_MedicNagantP",
+"nochute": false
+},
+"rus_pilottt33": {
+"items": [
+"Russ_PilotHelmet",
+"Russian_hippack",
+"Tt33",
+"KnifeAllies"
+],
+"name": "Rus_PilotTT33",
+"nochute": false
+},
+"rus_scout": {
+"items": [
+"Russ_ScoutHelm",
+"Radio",
+"Russian_hippack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "Rus_Scout",
+"nochute": false
+},
+"rus_snipernagant": {
+"items": [
+"Russ_ScoutHelm",
+"Radio",
+"Russian_hippack",
+"Chutedisabler",
+"NagantSniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "Rus_SniperNagant",
+"nochute": true
+},
+"rus_snipernagantp": {
+"items": [
+"Russ_ScoutHelm",
+"Radio",
+"Russian_hippack",
+"NagantSniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "Rus_SniperNagantP",
+"nochute": false
+},
+"rus_snipersvt40": {
+"items": [
+"Russ_ScoutHelm",
+"Radio",
+"Russian_hippack",
+"Chutedisabler",
+"SVT40Sniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "Rus_SniperSVT40",
+"nochute": true
+},
+"rus_snipersvt40p": {
+"items": [
+"Russ_ScoutHelm",
+"Radio",
+"Russian_hippack",
+"SVT40Sniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "Rus_SniperSVT40P",
+"nochute": false
+},
+"rus_specopsppsh": {
+"items": [
+"Russ_ScoutHelm",
+"Russian_hippack",
+"Chutedisabler",
+"PPSh",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Rus_SpecOpsPPSh",
+"nochute": true
+},
+"rus_specopsppshp": {
+"items": [
+"Russ_ScoutHelm",
+"Russian_hippack",
+"PPSh",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Rus_SpecOpsPPShP",
+"nochute": false
+},
+"rus_spotternaganttb3": {
+"items": [
+"Russ_Helmets",
+"Radio",
+"Russian_hippack",
+"Chutedisabler",
+"MosinNagant",
+"SpotterTB3",
+"KnifeAllies"
+],
+"name": "Rus_SpotterNagantTB3",
+"nochute": true
+},
+"russkit": {
+"items": [
+"RussSoldierHelmet",
+"Backpack",
+"HipPack",
+"Thompson"
+],
+"name": "RussKit",
+"nochute": false
+},
+"supportfmw35": {
+"items": [
+"German_Helmets",
+"German_hippacks",
+"Ger_FMW35_Backpack",
+"Chutedisabler",
+"FMW35",
+"WalterP38",
+"KnifeAxis"
+],
+"name": "SupportFMW35",
+"nochute": true
+},
+"us_assault": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Bar1918",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "Us_Assault",
+"nochute": false
+},
+"us_at": {
+"items": [
+"Us_Helmet",
+"US_Britt_Bacpac",
+"US_Hip_Pack",
+"Bazooka",
+"KnifeAllies",
+"Colt",
+"GrenadeAllies"
+],
+"name": "Us_AT",
+"nochute": false
+},
+"us_engineer": {
+"items": [
+"Us_Helmet",
+"US_Hip_Pack",
+"No4",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "US_Engineer",
+"nochute": false
+},
+"us_fortificationbrowning": {
+"items": [
+"Us_Helmets",
+"US_Hip_Pack",
+"Chutedisabler",
+"BrowningDeploy",
+"Colt",
+"Landmine"
+],
+"name": "US_FortificationBrowning",
+"nochute": true
+},
+"us_fortificationbrowningp": {
+"items": [
+"Us_Helmets",
+"US_Hip_Pack",
+"BrowningDeploy",
+"Colt",
+"Landmine"
+],
+"name": "US_FortificationBrowningP",
+"nochute": false
+},
+"us_fortificationmortar": {
+"items": [
+"Us_Helmets",
+"US_Hip_Pack",
+"Chutedisabler",
+"MortarDeploy",
+"Colt"
+],
+"name": "US_FortificationMortar",
+"nochute": true
+},
+"us_medic": {
+"items": [
+"Medic_helm_us",
+"US_Medic_hippack",
+"US_Britt_Bacpac",
+"Thompson",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "US_Medic",
+"nochute": false
+},
+"us_medicm1carabine": {
+"items": [
+"Medic_helm_us",
+"US_Medic_hippack",
+"US_Britt_Bacpac",
+"M1Carbine",
+"MedPack"
+],
+"name": "US_MedicM1Carabine",
+"nochute": false
+},
+"us_medicm1carabinep": {
+"items": [
+"Medic_helm_us",
+"US_Medic_hippack",
+"US_Britt_Bacpac",
+"M1A1",
+"MedPack"
+],
+"name": "US_MedicM1CarabineP",
+"nochute": false
+},
+"us_pilotcolt": {
+"items": [
+"US_Pilot_Helmet_Navy",
+"Colt",
+"KnifeAllies"
+],
+"name": "Us_PilotColt",
+"nochute": false
+},
+"us_scout": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"US_Hip_Pack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "US_Scout",
+"nochute": false
+},
+"us_snipergarand": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"US_Hip_Pack",
+"Chutedisabler",
+"GarandSniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "US_SniperGarand",
+"nochute": true
+},
+"us_snipergarandp": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"US_Hip_Pack",
+"GarandSniper",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "US_SniperGarandP",
+"nochute": false
+},
+"us_sniperspringfield03": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"US_Hip_Pack",
+"Chutedisabler",
+"Springfield03A3",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "US_SniperSpringfield03",
+"nochute": true
+},
+"us_sniperspringfield03p": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"US_Hip_Pack",
+"Springfield03A3",
+"Binoculars",
+"KnifeAllies"
+],
+"name": "US_SniperSpringfield03P",
+"nochute": false
+},
+"us_specopsgreasegun": {
+"items": [
+"US_Scout_Helm",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Greasegun",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Us_SpecOpsGreasegun",
+"nochute": true
+},
+"us_specopsgreasegunp": {
+"items": [
+"US_Scout_Helm",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Greasegun",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Us_SpecOpsGreasegunP",
+"nochute": false
+},
+"us_specopsthompson": {
+"items": [
+"US_Scout_Helm",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Chutedisabler",
+"Thompson",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Us_SpecOpsThompson",
+"nochute": true
+},
+"us_specopsthompsonp": {
+"items": [
+"US_Scout_Helm",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Thompson",
+"Detonator",
+"ExpPack",
+"KnifeAllies"
+],
+"name": "Us_SpecOpsThompsonP",
+"nochute": false
+},
+"us_spottergarandb25": {
+"items": [
+"Us_Officer_Helmets",
+"Radio",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"SpotterB25",
+"KnifeAllies"
+],
+"name": "Us_SpotterGarandB25",
+"nochute": true
+},
+"us_spottergarandb26": {
+"items": [
+"Us_Officer_Helmets",
+"Radio",
+"US_Hip_Pack",
+"Chutedisabler",
+"M1Garand",
+"SpotterB26",
+"KnifeAllies"
+],
+"name": "Us_SpotterGarandB26",
+"nochute": true
+},
+"uskit": {
+"items": [
+"UsSoldierHelmet",
+"Backpack",
+"HipPack",
+"mp40"
+],
+"name": "USKit",
+"nochute": false
+},
+"usmarine_assault": {
+"items": [
+"UsMarine_Helmet",
+"UsMarine_Backpack",
+"UsMarine_Hip_Pack",
+"Bar1918",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "UsMarine_Assault",
+"nochute": false
+},
+"usmarine_at": {
+"items": [
+"UsMarine_Helmet",
+"UsMarine_Backpack",
+"UsMarine_Hip_Pack",
+"Bazooka",
+"KnifeAllies",
+"Colt",
+"GrenadeAllies"
+],
+"name": "UsMarine_AT",
+"nochute": false
+},
+"usmarine_engineer": {
+"items": [
+"UsMarine_Helmet",
+"UsMarine_Hip_Pack",
+"UsMarine_Eng_Backpack",
+"M1Garand",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "USMarine_Engineer",
+"nochute": false
+},
+"usmarine_medic": {
+"items": [
+"Medic_helm_us",
+"UsMarine_Hip_Pack",
+"UsMarine_Med_Backpack",
+"Thompson",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "USMarine_Medic",
+"nochute": false
+},
+"usmarine_scout": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"UsMarine_Hip_Pack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "USMarine_Scout",
+"nochute": false
+},
+"usmc_fortificationbrowning": {
+"items": [
+"Us_Helmets",
+"US_Hip_Pack",
+"Chutedisabler",
+"BrowningDeploy",
+"Colt",
+"Landmine"
+],
+"name": "USMC_FortificationBrowning",
+"nochute": true
+},
+"usmc_fortificationmortar": {
+"items": [
+"Us_Helmets",
+"US_Hip_Pack",
+"Chutedisabler",
+"MortarDeploy",
+"Colt"
+],
+"name": "USMC_FortificationMortar",
+"nochute": true
+}
+},
+"nochute_parts": [
+"chutedisabler"
+],
+"sig": [
+[
+"Objects.rfa",
+1284700,
+1074794536
+],
+[
+"objects.rfa",
+6478026,
+1353153829
+]
+],
+"ver": 1
+}

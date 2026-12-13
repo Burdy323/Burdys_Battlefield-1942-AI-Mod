@@ -1,0 +1,81 @@
+{
+ "gen": 13,
+ "sources": [
+  [
+   "Objects.rfa",
+   1284700,
+   1074794536
+  ],
+  [
+   "objects.rfa",
+   2491417,
+   1346471122
+  ],
+  [
+   "Game.rfa",
+   106635,
+   1074794414
+  ],
+  [
+   "game.rfa",
+   104827,
+   1346108384
+  ],
+  [
+   "standardMesh.rfa",
+   40426408,
+   1029370096
+  ],
+  [
+   "StandardMesh_001.rfa",
+   12781576,
+   1074794574
+  ],
+  [
+   "standardmesh.rfa",
+   110070932,
+   1345784400
+  ],
+  [
+   "standardmesh_001.rfa",
+   694403,
+   1346479061
+  ]
+ ],
+ "sources_crc": {
+  "objects.rfa|1284700": [
+   498697867
+  ],
+  "objects.rfa|2491417": [
+   3805859010
+  ],
+  "game.rfa|106635": [
+   3656727226
+  ],
+  "game.rfa|104827": [
+   1002357911
+  ],
+  "standardmesh.rfa|40426408": [
+   86105729
+  ],
+  "standardmesh_001.rfa|12781576": [
+   3085119456
+  ],
+  "standardmesh.rfa|110070932": [
+   3225030493
+  ],
+  "standardmesh_001.rfa|694403": [
+   2196250542
+  ]
+ },
+ "mod": "EoD",
+ "chain": [
+  "EoD",
+  "bf1942"
+ ],
+ "vehicles": 496,
+ "items": 78,
+ "weapons": 58,
+ "critical": 172,
+ "seconds": 38
+}

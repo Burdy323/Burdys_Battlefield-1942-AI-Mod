@@ -1,0 +1,7160 @@
+{
+"_source": "brainlib/kitdata.py from ['Objects.rfa', 'objects.rfa']",
+"kits": {
+"axe_kit": {
+"items": [
+"Fallschirmweg",
+"Axe",
+"Fist"
+],
+"name": "Axe_Kit",
+"nochute": true
+},
+"bel_medic": {
+"items": [
+"Frz_MedicHelmet",
+"Frz_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"M89",
+"MedPack",
+"GrenadeBelGunner",
+"Belgian_Bajonet",
+"Fist"
+],
+"name": "Bel_Medic",
+"nochute": true
+},
+"bel_medic2": {
+"items": [
+"Bel_Cap5",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"M89",
+"MedPack",
+"GrenadeFrzGunner",
+"Belgian_Bajonet",
+"Fist"
+],
+"name": "Bel_Medic2",
+"nochute": true
+},
+"bel_medicmg": {
+"items": [
+"Frz_MedicHelmet",
+"Frz_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"M89",
+"MedPack",
+"GrenadeBelGunner",
+"Belgian_Bajonet",
+"Fist"
+],
+"name": "Bel_Medicmg",
+"nochute": true
+},
+"bel_medicmg2": {
+"items": [
+"Bel_Cap5",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"M89",
+"MedPack",
+"GrenadeFrzGunner",
+"Belgian_Bajonet",
+"Fist"
+],
+"name": "Bel_Medicmg2",
+"nochute": true
+},
+"bel_officer": {
+"items": [
+"Bel_Cap",
+"officerhippack",
+"Fallschirmweg",
+"FN1910",
+"Belgian_Bajonet",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Bel_Officer",
+"nochute": true
+},
+"bel_officer2": {
+"items": [
+"Bel_Cap",
+"officerhippack",
+"Fallschirmweg",
+"NagantRevolver",
+"Belgian_Bajonet",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Bel_Officer2",
+"nochute": true
+},
+"bel_pioneer": {
+"items": [
+"Bel_Helmet",
+"Bel_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"M89_carabine",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Bel_Pioneer",
+"nochute": true
+},
+"bel_pioneer2": {
+"items": [
+"Bel_Cap4",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"M89_carabine",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Bel_Pioneer2",
+"nochute": true
+},
+"bel_scout": {
+"items": [
+"Bel_Helmet",
+"Bel_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"M89Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Bel_Scout",
+"nochute": true
+},
+"bel_scout2": {
+"items": [
+"Bel_Cap2",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"M89Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Bel_Scout2",
+"nochute": true
+},
+"bel_soldier": {
+"items": [
+"Bel_Helmet",
+"Bel_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"M89",
+"M89Bajo",
+"Spaten",
+"GrenadeBel",
+"Fist"
+],
+"name": "Bel_Soldier",
+"nochute": true
+},
+"bel_soldier2": {
+"items": [
+"Bel_Cap5",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"M89",
+"M89Bajo",
+"Spaten",
+"GrenadeFrz",
+"Fist"
+],
+"name": "Bel_Soldier2",
+"nochute": true
+},
+"bel_stosstrupp": {
+"items": [
+"Bel_Helmet",
+"Bel_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"M89_carabine",
+"Belgian_Bajonet",
+"Binoculars",
+"GrenadeBelGunner",
+"Fist"
+],
+"name": "Bel_Stosstrupp",
+"nochute": true
+},
+"bel_stosstrupp2": {
+"items": [
+"Bel_Cap3",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"M89_carabine",
+"Belgian_Bajonet",
+"Binoculars",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Bel_Stosstrupp2",
+"nochute": true
+},
+"bel_stosstruppmg": {
+"items": [
+"Bel_Helmet",
+"Bel_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"M89_carabine",
+"Belgian_Bajonet",
+"Binoculars",
+"GrenadeBelGunner",
+"Fist"
+],
+"name": "Bel_Stosstruppmg",
+"nochute": true
+},
+"bel_stosstruppmg2": {
+"items": [
+"Bel_Cap2",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"M89_carabine",
+"Belgian_Bajonet",
+"Binoculars",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Bel_Stosstruppmg2",
+"nochute": true
+},
+"bel_support": {
+"items": [
+"Bel_Helmet",
+"Bel_Gurtpack",
+"Bel_Backpack2",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"GrenadeBelGunner",
+"Fist"
+],
+"name": "Bel_Support",
+"nochute": true
+},
+"bel_support2": {
+"items": [
+"Bel_Cap2",
+"Bel_Gurtpack",
+"Bel_Backpack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Bel_Support2",
+"nochute": true
+},
+"bos_pioneer": {
+"items": [
+"Tur_fez",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MannlicherCar",
+"austriaclub",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Bos_Pioneer",
+"nochute": true
+},
+"bos_soldier": {
+"items": [
+"Tur_fez",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"Mannlicher93",
+"Mannlicher93Bajo",
+"austriaclub",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Bos_Soldier",
+"nochute": true
+},
+"bottle_kit": {
+"items": [
+"Fallschirmweg",
+"BottleHeal",
+"BottleHit",
+"Fist"
+],
+"name": "Bottle_Kit",
+"nochute": true
+},
+"bul_assault": {
+"items": [
+"bul_helmet",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MartiniHenry",
+"MartiniHenryBajo",
+"Spaten",
+"Kugel_Grenade15",
+"Fist"
+],
+"name": "Bul_Assault",
+"nochute": true
+},
+"bul_assault2": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MartiniHenry",
+"MartiniHenryBajo",
+"Spaten",
+"Kugel_Grenade15",
+"Fist"
+],
+"name": "Bul_Assault2",
+"nochute": true
+},
+"bul_assault3": {
+"items": [
+"Rus_Fell1",
+"bashlik1",
+"bul_hippack",
+"Fallschirmweg",
+"MartiniHenry",
+"MartiniHenryBajo",
+"Spaten",
+"Kugel_Grenade15",
+"Fist"
+],
+"name": "Bul_Assault3",
+"nochute": true
+},
+"bul_officer": {
+"items": [
+"bulg_hat",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Bul_Officer",
+"nochute": true
+},
+"bul_officer2": {
+"items": [
+"bulg_hat",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Bul_Officer2",
+"nochute": true
+},
+"bul_officer3": {
+"items": [
+"bulg_hat",
+"bashlik1",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Bul_Officer3",
+"nochute": true
+},
+"bul_pioneer": {
+"items": [
+"bul_helmet",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MannlicherCar",
+"Spaten",
+"RepairPack",
+"Diskus",
+"Fist"
+],
+"name": "Bul_Pioneer",
+"nochute": true
+},
+"bul_pioneer2": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MannlicherCar",
+"Spaten",
+"RepairPack",
+"Diskus",
+"Fist"
+],
+"name": "Bul_Pioneer2",
+"nochute": true
+},
+"bul_pioneer3": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MannlicherCar",
+"Spaten",
+"RepairPack",
+"Diskus",
+"Fist"
+],
+"name": "Bul_Pioneer3",
+"nochute": true
+},
+"bul_scout": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Bul_Scout",
+"nochute": true
+},
+"bul_scout2": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Bul_Scout2",
+"nochute": true
+},
+"bul_scout3": {
+"items": [
+"bulg_hat",
+"bashlik1",
+"bul_hippack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Bul_Scout3",
+"nochute": true
+},
+"bul_soldier": {
+"items": [
+"bul_helmet",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"Spaten",
+"GrenadeGer",
+"Fist"
+],
+"name": "Bul_Soldier",
+"nochute": true
+},
+"bul_soldier2": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"Spaten",
+"Kugel_Grenade15",
+"Fist"
+],
+"name": "Bul_Soldier2",
+"nochute": true
+},
+"bul_soldier3": {
+"items": [
+"bulg_hat",
+"bashlik1",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"Spaten",
+"Kugel_Grenade15",
+"Fist"
+],
+"name": "Bul_Soldier3",
+"nochute": true
+},
+"bul_support": {
+"items": [
+"bul_helmet",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Bul_Support",
+"nochute": true
+},
+"bul_support2": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"Kugel_Grenade15Gunner",
+"Fist"
+],
+"name": "Bul_Support2",
+"nochute": true
+},
+"bul_support3": {
+"items": [
+"bulg_hat",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"Kugel_Grenade15Gunner",
+"Fist"
+],
+"name": "Bul_Support3",
+"nochute": true
+},
+"canadian_assault": {
+"items": [
+"Canadian_helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"JohnsonLMG",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "Canadian_Assault",
+"nochute": false
+},
+"canadian_at": {
+"items": [
+"Canadian_helmet",
+"British_hippack",
+"Bazooka",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "Canadian_AT",
+"nochute": false
+},
+"canadian_engineer": {
+"items": [
+"Canadian_helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "Canadian_Engineer",
+"nochute": false
+},
+"canadian_medic": {
+"items": [
+"Canadian_helmet",
+"US_Britt_Bacpac",
+"Thompson",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "Canadian_Medic",
+"nochute": false
+},
+"canadian_scout": {
+"items": [
+"Canadian_helmet",
+"Radio",
+"British_hippack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "Canadian_Scout",
+"nochute": false
+},
+"cg_assault": {
+"items": [
+"cg_hat",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Kirpan",
+"GrenadeSerb",
+"Fist"
+],
+"name": "CG_Assault",
+"nochute": true
+},
+"cg_medicmg": {
+"items": [
+"cg_hat",
+"rus_hippackMED",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"GrenadeSerbGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "CG_Medicmg",
+"nochute": true
+},
+"cg_officer": {
+"items": [
+"cg_off",
+"rus_officerhippack",
+"Fallschirmweg",
+"NagantRevolver",
+"Sabre",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "CG_Officer",
+"nochute": true
+},
+"cg_pioneer": {
+"items": [
+"cg_Hat",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "CG_Pioneer",
+"nochute": true
+},
+"cg_soldier": {
+"items": [
+"cg_hat",
+"Serb_Backpack",
+"Fallschirmweg",
+"MosinNagant",
+"MosinBayonet",
+"Turkish_Bajonet",
+"GrenadeSerb",
+"Fist"
+],
+"name": "CG_Soldier",
+"nochute": true
+},
+"eng_assault": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914",
+"Spaten",
+"GrenadeEng",
+"Fist"
+],
+"name": "Eng_Assault",
+"nochute": true
+},
+"eng_assault2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914",
+"Spaten",
+"No12",
+"Fist"
+],
+"name": "Eng_Assault2",
+"nochute": true
+},
+"eng_assault3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914",
+"Spaten",
+"MillsBomb",
+"Fist"
+],
+"name": "Eng_Assault3",
+"nochute": true
+},
+"eng_bomber": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"MillsBombBomber",
+"No2Bomber",
+"Webley",
+"British_Bajonet",
+"Fist"
+],
+"name": "Eng_Bomber",
+"nochute": true
+},
+"eng_bomber2": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"brust_panzer2",
+"Fallschirmweg",
+"MillsBombBomber",
+"No2Bomber",
+"Webley",
+"British_Bajonet",
+"Fist"
+],
+"name": "Eng_Bomber2",
+"nochute": true
+},
+"eng_bomber21": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Dynamite",
+"No2Bomber",
+"Webley",
+"British_Bajonet",
+"Fist"
+],
+"name": "Eng_Bomber21",
+"nochute": true
+},
+"eng_bomber_anzac2": {
+"items": [
+"Hut",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Dynamite",
+"No2Bomber",
+"Webley",
+"British_Bajonet",
+"Fist"
+],
+"name": "Eng_Bomber_ANZAC2",
+"nochute": true
+},
+"eng_chemical": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"No27Gas",
+"Fist"
+],
+"name": "Eng_Chemical",
+"nochute": true
+},
+"eng_dynamite": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Eng_Dynamite",
+"nochute": true
+},
+"eng_dynamite2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Eng_Dynamite2",
+"nochute": true
+},
+"eng_dynamite3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Eng_Dynamite3",
+"nochute": true
+},
+"eng_dynamite_anzac": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Eng_Dynamite_ANZAC",
+"nochute": true
+},
+"eng_engineer": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"SMLE",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Eng_Engineer",
+"nochute": true
+},
+"eng_engineer2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"MartiniHenry",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Eng_Engineer2",
+"nochute": true
+},
+"eng_engineer3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"MartiniHenry",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Eng_Engineer3",
+"nochute": true
+},
+"eng_grenade": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"britclub",
+"DosenGrenade",
+"SMLEGrenade",
+"Fist"
+],
+"name": "Eng_Grenade",
+"nochute": true
+},
+"eng_hotchkiss": {
+"items": [
+"Eng_Helmet",
+"Eng_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Hotchkiss",
+"nochute": true
+},
+"eng_hotchkiss2": {
+"items": [
+"Eng_Cap",
+"Eng_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"No12Gunner",
+"Fist"
+],
+"name": "Eng_Hotchkiss2",
+"nochute": true
+},
+"eng_leuchter": {
+"items": [
+"Eng_Cap_Officer",
+"Eng_officerhippack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"flaregun",
+"Officer-Brit",
+"Saebel",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Leuchter",
+"nochute": true
+},
+"eng_medic": {
+"items": [
+"Eng_MedicHelmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"MedPack",
+"MillsBombGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Eng_Medic",
+"nochute": true
+},
+"eng_medic2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"MedPack",
+"No12Gunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Eng_Medic2",
+"nochute": true
+},
+"eng_medic3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"MedPack",
+"MillsBombGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Eng_Medic3",
+"nochute": true
+},
+"eng_medic_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"MedPack",
+"MillsBombGunner",
+"Gurkha",
+"Fist"
+],
+"name": "Eng_Medic_Gurkha",
+"nochute": true
+},
+"eng_medic_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"MedPack",
+"No12Gunner",
+"Gurkha",
+"Fist"
+],
+"name": "Eng_Medic_Gurkha2",
+"nochute": true
+},
+"eng_medicmg_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"MedPack",
+"MillsBombGunner",
+"Gurkha",
+"Fist"
+],
+"name": "Eng_Medicmg_Gurkha",
+"nochute": true
+},
+"eng_medicmg_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"MedPack",
+"No12Gunner",
+"Gurkha",
+"Fist"
+],
+"name": "Eng_Medicmg_Gurkha2",
+"nochute": true
+},
+"eng_mine": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten",
+"RepairPack",
+"ATmine",
+"Fist"
+],
+"name": "Eng_mine",
+"nochute": true
+},
+"eng_officer": {
+"items": [
+"Eng_Helmet",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Webley",
+"Saebel",
+"Officer-Brit",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Officer",
+"nochute": true
+},
+"eng_officer2": {
+"items": [
+"Eng_Cap_Officer",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Webley",
+"Saebel",
+"Officer-Brit",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Officer2",
+"nochute": true
+},
+"eng_officer3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Webley",
+"Saebel",
+"Officer-Brit",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Officer3",
+"nochute": true
+},
+"eng_officer_anzac": {
+"items": [
+"Hut",
+"officerhippack",
+"Fallschirmweg",
+"Webley",
+"British_Bajonet",
+"Officer-Brit",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Officer_ANZAC",
+"nochute": true
+},
+"eng_officer_gurkha": {
+"items": [
+"Turban",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Webley",
+"Gurkha",
+"Officer-Brit",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Officer_Gurkha",
+"nochute": true
+},
+"eng_officer_gurkha2": {
+"items": [
+"Turban",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Webley",
+"Gurkha",
+"Officer-Brit",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Officer_Gurkha2",
+"nochute": true
+},
+"eng_officer_signal": {
+"items": [
+"Eng_Helmet",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Webley",
+"Saebel",
+"flaregun_SignalOnly",
+"Officer-Brit",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Officer_Signal",
+"nochute": true
+},
+"eng_pioneer": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"RepairPack",
+"No2",
+"Fist"
+],
+"name": "Eng_Pioneer",
+"nochute": true
+},
+"eng_pioneer2": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLe",
+"Spaten",
+"RepairPack",
+"DosenGrenade",
+"Fist"
+],
+"name": "Eng_Pioneer2",
+"nochute": true
+},
+"eng_pioneer21": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Eng_Pioneer21",
+"nochute": true
+},
+"eng_pioneer3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"RepairPack",
+"DosenGrenade",
+"Fist"
+],
+"name": "Eng_Pioneer3",
+"nochute": true
+},
+"eng_pioneer_anzac": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"RepairPack",
+"No2",
+"Fist"
+],
+"name": "Eng_Pioneer_ANZAC",
+"nochute": true
+},
+"eng_pioneer_anzac2": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Eng_Pioneer_ANZAC2",
+"nochute": true
+},
+"eng_pioneer_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Gurkha",
+"RepairPack",
+"No2",
+"Fist"
+],
+"name": "Eng_Pioneer_Gurkha",
+"nochute": true
+},
+"eng_pioneer_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Gurkha",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Eng_Pioneer_Gurkha2",
+"nochute": true
+},
+"eng_scout": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Scout",
+"nochute": true
+},
+"eng_scout2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Scout2",
+"nochute": true
+},
+"eng_scout3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Scout3",
+"nochute": true
+},
+"eng_scout_anzac": {
+"items": [
+"Hut",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Scout_ANZAC",
+"nochute": true
+},
+"eng_scout_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914Sniper",
+"Gurkha",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Scout_Gurkha",
+"nochute": true
+},
+"eng_scout_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914Sniper",
+"Gurkha",
+"Binoculars",
+"Fist"
+],
+"name": "Eng_Scout_Gurkha2",
+"nochute": true
+},
+"eng_shot": {
+"items": [
+"Eng_Helmet",
+"shotgunhippack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Auto5",
+"Spaten",
+"GrenadeEng",
+"Fist"
+],
+"name": "Eng_Shot",
+"nochute": true
+},
+"eng_shot2": {
+"items": [
+"Eng_Cap",
+"shotgunhippack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Auto5",
+"Spaten",
+"No12",
+"Fist"
+],
+"name": "Eng_Shot2",
+"nochute": true
+},
+"eng_shot3": {
+"items": [
+"Eng_Hat_Cap",
+"shotgunhippack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Auto5",
+"Spaten",
+"MillsBomb",
+"Fist"
+],
+"name": "Eng_Shot3",
+"nochute": true
+},
+"eng_smoke": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"RepairPack",
+"No27",
+"Fist"
+],
+"name": "Eng_smoke",
+"nochute": true
+},
+"eng_smoke2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Spaten",
+"RepairPack",
+"No27",
+"Fist"
+],
+"name": "Eng_smoke2",
+"nochute": true
+},
+"eng_soldier": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"britclub",
+"MillsBomb",
+"Fist"
+],
+"name": "Eng_Soldier",
+"nochute": true
+},
+"eng_soldier2": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"P1914",
+"P1914Bajo",
+"britclub",
+"MillsBomb",
+"Fist"
+],
+"name": "Eng_Soldier2",
+"nochute": true
+},
+"eng_soldier21": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"britclub",
+"no12",
+"Fist"
+],
+"name": "Eng_Soldier21",
+"nochute": true
+},
+"eng_soldier3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"britclub",
+"MillsBomb",
+"Fist"
+],
+"name": "Eng_Soldier3",
+"nochute": true
+},
+"eng_soldier_anzac": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"Spaten",
+"MillsBomb",
+"Fist"
+],
+"name": "Eng_Soldier_ANZAC",
+"nochute": true
+},
+"eng_soldier_anzac2": {
+"items": [
+"Hut",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"Spaten",
+"no12",
+"Fist"
+],
+"name": "Eng_Soldier_ANZAC2",
+"nochute": true
+},
+"eng_soldier_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"Gurkha",
+"MillsBomb",
+"Fist"
+],
+"name": "Eng_Soldier_Gurkha",
+"nochute": true
+},
+"eng_soldier_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"SMLEBajo",
+"Gurkha",
+"CricketBall",
+"Fist"
+],
+"name": "Eng_Soldier_Gurkha2",
+"nochute": true
+},
+"eng_stokes": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"StokesDeploy",
+"Spaten",
+"Webley",
+"Fist"
+],
+"name": "Eng_Stokes",
+"nochute": true
+},
+"eng_stokes2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"StokesDeploy",
+"Spaten",
+"Webley",
+"Fist"
+],
+"name": "Eng_Stokes2",
+"nochute": true
+},
+"eng_stosstrupp": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Stosstrupp",
+"nochute": true
+},
+"eng_stosstrupp2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"No12Gunner",
+"Fist"
+],
+"name": "Eng_Stosstrupp2",
+"nochute": true
+},
+"eng_stosstrupp3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Stosstrupp3",
+"nochute": true
+},
+"eng_stosstrupp_anzac": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Stosstrupp_ANZAC",
+"nochute": true
+},
+"eng_stosstrupp_anzac2": {
+"items": [
+"Hut",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"no12Gunner",
+"Fist"
+],
+"name": "Eng_Stosstrupp_ANZAC2",
+"nochute": true
+},
+"eng_stosstrupp_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Gurkha",
+"Binoculars",
+"MillsBombGunner",
+"Fist"
+],
+"name": "Eng_Stosstrupp_Gurkha",
+"nochute": true
+},
+"eng_stosstrupp_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Gurkha",
+"Binoculars",
+"No12Gunner",
+"Fist"
+],
+"name": "Eng_Stosstrupp_Gurkha2",
+"nochute": true
+},
+"eng_stosstruppmg": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Stosstruppmg",
+"nochute": true
+},
+"eng_stosstruppmg2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"No12Gunner",
+"Fist"
+],
+"name": "Eng_Stosstruppmg2",
+"nochute": true
+},
+"eng_stosstruppmg3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Stosstruppmg3",
+"nochute": true
+},
+"eng_stosstruppmg_anzac": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Stosstruppmg_ANZAC",
+"nochute": true
+},
+"eng_stosstruppmg_anzac2": {
+"items": [
+"Hut",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"British_Bajonet",
+"Binoculars",
+"no12Gunner",
+"Fist"
+],
+"name": "Eng_Stosstruppmg_ANZAC2",
+"nochute": true
+},
+"eng_stosstruppmg_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Gurkha",
+"Binoculars",
+"GrenadeEngGunner",
+"Fist"
+],
+"name": "Eng_Stosstruppmg_Gurkha",
+"nochute": true
+},
+"eng_stosstruppmg_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"SMLE",
+"Gurkha",
+"Binoculars",
+"No12Gunner",
+"Fist"
+],
+"name": "Eng_Stosstruppmg_Gurkha2",
+"nochute": true
+},
+"eng_support": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Spaten",
+"MillsBombGunner",
+"Fist"
+],
+"name": "Eng_Support",
+"nochute": true
+},
+"eng_support2": {
+"items": [
+"Eng_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Spaten",
+"No12Gunner",
+"Fist"
+],
+"name": "Eng_Support2",
+"nochute": true
+},
+"eng_support3": {
+"items": [
+"Eng_Hat_Cap",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Spaten",
+"MillsBombGunner",
+"Fist"
+],
+"name": "Eng_Support3",
+"nochute": true
+},
+"eng_support_anzac": {
+"items": [
+"Eng_Helmet",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Spaten",
+"MillsBombGunner",
+"Fist"
+],
+"name": "Eng_Support_ANZAC",
+"nochute": true
+},
+"eng_support_anzac2": {
+"items": [
+"Hut",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Spaten",
+"no12Gunner",
+"Fist"
+],
+"name": "Eng_Support_ANZAC2",
+"nochute": true
+},
+"eng_support_gurkha": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Gurkha",
+"MillsBombGunner",
+"Fist"
+],
+"name": "Eng_Support_Gurkha",
+"nochute": true
+},
+"eng_support_gurkha2": {
+"items": [
+"Turban",
+"Eng_Gurtpack",
+"Eng_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Gurkha",
+"No12Gunner",
+"Fist"
+],
+"name": "Eng_Support_Gurkha2",
+"nochute": true
+},
+"frz_arty": {
+"items": [
+"Frz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"Artillery",
+"Ruby",
+"French_bajonet",
+"Fist"
+],
+"name": "Frz_Arty",
+"nochute": true
+},
+"frz_assault": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"RSC",
+"Spaten",
+"F1GrenGunner",
+"Fist"
+],
+"name": "Frz_Assault",
+"nochute": true
+},
+"frz_assault2": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Fallschirmweg",
+"brust_panzer2",
+"RSC",
+"Spaten",
+"F1GrenGunner",
+"Fist"
+],
+"name": "Frz_Assault2",
+"nochute": true
+},
+"frz_chemical": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Berthier",
+"Spaten",
+"GasgrenadeFrz",
+"Fist"
+],
+"name": "Frz_Chemical",
+"nochute": true
+},
+"frz_engineer": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"BerthierCar",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Frz_Engineer",
+"nochute": true
+},
+"frz_engineer_africa": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"BerthierCar",
+"Axe",
+"RepairPack",
+"GrenadeFrz",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Frz_Engineer_Africa",
+"nochute": true
+},
+"frz_grenadier": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"brust_panzer2",
+"Berthier",
+"Spaten2Pos",
+"Axe",
+"F1GrenBomber",
+"Fist"
+],
+"name": "Frz_Grenadier",
+"nochute": true
+},
+"frz_hotchkiss": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Hotchkiss",
+"nochute": true
+},
+"frz_leuchter": {
+"items": [
+"Frz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"mle1917",
+"French_bajonet",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Leuchter",
+"nochute": true
+},
+"frz_medic": {
+"items": [
+"Frz_MedicHelmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"MedPack",
+"F1GrenGunner",
+"French_bajonet",
+"Fist"
+],
+"name": "Frz_Medic",
+"nochute": true
+},
+"frz_medic2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"MedPack",
+"GrenadeFrzGunner",
+"French_bajonet",
+"Fist"
+],
+"name": "Frz_Medic2",
+"nochute": true
+},
+"frz_medicmg2": {
+"items": [
+"Frz_fez",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"MedPack",
+"GrenadeFrzGunner",
+"French_bajonet",
+"Fist"
+],
+"name": "Frz_Medicmg2",
+"nochute": true
+},
+"frz_medicmg3": {
+"items": [
+"Frz_fez",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"MedPack",
+"GrenadeFrzGunner",
+"French_bajonet",
+"Fist"
+],
+"name": "Frz_Medicmg3",
+"nochute": true
+},
+"frz_mine": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"BerthierCar",
+"Spaten",
+"RepairPack",
+"GrenadeFrz",
+"ATmine",
+"Fist"
+],
+"name": "frz_mine",
+"nochute": true
+},
+"frz_officer": {
+"items": [
+"Frz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"Ruby",
+"French_bajonet",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Officer",
+"nochute": true
+},
+"frz_officer2": {
+"items": [
+"Frz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"MAS1873Revolver",
+"French_bajonet",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Officer2",
+"nochute": true
+},
+"frz_officer3": {
+"items": [
+"Frz_fez",
+"officerhippack",
+"Fallschirmweg",
+"MAS1873Revolver",
+"French_bajonet",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Officer3",
+"nochute": true
+},
+"frz_officer_senegal": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Fallschirmweg",
+"Ruby",
+"French_bajonet",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Officer_Senegal",
+"nochute": true
+},
+"frz_officer_signal": {
+"items": [
+"Frz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"Ruby",
+"French_bajonet",
+"Mle1917_SignalOnly",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Officer_Signal",
+"nochute": true
+},
+"frz_pioneer": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"BerthierCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Frz_Pioneer",
+"nochute": true
+},
+"frz_pioneer2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"BerthierCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Frz_Pioneer2",
+"nochute": true
+},
+"frz_pioneer3": {
+"items": [
+"Frz_fez",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"BerthierCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Frz_Pioneer3",
+"nochute": true
+},
+"frz_riflegrenade": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"LebelBajo",
+"Spaten",
+"LebelGrenade",
+"Fist"
+],
+"name": "Frz_RifleGrenade",
+"nochute": true
+},
+"frz_riflegrenade_0": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"LebelBajo",
+"Spaten",
+"LebelGrenade",
+"Fist"
+],
+"name": "Frz_RifleGrenade_0",
+"nochute": true
+},
+"frz_scout": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"LebelSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Scout",
+"nochute": true
+},
+"frz_scout2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"LebelSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Frz_Scout2",
+"nochute": true
+},
+"frz_smoke": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Chauchat",
+"Spaten",
+"nebelgrenade",
+"Fist"
+],
+"name": "Frz_Smoke",
+"nochute": true
+},
+"frz_soldier": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"LebelBajo",
+"Spaten",
+"F1Gren",
+"Fist"
+],
+"name": "Frz_Soldier",
+"nochute": true
+},
+"frz_soldier2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"LebelBajo",
+"Spaten",
+"GrenadeFrz",
+"Fist"
+],
+"name": "Frz_Soldier2",
+"nochute": true
+},
+"frz_soldier3": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Berthier",
+"BerthierBajo",
+"Spaten",
+"F1Gren",
+"Fist"
+],
+"name": "Frz_Soldier3",
+"nochute": true
+},
+"frz_soldier31": {
+"items": [
+"Frz_fez",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"LebelBajo",
+"Spaten",
+"GrenadeFrz",
+"Fist"
+],
+"name": "Frz_Soldier31",
+"nochute": true
+},
+"frz_soldier4": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"RSC",
+"RSCBajo",
+"Spaten",
+"F1Gren",
+"Fist"
+],
+"name": "Frz_Soldier4",
+"nochute": true
+},
+"frz_stokes": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"StokesDeploy",
+"Spaten",
+"Ruby",
+"Fist"
+],
+"name": "Frz_Stokes",
+"nochute": true
+},
+"frz_stokes2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"StokesDeploy",
+"Ruby",
+"Fist"
+],
+"name": "Frz_Stokes2",
+"nochute": true
+},
+"frz_stosstrupp": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"French_Bajonet",
+"Binoculars",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Stosstrupp",
+"nochute": true
+},
+"frz_stosstrupp2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"French_Bajonet",
+"Binoculars",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Stosstrupp2",
+"nochute": true
+},
+"frz_stosstrupp3": {
+"items": [
+"Frz_fez",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Berthier",
+"French_Bajonet",
+"Binoculars",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Stosstrupp3",
+"nochute": true
+},
+"frz_stosstruppmg": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"French_Bajonet",
+"Binoculars",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Stosstruppmg",
+"nochute": true
+},
+"frz_stosstruppmg2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Lebel",
+"French_Bajonet",
+"Binoculars",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Stosstruppmg2",
+"nochute": true
+},
+"frz_support": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Chauchat",
+"Spaten",
+"F1GrenGunner",
+"Fist"
+],
+"name": "Frz_Support",
+"nochute": true
+},
+"frz_support2": {
+"items": [
+"Frz_Cap_Regular",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Hotchkiss1909",
+"Spaten",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Support2",
+"nochute": true
+},
+"frz_support3": {
+"items": [
+"Frz_fez",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Hotchkiss1909",
+"Spaten",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Support3",
+"nochute": true
+},
+"frz_support4": {
+"items": [
+"Tur_fez",
+"Frz_Gurtpack",
+"Frz_Rucksack",
+"Fallschirmweg",
+"Hotchkiss1909",
+"Spaten",
+"GrenadeFrzGunner",
+"Fist"
+],
+"name": "Frz_Support4",
+"nochute": true
+},
+"gb_assault": {
+"items": [
+"brit_Helmet",
+"brit_Assault_BackPack",
+"British_hippack",
+"Bar1918",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "GB_Assault",
+"nochute": false
+},
+"gb_at": {
+"items": [
+"Brit_Helmet",
+"British_hippack",
+"Bazooka",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "GB_AT",
+"nochute": false
+},
+"gb_engineer": {
+"items": [
+"brit_Helmet",
+"british_HipPack",
+"Bac_pac_Big_us_Bri",
+"No4",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "GB_Engineer",
+"nochute": false
+},
+"gb_medic": {
+"items": [
+"Medic_helm_brit",
+"US_Britt_Bacpac",
+"Thompson",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "GB_Medic",
+"nochute": false
+},
+"gb_scout": {
+"items": [
+"brit_Scout_Helm",
+"Radio",
+"British_hippack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "GB_Scout",
+"nochute": false
+},
+"ger_arty": {
+"items": [
+"Ger_PHaube",
+"officerhippack",
+"Fallschirmweg",
+"Artillery",
+"P08",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Arty",
+"nochute": true
+},
+"ger_assault": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"MP18",
+"Spaten",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Assault",
+"nochute": true
+},
+"ger_assault2": {
+"items": [
+"Ger_PHaube",
+"Pistol_holster",
+"Spaten_on_belt",
+"Ger_Rucksack",
+"Fallschirmweg",
+"C96",
+"Spaten",
+"Kugel_Grenade13",
+"Fist"
+],
+"name": "Ger_Assault2",
+"nochute": true
+},
+"ger_chemical": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"Hand-Gasbombe",
+"Fist"
+],
+"name": "Ger_Chemical",
+"nochute": true
+},
+"ger_engineer": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"K88",
+"Axe",
+"RepairPack",
+"GeballteLadung",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Ger_Engineer",
+"nochute": true
+},
+"ger_engineer2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"K88",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Ger_Engineer2",
+"nochute": true
+},
+"ger_engineer_askari": {
+"items": [
+"Askari_Fez",
+"Engineer_hippack",
+"Engineer_backpack",
+"Fallschirmweg",
+"P08",
+"Axe",
+"RepairPack",
+"Diskus",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Ger_Engineer_Askari",
+"nochute": true
+},
+"ger_flamer": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Flamer_Tank",
+"Fallschirmweg",
+"brust_panzer",
+"Flamethrower",
+"P08Flamer",
+"German_Bajonet",
+"Fist"
+],
+"name": "Ger_Flamer",
+"nochute": true
+},
+"ger_flamer2": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Flamer_Tank",
+"brust_panzer",
+"Fallschirmweg",
+"Flamethrower",
+"P08Flamer",
+"German_Bajonet",
+"Fist"
+],
+"name": "Ger_Flamer2",
+"nochute": true
+},
+"ger_flamer21": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Flamer_Tank",
+"Fallschirmweg",
+"Flamethrower",
+"P08Flamer",
+"German_Bajonet",
+"Fist"
+],
+"name": "Ger_Flamer21",
+"nochute": true
+},
+"ger_heavystosstrupp": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"brust_panzer",
+"C96",
+"GrenadeGerStormtrooper",
+"Spaten",
+"Fist"
+],
+"name": "Ger_Heavystosstrupp",
+"nochute": true
+},
+"ger_heavystosstrupp3": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"brust_panzer",
+"G88",
+"GrenadeGerStormtrooper",
+"Spaten",
+"Fist"
+],
+"name": "Ger_Heavystosstrupp3",
+"nochute": true
+},
+"ger_heavystosstrupp4": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"brust_panzer",
+"G88",
+"P08Flamer",
+"GrenadeGerStormtrooper",
+"Axe",
+"Fist"
+],
+"name": "Ger_Heavystosstrupp4",
+"nochute": true
+},
+"ger_hotchkiss2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Hotchkiss2",
+"nochute": true
+},
+"ger_leuchter": {
+"items": [
+"Ger_PHaube",
+"officerhippack",
+"Fallschirmweg",
+"leuchtpistole",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Leuchter",
+"nochute": true
+},
+"ger_medic": {
+"items": [
+"Ger_MedicHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"GrenadeGerGunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medic",
+"nochute": true
+},
+"ger_medic2": {
+"items": [
+"Ger_MedicPHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"Kugel_Grenade13Gunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medic2",
+"nochute": true
+},
+"ger_medic_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"GrenadeGerGunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medic_Askari",
+"nochute": true
+},
+"ger_medic_marine": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"Kugel_Grenade13Gunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medic_Marine",
+"nochute": true
+},
+"ger_medic_marine2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"Kugel_Grenade13Gunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medic_Marine2",
+"nochute": true
+},
+"ger_medic_schutztruppe": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"Kugel_Grenade15Gunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medic_Schutztruppe",
+"nochute": true
+},
+"ger_medic_schutztruppe2": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"Kugel_Grenade13Gunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medic_Schutztruppe2",
+"nochute": true
+},
+"ger_medicmg2": {
+"items": [
+"Ger_MedicPHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"Kugel_Grenade13Gunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medicmg2",
+"nochute": true
+},
+"ger_medicmg_schutztruppe2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"MedPack",
+"Kugel_Grenade13Gunner",
+"German_bajonet",
+"Fist"
+],
+"name": "Ger_Medicmg_Schutztruppe2",
+"nochute": true
+},
+"ger_mine": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"brust_panzer",
+"K88",
+"ATmine",
+"Spaten",
+"Fist"
+],
+"name": "ger_mine",
+"nochute": true
+},
+"ger_officer": {
+"items": [
+"Ger_PHaube",
+"officerhippack",
+"Fallschirmweg",
+"P08",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer",
+"nochute": true
+},
+"ger_officer2": {
+"items": [
+"Ger_PHaube",
+"officerhippack",
+"Fallschirmweg",
+"ReichsrevolverM1879",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer2",
+"nochute": true
+},
+"ger_officer_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Fallschirmweg",
+"P08",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer_Askari",
+"nochute": true
+},
+"ger_officer_marine": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Fallschirmweg",
+"P08",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer_Marine",
+"nochute": true
+},
+"ger_officer_marine2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Fallschirmweg",
+"C96",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer_Marine2",
+"nochute": true
+},
+"ger_officer_schutztruppe": {
+"items": [
+"Hut1",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer_Schutztruppe",
+"nochute": true
+},
+"ger_officer_schutztruppe2": {
+"items": [
+"Hut1",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"German_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer_Schutztruppe2",
+"nochute": true
+},
+"ger_officer_signal": {
+"items": [
+"Ger_PHaube",
+"officerhippack",
+"Fallschirmweg",
+"P08",
+"German_bajonet",
+"Leuchtpistole_SignalOnly",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Ger_Officer_Signal",
+"nochute": true
+},
+"ger_pioneer": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"RepairPack",
+"GeballteLadung",
+"Fist"
+],
+"name": "Ger_Pioneer",
+"nochute": true
+},
+"ger_pioneer2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Ger_Pioneer2",
+"nochute": true
+},
+"ger_pioneer3": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"RepairPack",
+"Diskus",
+"Fist"
+],
+"name": "Ger_Pioneer3",
+"nochute": true
+},
+"ger_pioneer4": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"brust_panzer",
+"K88",
+"austriaclub",
+"RepairPack",
+"GeballteLadungBig",
+"Fist"
+],
+"name": "Ger_Pioneer4",
+"nochute": true
+},
+"ger_pioneer_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"Spaten",
+"RepairPack",
+"GeballteLadung",
+"Fist"
+],
+"name": "Ger_Pioneer_Askari",
+"nochute": true
+},
+"ger_pioneer_marine": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"spaten",
+"RepairPack",
+"GeballteLadung",
+"Fist"
+],
+"name": "Ger_Pioneer_Marine",
+"nochute": true
+},
+"ger_pioneer_marine2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Ger_Pioneer_Marine2",
+"nochute": true
+},
+"ger_pioneer_schutztruppe": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"Spaten",
+"RepairPack",
+"GeballteLadung",
+"Fist"
+],
+"name": "Ger_Pioneer_Schutztruppe",
+"nochute": true
+},
+"ger_pioneer_schutztruppe2": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Ger_Pioneer_Schutztruppe2",
+"nochute": true
+},
+"ger_riflegrenade": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"M98Grenade",
+"Fist"
+],
+"name": "Ger_RifleGrenade",
+"nochute": true
+},
+"ger_riflegrenade_0": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"M98Grenade",
+"Fist"
+],
+"name": "Ger_RifleGrenade_0",
+"nochute": true
+},
+"ger_scout": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Ger_Scout",
+"nochute": true
+},
+"ger_scout2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Ger_Scout2",
+"nochute": true
+},
+"ger_scout_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Ger_Scout_Askari",
+"nochute": true
+},
+"ger_scout_marine": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Ger_Scout_Marine",
+"nochute": true
+},
+"ger_scout_marine2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Ger_Scout_Marine2",
+"nochute": true
+},
+"ger_scout_schutztruppe": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Ger_Scout_Schutztruppe",
+"nochute": true
+},
+"ger_scoutarty": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"Artillery",
+"M98Sniper",
+"Spaten",
+"Fist"
+],
+"name": "Ger_ScoutArty",
+"nochute": true
+},
+"ger_smoke": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"RepairPack",
+"Hand-Nebelbombe",
+"Fist"
+],
+"name": "Ger_Smoke",
+"nochute": true
+},
+"ger_smoke_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"RepairPack",
+"Hand-Nebelbombe",
+"Fist"
+],
+"name": "Ger_Smoke_Askari",
+"nochute": true
+},
+"ger_soldier": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"GrenadeGer",
+"Fist"
+],
+"name": "Ger_Soldier",
+"nochute": true
+},
+"ger_soldier2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"Kugel_Grenade13",
+"Fist"
+],
+"name": "Ger_Soldier2",
+"nochute": true
+},
+"ger_soldier2_g88": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"G88Bajo",
+"Spaten",
+"Kugel_Grenade13",
+"Fist"
+],
+"name": "Ger_Soldier2_G88",
+"nochute": true
+},
+"ger_soldier_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"GrenadeGer",
+"Fist"
+],
+"name": "Ger_Soldier_Askari",
+"nochute": true
+},
+"ger_soldier_g88": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"G88Bajo",
+"Spaten",
+"GrenadeGer",
+"Fist"
+],
+"name": "Ger_Soldier_G88",
+"nochute": true
+},
+"ger_soldier_marine": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"GrenadeGer",
+"Fist"
+],
+"name": "Ger_Soldier_Marine",
+"nochute": true
+},
+"ger_soldier_marine2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"Kugel_Grenade13",
+"Fist"
+],
+"name": "Ger_Soldier_Marine2",
+"nochute": true
+},
+"ger_soldier_schutztruppe": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"GrenadeGer",
+"Fist"
+],
+"name": "Ger_Soldier_Schutztruppe",
+"nochute": true
+},
+"ger_soldier_schutztruppe2": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"M98",
+"M98Bajo",
+"Spaten",
+"Kugel_Grenade13",
+"Fist"
+],
+"name": "Ger_Soldier_Schutztruppe2",
+"nochute": true
+},
+"ger_soldierg88_schutztruppe": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"G88Bajo",
+"Spaten",
+"GrenadeGer",
+"Fist"
+],
+"name": "Ger_SoldierG88_Schutztruppe",
+"nochute": true
+},
+"ger_stosstrupp": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Stosstrupp",
+"nochute": true
+},
+"ger_stosstrupp2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Stosstrupp2",
+"nochute": true
+},
+"ger_stosstrupp_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Stosstrupp_Askari",
+"nochute": true
+},
+"ger_stosstrupp_marine2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Stosstrupp_Marine2",
+"nochute": true
+},
+"ger_stosstrupp_schutztruppe2": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Stosstrupp_Schutztruppe2",
+"nochute": true
+},
+"ger_stosstruppmg": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Stosstruppmg",
+"nochute": true
+},
+"ger_stosstruppmg2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Stosstruppmg2",
+"nochute": true
+},
+"ger_stosstruppmg_schutztruppe": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Stosstruppmg_Schutztruppe",
+"nochute": true
+},
+"ger_stosstruppmg_schutztruppe2": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"G88",
+"German_Bajonet",
+"Binoculars",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Stosstruppmg_Schutztruppe2",
+"nochute": true
+},
+"ger_support": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Support",
+"nochute": true
+},
+"ger_support2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Support2",
+"nochute": true
+},
+"ger_support_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Support_Askari",
+"nochute": true
+},
+"ger_support_marine": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Support_Marine",
+"nochute": true
+},
+"ger_support_marine2": {
+"items": [
+"Tropenhelm",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Support_Marine2",
+"nochute": true
+},
+"ger_support_schutztruppe": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"GrenadeGerGunner",
+"Fist"
+],
+"name": "Ger_Support_Schutztruppe",
+"nochute": true
+},
+"ger_support_schutztruppe2": {
+"items": [
+"Hut1",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"madsen",
+"Spaten",
+"Kugel_Grenade13Gunner",
+"Fist"
+],
+"name": "Ger_Support_Schutztruppe2",
+"nochute": true
+},
+"ger_tank": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"tankgewehr",
+"P08Flamer",
+"Spaten",
+"Fist"
+],
+"name": "Ger_Tank",
+"nochute": true
+},
+"ger_tank2": {
+"items": [
+"Ger_CamHelmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"brust_panzer",
+"Fallschirmweg",
+"tankgewehr",
+"P08Flamer",
+"Spaten",
+"Fist"
+],
+"name": "Ger_Tank2",
+"nochute": true
+},
+"ger_werfer": {
+"items": [
+"Ger_Helmet",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"Werfer16Deploy",
+"Spaten",
+"C96",
+"Fist"
+],
+"name": "Ger_Werfer",
+"nochute": true
+},
+"ger_werfer2": {
+"items": [
+"Ger_PHaube",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"Werfer16Deploy",
+"Spaten",
+"C96",
+"Fist"
+],
+"name": "Ger_Werfer2",
+"nochute": true
+},
+"ger_werfer_askari": {
+"items": [
+"Askari_Fez",
+"Ger_Gurtpack",
+"Ger_Rucksack",
+"Fallschirmweg",
+"Werfer16Deploy",
+"Spaten",
+"P08",
+"Fist"
+],
+"name": "Ger_Werfer_Askari",
+"nochute": true
+},
+"german_assault": {
+"items": [
+"German_Helmet",
+"German_hippack",
+"Sg44",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_Assault",
+"nochute": false
+},
+"german_assault_desert": {
+"items": [
+"Germ_DesertHelmet",
+"German_hippack",
+"Sg44",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_Assault_Desert",
+"nochute": false
+},
+"german_at": {
+"items": [
+"German_Helmet",
+"German_hippack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_AT",
+"nochute": false
+},
+"german_at_desert": {
+"items": [
+"Germ_DesertHelmet",
+"German_hippack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "German_AT_Desert",
+"nochute": false
+},
+"german_engineer": {
+"items": [
+"German_Helmet",
+"German_hippack",
+"Bacpac_Big_ger",
+"k98",
+"walterp38",
+"KnifeAxis",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "German_Engineer",
+"nochute": false
+},
+"german_engineer_desert": {
+"items": [
+"Germ_DesertHelmet",
+"German_hippack",
+"BacpacBig_Desert_ger",
+"k98",
+"walterp38",
+"KnifeAxis",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "German_Engineer_Desert",
+"nochute": false
+},
+"german_medic": {
+"items": [
+"Medic_helm_ger",
+"MP40",
+"walterP38",
+"KnifeAxis",
+"MedPack",
+"GrenadeAxis"
+],
+"name": "German_Medic",
+"nochute": false
+},
+"german_medic_desert": {
+"items": [
+"Medichelm_Desert_ger",
+"german_Medic_hippack",
+"MP40",
+"walterP38",
+"KnifeAxis",
+"MedPack",
+"GrenadeAxis"
+],
+"name": "German_Medic_Desert",
+"nochute": false
+},
+"german_scout": {
+"items": [
+"german_Scout_Helm",
+"Radio",
+"k98Sniper",
+"walterp38",
+"KnifeAxis",
+"Binoculars",
+"GrenadeAxis"
+],
+"name": "German_Scout",
+"nochute": false
+},
+"german_scout_desert": {
+"items": [
+"Germ_ScoutHelm_Desert",
+"Radio",
+"german_HipPack",
+"k98Sniper",
+"walterp38",
+"KnifeAxis",
+"Binoculars",
+"GrenadeAxis"
+],
+"name": "German_Scout_Desert",
+"nochute": false
+},
+"imro_officer": {
+"items": [
+"japan_hat",
+"rus_officerhippack",
+"Fallschirmweg",
+"Gasser1870",
+"Sabre",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "IMRO_Officer",
+"nochute": true
+},
+"imro_pioneer": {
+"items": [
+"Tur_Kalpak",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"MannlicherCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "IMRO_Pioneer",
+"nochute": true
+},
+"imro_scout": {
+"items": [
+"japan_hat",
+"bul_hippack",
+"Fallschirmweg",
+"MartiniHenry",
+"Kirpan",
+"Binoculars",
+"Fist"
+],
+"name": "IMRO_Scout",
+"nochute": true
+},
+"imro_soldier": {
+"items": [
+"Tur_Kalpak",
+"bul_hippack",
+"bul_backpack",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"Spaten",
+"Kugel_Grenade15",
+"Fist"
+],
+"name": "IMRO_Soldier",
+"nochute": true
+},
+"imro_support": {
+"items": [
+"Tur_Kalpak",
+"bul_hippack",
+"Fallschirmweg",
+"M93",
+"Turkish_Bajonet",
+"CricketBallGunner",
+"Fist"
+],
+"name": "IMRO_Support",
+"nochute": true
+},
+"ita_assault": {
+"items": [
+"Ita_Helmet",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"RSC",
+"austriaclub",
+"GrenadeItaGunner",
+"Fist"
+],
+"name": "Ita_Assault",
+"nochute": true
+},
+"ita_assault2": {
+"items": [
+"Ita_Cap",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"RSC",
+"Spaten",
+"GrenadeItaGunner",
+"Fist"
+],
+"name": "Ita_Assault2",
+"nochute": true
+},
+"ita_engineer": {
+"items": [
+"Ita_Helmet",
+"Ita_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"CarcanoCar",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Ita_Engineer",
+"nochute": true
+},
+"ita_medic": {
+"items": [
+"Ita_Cap",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"CarcanoCar",
+"MedPack",
+"GrenadeItaGunner",
+"Italian_Bajonet",
+"Fist"
+],
+"name": "Ita_Medic",
+"nochute": true
+},
+"ita_officer": {
+"items": [
+"Ita_Cap_Officer",
+"officerhippack",
+"Fallschirmweg",
+"Glisenti1910",
+"Italian_Bajonet",
+"Officer-Frz",
+"Binoculars",
+"Fist"
+],
+"name": "Ita_Officer",
+"nochute": true
+},
+"ita_pioneer": {
+"items": [
+"Ita_Cap",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"CarcanoCar",
+"RepairPack",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Ita_Pioneer",
+"nochute": true
+},
+"ita_scout": {
+"items": [
+"Ita_Cap",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"CarcanoSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Ita_Scout",
+"nochute": true
+},
+"ita_smoke": {
+"items": [
+"Ita_Helmet",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"CarcanoCar",
+"RepairPack",
+"Spaten",
+"MK1Smoke"
+],
+"name": "Ita_Smoke",
+"nochute": true
+},
+"ita_soldier": {
+"items": [
+"Ita_Cap",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"Carcano",
+"CarcanoBajo",
+"Spaten",
+"GrenadeIta",
+"Fist"
+],
+"name": "Ita_Soldier",
+"nochute": true
+},
+"ita_stokes": {
+"items": [
+"Ita_Helmet",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"StokesDeploy",
+"Spaten",
+"Glisenti1910",
+"Fist"
+],
+"name": "Ita_Stokes",
+"nochute": true
+},
+"ita_stosstrupp": {
+"items": [
+"Ita_Cap",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"CarcanoCar",
+"Italian_Bajonet",
+"Binoculars",
+"GrenadeItaGunner",
+"Fist"
+],
+"name": "Ita_Stosstrupp",
+"nochute": true
+},
+"ita_support": {
+"items": [
+"Ita_Cap",
+"Ita_Gurtpack",
+"Ita_Rucksack",
+"Fallschirmweg",
+"Spaten",
+"GrenadeItaGunner",
+"VillarPerosa",
+"Fist"
+],
+"name": "Ita_Support",
+"nochute": true
+},
+"jap_assault": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Type99",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "Jap_Assault",
+"nochute": false
+},
+"jap_at": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"Panzershreck",
+"WalterP38",
+"KnifeAxis",
+"GrenadeAxis"
+],
+"name": "Jap_AT",
+"nochute": false
+},
+"jap_engineer": {
+"items": [
+"Jap_Helmet",
+"Jap_hip_pack",
+"BacpacBig_jap",
+"Type5",
+"walterp38",
+"KnifeAxis",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "Jap_Engineer",
+"nochute": false
+},
+"jap_medic": {
+"items": [
+"Medichelm_jap",
+"Jap_Medic_hippack",
+"MP18",
+"walterP38",
+"KnifeAxis",
+"MedPack",
+"GrenadeAxis"
+],
+"name": "Jap_Medic",
+"nochute": false
+},
+"jap_scout": {
+"items": [
+"Jap_ScoutHelm",
+"Radio",
+"Jap_Hip_Pack",
+"k98Sniper",
+"walterp38",
+"KnifeAxis",
+"GrenadeAxis",
+"Binoculars"
+],
+"name": "Jap_Scout",
+"nochute": false
+},
+"japan_medic": {
+"items": [
+"Japan_Hat",
+"Japan_Gurtpack2",
+"bajo",
+"Japan_Rucksack2",
+"Fallschirmweg",
+"Arisaka",
+"MedPack",
+"No12Gunner",
+"Japan_Bajonet",
+"Fist"
+],
+"name": "Japan_Medic",
+"nochute": true
+},
+"japan_officer": {
+"items": [
+"Japan_Hat",
+"japan_officerhippack",
+"Fallschirmweg",
+"Nambu",
+"Katana",
+"Binoculars",
+"Officer-Brit",
+"Fist"
+],
+"name": "Japan_Officer",
+"nochute": true
+},
+"japan_pioneer": {
+"items": [
+"Japan_Hat",
+"Japan_Gurtpack2",
+"Japan_Rucksack",
+"Fallschirmweg",
+"ArisakaCar",
+"RepairPack",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Japan_Pioneer",
+"nochute": true
+},
+"japan_scout": {
+"items": [
+"japan_Hat",
+"japan_Gurtpack",
+"japan_Rucksack2",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "japan_Scout",
+"nochute": true
+},
+"japan_soldier": {
+"items": [
+"Japan_Hat",
+"Japan_Gurtpack",
+"Japan_Rucksack",
+"Fallschirmweg",
+"Arisaka",
+"ArisakaBajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Japan_Soldier",
+"nochute": true
+},
+"japan_stosstrupp": {
+"items": [
+"Japan_Hat",
+"Japan_Gurtpack",
+"Japan_Rucksack",
+"Fallschirmweg",
+"ArisakaCar",
+"Katana",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Japan_Stosstrupp",
+"nochute": true
+},
+"japan_support": {
+"items": [
+"Japan_Hat",
+"Japan_Gurtpack",
+"Japan_Rucksack",
+"Fallschirmweg",
+"Lewis_MG",
+"Spaten",
+"No12Gunner",
+"Fist"
+],
+"name": "Japan_Support",
+"nochute": true
+},
+"kuk_assault": {
+"items": [
+"Ger_CamHelmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"Steyr1912Auto",
+"Austrian_Bajonet",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Kuk_Assault",
+"nochute": true
+},
+"kuk_assault2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"Steyr1912Auto",
+"Austrian_Bajonet",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Kuk_Assault2",
+"nochute": true
+},
+"kuk_assault3": {
+"items": [
+"Ger_CamHelmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"Steyr1912Auto",
+"Austrian_Bajonet",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Kuk_Assault3",
+"nochute": true
+},
+"kuk_cavofficer": {
+"items": [
+"bel_cap5",
+"officerhippack",
+"Fallschirmweg",
+"Steyr1912",
+"Sabre",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Kuk_cavOfficer",
+"nochute": true
+},
+"kuk_cavscout": {
+"items": [
+"kuk_cav",
+"Kuk_Gurtpack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Austrian_Bajonet",
+"Binoculars",
+"Fist"
+],
+"name": "Kuk_cavScout",
+"nochute": true
+},
+"kuk_cavsoldier": {
+"items": [
+"dragun",
+"Kuk_Gurtpack",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"Austrian_Bajonet",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Kuk_cavSoldier",
+"nochute": true
+},
+"kuk_chemical": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"GrenadeKukGas",
+"Fist"
+],
+"name": "Kuk_Chemical",
+"nochute": true
+},
+"kuk_engineer": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"MannlicherCar",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "KuK_Engineer",
+"nochute": true
+},
+"kuk_engineer2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"MannlicherCar",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "KuK_Engineer2",
+"nochute": true
+},
+"kuk_engineer3": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"MannlicherCar",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "KuK_Engineer3",
+"nochute": true
+},
+"kuk_flamer": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Flamer_Tank",
+"Fallschirmweg",
+"Flamethrower",
+"P08Flamer",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Flamer",
+"nochute": true
+},
+"kuk_flamer2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Flamer_Tank",
+"Fallschirmweg",
+"Flamethrower",
+"P08Flamer",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Flamer2",
+"nochute": true
+},
+"kuk_flamer3": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Flamer_Tank",
+"Fallschirmweg",
+"Flamethrower",
+"P08Flamer",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Flamer3",
+"nochute": true
+},
+"kuk_medic": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"MedPack",
+"GrenadeKukGunner",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Medic",
+"nochute": true
+},
+"kuk_medic2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"MedPack",
+"GrenadeKukGunner",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Medic2",
+"nochute": true
+},
+"kuk_medic3": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"MedPack",
+"GrenadeKukGunner",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Medic3",
+"nochute": true
+},
+"kuk_medicmg": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"MedPack",
+"GrenadeKukGunner",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Medicmg",
+"nochute": true
+},
+"kuk_medicmg2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"MedPack",
+"GrenadeKukGunner",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Medicmg2",
+"nochute": true
+},
+"kuk_medicmg3": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"MedPack",
+"GrenadeKukGunner",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Kuk_Medicmg3",
+"nochute": true
+},
+"kuk_officer": {
+"items": [
+"Kuk_Offz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"Steyr1912",
+"Austrian_Bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Kuk_Officer",
+"nochute": true
+},
+"kuk_officer2": {
+"items": [
+"Kuk_Offz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"Steyr1912",
+"Austrian_Bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Kuk_Officer2",
+"nochute": true
+},
+"kuk_officer3": {
+"items": [
+"Kuk_Offz_Hut",
+"officerhippack",
+"Fallschirmweg",
+"Steyr1912",
+"Austrian_Bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Kuk_Officer3",
+"nochute": true
+},
+"kuk_pioneer": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MannlicherCar",
+"austriaclub",
+"RepairPack",
+"GeballteLadung",
+"Fist"
+],
+"name": "Kuk_Pioneer",
+"nochute": true
+},
+"kuk_pioneer2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MannlicherCar",
+"austriaclub",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Kuk_Pioneer2",
+"nochute": true
+},
+"kuk_pioneer3": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"austriaclub",
+"RepairPack",
+"GeballteLadung",
+"Fist"
+],
+"name": "Kuk_Pioneer3",
+"nochute": true
+},
+"kuk_scout": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Kuk_Scout",
+"nochute": true
+},
+"kuk_scout2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Kuk_Scout2",
+"nochute": true
+},
+"kuk_scout3": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Kuk_Scout3",
+"nochute": true
+},
+"kuk_smoke": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"RepairPack",
+"Hand-Nebelbombe",
+"Fist"
+],
+"name": "Kuk_Smoke",
+"nochute": true
+},
+"kuk_smoke3": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"K88",
+"austriaclub",
+"RepairPack",
+"Hand-Nebelbombe",
+"Fist"
+],
+"name": "Kuk_Smoke3",
+"nochute": true
+},
+"kuk_soldier": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"austriaclub",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Kuk_Soldier",
+"nochute": true
+},
+"kuk_soldier2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"austriaclub",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Kuk_Soldier2",
+"nochute": true
+},
+"kuk_soldier3": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"Mannlicher",
+"MannlicherBajo",
+"austriaclub",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Kuk_Soldier3",
+"nochute": true
+},
+"kuk_stosstrupp": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MannlicherCar",
+"Austrian_Bajonet",
+"Binoculars",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Kuk_Stosstrupp",
+"nochute": true
+},
+"kuk_stosstrupp2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MannlicherCar",
+"Austrian_Bajonet",
+"Binoculars",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Kuk_Stosstrupp2",
+"nochute": true
+},
+"kuk_stosstrupp3": {
+"items": [
+"Kuk_Helmet",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MannlicherCar",
+"Austrian_Bajonet",
+"Binoculars",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Kuk_Stosstrupp3",
+"nochute": true
+},
+"kuk_support": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Kuk_Support",
+"nochute": true
+},
+"kuk_support2": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Tornister",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Kuk_Support2",
+"nochute": true
+},
+"kuk_support3": {
+"items": [
+"Kuk_Hut",
+"Kuk_Gurtpack",
+"Kuk_Rucksack",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Kuk_Support3",
+"nochute": true
+},
+"rom_engineer": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"Berdan",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Rom_Engineer",
+"nochute": true
+},
+"rom_hotchkiss": {
+"items": [
+"Frz_Helmet",
+"Rom_Gurtpack",
+"Rom_Backpack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Rom_Hotchkiss",
+"nochute": true
+},
+"rom_medic": {
+"items": [
+"Rom_Cap",
+"Rom_Gurtpack",
+"Rom_Backpack",
+"bajo",
+"Fallschirmweg",
+"MannlicherCar",
+"MedPack",
+"GrenadeRusGunner",
+"Austrian_Bajonet",
+"Fist"
+],
+"name": "Rom_Medic",
+"nochute": true
+},
+"rom_officer": {
+"items": [
+"Rom_OffCap",
+"rus_officerhippack",
+"Fallschirmweg",
+"Steyr1912",
+"Sabre",
+"Officer-Rus",
+"Binoculars",
+"Fist"
+],
+"name": "Rom_Officer",
+"nochute": true
+},
+"rom_pioneer": {
+"items": [
+"Rom_Cap",
+"Rom_Gurtpack",
+"Rom_Backpack",
+"Fallschirmweg",
+"Mannlicher93_carabine",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Rom_Pioneer",
+"nochute": true
+},
+"rom_scout": {
+"items": [
+"Rom_Cap",
+"Rom_Gurtpack",
+"Rom_Backpack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Rom_Scout",
+"nochute": true
+},
+"rom_soldier": {
+"items": [
+"Rom_Cap",
+"Rom_Gurtpack",
+"Rom_Backpack",
+"Fallschirmweg",
+"Mannlicher93",
+"Mannlicher93Bajo",
+"Spaten",
+"RG14",
+"Fist"
+],
+"name": "Rom_Soldier",
+"nochute": true
+},
+"rom_support": {
+"items": [
+"Frz_Helmet",
+"Rom_Gurtpack",
+"Rom_Backpack",
+"Fallschirmweg",
+"Chauchat",
+"Spaten",
+"F1GrenGunner",
+"Fist"
+],
+"name": "Rom_Support",
+"nochute": true
+},
+"rus_assault": {
+"items": [
+"Rus_Helmet",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"avtomat",
+"Spaten",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Assault",
+"nochute": true
+},
+"rus_assault2": {
+"items": [
+"Rus_Hat",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"avtomat",
+"Spaten",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Assault2",
+"nochute": true
+},
+"rus_at": {
+"items": [
+"Russ_Helmet",
+"Bacpac_rus",
+"Russian_hippack",
+"Bazooka",
+"KnifeAllies",
+"Colt",
+"GrenadeAllies"
+],
+"name": "Rus_AT",
+"nochute": false
+},
+"rus_chemical": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_Rucksack",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten",
+"RG14Gas",
+"Fist"
+],
+"name": "Rus_Chemical",
+"nochute": true
+},
+"rus_engineer": {
+"items": [
+"Rus_Helmet",
+"Rus_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"WinchesterM1895",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Rus_Engineer",
+"nochute": true
+},
+"rus_engineer2": {
+"items": [
+"Rus_Hat",
+"Rus_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"Berdan",
+"Axe",
+"RepairPack",
+"GrenadeRus",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Rus_Engineer2",
+"nochute": true
+},
+"rus_grenadier": {
+"items": [
+"Rus_Helmet",
+"rus_hippack1",
+"rus_backpack2",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten2Pos",
+"Axe",
+"RG14Grenadier",
+"Fist"
+],
+"name": "Rus_Grenadier",
+"nochute": true
+},
+"rus_grenadier2": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_backpack2",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten2Pos",
+"Axe",
+"RG14Grenadier",
+"Fist"
+],
+"name": "Rus_Grenadier2",
+"nochute": true
+},
+"rus_grenadier3": {
+"items": [
+"Rus_Helmet",
+"rus_hippack1",
+"rus_Rucksack",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten2Pos",
+"Axe",
+"RG14Grenadier",
+"Fist"
+],
+"name": "Rus_Grenadier3",
+"nochute": true
+},
+"rus_hotchkiss": {
+"items": [
+"Rus_Helmet",
+"rus_hippack3",
+"rus_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Hotchkiss",
+"nochute": true
+},
+"rus_hotchkiss2": {
+"items": [
+"Rus_Hat",
+"rus_hippack3",
+"rus_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Hotchkiss2",
+"nochute": true
+},
+"rus_medic": {
+"items": [
+"Rus_Hat",
+"rus_hippackmed",
+"Rus_backpack1",
+"bajo",
+"Fallschirmweg",
+"MosinNagantCar",
+"MedPack",
+"GrenadeRusGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Rus_Medic",
+"nochute": true
+},
+"rus_medic2": {
+"items": [
+"Rus_Hat",
+"rus_hippackmed",
+"Rus_backpack1",
+"bajo",
+"Fallschirmweg",
+"MosinNagantCar",
+"MedPack",
+"GrenadeRusGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Rus_Medic2",
+"nochute": true
+},
+"rus_medic3": {
+"items": [
+"Rus_Hat2",
+"bashlik1",
+"rus_hippackmed",
+"bajo",
+"Fallschirmweg",
+"MosinNagantCar",
+"MedPack",
+"GrenadeRusGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Rus_Medic3",
+"nochute": true
+},
+"rus_medicmg2": {
+"items": [
+"Rus_Hat",
+"rus_hippackmed",
+"Rus_backpack1",
+"bajo",
+"Fallschirmweg",
+"MosinNagantCar",
+"MedPack",
+"GrenadeRusGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Rus_Medicmg2",
+"nochute": true
+},
+"rus_officer": {
+"items": [
+"Rus_Hat",
+"rus_officerhippack",
+"Fallschirmweg",
+"NagantRevolver",
+"Sabre",
+"Binoculars",
+"Officer-Rus",
+"Fist"
+],
+"name": "Rus_Officer",
+"nochute": true
+},
+"rus_officer2": {
+"items": [
+"Rus_Hat",
+"rus_officerhippack",
+"Fallschirmweg",
+"NagantRevolver",
+"Sabre",
+"Binoculars",
+"Officer-Rus",
+"Fist"
+],
+"name": "Rus_Officer2",
+"nochute": true
+},
+"rus_officer3": {
+"items": [
+"Rus_Hat",
+"bashlik1",
+"rus_officerhippack",
+"Fallschirmweg",
+"NagantRevolver",
+"Sabre",
+"Binoculars",
+"Officer-Rus",
+"Fist"
+],
+"name": "Rus_Officer3",
+"nochute": true
+},
+"rus_pioneer": {
+"items": [
+"Rus_Helmet",
+"rus_hippack1",
+"rus_backpack2",
+"Fallschirmweg",
+"MosinNagantCar",
+"RepairPack",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Rus_Pioneer",
+"nochute": true
+},
+"rus_pioneer2": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_backpack2",
+"Fallschirmweg",
+"MosinNagantCar",
+"RepairPack",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Rus_Pioneer2",
+"nochute": true
+},
+"rus_pioneer3": {
+"items": [
+"Rus_Fell3",
+"rus_hippack1",
+"rus_Rucksack",
+"Fallschirmweg",
+"MosinNagantCar",
+"RepairPack",
+"Spaten",
+"Dynamite",
+"Fist"
+],
+"name": "Rus_Pioneer3",
+"nochute": true
+},
+"rus_saboteur": {
+"items": [
+"Rus_Helmet",
+"rus_hippack2",
+"rus_Rucksack",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"Binoculars",
+"RG14Gunner",
+"Fist"
+],
+"name": "Rus_Saboteur",
+"nochute": true
+},
+"rus_saboteur2": {
+"items": [
+"Rus_Hat",
+"rus_hippack3",
+"rus_Rucksack",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"Binoculars",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Saboteur2",
+"nochute": true
+},
+"rus_saboteur3": {
+"items": [
+"Rus_Fell1",
+"bashlik1",
+"rus_hippack2",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"Binoculars",
+"RG14Gunner",
+"Fist"
+],
+"name": "Rus_Saboteur3",
+"nochute": true
+},
+"rus_saboteurmg": {
+"items": [
+"Rus_Helmet",
+"rus_hippack3",
+"rus_Rucksack",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"Binoculars",
+"RG14Gunner",
+"Fist"
+],
+"name": "Rus_Saboteurmg",
+"nochute": true
+},
+"rus_saboteurmg2": {
+"items": [
+"Rus_Hat",
+"rus_hippack3",
+"rus_Rucksack",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"Binoculars",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Saboteurmg2",
+"nochute": true
+},
+"rus_scout": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_backpack1",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Rus_Scout",
+"nochute": true
+},
+"rus_scout2": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_backpack1",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Rus_Scout2",
+"nochute": true
+},
+"rus_scout3": {
+"items": [
+"Rus_Fell2",
+"bashlik1",
+"rus_hippack1",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Rus_Scout3",
+"nochute": true
+},
+"rus_scoutarty": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_backpack1",
+"Fallschirmweg",
+"Artillery",
+"M98Sniper",
+"Spaten",
+"Fist"
+],
+"name": "Rus_ScoutArty",
+"nochute": true
+},
+"rus_scoutm98_2": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_backpack1",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Rus_ScoutM98_2",
+"nochute": true
+},
+"rus_scoutm98_3": {
+"items": [
+"Rus_Fell3",
+"bashlik1",
+"rus_hippack2",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Rus_ScoutM98_3",
+"nochute": true
+},
+"rus_smoke": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"rus_backpack2",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten",
+"RepairPack",
+"RG14Smoke",
+"Fist"
+],
+"name": "Rus_Smoke",
+"nochute": true
+},
+"rus_smoke3": {
+"items": [
+"Rus_Hat",
+"rus_hippack1",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten",
+"RepairPack",
+"RG14Smoke",
+"Fist"
+],
+"name": "Rus_Smoke3",
+"nochute": true
+},
+"rus_soldier": {
+"items": [
+"Rus_Hat",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"MosinNagant",
+"MosinBayonet",
+"Spaten",
+"RG14",
+"Fist"
+],
+"name": "Rus_Soldier",
+"nochute": true
+},
+"rus_soldier2": {
+"items": [
+"Rus_Hat",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"MosinNagant",
+"MosinBayonet",
+"Spaten",
+"RG14",
+"Fist"
+],
+"name": "Rus_Soldier2",
+"nochute": true
+},
+"rus_soldier3": {
+"items": [
+"Rus_Fell3",
+"bashlik1",
+"rus_hippack2",
+"Fallschirmweg",
+"MosinNagant",
+"MosinBayonet",
+"Spaten",
+"RG14",
+"Fist"
+],
+"name": "Rus_Soldier3",
+"nochute": true
+},
+"rus_soldierberdan": {
+"items": [
+"Rus_Hat",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Spaten",
+"GrenadeRus",
+"Fist"
+],
+"name": "Rus_SoldierBerdan",
+"nochute": true
+},
+"rus_soldierberdan2": {
+"items": [
+"Rus_Hat",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Spaten",
+"GrenadeRus",
+"Fist"
+],
+"name": "Rus_SoldierBerdan2",
+"nochute": true
+},
+"rus_soldierberdan3": {
+"items": [
+"Rus_Fell3",
+"bashlik1",
+"rus_hippack2",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Spaten",
+"GrenadeRus",
+"Fist"
+],
+"name": "Rus_SoldierBerdan3",
+"nochute": true
+},
+"rus_support": {
+"items": [
+"Rus_Helmet",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Support",
+"nochute": true
+},
+"rus_support2": {
+"items": [
+"Rus_Hat",
+"rus_hippack2",
+"rus_backpack1",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Support2",
+"nochute": true
+},
+"rus_support3": {
+"items": [
+"Rus_Fell2",
+"bashlik1",
+"rus_hippack2",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"GrenadeRusGunner",
+"Fist"
+],
+"name": "Rus_Support3",
+"nochute": true
+},
+"rus_support3s": {
+"items": [
+"Rus_Helmet",
+"bashlik1",
+"rus_hippack2",
+"Fallschirmweg",
+"Chauchat",
+"Spaten",
+"RG14Gunner",
+"Fist"
+],
+"name": "Rus_Support3s",
+"nochute": true
+},
+"serb_assault": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Rus_Rucksack",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Serb_Assault",
+"nochute": true
+},
+"serb_assault2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Rus_Rucksack",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Serb_Assault2",
+"nochute": true
+},
+"serb_assault3": {
+"items": [
+"Serb_Hut",
+"bashlik1",
+"Serb_Hippack",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Serb_Assault3",
+"nochute": true
+},
+"serb_engineer": {
+"items": [
+"Frz_Helmet",
+"Frz_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"Berdan",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Serb_Engineer",
+"nochute": true
+},
+"serb_engineer2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Engineer_backpack",
+"Fallschirmweg",
+"Berdan",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "Serb_Engineer2",
+"nochute": true
+},
+"serb_hotchkiss": {
+"items": [
+"Frz_Helmet",
+"Serb_Hippack",
+"rus_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"GrenadeKukGunner",
+"Fist"
+],
+"name": "Serb_Hotchkiss",
+"nochute": true
+},
+"serb_hotchkiss2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"rus_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Serb_Hotchkiss2",
+"nochute": true
+},
+"serb_medic": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Serb_Medic",
+"nochute": true
+},
+"serb_medic2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Serb_Medic2",
+"nochute": true
+},
+"serb_medic3": {
+"items": [
+"Serb_Hut",
+"bashlik1",
+"rus_hippackmed",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Serb_Medic3",
+"nochute": true
+},
+"serb_medicmg2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"GrenadeSerbGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Serb_Medicmg2",
+"nochute": true
+},
+"serb_medicmg3": {
+"items": [
+"Serb_Hut",
+"bashlik1",
+"rus_hippackmed",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"GrenadeSerbGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "Serb_Medicmg3",
+"nochute": true
+},
+"serb_officer": {
+"items": [
+"Serb_Cap",
+"rus_officerhippack",
+"Fallschirmweg",
+"Ruby",
+"Sabre",
+"Officer-Rus",
+"Binoculars",
+"Fist"
+],
+"name": "Serb_Officer",
+"nochute": true
+},
+"serb_officer2": {
+"items": [
+"Serb_Cap",
+"rus_officerhippack",
+"Fallschirmweg",
+"Gasser1870",
+"Sabre",
+"Officer-Rus",
+"Binoculars",
+"Fist"
+],
+"name": "Serb_Officer2",
+"nochute": true
+},
+"serb_officer3": {
+"items": [
+"Serb_Cap",
+"bashlik1",
+"rus_officerhippack",
+"Fallschirmweg",
+"Gasser1870",
+"Sabre",
+"Officer-Rus",
+"Binoculars",
+"Fist"
+],
+"name": "Serb_Officer3",
+"nochute": true
+},
+"serb_pioneer": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"BerthierCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Serb_Pioneer",
+"nochute": true
+},
+"serb_pioneer2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Serb_Pioneer2",
+"nochute": true
+},
+"serb_pioneer3": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"MosinNagantCar",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Serb_Pioneer3",
+"nochute": true
+},
+"serb_scout": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Serb_Scout",
+"nochute": true
+},
+"serb_scout2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Serb_Scout2",
+"nochute": true
+},
+"serb_scout3": {
+"items": [
+"Serb_Hut",
+"bashlik1",
+"Serb_Hippack",
+"Fallschirmweg",
+"MannlicherSniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Serb_Scout3",
+"nochute": true
+},
+"serb_smoke": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Rus_Rucksack",
+"Fallschirmweg",
+"Berdan",
+"BerdanBajo",
+"Spaten",
+"RG14Smoke",
+"Fist"
+],
+"name": "Serb_Smoke",
+"nochute": true
+},
+"serb_soldier11": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"MosinNagant",
+"MosinBayonet",
+"Spaten",
+"GrenadeKuk",
+"Fist"
+],
+"name": "Serb_Soldier11",
+"nochute": true
+},
+"serb_soldier12": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"Lebel",
+"LebelBajo",
+"Spaten",
+"F1Gren",
+"Fist"
+],
+"name": "Serb_Soldier12",
+"nochute": true
+},
+"serb_soldier21": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"M93",
+"M93Bajo",
+"Spaten",
+"GrenadeSerb",
+"Fist"
+],
+"name": "Serb_Soldier21",
+"nochute": true
+},
+"serb_soldier22": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"MosinNagant",
+"MosinBayonet",
+"Spaten",
+"GrenadeSerb",
+"Fist"
+],
+"name": "Serb_Soldier22",
+"nochute": true
+},
+"serb_soldier31": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"M93",
+"M93Bajo",
+"Spaten",
+"GrenadeSerb",
+"Fist"
+],
+"name": "Serb_Soldier31",
+"nochute": true
+},
+"serb_soldier32": {
+"items": [
+"Serb_Hut",
+"bashlik1",
+"Serb_Hippack",
+"Fallschirmweg",
+"MosinNagant",
+"MosinBayonet",
+"Spaten",
+"GrenadeSerb",
+"Fist"
+],
+"name": "Serb_Soldier32",
+"nochute": true
+},
+"serb_stosstrupp2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Rus_Rucksack",
+"Fallschirmweg",
+"Berdan",
+"British_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Serb_Stosstrupp2",
+"nochute": true
+},
+"serb_stosstrupp3": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Rus_Rucksack",
+"Fallschirmweg",
+"Berdan",
+"British_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Serb_Stosstrupp3",
+"nochute": true
+},
+"serb_support": {
+"items": [
+"Frz_Helmet",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"Chauchat",
+"Spaten",
+"F1GrenGunner",
+"Fist"
+],
+"name": "Serb_Support",
+"nochute": true
+},
+"serb_support2": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Serb_Support2",
+"nochute": true
+},
+"serb_support3": {
+"items": [
+"Serb_Hut",
+"Serb_Hippack",
+"Serb_Backpack",
+"Fallschirmweg",
+"Chauchat",
+"Spaten",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Serb_Support3",
+"nochute": true
+},
+"tur_assault": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"MP18",
+"Spaten",
+"Fist"
+],
+"name": "Tur_Assault",
+"nochute": true
+},
+"tur_assault2": {
+"items": [
+"Tur_Fez",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Muskete",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Tur_Assault2",
+"nochute": true
+},
+"tur_assault3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Muskete",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Tur_Assault3",
+"nochute": true
+},
+"tur_kirpan": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"MP18",
+"Kirpan",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Kirpan",
+"nochute": true
+},
+"tur_kirpan2": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Muskete",
+"Kirpan",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Kirpan2",
+"nochute": true
+},
+"tur_kirpan3": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Muskete",
+"Kirpan",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Kirpan3",
+"nochute": true
+},
+"tur_medic": {
+"items": [
+"Tur_MedicHelmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"Turkish_bajonet",
+"Fist"
+],
+"name": "Tur_Medic",
+"nochute": true
+},
+"tur_medic2": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"Turkish_bajonet",
+"Fist"
+],
+"name": "Tur_Medic2",
+"nochute": true
+},
+"tur_medic3": {
+"items": [
+"Tur_MedicHelmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"Turkish_bajonet",
+"Fist"
+],
+"name": "Tur_Medic3",
+"nochute": true
+},
+"tur_medicmg": {
+"items": [
+"Tur_MedicHelmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"Turkish_bajonet",
+"Fist"
+],
+"name": "Tur_Medicmg",
+"nochute": true
+},
+"tur_medicmg2": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"Turkish_bajonet",
+"Fist"
+],
+"name": "Tur_Medicmg2",
+"nochute": true
+},
+"tur_medicmg3": {
+"items": [
+"Tur_MedicHelmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"bajo",
+"Fallschirmweg",
+"M93",
+"MedPack",
+"CricketBallGunner",
+"Turkish_bajonet",
+"Fist"
+],
+"name": "Tur_Medicmg3",
+"nochute": true
+},
+"tur_musketeer": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Muskete",
+"Turkish_Bajonet",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Musketeer",
+"nochute": true
+},
+"tur_musketeer2": {
+"items": [
+"Tur_Fez",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Muskete",
+"Turkish_Bajonet",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Musketeer2",
+"nochute": true
+},
+"tur_musketeer3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Muskete",
+"Turkish_Bajonet",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Musketeer3",
+"nochute": true
+},
+"tur_officer": {
+"items": [
+"Tur_Kalpak",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"Turkish_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Tur_Officer",
+"nochute": true
+},
+"tur_officer2": {
+"items": [
+"Tur_Kalpak",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"Turkish_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Tur_Officer2",
+"nochute": true
+},
+"tur_officer3": {
+"items": [
+"Tur_Kalpak",
+"officerhippack",
+"Fallschirmweg",
+"C96",
+"Turkish_bajonet",
+"Binoculars",
+"Officer-Ger",
+"Fist"
+],
+"name": "Tur_Officer3",
+"nochute": true
+},
+"tur_pioneer": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"K88",
+"Spaten",
+"RepairPack",
+"GeballteLadung",
+"Fist"
+],
+"name": "Tur_Pioneer",
+"nochute": true
+},
+"tur_pioneer2": {
+"items": [
+"Tur_Fez",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"K88",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Tur_Pioneer2",
+"nochute": true
+},
+"tur_pioneer3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"K88",
+"Spaten",
+"RepairPack",
+"Dynamite",
+"Fist"
+],
+"name": "Tur_Pioneer3",
+"nochute": true
+},
+"tur_scout": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Tur_Scout",
+"nochute": true
+},
+"tur_scout2": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Tur_Scout2",
+"nochute": true
+},
+"tur_scout3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M98Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "Tur_Scout3",
+"nochute": true
+},
+"tur_soldier": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"M93Bajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Tur_Soldier",
+"nochute": true
+},
+"tur_soldier2": {
+"items": [
+"Tur_Fez",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"M93Bajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Tur_Soldier2",
+"nochute": true
+},
+"tur_soldier3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"M93Bajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Tur_Soldier3",
+"nochute": true
+},
+"tur_soldier_g88": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"G88",
+"G88Bajo",
+"Spaten",
+"CricketBall",
+"Fist"
+],
+"name": "Tur_Soldier_G88",
+"nochute": true
+},
+"tur_stosstrupp": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"Turkish_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Stosstrupp",
+"nochute": true
+},
+"tur_stosstrupp2": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"Turkish_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Stosstrupp2",
+"nochute": true
+},
+"tur_stosstrupp3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"Turkish_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Stosstrupp3",
+"nochute": true
+},
+"tur_stosstruppmg": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"Turkish_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Stosstruppmg",
+"nochute": true
+},
+"tur_stosstruppmg2": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"Turkish_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Stosstruppmg2",
+"nochute": true
+},
+"tur_stosstruppmg3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"M93",
+"Turkish_Bajonet",
+"Binoculars",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Stosstruppmg3",
+"nochute": true
+},
+"tur_support": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"MG0815",
+"Spaten",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Support",
+"nochute": true
+},
+"tur_support2": {
+"items": [
+"Tur_Kalpak",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Support2",
+"nochute": true
+},
+"tur_support3": {
+"items": [
+"Tur_Helmet",
+"Tur_Gurtpack",
+"Tur_Rucksack",
+"Fallschirmweg",
+"Madsen",
+"Spaten",
+"CricketBallGunner",
+"Fist"
+],
+"name": "Tur_Support3",
+"nochute": true
+},
+"us_assault": {
+"items": [
+"Us_Helmet",
+"US_Assault_BackPack",
+"US_Hip_Pack",
+"Bar1918",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "Us_Assault",
+"nochute": false
+},
+"us_at": {
+"items": [
+"Us_Helmet",
+"US_Britt_Bacpac",
+"US_Hip_Pack",
+"Bazooka",
+"KnifeAllies",
+"Colt",
+"GrenadeAllies"
+],
+"name": "Us_AT",
+"nochute": false
+},
+"us_bomber": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"brust_panzer2",
+"SMLE",
+"Spaten",
+"Mk1GrenBomber",
+"Fist"
+],
+"name": "US_Bomber",
+"nochute": true
+},
+"us_chemical": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"P1914",
+"Spaten",
+"MK1Gas",
+"Fist"
+],
+"name": "US_Chemical",
+"nochute": true
+},
+"us_engineer": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"Engineer_backpack",
+"Fallschirmweg",
+"MartiniHenry",
+"Axe",
+"RepairPack",
+"Dynamite",
+"BarbWireDeploy",
+"Fist"
+],
+"name": "US_Engineer",
+"nochute": true
+},
+"us_guard": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"brust_panzer2",
+"Bar1918",
+"Spaten",
+"MillsBombGunner",
+"Fist"
+],
+"name": "US_Guard",
+"nochute": true
+},
+"us_hotchkiss": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"HotchkissDeploy",
+"Spaten",
+"Mk1GrenGunner",
+"Fist"
+],
+"name": "US_Hotchkiss",
+"nochute": true
+},
+"us_medic": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"Springfield1903",
+"MedPack",
+"Mk1GrenGunner",
+"British_Bajonet",
+"Fist"
+],
+"name": "US_Medic",
+"nochute": true
+},
+"us_mine": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"WinchesterM1895",
+"RepairPack",
+"Spaten",
+"ATmine",
+"Fist"
+],
+"name": "US_mine",
+"nochute": true
+},
+"us_officer": {
+"items": [
+"US_Helmet",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Colt",
+"Saebel",
+"Officer-US",
+"Binoculars",
+"Fist"
+],
+"name": "US_Officer",
+"nochute": true
+},
+"us_officer_signal": {
+"items": [
+"US_Helmet",
+"Eng_officerhippack",
+"Fallschirmweg",
+"Colt",
+"Saebel",
+"flaregun_SignalOnly",
+"Officer-US",
+"Binoculars",
+"Fist"
+],
+"name": "US_Officer_Signal",
+"nochute": true
+},
+"us_pioneer": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"Springfield1903",
+"RepairPack",
+"Spaten",
+"No2",
+"Fist"
+],
+"name": "US_Pioneer",
+"nochute": true
+},
+"us_pioneer2": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"WinchesterM1895",
+"Spaten",
+"RepairPack",
+"DosenGrenade",
+"Fist"
+],
+"name": "US_Pioneer2",
+"nochute": true
+},
+"us_scout": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"P1914Sniper",
+"Spaten",
+"Binoculars",
+"Fist"
+],
+"name": "US_Scout",
+"nochute": true
+},
+"us_shot": {
+"items": [
+"US_Helmet",
+"shotgunhippack",
+"US_Rucksack",
+"Fallschirmweg",
+"Auto5",
+"Spaten",
+"Mk1Gren",
+"Fist"
+],
+"name": "US_Shot",
+"nochute": true
+},
+"us_smoke": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"WinchesterM1895",
+"RepairPack",
+"Spaten",
+"MK1Smoke",
+"Fist"
+],
+"name": "US_Smoke",
+"nochute": true
+},
+"us_soldier": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"Springfield1903",
+"Springfield1903Bajo",
+"Spaten",
+"Mk1Gren",
+"Fist"
+],
+"name": "US_Soldier",
+"nochute": true
+},
+"us_stokes": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"StokesDeploy",
+"Spaten",
+"Colt",
+"Fist"
+],
+"name": "US_Stokes",
+"nochute": true
+},
+"us_stosstruppmg": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"Springfield1903",
+"Spaten",
+"Binoculars",
+"Mk1GrenGunner",
+"Fist"
+],
+"name": "US_Stosstruppmg",
+"nochute": true
+},
+"us_support": {
+"items": [
+"US_Helmet",
+"Eng_Gurtpack",
+"US_Rucksack",
+"Fallschirmweg",
+"Bar1918",
+"Spaten",
+"Mk1GrenGunner",
+"Fist"
+],
+"name": "US_Support",
+"nochute": true
+},
+"usmarine_assault": {
+"items": [
+"UsMarine_Helmet",
+"UsMarine_Backpack",
+"UsMarine_Hip_Pack",
+"Bar1918",
+"Colt",
+"KnifeAllies",
+"GrenadeAllies"
+],
+"name": "UsMarine_Assault",
+"nochute": false
+},
+"usmarine_at": {
+"items": [
+"UsMarine_Helmet",
+"UsMarine_Backpack",
+"UsMarine_Hip_Pack",
+"Bazooka",
+"KnifeAllies",
+"Colt",
+"GrenadeAllies"
+],
+"name": "UsMarine_AT",
+"nochute": false
+},
+"usmarine_engineer": {
+"items": [
+"UsMarine_Helmet",
+"UsMarine_Hip_Pack",
+"UsMarine_Eng_Backpack",
+"M1Garand",
+"Colt",
+"KnifeAllies",
+"RepairPack",
+"Landmine",
+"Detonator",
+"ExpPack"
+],
+"name": "USMarine_Engineer",
+"nochute": false
+},
+"usmarine_medic": {
+"items": [
+"Medic_helm_us",
+"UsMarine_Hip_Pack",
+"UsMarine_Med_Backpack",
+"Thompson",
+"Colt",
+"KnifeAllies",
+"MedPack",
+"GrenadeAllies"
+],
+"name": "USMarine_Medic",
+"nochute": false
+},
+"usmarine_scout": {
+"items": [
+"US_Scout_Helm",
+"Radio",
+"UsMarine_Hip_Pack",
+"No4Sniper",
+"Colt",
+"KnifeAllies",
+"Binoculars",
+"GrenadeAllies"
+],
+"name": "USMarine_Scout",
+"nochute": false
+}
+},
+"nochute_parts": [
+"fallschirmweg"
+],
+"sig": [
+[
+"Objects.rfa",
+1284700,
+1074794536
+],
+[
+"objects.rfa",
+12429067,
+1703474762
+]
+],
+"ver": 1
+}

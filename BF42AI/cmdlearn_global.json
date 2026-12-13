@@ -1,0 +1,265 @@
+{
+ "note": "v59z54c brainlib/cmdlearn.py - doctrine results of every map by situation",
+ "situations": {
+  "any|def": {
+   "pressure": {
+    "n": 26,
+    "sum": 23.6061
+   },
+   "spread": {
+    "n": 30,
+    "sum": 41.1659
+   },
+   "elastic": {
+    "n": 13,
+    "sum": 8.8281
+   },
+   "balanced": {
+    "n": 23,
+    "sum": 19.4268
+   },
+   "forward": {
+    "n": 23,
+    "sum": 19.7698
+   },
+   "concentrate": {
+    "n": 17,
+    "sum": 12.7214
+   }
+  },
+  "any|any": {
+   "pressure": {
+    "n": 76,
+    "sum": -7.5228
+   },
+   "spread": {
+    "n": 88,
+    "sum": 0.1057
+   },
+   "elastic": {
+    "n": 88,
+    "sum": -31.8998
+   },
+   "balanced": {
+    "n": 90,
+    "sum": -11.0578
+   },
+   "forward": {
+    "n": 62,
+    "sum": -10.0663
+   },
+   "concentrate": {
+    "n": 65,
+    "sum": -13.7146
+   }
+  },
+  "naval|def": {
+   "pressure": {
+    "n": 13,
+    "sum": 15.6104
+   },
+   "spread": {
+    "n": 20,
+    "sum": 30.8535
+   },
+   "elastic": {
+    "n": 8,
+    "sum": 6.9197
+   },
+   "balanced": {
+    "n": 13,
+    "sum": 15.7616
+   },
+   "forward": {
+    "n": 14,
+    "sum": 15.5098
+   },
+   "concentrate": {
+    "n": 11,
+    "sum": 10.62
+   }
+  },
+  "any|att": {
+   "spread": {
+    "n": 36,
+    "sum": -34.1412
+   },
+   "balanced": {
+    "n": 26,
+    "sum": -23.1037
+   },
+   "concentrate": {
+    "n": 22,
+    "sum": -21.6591
+   },
+   "forward": {
+    "n": 14,
+    "sum": -15.7234
+   },
+   "elastic": {
+    "n": 33,
+    "sum": -32.0522
+   },
+   "pressure": {
+    "n": 22,
+    "sum": -19.0834
+   }
+  },
+  "naval|att": {
+   "spread": {
+    "n": 25,
+    "sum": -27.7974
+   },
+   "balanced": {
+    "n": 15,
+    "sum": -17.6746
+   },
+   "concentrate": {
+    "n": 13,
+    "sum": -16.2995
+   },
+   "forward": {
+    "n": 8,
+    "sum": -10.8846
+   },
+   "elastic": {
+    "n": 25,
+    "sum": -26.6947
+   },
+   "pressure": {
+    "n": 9,
+    "sum": -12.558
+   }
+  },
+  "any|even": {
+   "forward": {
+    "n": 25,
+    "sum": -14.1127
+   },
+   "concentrate": {
+    "n": 26,
+    "sum": -4.7769
+   },
+   "elastic": {
+    "n": 42,
+    "sum": -8.6757
+   },
+   "spread": {
+    "n": 22,
+    "sum": -6.919
+   },
+   "pressure": {
+    "n": 28,
+    "sum": -12.0455
+   },
+   "balanced": {
+    "n": 41,
+    "sum": -7.3809
+   }
+  },
+  "naval|even": {
+   "forward": {
+    "n": 6,
+    "sum": -1.7133
+   },
+   "concentrate": {
+    "n": 11,
+    "sum": 3.9204
+   },
+   "elastic": {
+    "n": 6,
+    "sum": -0.4094
+   },
+   "spread": {
+    "n": 5,
+    "sum": -0.4874
+   },
+   "pressure": {
+    "n": 8,
+    "sum": -1.2172
+   },
+   "balanced": {
+    "n": 8,
+    "sum": -2.9437
+   }
+  },
+  "land|att": {
+   "elastic": {
+    "n": 8,
+    "sum": -5.3575
+   },
+   "spread": {
+    "n": 11,
+    "sum": -6.3438
+   },
+   "balanced": {
+    "n": 11,
+    "sum": -5.4291
+   },
+   "concentrate": {
+    "n": 9,
+    "sum": -5.3596
+   },
+   "forward": {
+    "n": 6,
+    "sum": -4.8388
+   },
+   "pressure": {
+    "n": 13,
+    "sum": -6.5254
+   }
+  },
+  "land|def": {
+   "forward": {
+    "n": 9,
+    "sum": 4.26
+   },
+   "concentrate": {
+    "n": 6,
+    "sum": 2.1014
+   },
+   "pressure": {
+    "n": 13,
+    "sum": 7.9957
+   },
+   "elastic": {
+    "n": 5,
+    "sum": 1.9084
+   },
+   "spread": {
+    "n": 10,
+    "sum": 10.3124
+   },
+   "balanced": {
+    "n": 10,
+    "sum": 3.6652
+   }
+  },
+  "land|even": {
+   "pressure": {
+    "n": 20,
+    "sum": -10.8283
+   },
+   "spread": {
+    "n": 17,
+    "sum": -6.4316
+   },
+   "balanced": {
+    "n": 33,
+    "sum": -4.4372
+   },
+   "concentrate": {
+    "n": 15,
+    "sum": -8.6973
+   },
+   "elastic": {
+    "n": 36,
+    "sum": -8.2663
+   },
+   "forward": {
+    "n": 19,
+    "sum": -12.3994
+   }
+  }
+ }
+}

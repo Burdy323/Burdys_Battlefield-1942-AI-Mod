@@ -1,0 +1,80 @@
+{
+ "Stationary_mg42": {
+  "pco": "Stationary_mg42",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "MG42_unlimited",
+  "roundOfFire": 15.0,
+  "velocity": 1000.0,
+  "heatAddWhenFire": 0.04,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": -1.0,
+  "reloadTime": 0.1,
+  "projectile": "mg42_Projectile",
+  "gravityModifier": 0.0,
+  "material": 225.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   -0.05,
+   -0.4
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryMG42Point",
+    "min": [
+     -70.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     70.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryMG42PointRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ }
+}

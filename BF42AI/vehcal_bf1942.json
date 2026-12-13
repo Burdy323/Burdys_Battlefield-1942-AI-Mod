@@ -1,0 +1,58 @@
+{
+ "_source": "DLL v103k CAL log, Midway co-op, user calibration round s8t1 (2026-11-03). Rates from consecutive root matrices (5-sample windows, 50 ms lines). [V] measured; [U] not measured / inferred. The user flew partly with the MOUSE (not logged): those stretches count for performance, not for key signs.",
+ "keys_to_slots": {
+  "plane": {"Down arrow": "nose UP (pitch, slot 1)", "Up arrow": "nose DOWN", "Left/Right arrow": "ROLL left/right (ailerons c_PIRoll, slot 2)", "A/D": "rudder yaw left/right (c_PIYaw, slot 0)", "W/S": "throttle up/down (c_PIThrottle, slot 3)", "LMB": "guns (Fire)", "RMB": "bomb release (AltFire)"},
+  "ship": {"A/D": "rudder left/right (slot 0)", "W/S": "throttle ahead/astern (slot 3)"},
+  "lcvp": {"Up arrow": "ramp DOWN (USER)", "Down arrow": "ramp UP (USER)", "note": "ramp = Lcvp_Ramp c_PIPitch (slot 1); no hull motion from it [V CAL]"}
+ },
+ "corsair": {
+  "deck_run": {"spawn_pitch_deg": 13.0, "tail_up_speed": 18.0, "liftoff_speed": [30.0, 33.0], "liftoff_after_s": [10.1, 11.2, 14.9], "run_m": [122, 155, 172], "accel_mps2": 3.5, "how": "W from standstill; tail lifts ~18 m/s (pitch 13 -> 2 deg); Down arrow at >= 27-30 m/s lifts off"},
+  "climb_full_throttle": {"vy_mps": [5, 6.5], "speed_mps": [55, 60], "pitch_deg": [5, 7]},
+  "level_speed_mps": {"reached": 66.4, "note": "still accelerating at 66 m/s after 45 s of W - top speed [U] (> 66)"},
+  "dive_speed_mps": 74.0,
+  "pitch_rate_deg_s": {"down_arrow_hold": [55, 64], "speed_mps": [40, 66], "loop": "Down held at 66 m/s: loop in ~6 s, +95 m height at the top"},
+  "roll_rate_deg_s": {"left": -47.4, "right": 39.7},
+  "yaw_rate_deg_s": {"rudder": [9, 15]},
+  "turn_rate_deg_s": {"sustained_banked_60_90": 42.0, "speed_mps": [37, 45], "radius_m": 55, "peak": 58.2},
+  "stall": {"zoom_stall_speed_mps": [7, 13], "at_pitch_deg": [50, 80], "height_lost_m": 170, "note": "nose drops on its own (q -20..-43 deg/s, no Up key); level-flight stall speed [U]"},
+  "hp": 100
+ },
+ "sbd": {
+  "deck_run": {"spawn_pitch_deg": 12.7, "liftoff_speed": 27.2, "liftoff_after_s": 9.3, "run_m": 105},
+  "climb_full_throttle": {"vy_mps": [9, 12], "speed_mps": [35, 41], "pitch_deg": [13, 22]},
+  "level_speed_mps": {"reached": 54.5},
+  "dive_speed_mps": 80.1,
+  "pitch_rate_deg_s": {"up_arrow_push": -20.8, "pull_after_release": [40, 60]},
+  "yaw_rate_deg_s": {"A": [-4, -13], "D": [6, 15]},
+  "turn_rate_deg_s": {"banked_60": 23.1, "speed_mps": [43, 47]},
+  "stall": {"power_off_stall_speed_mps": 10.1, "at_pitch_deg": [47, 56], "height_lost_m": 90, "note": "S held, nose up: stalled at ~100 m and recovered at 10 m above the water"},
+  "dive_bomb_runs": [
+   {"dive_deg": [20, 25], "from_m": 155, "release_m": 32.9, "release_speed_mps": 63.9, "key": "RMB", "pullout_q_deg_s": [40, 60]},
+   {"dive_deg": [17, 23], "from_m": 145, "release_m": 30.0, "release_speed_mps": 67.1, "key": "RMB", "pullout_q_deg_s": 40},
+   {"dive_deg": 77, "from_m": 191, "result": "hit the water - 39.5 m at 72 m/s, vy -72 m/s, still diving (Up arrow held)"}
+  ],
+  "hp": 130
+ },
+ "fletcher": {
+  "float_root_y_minus_water": [0.27, 0.35], "keel_y": -3.5, "draft_m": 3.2,
+  "accel": "0 -> 12.8 m/s in 12 s, 16.2 m/s top after ~27 s",
+  "max_speed_mps": 16.2,
+  "turn": {"rate_deg_s": 7.0, "speed_mps": 14.5, "radius_m": 119, "circle_s": 51, "rudder_lag_s": 3},
+  "stop_with_S": "15.7 -> 0.8 m/s in ~12 s (astern speed [U])",
+  "hp": 300
+ },
+ "enterprise": {
+  "float_root_y_minus_water": -0.78, "keel_y": -8.39, "draft_m": 9.2,
+  "accel": "W held ~5 s before it moves; 0 -> 7.9 m/s in ~12 s",
+  "max_speed_mps": 9.3,
+  "turn": {"rate_deg_s": [1.0, 1.6], "speed_mps": [5, 9], "radius_m": [330, 490], "note": "short sample (33 s)"},
+  "hp": 600
+ },
+ "lcvp": {
+  "attached_root_y_minus_water": 7.97, "float_root_y_minus_water": -1.45, "keel_y": 0.38,
+  "detach": "W while attached: drops from the ship's side into the water in ~1.5 s (y 28.0 -> 16.8), then floats at water - 1.45",
+  "max_speed_mps": "[U] not measured (W held 1 s)",
+  "hp": 150
+ },
+ "bailout": {"e_at_m": [182, 115], "freefall": "vy -45 m/s after 5.6 s (182 m -> 6 m)", "parachute_key_9_rows": 0, "note": "no '9' key in the log - parachute deploy and descent rate [U]"}
+}

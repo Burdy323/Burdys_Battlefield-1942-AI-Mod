@@ -1,0 +1,48 @@
+{
+ "gen": 13,
+ "sources": [
+  [
+   "Objects.rfa",
+   1284700,
+   1074794536
+  ],
+  [
+   "Game.rfa",
+   106635,
+   1074794414
+  ],
+  [
+   "standardMesh.rfa",
+   40426408,
+   1029370096
+  ],
+  [
+   "StandardMesh_001.rfa",
+   12781576,
+   1074794574
+  ]
+ ],
+ "sources_crc": {
+  "objects.rfa|1284700": [
+   498697867
+  ],
+  "game.rfa|106635": [
+   3656727226
+  ],
+  "standardmesh.rfa|40426408": [
+   86105729
+  ],
+  "standardmesh_001.rfa|12781576": [
+   3085119456
+  ]
+ },
+ "mod": "bf1942",
+ "chain": [
+  "bf1942"
+ ],
+ "vehicles": 122,
+ "items": 28,
+ "weapons": 21,
+ "critical": 51,
+ "seconds": 14
+}

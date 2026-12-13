@@ -1,0 +1,2726 @@
+{
+ "_source": "tools/replaydive.py (s8t372) - human bomb releases that damaged an object, per plane template",
+ "entries": {
+  "spitfire": {
+   "8h4sbcea4g.ndjson": {
+    "n": 29,
+    "hits": [
+     {
+      "h": 15.6,
+      "ahead": 90.2,
+      "spd": 65.7,
+      "path": 4.9,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 66.0,
+      "ahead": 159.4,
+      "spd": 66.3,
+      "path": -63.8,
+      "obj": "Spitfire"
+     },
+     {
+      "h": -20.0,
+      "ahead": 123.6,
+      "spd": 72.3,
+      "path": -21.7,
+      "obj": "BF109"
+     }
+    ]
+   }
+  },
+  "mustang": {
+   "8h4sbcea4g.ndjson": {
+    "n": 19,
+    "hits": [
+     {
+      "h": 77.2,
+      "ahead": 161.7,
+      "spd": 65.0,
+      "path": -18.6,
+      "obj": "Kubelwagen"
+     }
+    ]
+   }
+  },
+  "ju88a": {
+   "8h4sbcea4g.ndjson": {
+    "n": 367,
+    "hits": [
+     {
+      "h": 102.6,
+      "ahead": 164.5,
+      "spd": 91.9,
+      "path": -28.9,
+      "obj": "M3A1"
+     },
+     {
+      "h": 90.7,
+      "ahead": 143.1,
+      "spd": 92.1,
+      "path": -27.8,
+      "obj": "M3A1"
+     },
+     {
+      "h": 79.3,
+      "ahead": 121.4,
+      "spd": 93.5,
+      "path": -26.6,
+      "obj": "M3A1"
+     },
+     {
+      "h": 68.5,
+      "ahead": 99.4,
+      "spd": 89.8,
+      "path": -24.8,
+      "obj": "M3A1"
+     },
+     {
+      "h": 58.3,
+      "ahead": 77.1,
+      "spd": 89.2,
+      "path": -21.9,
+      "obj": "M3A1"
+     },
+     {
+      "h": 276.1,
+      "ahead": 164.6,
+      "spd": 115.7,
+      "path": -57.8,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 230.4,
+      "ahead": 133.8,
+      "spd": 119.8,
+      "path": -53.9,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 201.7,
+      "ahead": 112.8,
+      "spd": 118.2,
+      "path": -52.7,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 173.8,
+      "ahead": 90.8,
+      "spd": 118.0,
+      "path": -51.0,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 146.4,
+      "ahead": 68.5,
+      "spd": 115.9,
+      "path": -49.0,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 269.4,
+      "ahead": 78.8,
+      "spd": 110.4,
+      "path": -72.1,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 241.2,
+      "ahead": 71.2,
+      "spd": 107.8,
+      "path": -70.0,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 213.1,
+      "ahead": 60.8,
+      "spd": 113.7,
+      "path": -67.5,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 185.2,
+      "ahead": 48.9,
+      "spd": 116.5,
+      "path": -59.9,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 173.4,
+      "ahead": 194.8,
+      "spd": 98.1,
+      "path": -32.5,
+      "obj": "M3A1"
+     },
+     {
+      "h": 159.6,
+      "ahead": 172.9,
+      "spd": 97.4,
+      "path": -30.8,
+      "obj": "M3A1"
+     },
+     {
+      "h": 146.3,
+      "ahead": 150.6,
+      "spd": 98.8,
+      "path": -29.9,
+      "obj": "M3A1"
+     },
+     {
+      "h": 133.5,
+      "ahead": 127.9,
+      "spd": 95.3,
+      "path": -29.3,
+      "obj": "M3A1"
+     },
+     {
+      "h": 175.2,
+      "ahead": 135.6,
+      "spd": 91.1,
+      "path": -41.2,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 158.7,
+      "ahead": 112.1,
+      "spd": 96.1,
+      "path": -32.5,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 292.3,
+      "ahead": 109.6,
+      "spd": 101.0,
+      "path": -61.8,
+      "obj": "Willy"
+     },
+     {
+      "h": 268.1,
+      "ahead": 96.4,
+      "spd": 105.3,
+      "path": -60.3,
+      "obj": "Willy"
+     },
+     {
+      "h": 243.9,
+      "ahead": 82.1,
+      "spd": 107.5,
+      "path": -58.7,
+      "obj": "Willy"
+     },
+     {
+      "h": 219.8,
+      "ahead": 66.9,
+      "spd": 107.1,
+      "path": -57.9,
+      "obj": "Willy"
+     },
+     {
+      "h": 195.6,
+      "ahead": 50.7,
+      "spd": 108.8,
+      "path": -55.0,
+      "obj": "Willy"
+     },
+     {
+      "h": 263.4,
+      "ahead": 94.7,
+      "spd": 117.0,
+      "path": -70.0,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 233.4,
+      "ahead": 81.1,
+      "spd": 120.1,
+      "path": -67.2,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 203.8,
+      "ahead": 66.5,
+      "spd": 122.9,
+      "path": -62.6,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 278.6,
+      "ahead": 70.8,
+      "spd": 110.3,
+      "path": -71.0,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 250.1,
+      "ahead": 66.2,
+      "spd": 110.2,
+      "path": -72.7,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 221.1,
+      "ahead": 58.3,
+      "spd": 111.0,
+      "path": -72.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 192.0,
+      "ahead": 49.1,
+      "spd": 115.8,
+      "path": -72.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 162.7,
+      "ahead": 38.6,
+      "spd": 114.6,
+      "path": -69.9,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 59.9,
+      "ahead": 142.8,
+      "spd": 78.4,
+      "path": -12.2,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 55.5,
+      "ahead": 122.9,
+      "spd": 78.5,
+      "path": -9.0,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 52.4,
+      "ahead": 102.4,
+      "spd": 78.3,
+      "path": -7.3,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 50.0,
+      "ahead": 81.6,
+      "spd": 77.9,
+      "path": -6.0,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 47.9,
+      "ahead": 60.7,
+      "spd": 74.8,
+      "path": -5.4,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 57.8,
+      "ahead": 130.9,
+      "spd": 66.7,
+      "path": -14.3,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 53.2,
+      "ahead": 111.8,
+      "spd": 66.1,
+      "path": -13.1,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 49.2,
+      "ahead": 94.6,
+      "spd": 64.5,
+      "path": -12.4,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 45.4,
+      "ahead": 77.2,
+      "spd": 67.4,
+      "path": -11.8,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 41.8,
+      "ahead": 59.8,
+      "spd": 66.8,
+      "path": -10.9,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 37.7,
+      "ahead": 37.7,
+      "spd": 65.0,
+      "path": -9.6,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 310.5,
+      "ahead": 119.6,
+      "spd": 125.4,
+      "path": -68.1,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 313.3,
+      "ahead": 134.6,
+      "spd": 98.9,
+      "path": -69.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 288.2,
+      "ahead": 124.4,
+      "spd": 99.3,
+      "path": -66.4,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 262.9,
+      "ahead": 113.3,
+      "spd": 106.8,
+      "path": -64.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 237.4,
+      "ahead": 101.1,
+      "spd": 108.0,
+      "path": -62.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 212.1,
+      "ahead": 87.8,
+      "spd": 104.7,
+      "path": -57.1,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 337.8,
+      "ahead": 87.6,
+      "spd": 116.5,
+      "path": -70.8,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 309.1,
+      "ahead": 79.4,
+      "spd": 113.0,
+      "path": -70.5,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 280.3,
+      "ahead": 68.3,
+      "spd": 111.0,
+      "path": -70.1,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 251.3,
+      "ahead": 54.6,
+      "spd": 117.4,
+      "path": -69.5,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 222.2,
+      "ahead": 43.1,
+      "spd": 120.8,
+      "path": -68.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 371.8,
+      "ahead": 108.4,
+      "spd": 94.0,
+      "path": -66.7,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 348.8,
+      "ahead": 100.1,
+      "spd": 98.7,
+      "path": -66.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 325.1,
+      "ahead": 90.9,
+      "spd": 99.8,
+      "path": -65.2,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 301.0,
+      "ahead": 80.0,
+      "spd": 102.7,
+      "path": -63.0,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 307.8,
+      "ahead": 111.3,
+      "spd": 116.6,
+      "path": -70.7,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 279.1,
+      "ahead": 103.0,
+      "spd": 116.2,
+      "path": -70.8,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 250.0,
+      "ahead": 93.1,
+      "spd": 112.8,
+      "path": -69.4,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 220.9,
+      "ahead": 81.9,
+      "spd": 119.2,
+      "path": -67.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 192.2,
+      "ahead": 68.3,
+      "spd": 117.5,
+      "path": -61.8,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 278.0,
+      "ahead": 171.2,
+      "spd": 102.6,
+      "path": -68.0,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 128.1,
+      "ahead": 1.0,
+      "spd": 105.8,
+      "path": -63.9,
+      "obj": "BF109"
+     },
+     {
+      "h": 227.1,
+      "ahead": 149.4,
+      "spd": 106.4,
+      "path": -59.2,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 202.6,
+      "ahead": 134.0,
+      "spd": 108.6,
+      "path": -54.7,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 179.4,
+      "ahead": 114.6,
+      "spd": 106.1,
+      "path": -42.5,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 265.4,
+      "ahead": 140.0,
+      "spd": 103.8,
+      "path": -60.0,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 241.1,
+      "ahead": 125.8,
+      "spd": 106.6,
+      "path": -60.4,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 216.1,
+      "ahead": 111.9,
+      "spd": 105.4,
+      "path": -60.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 191.0,
+      "ahead": 97.5,
+      "spd": 106.0,
+      "path": -59.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 165.9,
+      "ahead": 82.5,
+      "spd": 110.7,
+      "path": -57.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 61.1,
+      "ahead": 92.4,
+      "spd": 75.9,
+      "path": -13.0,
+      "obj": "M3A1"
+     },
+     {
+      "h": 55.9,
+      "ahead": 70.2,
+      "spd": 80.6,
+      "path": -12.1,
+      "obj": "M3A1"
+     },
+     {
+      "h": 259.2,
+      "ahead": 122.6,
+      "spd": 98.3,
+      "path": -63.7,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 235.5,
+      "ahead": 109.4,
+      "spd": 100.2,
+      "path": -60.9,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 50.0,
+      "ahead": 42.4,
+      "spd": 78.0,
+      "path": -11.1,
+      "obj": "M3A1"
+     },
+     {
+      "h": 45.6,
+      "ahead": 19.4,
+      "spd": 75.4,
+      "path": -9.8,
+      "obj": "M3A1"
+     },
+     {
+      "h": 43.5,
+      "ahead": 126.5,
+      "spd": 80.2,
+      "path": -8.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 165.8,
+      "ahead": 109.7,
+      "spd": 105.5,
+      "path": -51.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 114.5,
+      "ahead": 138.4,
+      "spd": 85.5,
+      "path": -29.0,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 103.5,
+      "ahead": 118.4,
+      "spd": 87.3,
+      "path": -27.9,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 92.8,
+      "ahead": 97.7,
+      "spd": 85.9,
+      "path": -26.2,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 82.6,
+      "ahead": 76.7,
+      "spd": 85.8,
+      "path": -24.5,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 73.1,
+      "ahead": 55.0,
+      "spd": 84.7,
+      "path": -21.1,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 214.8,
+      "ahead": 113.4,
+      "spd": 95.8,
+      "path": -62.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 133.2,
+      "ahead": 92.0,
+      "spd": 100.3,
+      "path": -58.8,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 108.1,
+      "ahead": 82.6,
+      "spd": 101.6,
+      "path": -57.2,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 82.1,
+      "ahead": 75.9,
+      "spd": 99.8,
+      "path": -55.7,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 55.3,
+      "ahead": 70.1,
+      "spd": 106.2,
+      "path": -52.8,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 195.7,
+      "ahead": 149.9,
+      "spd": 99.5,
+      "path": -51.2,
+      "obj": "Willy"
+     },
+     {
+      "h": 174.2,
+      "ahead": 133.8,
+      "spd": 101.1,
+      "path": -48.2,
+      "obj": "Willy"
+     },
+     {
+      "h": 49.4,
+      "ahead": 191.8,
+      "spd": 79.1,
+      "path": -4.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 47.7,
+      "ahead": 168.5,
+      "spd": 78.7,
+      "path": -2.8,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 46.9,
+      "ahead": 145.4,
+      "spd": 75.1,
+      "path": -1.1,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 216.9,
+      "ahead": 198.2,
+      "spd": 90.5,
+      "path": -35.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 202.9,
+      "ahead": 177.8,
+      "spd": 91.2,
+      "path": -34.4,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 163.1,
+      "ahead": 193.8,
+      "spd": 93.4,
+      "path": -28.4,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 265.6,
+      "ahead": 81.7,
+      "spd": 105.8,
+      "path": -76.9,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 238.6,
+      "ahead": 75.5,
+      "spd": 107.1,
+      "path": -74.4,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 211.4,
+      "ahead": 67.9,
+      "spd": 107.1,
+      "path": -73.2,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 184.0,
+      "ahead": 59.3,
+      "spd": 108.8,
+      "path": -72.1,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 169.0,
+      "ahead": 180.9,
+      "spd": 99.0,
+      "path": -38.1,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 152.8,
+      "ahead": 160.2,
+      "spd": 93.3,
+      "path": -38.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 136.4,
+      "ahead": 138.2,
+      "spd": 97.2,
+      "path": -36.2,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 270.0,
+      "ahead": 76.0,
+      "spd": 88.1,
+      "path": -75.2,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 247.0,
+      "ahead": 70.1,
+      "spd": 92.1,
+      "path": -73.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 223.2,
+      "ahead": 62.8,
+      "spd": 98.2,
+      "path": -72.3,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 198.3,
+      "ahead": 54.8,
+      "spd": 105.1,
+      "path": -71.1,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 172.7,
+      "ahead": 45.2,
+      "spd": 104.8,
+      "path": -65.9,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 70.4,
+      "ahead": 150.9,
+      "spd": 84.3,
+      "path": -19.2,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 62.9,
+      "ahead": 131.4,
+      "spd": 86.9,
+      "path": -20.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 54.7,
+      "ahead": 109.5,
+      "spd": 85.2,
+      "path": -22.9,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 45.5,
+      "ahead": 86.2,
+      "spd": 87.4,
+      "path": -23.5,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 325.6,
+      "ahead": 133.7,
+      "spd": 102.6,
+      "path": -61.0,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 301.8,
+      "ahead": 120.6,
+      "spd": 101.3,
+      "path": -59.2,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 277.9,
+      "ahead": 106.3,
+      "spd": 102.2,
+      "path": -57.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 254.3,
+      "ahead": 90.9,
+      "spd": 109.3,
+      "path": -54.8,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 231.0,
+      "ahead": 74.3,
+      "spd": 111.5,
+      "path": -52.5,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 303.2,
+      "ahead": 187.0,
+      "spd": 126.4,
+      "path": -59.9,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 273.6,
+      "ahead": 170.1,
+      "spd": 125.9,
+      "path": -59.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 244.1,
+      "ahead": 152.6,
+      "spd": 124.1,
+      "path": -58.0,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 215.4,
+      "ahead": 134.4,
+      "spd": 128.6,
+      "path": -55.7,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 241.7,
+      "ahead": 181.7,
+      "spd": 116.5,
+      "path": -57.4,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 249.2,
+      "ahead": 180.1,
+      "spd": 117.7,
+      "path": -54.6,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 241.8,
+      "ahead": 172.4,
+      "spd": 118.5,
+      "path": -53.6,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 203.9,
+      "ahead": 181.3,
+      "spd": 108.0,
+      "path": -44.9,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 182.8,
+      "ahead": 160.0,
+      "spd": 111.4,
+      "path": -40.4,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 279.4,
+      "ahead": 123.9,
+      "spd": 91.2,
+      "path": -60.4,
+      "obj": "M3A1"
+     },
+     {
+      "h": 251.6,
+      "ahead": 107.4,
+      "spd": 98.6,
+      "path": -59.5,
+      "obj": "M3A1"
+     },
+     {
+      "h": 220.7,
+      "ahead": 88.0,
+      "spd": 100.3,
+      "path": -58.1,
+      "obj": "M3A1"
+     },
+     {
+      "h": 195.0,
+      "ahead": 71.4,
+      "spd": 103.0,
+      "path": -57.2,
+      "obj": "M3A1"
+     },
+     {
+      "h": 169.1,
+      "ahead": 54.3,
+      "spd": 106.7,
+      "path": -56.4,
+      "obj": "M3A1"
+     },
+     {
+      "h": 154.5,
+      "ahead": 91.3,
+      "spd": 96.2,
+      "path": -46.2,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 135.7,
+      "ahead": 71.6,
+      "spd": 95.8,
+      "path": -45.0,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 116.2,
+      "ahead": 172.8,
+      "spd": 98.8,
+      "path": -42.8,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 98.3,
+      "ahead": 153.4,
+      "spd": 97.9,
+      "path": -40.4,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 82.5,
+      "ahead": 11.9,
+      "spd": 97.5,
+      "path": -31.6,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 204.8,
+      "ahead": 136.9,
+      "spd": 96.9,
+      "path": -58.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 180.2,
+      "ahead": 121.7,
+      "spd": 97.7,
+      "path": -56.9,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 155.6,
+      "ahead": 105.4,
+      "spd": 99.3,
+      "path": -55.8,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 130.9,
+      "ahead": 88.6,
+      "spd": 96.0,
+      "path": -54.8,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 106.1,
+      "ahead": 71.1,
+      "spd": 101.3,
+      "path": -51.5,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 84.5,
+      "ahead": 54.5,
+      "spd": 101.8,
+      "path": -46.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 69.9,
+      "ahead": 181.2,
+      "spd": 92.1,
+      "path": -18.8,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 61.5,
+      "ahead": 155.1,
+      "spd": 89.1,
+      "path": -16.3,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 54.1,
+      "ahead": 128.8,
+      "spd": 93.3,
+      "path": -13.1,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 282.7,
+      "ahead": 20.1,
+      "spd": 123.3,
+      "path": -76.3,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 249.9,
+      "ahead": 12.3,
+      "spd": 125.2,
+      "path": -81.5,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 216.7,
+      "ahead": 5.4,
+      "spd": 124.1,
+      "path": -83.9,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 239.8,
+      "ahead": 63.5,
+      "spd": 91.7,
+      "path": -66.7,
+      "obj": "Willy"
+     },
+     {
+      "h": 216.4,
+      "ahead": 53.1,
+      "spd": 97.9,
+      "path": -64.5,
+      "obj": "Willy"
+     },
+     {
+      "h": 192.8,
+      "ahead": 41.6,
+      "spd": 100.5,
+      "path": -63.3,
+      "obj": "Willy"
+     },
+     {
+      "h": 169.0,
+      "ahead": 29.2,
+      "spd": 98.6,
+      "path": -61.2,
+      "obj": "Willy"
+     },
+     {
+      "h": 145.3,
+      "ahead": 15.9,
+      "spd": 100.9,
+      "path": -58.0,
+      "obj": "Willy"
+     },
+     {
+      "h": 245.6,
+      "ahead": 189.1,
+      "spd": 97.9,
+      "path": -46.1,
+      "obj": "M3A1"
+     },
+     {
+      "h": 220.2,
+      "ahead": 163.8,
+      "spd": 98.4,
+      "path": -44.9,
+      "obj": "M3A1"
+     },
+     {
+      "h": 199.5,
+      "ahead": 142.4,
+      "spd": 101.5,
+      "path": -44.1,
+      "obj": "M3A1"
+     },
+     {
+      "h": 181.1,
+      "ahead": 123.1,
+      "spd": 103.8,
+      "path": -43.8,
+      "obj": "M3A1"
+     },
+     {
+      "h": 162.5,
+      "ahead": 103.3,
+      "spd": 100.6,
+      "path": -43.0,
+      "obj": "M3A1"
+     },
+     {
+      "h": 144.2,
+      "ahead": 83.0,
+      "spd": 100.2,
+      "path": -42.1,
+      "obj": "M3A1"
+     },
+     {
+      "h": 93.0,
+      "ahead": 148.7,
+      "spd": 104.6,
+      "path": -26.7,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 80.4,
+      "ahead": 123.9,
+      "spd": 104.2,
+      "path": -24.9,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 69.0,
+      "ahead": 98.5,
+      "spd": 99.3,
+      "path": -22.2,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 58.7,
+      "ahead": 73.1,
+      "spd": 103.4,
+      "path": -20.5,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 49.5,
+      "ahead": 47.7,
+      "spd": 99.2,
+      "path": -18.3,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 246.8,
+      "ahead": 169.5,
+      "spd": 91.3,
+      "path": -73.9,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 223.5,
+      "ahead": 161.9,
+      "spd": 92.3,
+      "path": -70.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 199.8,
+      "ahead": 153.2,
+      "spd": 95.0,
+      "path": -69.0,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 175.6,
+      "ahead": 143.9,
+      "spd": 100.1,
+      "path": -66.5,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 151.4,
+      "ahead": 133.2,
+      "spd": 101.3,
+      "path": -58.7,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 128.6,
+      "ahead": 119.2,
+      "spd": 101.5,
+      "path": -50.6,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 153.9,
+      "ahead": 125.4,
+      "spd": 96.0,
+      "path": -49.7,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 98.7,
+      "ahead": 193.4,
+      "spd": 100.7,
+      "path": -22.7,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 88.7,
+      "ahead": 169.2,
+      "spd": 98.6,
+      "path": -20.8,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 79.5,
+      "ahead": 144.9,
+      "spd": 96.6,
+      "path": -19.9,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 71.0,
+      "ahead": 120.6,
+      "spd": 94.4,
+      "path": -18.5,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 62.7,
+      "ahead": 96.3,
+      "spd": 95.2,
+      "path": -17.2,
+      "obj": "Britain_Factory_AI"
+     },
+     {
+      "h": 116.2,
+      "ahead": 159.9,
+      "spd": 105.6,
+      "path": -68.6,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 104.3,
+      "ahead": 136.7,
+      "spd": 107.9,
+      "path": -67.7,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 98.4,
+      "ahead": 104.9,
+      "spd": 110.3,
+      "path": -66.1,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 83.2,
+      "ahead": 77.6,
+      "spd": 113.2,
+      "path": -63.6,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 208.7,
+      "ahead": 159.5,
+      "spd": 112.0,
+      "path": -52.3,
+      "obj": "Enterprise"
+     },
+     {
+      "h": 185.1,
+      "ahead": 142.5,
+      "spd": 112.6,
+      "path": -50.1,
+      "obj": "Enterprise"
+     },
+     {
+      "h": 161.5,
+      "ahead": 123.4,
+      "spd": 111.6,
+      "path": -47.9,
+      "obj": "Enterprise"
+     },
+     {
+      "h": 57.1,
+      "ahead": 109.9,
+      "spd": 92.4,
+      "path": -18.0,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 136.6,
+      "ahead": 99.9,
+      "spd": 114.3,
+      "path": -38.6,
+      "obj": "Enterprise"
+     },
+     {
+      "h": 45.6,
+      "ahead": 70.0,
+      "spd": 88.9,
+      "path": -13.1,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 39.4,
+      "ahead": 37.3,
+      "spd": 83.4,
+      "path": -9.7,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 199.3,
+      "ahead": 92.1,
+      "spd": 105.6,
+      "path": -57.6,
+      "obj": "Elco80"
+     },
+     {
+      "h": 175.3,
+      "ahead": 76.8,
+      "spd": 108.8,
+      "path": -55.4,
+      "obj": "Elco80"
+     },
+     {
+      "h": 153.7,
+      "ahead": 60.0,
+      "spd": 112.5,
+      "path": -51.9,
+      "obj": "Elco80"
+     },
+     {
+      "h": 132.7,
+      "ahead": 41.6,
+      "spd": 107.9,
+      "path": -47.7,
+      "obj": "Elco80"
+     },
+     {
+      "h": 116.0,
+      "ahead": 20.7,
+      "spd": 106.8,
+      "path": -36.5,
+      "obj": "Elco80"
+     },
+     {
+      "h": 279.4,
+      "ahead": 156.3,
+      "spd": 92.2,
+      "path": -58.5,
+      "obj": "Elco80"
+     },
+     {
+      "h": 258.1,
+      "ahead": 142.8,
+      "spd": 97.1,
+      "path": -55.5,
+      "obj": "Elco80"
+     },
+     {
+      "h": 236.4,
+      "ahead": 128.1,
+      "spd": 98.4,
+      "path": -53.6,
+      "obj": "Elco80"
+     },
+     {
+      "h": 214.6,
+      "ahead": 111.8,
+      "spd": 102.1,
+      "path": -46.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 194.1,
+      "ahead": 92.5,
+      "spd": 102.8,
+      "path": -38.7,
+      "obj": "Elco80"
+     },
+     {
+      "h": 340.4,
+      "ahead": 164.6,
+      "spd": 101.2,
+      "path": -65.3,
+      "obj": "Elco80"
+     },
+     {
+      "h": 315.3,
+      "ahead": 153.3,
+      "spd": 107.2,
+      "path": -62.1,
+      "obj": "Elco80"
+     },
+     {
+      "h": 290.3,
+      "ahead": 140.0,
+      "spd": 109.3,
+      "path": -58.8,
+      "obj": "Elco80"
+     },
+     {
+      "h": 265.9,
+      "ahead": 125.2,
+      "spd": 111.5,
+      "path": -56.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 241.9,
+      "ahead": 108.8,
+      "spd": 107.0,
+      "path": -48.9,
+      "obj": "Elco80"
+     },
+     {
+      "h": 60.6,
+      "ahead": 146.2,
+      "spd": 80.1,
+      "path": -11.4,
+      "obj": "Enterprise"
+     },
+     {
+      "h": 56.0,
+      "ahead": 121.5,
+      "spd": 78.7,
+      "path": -9.6,
+      "obj": "Enterprise"
+     },
+     {
+      "h": 51.4,
+      "ahead": 91.1,
+      "spd": 78.1,
+      "path": -7.8,
+      "obj": "Enterprise"
+     },
+     {
+      "h": 28.0,
+      "ahead": 153.4,
+      "spd": 78.7,
+      "path": -6.1,
+      "obj": "SBD"
+     },
+     {
+      "h": 25.8,
+      "ahead": 130.0,
+      "spd": 79.7,
+      "path": -3.8,
+      "obj": "SBD"
+     },
+     {
+      "h": 170.0,
+      "ahead": 108.2,
+      "spd": 102.4,
+      "path": -53.5,
+      "obj": "Elco80"
+     },
+     {
+      "h": 148.1,
+      "ahead": 91.1,
+      "spd": 102.3,
+      "path": -48.7,
+      "obj": "Elco80"
+     },
+     {
+      "h": 122.7,
+      "ahead": 67.4,
+      "spd": 103.7,
+      "path": -43.9,
+      "obj": "Elco80"
+     },
+     {
+      "h": 104.0,
+      "ahead": 47.3,
+      "spd": 101.3,
+      "path": -34.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 88.3,
+      "ahead": 24.4,
+      "spd": 100.8,
+      "path": -25.3,
+      "obj": "Elco80"
+     },
+     {
+      "h": 23.9,
+      "ahead": 196.6,
+      "spd": 68.1,
+      "path": 8.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 27.1,
+      "ahead": 178.6,
+      "spd": 70.4,
+      "path": 8.9,
+      "obj": "Elco80"
+     },
+     {
+      "h": 29.8,
+      "ahead": 160.1,
+      "spd": 70.3,
+      "path": 8.4,
+      "obj": "Elco80"
+     },
+     {
+      "h": 155.6,
+      "ahead": 181.7,
+      "spd": 81.2,
+      "path": -21.4,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 144.1,
+      "ahead": 180.8,
+      "spd": 82.7,
+      "path": -22.7,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 133.1,
+      "ahead": 175.6,
+      "spd": 84.4,
+      "path": -22.6,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 121.4,
+      "ahead": 174.6,
+      "spd": 81.1,
+      "path": -21.9,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 109.8,
+      "ahead": 172.5,
+      "spd": 85.5,
+      "path": -20.0,
+      "obj": "Ju88A"
+     },
+     {
+      "h": 155.6,
+      "ahead": 160.5,
+      "spd": 86.0,
+      "path": -18.1,
+      "obj": "Elco80"
+     },
+     {
+      "h": 14.7,
+      "ahead": 179.8,
+      "spd": 66.1,
+      "path": 4.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 6.3,
+      "ahead": 148.6,
+      "spd": 64.8,
+      "path": 5.5,
+      "obj": "SBD"
+     },
+     {
+      "h": 108.2,
+      "ahead": 73.2,
+      "spd": 98.2,
+      "path": -52.4,
+      "obj": "SBD"
+     },
+     {
+      "h": 18.2,
+      "ahead": 144.7,
+      "spd": 63.2,
+      "path": 7.5,
+      "obj": "Elco80"
+     },
+     {
+      "h": 6.0,
+      "ahead": 92.4,
+      "spd": 64.7,
+      "path": 9.7,
+      "obj": "BF109"
+     },
+     {
+      "h": 176.1,
+      "ahead": 58.7,
+      "spd": 85.0,
+      "path": -76.3,
+      "obj": "Elco80"
+     },
+     {
+      "h": 153.5,
+      "ahead": 53.3,
+      "spd": 87.4,
+      "path": -74.3,
+      "obj": "Elco80"
+     },
+     {
+      "h": 130.3,
+      "ahead": 48.3,
+      "spd": 91.6,
+      "path": -67.6,
+      "obj": "Elco80"
+     },
+     {
+      "h": 107.5,
+      "ahead": 39.5,
+      "spd": 93.9,
+      "path": -61.6,
+      "obj": "Elco80"
+     },
+     {
+      "h": 85.9,
+      "ahead": 27.6,
+      "spd": 93.5,
+      "path": -48.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 67.8,
+      "ahead": 10.4,
+      "spd": 90.8,
+      "path": -33.8,
+      "obj": "Elco80"
+     },
+     {
+      "h": 112.0,
+      "ahead": 55.7,
+      "spd": 95.3,
+      "path": -62.5,
+      "obj": "Elco80"
+     },
+     {
+      "h": 89.8,
+      "ahead": 49.2,
+      "spd": 93.8,
+      "path": -55.0,
+      "obj": "Elco80"
+     },
+     {
+      "h": 68.8,
+      "ahead": 39.1,
+      "spd": 91.5,
+      "path": -48.8,
+      "obj": "Elco80"
+     },
+     {
+      "h": 50.1,
+      "ahead": 28.6,
+      "spd": 93.2,
+      "path": -35.3,
+      "obj": "Elco80"
+     },
+     {
+      "h": 35.8,
+      "ahead": 13.1,
+      "spd": 92.8,
+      "path": -25.3,
+      "obj": "Elco80"
+     },
+     {
+      "h": 36.9,
+      "ahead": 103.8,
+      "spd": 83.5,
+      "path": -17.3,
+      "obj": "Elco80"
+     },
+     {
+      "h": 30.5,
+      "ahead": 82.1,
+      "spd": 82.8,
+      "path": -16.0,
+      "obj": "Elco80"
+     },
+     {
+      "h": 24.5,
+      "ahead": 59.6,
+      "spd": 83.2,
+      "path": -14.0,
+      "obj": "Elco80"
+     },
+     {
+      "h": 19.2,
+      "ahead": 37.6,
+      "spd": 82.8,
+      "path": -12.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 14.7,
+      "ahead": 15.1,
+      "spd": 78.3,
+      "path": -6.4,
+      "obj": "Elco80"
+     }
+    ]
+   }
+  },
+  "zero": {
+   "8h4sbcea4g.ndjson": {
+    "n": 12,
+    "hits": [
+     {
+      "h": 49.0,
+      "ahead": 58.8,
+      "spd": 87.1,
+      "path": -26.7,
+      "obj": "West_Harwick_RadarTower"
+     },
+     {
+      "h": 30.8,
+      "ahead": 49.6,
+      "spd": 75.0,
+      "path": -22.4,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 15.8,
+      "ahead": 68.5,
+      "spd": 69.5,
+      "path": -9.8,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 4.5,
+      "ahead": 58.9,
+      "spd": 59.7,
+      "path": 7.3,
+      "obj": "RadarTower"
+     }
+    ]
+   },
+   "replay_20261207-215238.ndjson": {
+    "n": 1,
+    "hits": [
+     {
+      "h": 4.4,
+      "ahead": 41.8,
+      "spd": 60.1,
+      "path": -0.6,
+      "obj": "Sherman"
+     }
+    ]
+   }
+  },
+  "b17": {
+   "8h4sbcea4g.ndjson": {
+    "n": 289,
+    "hits": [
+     {
+      "h": 26.6,
+      "ahead": 162.5,
+      "spd": 65.0,
+      "path": -7.9,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 24.3,
+      "ahead": 145.5,
+      "spd": 66.4,
+      "path": -7.4,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 22.1,
+      "ahead": 127.9,
+      "spd": 65.1,
+      "path": -7.1,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 19.9,
+      "ahead": 110.2,
+      "spd": 67.6,
+      "path": -7.1,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 17.6,
+      "ahead": 92.3,
+      "spd": 68.8,
+      "path": -6.7,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 15.6,
+      "ahead": 74.2,
+      "spd": 66.5,
+      "path": -5.7,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 13.9,
+      "ahead": 56.1,
+      "spd": 68.5,
+      "path": -5.0,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 54.8,
+      "ahead": 92.3,
+      "spd": 27.5,
+      "path": 5.5,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 55.7,
+      "ahead": 80.5,
+      "spd": 28.6,
+      "path": 4.3,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 56.3,
+      "ahead": 70.0,
+      "spd": 29.5,
+      "path": 3.8,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 56.9,
+      "ahead": 57.6,
+      "spd": 28.7,
+      "path": 3.0,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 64.8,
+      "ahead": 67.7,
+      "spd": 29.9,
+      "path": 2.4,
+      "obj": "Defgun"
+     },
+     {
+      "h": 65.1,
+      "ahead": 53.7,
+      "spd": 31.9,
+      "path": 0.3,
+      "obj": "Defgun"
+     },
+     {
+      "h": 65.0,
+      "ahead": 44.5,
+      "spd": 31.8,
+      "path": 0.3,
+      "obj": "Defgun"
+     },
+     {
+      "h": 46.4,
+      "ahead": 120.8,
+      "spd": 80.0,
+      "path": -23.5,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 38.2,
+      "ahead": 95.2,
+      "spd": 80.2,
+      "path": -22.7,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 30.2,
+      "ahead": 78.8,
+      "spd": 77.2,
+      "path": -19.3,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 91.4,
+      "ahead": 170.0,
+      "spd": 64.9,
+      "path": -14.3,
+      "obj": "Willy"
+     },
+     {
+      "h": 86.9,
+      "ahead": 152.8,
+      "spd": 64.4,
+      "path": -14.0,
+      "obj": "Willy"
+     },
+     {
+      "h": 82.8,
+      "ahead": 135.1,
+      "spd": 63.8,
+      "path": -11.9,
+      "obj": "Willy"
+     },
+     {
+      "h": 79.2,
+      "ahead": 118.0,
+      "spd": 66.9,
+      "path": -10.8,
+      "obj": "Willy"
+     },
+     {
+      "h": 61.2,
+      "ahead": 119.8,
+      "spd": 61.2,
+      "path": -32.1,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 52.3,
+      "ahead": 106.1,
+      "spd": 64.3,
+      "path": -30.7,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 43.3,
+      "ahead": 91.3,
+      "spd": 66.6,
+      "path": -29.1,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 49.0,
+      "ahead": 127.4,
+      "spd": 59.7,
+      "path": -17.6,
+      "obj": "Willy"
+     },
+     {
+      "h": 44.3,
+      "ahead": 108.3,
+      "spd": 61.4,
+      "path": -16.7,
+      "obj": "Willy"
+     },
+     {
+      "h": 47.5,
+      "ahead": 139.9,
+      "spd": 61.9,
+      "path": -15.3,
+      "obj": "Willy"
+     },
+     {
+      "h": 35.0,
+      "ahead": 73.3,
+      "spd": 60.8,
+      "path": -13.0,
+      "obj": "Willy"
+     },
+     {
+      "h": 400.7,
+      "ahead": 139.4,
+      "spd": 71.3,
+      "path": -22.3,
+      "obj": "BF109"
+     },
+     {
+      "h": 393.2,
+      "ahead": 122.8,
+      "spd": 76.4,
+      "path": -22.4,
+      "obj": "BF109"
+     },
+     {
+      "h": 379.8,
+      "ahead": 63.9,
+      "spd": 76.8,
+      "path": -22.5,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 371.9,
+      "ahead": 46.9,
+      "spd": 78.2,
+      "path": -22.6,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 363.9,
+      "ahead": 28.6,
+      "spd": 81.0,
+      "path": -22.2,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 355.8,
+      "ahead": 9.3,
+      "spd": 81.1,
+      "path": -22.0,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 123.6,
+      "ahead": 146.9,
+      "spd": 67.3,
+      "path": -33.9,
+      "obj": "Hanomag"
+     },
+     {
+      "h": 125.2,
+      "ahead": 149.8,
+      "spd": 80.0,
+      "path": -34.7,
+      "obj": "Hanomag"
+     },
+     {
+      "h": 100.4,
+      "ahead": 113.3,
+      "spd": 80.7,
+      "path": -34.6,
+      "obj": "Hanomag"
+     },
+     {
+      "h": 103.5,
+      "ahead": 117.9,
+      "spd": 91.9,
+      "path": -34.4,
+      "obj": "Hanomag"
+     },
+     {
+      "h": 103.5,
+      "ahead": 117.9,
+      "spd": 91.9,
+      "path": -34.4,
+      "obj": "Hanomag"
+     },
+     {
+      "h": 62.5,
+      "ahead": 59.3,
+      "spd": 81.2,
+      "path": -34.0,
+      "obj": "Hanomag"
+     },
+     {
+      "h": 50.4,
+      "ahead": 39.6,
+      "spd": 84.4,
+      "path": -27.4,
+      "obj": "Hanomag"
+     }
+    ]
+   }
+  },
+  "yak9": {
+   "8h4sbcea4g.ndjson": {
+    "n": 4,
+    "hits": [
+     {
+      "h": -5.4,
+      "ahead": 55.1,
+      "spd": 59.6,
+      "path": 16.4,
+      "obj": "West_Harwick_RadarTower"
+     },
+     {
+      "h": 54.7,
+      "ahead": 167.6,
+      "spd": 42.7,
+      "path": 21.8,
+      "obj": "RadarTower"
+     }
+    ]
+   }
+  },
+  "aichival": {
+   "8h4sbcea4g.ndjson": {
+    "n": 2,
+    "hits": [
+     {
+      "h": 18.6,
+      "ahead": 124.3,
+      "spd": 42.3,
+      "path": 16.6,
+      "obj": "East_Harwick_RadarTower"
+     }
+    ]
+   }
+  },
+  "sbd": {
+   "8h4sbcea4g.ndjson": {
+    "n": 20,
+    "hits": [
+     {
+      "h": 54.7,
+      "ahead": 177.7,
+      "spd": 57.8,
+      "path": 0.9,
+      "obj": "Britain_Factory_AI"
+     }
+    ]
+   }
+  },
+  "bf109": {
+   "8h4sbcea4g.ndjson": {
+    "n": 66,
+    "hits": [
+     {
+      "h": 48.0,
+      "ahead": 45.2,
+      "spd": 86.1,
+      "path": -34.6,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 43.5,
+      "ahead": 96.0,
+      "spd": 41.1,
+      "path": 7.5,
+      "obj": "Willy"
+     },
+     {
+      "h": 38.9,
+      "ahead": 120.2,
+      "spd": 49.4,
+      "path": 5.4,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": -1.4,
+      "ahead": 61.0,
+      "spd": 66.9,
+      "path": 17.8,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 63.8,
+      "ahead": 51.4,
+      "spd": 89.5,
+      "path": -41.8,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 72.8,
+      "ahead": 45.5,
+      "spd": 90.3,
+      "path": -47.2,
+      "obj": "East_Harwick_RadarTower"
+     },
+     {
+      "h": 20.0,
+      "ahead": 115.9,
+      "spd": 58.6,
+      "path": 1.4,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 52.3,
+      "ahead": 54.6,
+      "spd": 88.0,
+      "path": -34.0,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 65.2,
+      "ahead": 53.4,
+      "spd": 87.9,
+      "path": -37.6,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 25.0,
+      "ahead": 41.5,
+      "spd": 65.8,
+      "path": -15.0,
+      "obj": "B17"
+     },
+     {
+      "h": 81.1,
+      "ahead": 45.1,
+      "spd": 93.3,
+      "path": -51.3,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 21.8,
+      "ahead": 106.5,
+      "spd": 64.0,
+      "path": 8.7,
+      "obj": "Britain_Factory"
+     },
+     {
+      "h": 143.8,
+      "ahead": 72.5,
+      "spd": 75.3,
+      "path": -35.3,
+      "obj": "M3A1"
+     },
+     {
+      "h": 234.5,
+      "ahead": 122.2,
+      "spd": 68.8,
+      "path": -56.9,
+      "obj": "M3A1"
+     },
+     {
+      "h": 125.1,
+      "ahead": 170.2,
+      "spd": 54.8,
+      "path": -23.9,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 69.4,
+      "ahead": 175.7,
+      "spd": 54.6,
+      "path": 2.9,
+      "obj": "Mustang"
+     },
+     {
+      "h": -24.4,
+      "ahead": 38.5,
+      "spd": 61.1,
+      "path": -34.6,
+      "obj": "Yak9"
+     },
+     {
+      "h": 140.2,
+      "ahead": 76.9,
+      "spd": 26.1,
+      "path": 74.1,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 22.6,
+      "ahead": 81.8,
+      "spd": 61.6,
+      "path": -9.5,
+      "obj": "B17"
+     },
+     {
+      "h": 13.5,
+      "ahead": 107.4,
+      "spd": 66.6,
+      "path": 0.8,
+      "obj": "B17"
+     },
+     {
+      "h": 82.6,
+      "ahead": 41.8,
+      "spd": 99.2,
+      "path": -56.5,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 55.5,
+      "ahead": 26.5,
+      "spd": 89.9,
+      "path": -52.7,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 36.3,
+      "ahead": 117.0,
+      "spd": 72.6,
+      "path": -7.1,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 107.4,
+      "ahead": 55.4,
+      "spd": 78.0,
+      "path": -54.8,
+      "obj": "Willy"
+     },
+     {
+      "h": 72.4,
+      "ahead": 54.5,
+      "spd": 109.1,
+      "path": -52.2,
+      "obj": "Corsair"
+     },
+     {
+      "h": 22.1,
+      "ahead": 81.1,
+      "spd": 68.9,
+      "path": -7.8,
+      "obj": "Willy"
+     },
+     {
+      "h": 34.2,
+      "ahead": 147.9,
+      "spd": 77.0,
+      "path": -34.3,
+      "obj": "SBD"
+     },
+     {
+      "h": 24.7,
+      "ahead": 49.0,
+      "spd": 70.9,
+      "path": -15.8,
+      "obj": "Willy"
+     },
+     {
+      "h": 43.6,
+      "ahead": 138.6,
+      "spd": 64.7,
+      "path": -6.4,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 43.8,
+      "ahead": 89.3,
+      "spd": 71.7,
+      "path": -18.1,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 107.5,
+      "ahead": 61.8,
+      "spd": 99.3,
+      "path": -55.3,
+      "obj": "B17"
+     },
+     {
+      "h": 5.1,
+      "ahead": 36.5,
+      "spd": 73.9,
+      "path": -8.9,
+      "obj": "SBD"
+     },
+     {
+      "h": 46.2,
+      "ahead": 180.2,
+      "spd": 41.4,
+      "path": 14.2,
+      "obj": "Elco80"
+     },
+     {
+      "h": 143.9,
+      "ahead": 121.9,
+      "spd": 96.7,
+      "path": -39.2,
+      "obj": "SBD"
+     }
+    ]
+   }
+  },
+  "stuka": {
+   "8h4sbcea4g.ndjson": {
+    "n": 32,
+    "hits": [
+     {
+      "h": 222.2,
+      "ahead": 113.0,
+      "spd": 103.9,
+      "path": -56.7,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 266.2,
+      "ahead": 132.7,
+      "spd": 89.4,
+      "path": -57.3,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 296.3,
+      "ahead": 190.5,
+      "spd": 95.5,
+      "path": -48.5,
+      "obj": "Willy"
+     },
+     {
+      "h": 11.3,
+      "ahead": 56.5,
+      "spd": 67.1,
+      "path": -7.7,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 239.6,
+      "ahead": 133.7,
+      "spd": 93.4,
+      "path": -54.0,
+      "obj": "Stationary_Browning"
+     },
+     {
+      "h": 245.8,
+      "ahead": 119.6,
+      "spd": 82.6,
+      "path": -54.6,
+      "obj": "Willy"
+     },
+     {
+      "h": 237.9,
+      "ahead": 156.5,
+      "spd": 82.9,
+      "path": -49.8,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 289.9,
+      "ahead": 126.4,
+      "spd": 97.9,
+      "path": -59.9,
+      "obj": "Spitfire"
+     },
+     {
+      "h": 8.6,
+      "ahead": 71.4,
+      "spd": 64.6,
+      "path": -5.8,
+      "obj": "B17"
+     },
+     {
+      "h": 292.0,
+      "ahead": 122.3,
+      "spd": 101.6,
+      "path": -51.6,
+      "obj": "Mustang"
+     },
+     {
+      "h": 314.5,
+      "ahead": 166.3,
+      "spd": 91.7,
+      "path": -56.1,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 235.3,
+      "ahead": 145.8,
+      "spd": 88.6,
+      "path": -52.6,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 302.1,
+      "ahead": 167.5,
+      "spd": 106.8,
+      "path": -55.1,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 305.7,
+      "ahead": 187.2,
+      "spd": 89.7,
+      "path": -47.8,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 15.2,
+      "ahead": 63.0,
+      "spd": 67.2,
+      "path": -10.3,
+      "obj": "Mustang"
+     },
+     {
+      "h": 16.3,
+      "ahead": 66.1,
+      "spd": 57.0,
+      "path": -6.8,
+      "obj": "AA_Allies"
+     },
+     {
+      "h": 263.6,
+      "ahead": 191.8,
+      "spd": 93.9,
+      "path": -45.0,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 282.2,
+      "ahead": 133.0,
+      "spd": 86.6,
+      "path": -59.8,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 260.9,
+      "ahead": 123.6,
+      "spd": 102.6,
+      "path": -55.5,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 34.5,
+      "ahead": 50.3,
+      "spd": 80.6,
+      "path": -23.4,
+      "obj": "Willy"
+     },
+     {
+      "h": 23.1,
+      "ahead": 85.9,
+      "spd": 72.3,
+      "path": -6.1,
+      "obj": "RadarTower"
+     },
+     {
+      "h": 22.3,
+      "ahead": 51.3,
+      "spd": 77.5,
+      "path": -11.9,
+      "obj": "Willy"
+     }
+    ]
+   }
+  },
+  "corsair": {
+   "8h4sbcea4g.ndjson": {
+    "n": 2,
+    "hits": [
+     {
+      "h": 7.8,
+      "ahead": 36.8,
+      "spd": 74.4,
+      "path": -6.2,
+      "obj": "Willy"
+     }
+    ]
+   }
+  },
+  "bf110": {
+   "replay_20261206-193742.ndjson": {
+    "n": 9,
+    "hits": [
+     {
+      "h": 28.4,
+      "ahead": 74.3,
+      "spd": 84.2,
+      "path": -18.0,
+      "obj": "Hanomag"
+     },
+     {
+      "h": 67.8,
+      "ahead": 32.4,
+      "spd": 70.3,
+      "path": -37.0,
+      "obj": "Kubelwagen"
+     },
+     {
+      "h": 61.0,
+      "ahead": 23.6,
+      "spd": 70.0,
+      "path": -34.1,
+      "obj": "Kubelwagen"
+     },
+     {
+      "h": 59.4,
+      "ahead": 21.3,
+      "spd": 71.0,
+      "path": -30.4,
+      "obj": "Kubelwagen"
+     },
+     {
+      "h": 53.3,
+      "ahead": 11.9,
+      "spd": 81.3,
+      "path": -26.6,
+      "obj": "Kubelwagen"
+     }
+    ]
+   }
+  }
+ },
+ "profiles": {
+  "spitfire": {
+   "n": 29,
+   "hits": 3,
+   "rel_h": 15.6,
+   "ahead": 123.6,
+   "spd": 66.3,
+   "dive_deg": 21.7
+  },
+  "mustang": {
+   "n": 19,
+   "hits": 1,
+   "rel_h": 77.2,
+   "ahead": 161.7,
+   "spd": 65.0,
+   "dive_deg": 18.6
+  },
+  "ju88a": {
+   "n": 367,
+   "hits": 246,
+   "rel_h": 162.6,
+   "ahead": 104.3,
+   "spd": 99.3,
+   "dive_deg": 51.5
+  },
+  "zero": {
+   "n": 13,
+   "hits": 5,
+   "rel_h": 15.8,
+   "ahead": 58.8,
+   "spd": 69.5,
+   "dive_deg": 9.8
+  },
+  "b17": {
+   "n": 289,
+   "hits": 41,
+   "rel_h": 56.9,
+   "ahead": 106.1,
+   "spd": 66.6,
+   "dive_deg": 16.7
+  },
+  "yak9": {
+   "n": 4,
+   "hits": 2,
+   "rel_h": 24.7,
+   "ahead": 111.3,
+   "spd": 51.2,
+   "dive_deg": -19.1
+  },
+  "aichival": {
+   "n": 2,
+   "hits": 1,
+   "rel_h": 18.6,
+   "ahead": 124.3,
+   "spd": 42.3,
+   "dive_deg": -16.6
+  },
+  "sbd": {
+   "n": 20,
+   "hits": 1,
+   "rel_h": 54.7,
+   "ahead": 177.7,
+   "spd": 57.8,
+   "dive_deg": -0.9
+  },
+  "bf109": {
+   "n": 66,
+   "hits": 34,
+   "rel_h": 47.1,
+   "ahead": 74.7,
+   "spd": 71.3,
+   "dive_deg": 21.0
+  },
+  "stuka": {
+   "n": 32,
+   "hits": 22,
+   "rel_h": 242.7,
+   "ahead": 125.0,
+   "spd": 89.0,
+   "dive_deg": 50.7
+  },
+  "corsair": {
+   "n": 2,
+   "hits": 1,
+   "rel_h": 7.8,
+   "ahead": 36.8,
+   "spd": 74.4,
+   "dive_deg": 6.2
+  },
+  "bf110": {
+   "n": 9,
+   "hits": 5,
+   "rel_h": 59.4,
+   "ahead": 23.6,
+   "spd": 71.0,
+   "dive_deg": 30.4
+  }
+ }
+}

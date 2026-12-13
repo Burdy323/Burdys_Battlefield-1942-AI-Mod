@@ -1,0 +1,116 @@
+{
+ "bf1942": {
+  "Chi-ha_GunBarrel": [
+   7.03,
+   8
+  ],
+  "HatsuzukiGun": [
+   14.62,
+   8
+  ],
+  "M10Cannon": [
+   14.26,
+   8
+  ],
+  "PanzerIVGunBarrel": [
+   7.03,
+   16
+  ],
+  "PrinceOW_CannonPipes4": [
+   14.2,
+   8
+  ],
+  "ShermanGunBarrel": [
+   14.37,
+   15
+  ]
+ },
+ "eod": {
+  "Coaxial_PK": [
+   10.03,
+   10
+  ],
+  "M551GunBarrel": [
+   13.75,
+   8
+  ],
+  "M60_PattonGunBarrel": [
+   13.12,
+   8
+  ],
+  "PT76_Cannon": [
+   12.58,
+   40
+  ],
+  "T34-85GunBarrel": [
+   13.98,
+   8
+  ],
+  "T54Gun": [
+   13.37,
+   8
+  ]
+ },
+ "fh": {
+  "7tpGunBarrel": [
+   13.02,
+   11
+  ],
+  "BrokenTigerGunBarrel1": [
+   13.2,
+   8
+  ],
+  "Coaxial_MG34": [
+   5.29,
+   8
+  ],
+  "LCI(R)_Rocket": [
+   20.79,
+   8
+  ],
+  "PanzerIIcannon1": [
+   13.0,
+   26
+  ],
+  "ShermanGunBarrel": [
+   12.46,
+   8
+  ],
+  "wz34_GunBarrel": [
+   5.83,
+   8
+  ]
+ },
+ "xpack1": {
+  "M10Cannon": [
+   14.57,
+   8
+  ],
+  "M11-39Cannon": [
+   14.45,
+   9
+  ],
+  "M3GrantCannon": [
+   7.22,
+   8
+  ],
+  "M3gmcGunBarrel": [
+   14.85,
+   9
+  ],
+  "SturmGeschutzGunBarrel": [
+   7.25,
+   8
+  ]
+ },
+ "xpack2": {
+  "PanzerIVGunBarrel": [
+   7.37,
+   8
+  ],
+  "ShermanGunBarrel": [
+   14.71,
+   9
+  ]
+ }
+}

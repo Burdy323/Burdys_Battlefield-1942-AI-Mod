@@ -1,0 +1,2739 @@
+{
+ "ActiveBankObject": {
+  "pco": "ActiveBankObject",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "entry": [
+   0.7,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.7,
+   0.7,
+   0.1
+  ],
+  "bundles": []
+ },
+ "ActiveBankSeat2PCO": {
+  "pco": "ActiveBankSeat2PCO",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   1.4
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0,
+   0,
+   0
+  ],
+  "bundles": []
+ },
+ "ActiveBank2Object": {
+  "pco": "ActiveBank2Object",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "entry": [
+   0.5,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.5,
+   0.7,
+   -0.15
+  ],
+  "bundles": []
+ },
+ "ActiveBank2Seat2PCO": {
+  "pco": "ActiveBank2Seat2PCO",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   1.4
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0,
+   0,
+   0
+  ],
+  "bundles": []
+ },
+ "ActiveGatehouse1": {
+  "pco": "ActiveGatehouse1",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "bundles": [
+   {
+    "name": "ActiveGatearmRotation",
+    "min": [
+     0.0,
+     -55.0,
+     0.0
+    ],
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     15.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "ActiveGatehouse1_large": {
+  "pco": "ActiveGatehouse1_large",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "bundles": [
+   {
+    "name": "ActiveGatearm_largeRotation",
+    "min": [
+     0.0,
+     -55.0,
+     0.0
+    ],
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     15.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "ActiveRadarbunker": {
+  "pco": "ActiveRadarbunker",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 4.0,
+  "bundles": [
+   {
+    "name": "ActiveRadarbunker_body",
+    "min": null,
+    "max": null,
+    "maxSpeed": null
+   },
+   {
+    "name": "ActiveRadarbunker_tower",
+    "min": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     110.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "ActiveUSPilotChair": {
+  "pco": "ActiveUSPilotChair",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   1.0
+  ],
+  "entry": [
+   0,
+   0,
+   0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   0.7,
+   0.1
+  ],
+  "bundles": []
+ },
+ "Dest_stonebridge_bigWreck": {
+  "pco": "Dest_stonebridge_bigWreck",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "FH_Barbwire_m1Wreck": {
+  "pco": "FH_Barbwire_m1Wreck",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "FH_tower_Spotlight_PCO": {
+  "pco": "FH_tower_Spotlight_PCO",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.7,
+   1.0,
+   0.0
+  ],
+  "entry": [
+   0,
+   0,
+   0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   -0.7,
+   -0.3,
+   0.1
+  ],
+  "bundles": [
+   {
+    "name": "FH_tower_Spotlight_body",
+    "min": [
+     -80.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     80.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Omaha_BdoorWreck": {
+  "pco": "Omaha_BdoorWreck",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "BeachBombardment": {
+  "pco": "BeachBombardment",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "Ar234Bombrun": {
+  "pco": "Ar234Bombrun",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "B17Bombrun": {
+  "pco": "B17Bombrun",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "B25Bombrun": {
+  "pco": "B25Bombrun",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "C47Bombrun": {
+  "pco": "C47Bombrun",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "DetonatorVehicle": {
+  "pco": "DetonatorVehicle",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "He111Bombrun": {
+  "pco": "He111Bombrun",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "M10Wreckstay": {
+  "pco": "M10Wreckstay",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": null,
+  "bundles": []
+ },
+ "50calAA": {
+  "pco": "50calAA",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "entry": [
+   0.0,
+   1.4775,
+   0.0
+  ],
+  "entryRadius": 1.1,
+  "weapon": "BrowningCal50",
+  "roundOfFire": 8.3,
+  "velocity": 898.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 100.0,
+  "reloadTime": 8.0,
+  "projectile": "cal50Projectile",
+  "gravityModifier": 0.5,
+  "material": 211.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -0.8
+  ],
+  "bundles": [
+   {
+    "name": "50calAABase",
+    "min": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "50calAARotation",
+    "min": [
+     0.0,
+     -80.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Breda37StaticTripid": {
+  "pco": "Breda37StaticTripid",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   10.0,
+   0.0,
+   0.0
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "weapon": "Breda37V",
+  "roundOfFire": 8.0,
+  "velocity": 762.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 20.0,
+  "reloadTime": 2.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "Breda37TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Breda37TripodPoint",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Breda37TripodPointRotation",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Breda37_Tripod": {
+  "pco": "Breda37_Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.8,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "weapon": "Breda37V",
+  "roundOfFire": 8.0,
+  "velocity": 762.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 20.0,
+  "reloadTime": 2.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "Breda37TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Breda37TripodPoint",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Breda37TripodPointRotation",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "BrowningCal50Tripod": {
+  "pco": "BrowningCal50Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.6
+  ],
+  "weapon": "BrowningCal50",
+  "roundOfFire": 8.3,
+  "velocity": 898.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 100.0,
+  "reloadTime": 8.0,
+  "projectile": "cal50Projectile",
+  "gravityModifier": 0.5,
+  "material": 211.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "BrowningCal50TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BrowningCal50TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BrowningCal50TripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "BrowningTripod": {
+  "pco": "BrowningTripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "weapon": "Browning",
+  "roundOfFire": 9.2,
+  "velocity": 853.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 200.0,
+  "reloadTime": 10.0,
+  "projectile": "7,62mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 123.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "BrowningTripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BrowningTripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BrowningTripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Browning_Tripod": {
+  "pco": "Browning_Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "weapon": "Browning",
+  "roundOfFire": 9.2,
+  "velocity": 853.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 200.0,
+  "reloadTime": 10.0,
+  "projectile": "7,62mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 123.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "BrowningTripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BrowningTripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BrowningTripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "DT1928Tripod": {
+  "pco": "DT1928Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   -0.5,
+   1.4,
+   -1.95
+  ],
+  "weapon": "DT1928",
+  "roundOfFire": 10.0,
+  "velocity": 839.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 60.0,
+  "reloadTime": 3.0,
+  "projectile": "7,62x54mmRProjectile",
+  "gravityModifier": 0.5,
+  "material": 125.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "DT1928Tripodbasis",
+    "min": null,
+    "max": null,
+    "maxSpeed": null
+   },
+   {
+    "name": "DT1928TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "DT1928TripodPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     20.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "LewisTripod": {
+  "pco": "LewisTripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.6
+  ],
+  "weapon": "LewisMGV",
+  "roundOfFire": 12.0,
+  "velocity": 700.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 100.0,
+  "reloadTime": 5.0,
+  "projectile": "7,7mmBProjectile",
+  "gravityModifier": 0.5,
+  "material": 126.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "LewisTripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "LewisTripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "LewisTripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Lewis_Tripod": {
+  "pco": "Lewis_Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.6
+  ],
+  "weapon": "LewisMGV",
+  "roundOfFire": 12.0,
+  "velocity": 700.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 100.0,
+  "reloadTime": 5.0,
+  "projectile": "7,7mmBProjectile",
+  "gravityModifier": 0.5,
+  "material": 126.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "LewisTripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "LewisTripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "LewisTripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG34Tripod": {
+  "pco": "MG34Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "weapon": "Mg34V",
+  "roundOfFire": 20.0,
+  "velocity": 762.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 250.0,
+  "reloadTime": 10.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "MG34TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG34TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG34TripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG34_Tripod": {
+  "pco": "MG34_Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "weapon": "Mg34V",
+  "roundOfFire": 20.0,
+  "velocity": 762.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 250.0,
+  "reloadTime": 10.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "MG34TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG34TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG34TripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG42Tripod": {
+  "pco": "MG42Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "weapon": "MG42V",
+  "roundOfFire": 20.0,
+  "velocity": 755.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 250.0,
+  "reloadTime": 10.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.65,
+  "fireDev": [
+   5.0,
+   0.6,
+   0.25
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "MG42TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42TripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG42_Tripod": {
+  "pco": "MG42_Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.4
+  ],
+  "weapon": "MG42V",
+  "roundOfFire": 20.0,
+  "velocity": 755.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 250.0,
+  "reloadTime": 10.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.65,
+  "fireDev": [
+   5.0,
+   0.6,
+   0.25
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "MG42TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42TripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Nambu92Tripod": {
+  "pco": "Nambu92Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Nambu92V",
+  "roundOfFire": 7.5,
+  "velocity": 732.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 30.0,
+  "reloadTime": 1.5,
+  "projectile": "7,7x58mmJProjectile",
+  "gravityModifier": 0.5,
+  "material": 127.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "entry": [
+   0.0,
+   -0.0485,
+   -0.755455
+  ],
+  "entryRadius": 3.0,
+  "bundles": [
+   {
+    "name": "Nambu92TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Nambu92TripodStickRotation",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Nambu92TripodGunRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Nambu92_Tripod": {
+  "pco": "Nambu92_Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Nambu92V",
+  "roundOfFire": 7.5,
+  "velocity": 732.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 30.0,
+  "reloadTime": 1.5,
+  "projectile": "7,7x58mmJProjectile",
+  "gravityModifier": 0.5,
+  "material": 127.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "entry": [
+   0.0,
+   -0.0485,
+   -0.755455
+  ],
+  "entryRadius": 3.0,
+  "bundles": [
+   {
+    "name": "Nambu92TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Nambu92TripodStickRotation",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Nambu92TripodGunRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Binoculars": {
+  "pco": "Stationary_Binoculars",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "StatBinoculars_Spotter",
+  "roundOfFire": null,
+  "velocity": null,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": -1.0,
+  "reloadTime": null,
+  "projectile": "StatBinoculars_SpotterProjectile",
+  "gravityModifier": 0.0,
+  "material": null,
+  "material2": null,
+  "radius": null,
+  "minDev": null,
+  "fireDev": null,
+  "seat": [
+   0.0,
+   0.0,
+   -0.95
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryBinocularsPoint",
+    "min": [
+     -70.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     70.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryBinocularsRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Bren": {
+  "pco": "Stationary_Bren",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "BrenV_unlimited",
+  "roundOfFire": 8.33,
+  "velocity": 731.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 30.0,
+  "reloadTime": 2.0,
+  "projectile": "7,7mmBProjectile",
+  "gravityModifier": 0.5,
+  "material": 126.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.0,
+   -0.95
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryBrenPoint",
+    "min": [
+     -60.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryBrenRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Browning": {
+  "pco": "Stationary_Browning",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Browning_unlimited",
+  "roundOfFire": 9.2,
+  "velocity": 853.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 200.0,
+  "reloadTime": 10.0,
+  "projectile": "7,62mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 123.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "seat": [
+   0.0,
+   0.0,
+   -0.95
+  ],
+  "bundles": [
+   {
+    "name": "StationaryBrowningPoint",
+    "min": [
+     -60.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryBrowningRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Browningcal50": {
+  "pco": "Stationary_Browningcal50",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Browningcal50_unlimited",
+  "roundOfFire": 8.3,
+  "velocity": 898.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 100.0,
+  "reloadTime": 8.0,
+  "projectile": "cal50Projectile",
+  "gravityModifier": 0.5,
+  "material": 211.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "seat": [
+   0.0,
+   0.0,
+   -0.95
+  ],
+  "bundles": [
+   {
+    "name": "StationaryBrowningcal50Point",
+    "min": [
+     -60.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryBrowningcal50Rotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Dp1928": {
+  "pco": "Stationary_Dp1928",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "DT1928_unlimited",
+  "roundOfFire": 10.0,
+  "velocity": 839.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 60.0,
+  "reloadTime": 3.0,
+  "projectile": "7,62x54mmRProjectile",
+  "gravityModifier": 0.5,
+  "material": 125.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.0,
+   -0.95
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryDp1928TPoint",
+    "min": [
+     -60.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryDp1928TRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_mg34": {
+  "pco": "Stationary_mg34",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "MG34_unlimited",
+  "roundOfFire": 20.0,
+  "velocity": 762.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 250.0,
+  "reloadTime": 10.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.05,
+   -0.7
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryMG34PointRotation",
+    "min": [
+     -60.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_mg42": {
+  "pco": "Stationary_mg42",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "MG42_unlimited",
+  "roundOfFire": 25.0,
+  "velocity": 755.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 250.0,
+  "reloadTime": 10.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.05,
+   -0.7
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryMG42PointRotation",
+    "min": [
+     -60.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     70.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42BeltShaker2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG42BeltShaker3",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   },
+   {
+    "name": "MG42BeltShaker4",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Nambu": {
+  "pco": "Stationary_Nambu",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Nambu92V",
+  "roundOfFire": 7.5,
+  "velocity": 732.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 30.0,
+  "reloadTime": 1.5,
+  "projectile": "7,7x58mmJProjectile",
+  "gravityModifier": 0.5,
+  "material": 127.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.059,
+   -0.971
+  ],
+  "entry": [
+   0.0,
+   -0.0485,
+   -0.755455
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "NambuStickRotation",
+    "min": [
+     -60.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "NambuGunRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Type99": {
+  "pco": "Stationary_Type99",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Type99V_unlimited",
+  "roundOfFire": 13.3,
+  "velocity": 670.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 30.0,
+  "reloadTime": 4.0,
+  "projectile": "7,7x58mmJProjectile",
+  "gravityModifier": 0.5,
+  "material": 127.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.75,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.0,
+   -0.95
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryType99Point",
+    "min": [
+     -60.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryType99Rotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_wz30": {
+  "pco": "Stationary_wz30",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "wz30_unlimited",
+  "roundOfFire": 9.2,
+  "velocity": 755.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 250.0,
+  "reloadTime": 10.0,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.05,
+   -0.7
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "Stationarywz30Point",
+    "min": [
+     -60.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Stationarywz30PointRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Wz30Tripod": {
+  "pco": "Wz30Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   0.5,
+   -1.0
+  ],
+  "weapon": "Wz30",
+  "roundOfFire": 9.2,
+  "velocity": 755.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 200.0,
+  "reloadTime": 0.1,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "Wz30TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wz30TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wz30TripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Wz30_Tripod": {
+  "pco": "Wz30_Tripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   0.5,
+   -1.0
+  ],
+  "weapon": "Wz30",
+  "roundOfFire": 9.2,
+  "velocity": 755.0,
+  "heatAddWhenFire": 0.01,
+  "coolDownPerSec": 0.05,
+  "timeDelayOnOverHeat": 4.0,
+  "magSize": 200.0,
+  "reloadTime": 0.1,
+  "projectile": "7,92x57mmProjectile",
+  "gravityModifier": 0.5,
+  "material": 129.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.25,
+  "fireDev": [
+   0.9,
+   0.2,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "Wz30TripodComplex",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     10.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wz30TripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wz30TripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "C47Radio": {
+  "pco": "C47Radio",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   1.0
+  ],
+  "entry": [
+   0,
+   0,
+   0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   0.8,
+   -0.9
+  ],
+  "weapon": "C47RadioGunBarrel",
+  "roundOfFire": 0.1,
+  "velocity": 40.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 1.0,
+  "reloadTime": 450.0,
+  "projectile": "RemoteC47-2",
+  "gravityModifier": null,
+  "material": 24.0,
+  "material2": null,
+  "radius": null,
+  "minDev": null,
+  "fireDev": null,
+  "bundles": []
+ },
+ "GoliathRadio": {
+  "pco": "GoliathRadio",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   1.0
+  ],
+  "entry": [
+   0,
+   0,
+   0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   0.8,
+   -0.9
+  ],
+  "weapon": "GoliathRadioGunBarrel",
+  "roundOfFire": 0.1,
+  "velocity": 0.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 2.0,
+  "reloadTime": 100.0,
+  "projectile": "Goliath",
+  "gravityModifier": null,
+  "material": 28.0,
+  "material2": null,
+  "radius": null,
+  "minDev": null,
+  "fireDev": null,
+  "bundles": []
+ },
+ "Ju52Radio": {
+  "pco": "Ju52Radio",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   1.0
+  ],
+  "entry": [
+   0,
+   0,
+   0
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   0.8,
+   -0.9
+  ],
+  "weapon": "Ju52RadioGunBarrel",
+  "roundOfFire": 0.1,
+  "velocity": 40.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 1.0,
+  "reloadTime": 450.0,
+  "projectile": "RemoteJu52",
+  "gravityModifier": null,
+  "material": 24.0,
+  "material2": null,
+  "radius": null,
+  "minDev": null,
+  "fireDev": null,
+  "bundles": []
+ }
+}

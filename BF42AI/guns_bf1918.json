@@ -1,0 +1,2713 @@
+{
+ "Hotchkiss_MG": {
+  "pco": "Hotchkiss_MG",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "entryRadius": 2.3,
+  "seat": [
+   0.0,
+   0.3,
+   -0.9
+  ],
+  "weapon": "Hotchkiss_Gun",
+  "roundOfFire": 8.3,
+  "velocity": 725.0,
+  "heatAddWhenFire": 0.025,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 25.0,
+  "reloadTime": 2.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "Hotchkiss_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Hotchkiss_Pitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Hotchkiss_MG_Graben": {
+  "pco": "Hotchkiss_MG_Graben",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "entryRadius": 2.3,
+  "seat": [
+   0.0,
+   0.0,
+   -0.95
+  ],
+  "weapon": "Hotchkiss_Gun",
+  "roundOfFire": 8.3,
+  "velocity": 725.0,
+  "heatAddWhenFire": 0.025,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 25.0,
+  "reloadTime": 2.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "Hotchkiss_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Hotchkiss_Pitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Maxima_M1910": {
+  "pco": "Maxima_M1910",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.5,
+   -1.5
+  ],
+  "seat": [
+   0.0,
+   1.1,
+   -1.4
+  ],
+  "entry": [
+   0.0,
+   0.85,
+   -0.75
+  ],
+  "entryRadius": 1.0,
+  "weapon": "Maxim_MachineGun",
+  "roundOfFire": 10.0,
+  "velocity": 740.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "Maxima_M1910FullRotation",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Maxima_M1910PointRotation",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Maxima_M1910_MouseRotation",
+    "min": [
+     0.0,
+     -20.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     5.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShakerSmall1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Maxima_M1910_whlL",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Maxima_M1910_whlR",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Maxima_M1910_Graben": {
+  "pco": "Maxima_M1910_Graben",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.5,
+   -1.5
+  ],
+  "seat": [
+   0.0,
+   0.0,
+   -0.85
+  ],
+  "entry": [
+   0.0,
+   0.85,
+   -0.4
+  ],
+  "entryRadius": 1.0,
+  "weapon": "Maxim_MachineGun",
+  "roundOfFire": 10.0,
+  "velocity": 740.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "Maxima_M1910_GrabenPointRotation",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Maxima_M1910_Graben_MouseRotation",
+    "min": [
+     0.0,
+     -20.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     5.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShakerSmall1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShakerSmall2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Maxima_M1910_Graben_whlL",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Maxima_M1910_Graben_whlR",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG08_MG": {
+  "pco": "MG08_MG",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -0.8
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   1.0,
+   -1.05
+  ],
+  "weapon": "MG08_Gun",
+  "roundOfFire": 9.0,
+  "velocity": 815.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "MG08_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG08_Pitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG08_MGZF": {
+  "pco": "MG08_MGZF",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -0.5
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   1.0,
+   -1.05
+  ],
+  "weapon": "MG08_MGZFGun",
+  "roundOfFire": 9.0,
+  "velocity": 815.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.3,
+  "fireDev": [
+   0.3,
+   0.15,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "MG08_MGZFYawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG08_MGZFPitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     5.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG08_MG_Graben": {
+  "pco": "MG08_MG_Graben",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.0
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -0.5
+  ],
+  "entryRadius": 2.0,
+  "seat": [
+   0.0,
+   0.0,
+   -1.2
+  ],
+  "weapon": "MG08_Gun",
+  "roundOfFire": 9.0,
+  "velocity": 815.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "MG08_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG08_Pitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "MG15_MG": {
+  "pco": "MG15_MG",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 1.8,
+  "seat": [
+   0.0,
+   1.0,
+   -1.2
+  ],
+  "weapon": "MG15_Gun",
+  "roundOfFire": 9.0,
+  "velocity": 815.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "MG15_Pitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "MG15_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker3",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   }
+  ]
+ },
+ "MG15_MG_Graben": {
+  "pco": "MG15_MG_Graben",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.0
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 1.8,
+  "seat": [
+   0.0,
+   0.0,
+   -1.2
+  ],
+  "weapon": "MG15_Gun",
+  "roundOfFire": 9.0,
+  "velocity": 815.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "MG15_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker3",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   },
+   {
+    "name": "BeltShaker4",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   }
+  ]
+ },
+ "Scherenfernrohr": {
+  "pco": "Scherenfernrohr",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.3,
+   -0.8
+  ],
+  "weapon": "ScherenfernrohrMarker",
+  "roundOfFire": null,
+  "velocity": null,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": -1.0,
+  "reloadTime": null,
+  "projectile": "MarkerProjectile",
+  "gravityModifier": 0.0,
+  "material": null,
+  "material2": null,
+  "radius": null,
+  "minDev": null,
+  "fireDev": null,
+  "entry": [
+   0.0,
+   -0.5,
+   0.0
+  ],
+  "entryRadius": 3.0,
+  "seat": [
+   0.0,
+   0.9,
+   -0.6
+  ],
+  "bundles": [
+   {
+    "name": "ScherenfernrohrBase",
+    "min": [
+     -70.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     70.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     30.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "ScherenfernrohrTop",
+    "min": [
+     0.0,
+     -10.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     20.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     30.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "SchwarzloseTripod": {
+  "pco": "SchwarzloseTripod",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.5,
+   -0.8
+  ],
+  "seat": [
+   0.0,
+   0.27,
+   -0.95
+  ],
+  "weapon": "SchwarzloseGun",
+  "roundOfFire": 8.3,
+  "velocity": 610.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "entry": [
+   0.0,
+   0.25,
+   -0.92
+  ],
+  "entryRadius": 2.0,
+  "bundles": [
+   {
+    "name": "SchwarzloseTripodComplex",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "SchwarzloseTripodPoint",
+    "min": [
+     -20.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     20.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "SchwarzloseTripodPointRotation",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "StationaryAA_Lewis": {
+  "pco": "StationaryAA_Lewis",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "StationaryAA_LewisGun",
+  "roundOfFire": 9.0,
+  "velocity": 747.0,
+  "heatAddWhenFire": 0.02,
+  "coolDownPerSec": 0.2,
+  "timeDelayOnOverHeat": 1.0,
+  "magSize": 97.0,
+  "reloadTime": 3.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   1.0092999999999999,
+   -0.65
+  ],
+  "entry": [
+   0.0,
+   -0.18,
+   -0.92
+  ],
+  "entryRadius": 1.5,
+  "bundles": [
+   {
+    "name": "StationaryAA_LewisPoint",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     50.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryAA_LewisPointRotation",
+    "min": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     55.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     50.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "StationaryAA_Parabellum": {
+  "pco": "StationaryAA_Parabellum",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "AAParabellum",
+  "roundOfFire": 11.0,
+  "velocity": 895.0,
+  "heatAddWhenFire": 0.02,
+  "coolDownPerSec": 0.2,
+  "timeDelayOnOverHeat": 1.0,
+  "magSize": 250.0,
+  "reloadTime": 6.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   1.0092999999999999,
+   -0.65
+  ],
+  "entry": [
+   0.0,
+   -0.17,
+   -0.86
+  ],
+  "entryRadius": 1.5,
+  "bundles": [
+   {
+    "name": "StationaryAAParabellumPoint",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     30.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryAAParabellumPointRotation",
+    "min": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     55.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     30.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Browning": {
+  "pco": "Stationary_Browning",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Browning_unlimited",
+  "roundOfFire": 10.0,
+  "velocity": 1000.0,
+  "heatAddWhenFire": 0.04,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": -1.0,
+  "reloadTime": 0.1,
+  "minDev": 0.5,
+  "fireDev": [
+   0.7,
+   0.3,
+   0.048
+  ],
+  "seat": [
+   0.0,
+   0.0,
+   -0.65
+  ],
+  "entry": [
+   0.0,
+   -0.1,
+   -1.0
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryBrowningPoint",
+    "min": [
+     -70.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     70.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     90.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryBrowningRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     90.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Hotchkiss": {
+  "pco": "Stationary_Hotchkiss",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "Hotchkiss_Gun",
+  "roundOfFire": 8.3,
+  "velocity": 725.0,
+  "heatAddWhenFire": 0.025,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 25.0,
+  "reloadTime": 2.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   -0.45,
+   -0.95
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.86
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryHotchkissPoint",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryHotchkissPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Hotchkiss_knee": {
+  "pco": "Stationary_Hotchkiss_knee",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "Hotchkiss_Gun",
+  "roundOfFire": 8.3,
+  "velocity": 725.0,
+  "heatAddWhenFire": 0.025,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 25.0,
+  "reloadTime": 2.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   0.1,
+   -0.95
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.86
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryHotchkissPoint",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryHotchkissPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Lewis": {
+  "pco": "Stationary_Lewis",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "StationaryLewisGun",
+  "roundOfFire": 9.0,
+  "velocity": 747.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 97.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   -0.4,
+   -0.8
+  ],
+  "entry": [
+   0.0,
+   -0.18,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryLewisPoint",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryLewisPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Maxim": {
+  "pco": "Stationary_Maxim",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "entry": [
+   -0.0049,
+   0.0837,
+   -0.802
+  ],
+  "entryRadius": 1.0,
+  "seat": [
+   -0.0049,
+   0.1,
+   -0.792
+  ],
+  "weapon": "Maxim_MachineGun",
+  "roundOfFire": 10.0,
+  "velocity": 740.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "Stationary_MaximPoint",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Stationary_MaximPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShakerSmall1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShakerSmall2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShakerSmall3",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   }
+  ]
+ },
+ "Stationary_MG15": {
+  "pco": "Stationary_MG15",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "MG15_Gun",
+  "roundOfFire": 9.0,
+  "velocity": 815.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   -0.4,
+   -1.08
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryMG15Point",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryMG15PointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker3",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   }
+  ]
+ },
+ "Stationary_mg42": {
+  "pco": "Stationary_mg42",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "MG42_unlimited",
+  "roundOfFire": 15.0,
+  "velocity": 1000.0,
+  "heatAddWhenFire": 0.04,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": -1.0,
+  "reloadTime": 0.1,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   -0.05,
+   -0.4
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.92
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryMG42Point",
+    "min": [
+     -70.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     70.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     70.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryMG42PointRotation",
+    "min": [
+     0.0,
+     -70.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     70.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Parabellum": {
+  "pco": "Stationary_Parabellum",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "weapon": "Parabellum",
+  "roundOfFire": 11.0,
+  "velocity": 895.0,
+  "heatAddWhenFire": 0.028,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 6.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.04,
+   -0.4,
+   -0.9
+  ],
+  "entry": [
+   0.0,
+   -0.17,
+   -0.86
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryParabellumPoint",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryParabellumPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Rifleshild_eng": {
+  "pco": "Stationary_Rifleshild_eng",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "Rifleshild_eng",
+  "roundOfFire": 0.5,
+  "velocity": 700.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 10.0,
+  "reloadTime": 6.0,
+  "projectile": "RifleProjectile",
+  "gravityModifier": 0.5,
+  "material": 217.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.3,
+  "fireDev": null,
+  "seat": [
+   0.04,
+   -0.605,
+   -0.72
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.86
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryRifleshild_engPoint",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     50.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryRifleshild_engPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     50.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Rifleshild_ger": {
+  "pco": "Stationary_Rifleshild_ger",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "Rifleshild_ger",
+  "roundOfFire": 0.5,
+  "velocity": 878.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 5.0,
+  "reloadTime": 5.0,
+  "projectile": "RifleProjectile",
+  "gravityModifier": 0.5,
+  "material": 217.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.3,
+  "fireDev": null,
+  "seat": [
+   0.04,
+   -0.605,
+   -0.72
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.86
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryRifleshild_gerPoint",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     50.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryRifleshild_gerPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     50.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Rifleshild_kuk": {
+  "pco": "Stationary_Rifleshild_kuk",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "Rifleshild_kuk",
+  "roundOfFire": 0.5,
+  "velocity": 720.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 5.0,
+  "reloadTime": 5.0,
+  "projectile": "RifleProjectile",
+  "gravityModifier": 0.5,
+  "material": 217.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.3,
+  "fireDev": null,
+  "seat": [
+   0.04,
+   -0.605,
+   -0.72
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.86
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryRifleshild_kukPoint",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     50.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryRifleshild_kukPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     50.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Rifleshild_rus": {
+  "pco": "Stationary_Rifleshild_rus",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "Rifleshild_rus",
+  "roundOfFire": 0.5,
+  "velocity": 865.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 5.0,
+  "reloadTime": 5.0,
+  "projectile": "RifleProjectile",
+  "gravityModifier": 0.5,
+  "material": 217.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.3,
+  "fireDev": null,
+  "seat": [
+   0.04,
+   -0.605,
+   -0.72
+  ],
+  "entry": [
+   0.0,
+   -0.15,
+   -0.86
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryRifleshild_rusPoint",
+    "min": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     50.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryRifleshild_rusPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     50.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Schwarzlose": {
+  "pco": "Stationary_Schwarzlose",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   -0.5,
+   0.0,
+   -0.8
+  ],
+  "entry": [
+   0.0002,
+   0.15,
+   -1.02
+  ],
+  "entryRadius": 1.0,
+  "seat": [
+   0.0002,
+   0.085,
+   -1.01
+  ],
+  "weapon": "SchwarzloseGun",
+  "roundOfFire": 8.3,
+  "velocity": 610.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "StationarySchwarzlosePoint",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationarySchwarzlosePointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     20.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Stationary_Villar_Perosa": {
+  "pco": "Stationary_Villar_Perosa",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "weapon": "StationaryVillar_PerosaGun",
+  "roundOfFire": 20.0,
+  "velocity": 320.0,
+  "heatAddWhenFire": 0.04,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 1.0,
+  "magSize": 50.0,
+  "reloadTime": 6.8,
+  "projectile": "MPiProjectile",
+  "gravityModifier": 1.0,
+  "material": 215.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 1.0,
+  "fireDev": [
+   0.9,
+   0.25,
+   0.05
+  ],
+  "seat": [
+   0.0,
+   0.0,
+   -0.85
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   -0.85
+  ],
+  "entryRadius": 1.1,
+  "bundles": [
+   {
+    "name": "StationaryVillar_PerosaPoint",
+    "min": [
+     -50.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     50.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     40.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "StationaryVillar_PerosaPointRotation",
+    "min": [
+     0.0,
+     -30.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     30.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     40.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "Vickers_MG": {
+  "pco": "Vickers_MG",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.5
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "entryRadius": 1.5,
+  "seat": [
+   0.0,
+   1.0,
+   -1.0
+  ],
+  "weapon": "Vickers_Gun",
+  "roundOfFire": 10.0,
+  "velocity": 745.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "Vickers1_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Vickers1_Pitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker3",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   }
+  ]
+ },
+ "Vickers_MG_Graben": {
+  "pco": "Vickers_MG_Graben",
+  "vehicleType": "VTStationaryMG",
+  "kind": "mg",
+  "exit": [
+   0.0,
+   1.0,
+   -1.0
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "entryRadius": 1.5,
+  "seat": [
+   0.0,
+   0.3,
+   -1.2
+  ],
+  "weapon": "Vickers_Gun",
+  "roundOfFire": 10.0,
+  "velocity": 745.0,
+  "heatAddWhenFire": 0.03,
+  "coolDownPerSec": 0.4,
+  "timeDelayOnOverHeat": 2.0,
+  "magSize": 250.0,
+  "reloadTime": 5.0,
+  "projectile": "MG_Projectile",
+  "gravityModifier": 0.5,
+  "material": 220.0,
+  "material2": null,
+  "radius": null,
+  "minDev": 0.7,
+  "fireDev": [
+   0.75,
+   0.3,
+   0.05
+  ],
+  "bundles": [
+   {
+    "name": "Vickers1_Yawer",
+    "min": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     45.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Vickers1_Pitcher",
+    "min": [
+     0.0,
+     -15.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     15.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     20.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker1",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker2",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     100000.0,
+     0.0
+    ]
+   },
+   {
+    "name": "BeltShaker3",
+    "min": null,
+    "max": null,
+    "maxSpeed": [
+     0.0,
+     0.0,
+     10000.0
+    ]
+   }
+  ]
+ },
+ "18pdr_franceGunner": {
+  "pco": "18pdr_franceGunner",
+  "vehicleType": "VTATGun",
+  "kind": "at",
+  "exit": [
+   -1.0,
+   0.0,
+   -2.0
+  ],
+  "entry": [
+   -1.0,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 1.5,
+  "weapon": "18pdr_franceCannon",
+  "roundOfFire": 0.18,
+  "velocity": 100.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 32.0,
+  "reloadTime": 0.3,
+  "projectile": "85mmProjectile",
+  "gravityModifier": 0.3,
+  "material": 275.0,
+  "material2": 276.0,
+  "radius": 13.0,
+  "minDev": 0.2,
+  "fireDev": null,
+  "seat": [
+   -0.52,
+   0.65,
+   -0.2
+  ],
+  "bundles": [
+   {
+    "name": "18pdr_franceGunBase",
+    "min": [
+     -15.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     10.0,
+     25.0,
+     0.0
+    ]
+   },
+   {
+    "name": "18pdr_franceCannonBase",
+    "min": [
+     0.0,
+     -20.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     12.0,
+     0.0
+    ],
+    "maxSpeed": [
+     50.0,
+     10.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "18pdr_neareastGunner": {
+  "pco": "18pdr_neareastGunner",
+  "vehicleType": "VTATGun",
+  "kind": "at",
+  "exit": [
+   -1.0,
+   0.0,
+   -2.0
+  ],
+  "entry": [
+   -1.0,
+   0.0,
+   -1.0
+  ],
+  "entryRadius": 1.5,
+  "weapon": "18pdr_neareastCannon",
+  "roundOfFire": 0.18,
+  "velocity": 100.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 32.0,
+  "reloadTime": 0.3,
+  "projectile": "85mmProjectile",
+  "gravityModifier": 0.3,
+  "material": 275.0,
+  "material2": 276.0,
+  "radius": 13.0,
+  "minDev": 0.2,
+  "fireDev": null,
+  "seat": [
+   -0.52,
+   0.35,
+   -0.27
+  ],
+  "bundles": [
+   {
+    "name": "18pdr_neareastGunBase",
+    "min": [
+     -15.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     10.0,
+     25.0,
+     0.0
+    ]
+   },
+   {
+    "name": "18pdr_neareastCannonBase",
+    "min": [
+     0.0,
+     -20.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     12.0,
+     0.0
+    ],
+    "maxSpeed": [
+     50.0,
+     10.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "SulkyGunner": {
+  "pco": "SulkyGunner",
+  "vehicleType": "VTATGun",
+  "kind": "at",
+  "exit": [
+   -1.0,
+   0.0,
+   -2.0
+  ],
+  "entry": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "entryRadius": 3.0,
+  "weapon": "Sulkyhorn1",
+  "roundOfFire": 0.1,
+  "velocity": 0.0,
+  "heatAddWhenFire": null,
+  "coolDownPerSec": null,
+  "timeDelayOnOverHeat": null,
+  "magSize": 1.0,
+  "reloadTime": 3.0,
+  "minDev": null,
+  "fireDev": null,
+  "seat": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "bundles": [
+   {
+    "name": "SulkyGunBase",
+    "min": [
+     -15.0,
+     0.0,
+     0.0
+    ],
+    "max": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "maxSpeed": [
+     20.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "SulkyCannonBase",
+    "min": [
+     0.0,
+     -20.0,
+     0.0
+    ],
+    "max": [
+     0.0,
+     12.0,
+     0.0
+    ],
+    "maxSpeed": [
+     0.0,
+     15.0,
+     0.0
+    ]
+   }
+  ]
+ }
+}
