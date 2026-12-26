@@ -12,8 +12,10 @@ DESIGN (values are design choices):
   prefers going down. It walks node to node (the normal mover), scans at every unscanned node it reaches, and leaves the mode on terrain
   ground with an open pathmap cell. A blocked segment (mover STUCK) or SEG_S without arrival removes that link.
 """
-import heapq, math, os, time
+import heapq, json, math, os, time
 from . import switches as _sw
+from . import climb as _climb, gunclock as _gunclock, ledgeout, navrules, vehblock
+from . import deadexit
 SCAN_PENDING = object()   # v49c: _scan_async still waiting for ray replies
 # v59m (USER 2026-11-05 s8t14: stutter near the end, 'maybe when the landing craft hit the beaches and the soldiers disembark').
 # FACTS [V s8t14 bf42brain.log + BF42AI.log CAL ticks]: every 2 s window with 400+ nav3d scan rays had slow brain loops (21 windows, mean
@@ -113,6 +115,10 @@ TRACE_N = 30         # v47q: ticks kept for the fall trace
 FALL_M = 1.5          # bot more than this below its current node = fell (v47v: 1.5 with the real FOOT_UP; was 1.0 with 0.2 = 1.8 real)
 FOOT_UP = 1.0        # v47v: position point ~1.0 m above the floor it stands on (core.py; t1 trace 45.27 on 44.27) - was 0.2 (bug)
 REENTER_S = 15.0
+# s8t494 N3RESUME. FACT [V server round 12-21 17:55:43 FH Alpenfestung]: bot29, 8 m up at a window of a house, was on his way down when a rifle fired at him (leave 'fire'); 5 s later the fight was
+# over and he was sent on - REENTER_S (meant for a man who HAS come down) kept the walker off him for 15 s, twice: he pressed at the outer wall on the ground map's route (7 of the round's 27 STUCK).
+# RULE [D]: a walk that a shot / a hit broke off may go on after RESUME_S.
+N3RESUME_ON = _sw.flag("n3resume", True); RESUME_S, RESUME_WHY = 2.0, ("fire", "hit")
 # v59z223 A MAN OUTSIDE A WALL IS NOT INSIDE (USER 2026-12-01: 'Yes, fix it' - the open fault of s8t322). FACTS [V 118 brain logs, cls323.py / kind323.py /
 # meas323.py, real collision shapes of Omaha / Anzio / Mimoyecques]: 2482 of 5155 N3FAIL lines of the building walker are ONE-POINT legs (the way to the
 # start node itself), 663 jams, 2484 s in all, the longest 96 s. Between the man and that node stood a wall in 834 of 1265 looked at, a ledge / trench
@@ -169,6 +175,15 @@ N3_RISE_DY, N3_RISE_MAXN, N3_MEN_N = 1.5, 16, 2
 # only mate-free failures count for the men rule, a man off a long segment (v59z91b) learns nothing from them (n3d_rise_offseg), and their links are
 # kept in pblk_round - blocked this round, never saved. 0 = as before.
 N3RISE_FIX_ON = _sw.flag("n3drisefix", True)
+# s8t443 N3VEH (USER Hastings 2026-12-14: 'bots couldn't seem to get into the helicopter on the rooftop and seemed to instead run into walls'). FACT [V bf42brain.log
+# 18:52:40 + Maps/EoD_Operation_Hastings/bld_learned.json]: a man walking the Con Thien roof to the parked Mi4T stalled against its hull - 'blocked 7 links'; 13 roof
+# links beside the pad had been blocked in two rounds = shut at every start, and the roof had no way down ('PRE no path (learned blocks 7)'). RULE [D] (switch n3dveh):
+# a stall within N3_VEH_M (xz) and N3_VEH_DY of a mobile vehicle teaches no link - the vehicle is not the building (as move.py LEARN_VEH_M for the walking map)
+# s8t510 MATEWAY. FACTS [V w560-w566, scratch matebear.py]: 85 building-map stalls with a teammate within 1 m; where the log tells his place he stood beside or behind the man in
+# 35 of 57. bot33 and bot34 (w566) stood side by side at the corner of a mortar pit, both walking at a point behind its wall: 19 stalls in 35 s, each excused by the other man.
+# RULE [D] (switch mateway): a teammate excuses the map only when he stands in the way: before the man, less than MATE_SIDE_M beside his line, or closer than MATE_TOUCH_M
+MATEWAY_ON = _sw.flag("mateway", True); MATE_SIDE_M, MATE_TOUCH_M = 0.85, 0.6
+N3VEH_ON = _sw.flag("n3dveh", True); N3_VEH_M, N3_VEH_DY = 8.0, 3.5
 # v59z207 MAKING WAY IN BUILDINGS (USER 2026-11-29 Omaha test 13:56 + screenshot of Allied men packed on the west-bunker stairs: 'sometimes on the
 # bunker stairs, bots would stop and create huge bottlenecks. Please fix this.'). FACTS [V replay_20261129-135637 (session scratchpad rep_stairs.py,
 # stair_why.py) + bf42brain.log]: the west bunker's main flight (944-945, floor 36.5 -> 40.3, z 1137.8 -> 1143.8) is one man wide; 2043 Allied
@@ -268,6 +283,46 @@ class Map3D:
         return d, prev
 
 
+# s8t459 (USER 2026-12-17 21:44 FH Tarawa: 'Axis Bots were stuck in the main base building, which eventually ruined the match as almost all of them could not leave ... the auditor nor
+# the map generator corrected this issue after multiple rounds'). FACTS [V replay_20261217-214429 (scratchpad t459 bunker.py), bf42brain.log, Maps/FH_Tarawa-1943 nav_bld.bin / doors.json /
+# bld_learned.json, SoldierSpawns.con]: the Japanese 'command7' / 'command8' / 'command1' spawn points lie INSIDE betio_commandbunk_m1 (ground floor y 63.3, upper floor 66.4, roof 69.5);
+# its two doors (Betio_Bdoor / Betio_Bdoor2, hp 50) stood all round; 357 Japanese stays inside, 5397 s, 1 man walked out. The building map has the whole bunker as ONE piece (8525
+# nodes: ground floor, inner stairs, upper floor, an opening to the roof, the roof, the outside stairs down the west wall - the player walked out that way at 21:55:42-56) whose
+# hand-over nodes lie at the west wall; its shortest way out from the ground and upper floors runs THROUGH the south door's slab (scratchpad t459 doorpath) - breach.py shuts a
+# standing door's 1 m walking-map cells, never the building map. Men stalled at the shut door, the stalls were learned as blocked building links, and at this round's start 78 were
+# in force ('NAVLEARN start: 78 building-route links ... blocked'), 31 inside the bunker - 'NAV3D bot44 PRE no path (learned blocks 78)', 'no way out on the building map',
+# 'HOLDUNREACH ... no walking route'.
+# DOORBLD (switch doorbld): while a door stands, the building-map links of the nodes in its slab (DOOR_SLAB_N across, its half width + DOOR_SLAB_W along, from DOOR_SLAB_DN under to
+# DOOR_SLAB_UP over its foot) are blocked for every team's planning (dblk), apart from the learned ones (never saved).
+# LEARNSEAL (switch learnseal): learned blocks never seal a building: at the round start and whenever stalls add learned blocks, in every building-map piece that holds learned blocks,
+# the nodes that reach a hand-over node with only the doors shut but not with the learned blocks too are 'sealed'; the learned blocks on the edge of the sealed part are dropped (this
+# round and from bld_learned.json) until none is sealed (UNSEAL_ROUNDS at most) - an AUDIT line names them.
+# BLDSEAL (switch bldseal): the narrow-passage (bridge) nodes tools/bldseal.py found to be the only way out of a place (spawn, gun, kit) with the doors
+# shut (Maps/<key>/bldseal.json 'lift', MAPGEN 48) are opened at the load.
+try: DOORBLD_ON = _sw.flag("doorbld", True); LEARNSEAL_ON = _sw.flag("learnseal", True); BLDSEAL_ON = _sw.flag("bldseal", True)
+except Exception: DOORBLD_ON = LEARNSEAL_ON = BLDSEAL_ON = True
+DOOR_SLAB_N, DOOR_SLAB_W, DOOR_SLAB_DN, DOOR_SLAB_UP, UNSEAL_ROUNDS, UNSEAL_MIN, UNSEAL_PIECE_MAX, UNSEAL_GAP_S = 0.7, 0.4, 0.8, 1.2, 8, 5, 80000, 20.0   # [D]
+# s8t459 OWNDOOR (USER 2026-12-17 after the fifth Tarawa test: 'that downstairs door should be marked as a destroyable object ... bots should destroy
+# said objects when beneficial to whatever they're trying to accomplish'). FACTS [V]: the command bunker's two doors (Betio_Bdoor / Bdoor2, hp 50,
+# material 30) ARE in doors.json as team 1 (Japanese) doors; breach.py only ever sent the OTHER team at a door (an enemy door that guards a point),
+# so the Japanese walled in behind their own south door never blew it. RULE [D]: when a building-map plan of team t starts within OWNDOOR_NEAR_M of
+# a standing door of team t (or of nobody) and that door's slab is in its way - the plan with that one door open crosses the slab and is
+# OWNDOOR_GAIN_M or more shorter, or it is the only way - the walker notes a wish (door, bot, gain) in door_wish; breach.py (_wanted) sends one of
+# team t's charge carriers at the door once OWNDOOR_N men wished it inside OWNDOOR_WIN_S (one 'only way' wish is enough). Cost: one extra plan per
+# bot per OWNDOOR_GAP_S, only near such a door, only when the shut-door plan is long enough to lose OWNDOOR_GAIN_M, results cached per start node.
+# Switch owndoor 0 = no wishes (breach.py then never sends a team at its own door).
+try: OWNDOOR_ON = _sw.flag("owndoor", True)
+except Exception: OWNDOOR_ON = True
+OWNDOOR_NEAR_M, OWNDOOR_GAIN_M, OWNDOOR_GAP_S, OWNDOOR_WIN_S, OWNDOOR_N = 40.0, 20.0, 15.0, 120.0, 2   # [D]
+def extra_links(G, folder):
+    """s8t510: the ladders (LADDERLINK) and the jumps (HOPLINK) of a map as links of its building map -> (ladders, jumps)"""
+    n = G.add_ladders(os.path.join(folder, "ladders.json")); h = 0
+    try:
+        d = json.load(open(os.path.join(folder, "bldseal.json")))
+        if d.get("nav_bld_size") == os.path.getsize(os.path.join(folder, "nav_bld.bin")): h = G.add_hops(d.get("hops"))
+    except (OSError, ValueError, AttributeError, TypeError, IndexError): pass
+    if G.lad: G.wire_ladders(navrules.wire_cells(folder))
+    return n, h
 class Nav3D:
     def __init__(self, ctx, nav):
         self.ctx, self.nav = ctx, nav
@@ -279,6 +334,8 @@ class Nav3D:
         self.trace = {}                 # v47q: bot -> recent per-tick lines
         self.waiting = {}               # v47n: bot -> time it started yielding
         self.pg = None; self.pblk = {1: set(), 2: set()}; self.pgoal = {}   # v48a: precomputed graph, learned blocked links per team
+        self.dblk = set(); self._dkeys = {}; self._bu = {}; self.unsealed = set()   # s8t459 DOORBLD / LEARNSEAL
+        self._dmeta = {}; self.door_wish = {}; self._owc = {}   # s8t459 OWNDOOR: door key -> (team, x, z); key -> {bot: (t, gain)}; check cache
         # v59z207 making way (rules at MW_ON): bot -> make-way job; per team building cell -> (time, bot) of the last route through it; set by bf42brain:
         # mover (drives the step aside), stop_fn(i) (stand + stop the DLL follower), mw_ok(i) (the brain may move this bot now)
         self.mkway = {}; self.mw_cool = {}; self.traffic = {1: {}, 2: {}}
@@ -287,13 +344,24 @@ class Nav3D:
             try:
                 from brainlib.navgraph import NavGraph
                 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                self.pg = NavGraph(os.path.join(root, "Maps", PRE, "nav_bld.bin"))
-                ctx.log(f"NAV3D PRE map {PRE}: {self.pg.n} nodes loaded")
+                self.pg = NavGraph(os.path.join(root, "Maps", PRE, "nav_bld.bin")); nl_ = extra_links(self.pg, os.path.join(root, "Maps", PRE)); self.pg.live()   # s8t441: at the start, not in the middle of a fight
+                ctx.log(f"NAV3D PRE map {PRE}: {self.pg.n} nodes loaded, {nl_[0]} ladders and {nl_[1]} jumps link two floors")
+                if BLDSEAL_ON:   # s8t459 BLDSEAL: the map build's narrow passages that are the only way out of a building (tools/bldseal.py)
+                    try:
+                        bp_ = os.path.join(root, "Maps", PRE, "bldseal.json"); bs_ = json.load(open(bp_)) if os.path.exists(bp_) else None
+                        if bs_ and bs_.get("nav_bld_size") == os.path.getsize(os.path.join(root, "Maps", PRE, "nav_bld.bin")):
+                            lf_ = [k for k in bs_.get("lift") or () if 0 <= k < self.pg.n]
+                            for k in lf_: self.pg.bridge[k] = 0
+                            self.lifted = set(lf_); bad_ = [p for p in bs_.get("places") or () if p[5] in ("door", "shut", "sealed")]
+                            ctx.log(f"BLDSEAL {len(lf_)} narrow-passage nodes opened (the only way out of {sum(1 for p in bs_.get('places') or () if p[5] == 'narrow')} spawns / guns / kits, map build)"
+                                    + (f"; no way out with the doors shut: {', '.join(f'{p[0]} {p[1]} ({p[2]:.0f},{p[4]:.0f}) {p[5]}' for p in bad_[:8])}" if bad_ else ""))
+                        elif bs_: ctx.log("BLDSEAL bldseal.json is from another building map - not applied (the brain's own check runs: LEARNSEAL)")
+                    except Exception as e_: ctx.log(f"BLDSEAL failed {e_!r}")
             except Exception as ex:
                 self.pg = None; ctx.log(f"NAV3D PRE map {PRE} NOT loaded ({ex!r}) - own-ray navigation")
 
     def new_tick(self, now=None):
-        self.budget = 1; self._rays_tick = 0
+        self.budget = 1; self._rays_tick = 0; self._dead_tick()
         jobs = self.__dict__.get("sjobs")
         if jobs:
             now = time.time() if now is None else now
@@ -428,10 +496,29 @@ class Nav3D:
         """v47n: live infantry teammates (other than i) as (j, b)."""
         return [(j, o) for j, o in self.ctx.bots.items() if j != i and o.get("kind") == 2 and self.team_of(j) == team]
 
+    def _veh_near(self, b):
+        """s8t443 N3VEH: a mobile vehicle (parked or not) within N3_VEH_M (xz) and N3_VEH_DY of the man"""
+        try:
+            for v_ in (getattr(getattr(self.ctx, "vehmod", None), "v", None) or {}).values():
+                if not v_.get("mobile") or v_.get("x") is None or v_.get("y") is None: continue
+                if abs(v_["y"] - b["y"]) <= N3_VEH_DY and (v_["x"] - b["x"]) ** 2 + (v_["z"] - b["z"]) ** 2 <= N3_VEH_M * N3_VEH_M: return True
+        except Exception: self.ctx.inc("n3d_veh_exc")
+        return False
     def _mate_d(self, i, b, team):
         ds = [math.sqrt((o["x"] - b["x"]) ** 2 + (o["y"] - b["y"]) ** 2 + (o["z"] - b["z"]) ** 2) for _, o in self._mates(i, team)]
         return min(ds) if ds else 99.0
 
+    def _mate_way(self, i, b, team, n):
+        """s8t510 MATEWAY (rule at MATEWAY_ON): distance of the nearest teammate who stands in b's way to node n (99: nobody does)"""
+        if not MATEWAY_ON or n is None or self.pg is None: return self._mate_d(i, b, team)
+        p = self.pg.p(n); dx, dz = p[0] - b["x"], p[2] - b["z"]; L = math.hypot(dx, dz)
+        if L < 0.05: return self._mate_d(i, b, team)
+        best = 99.0
+        for _, o in self._mates(i, team):
+            ox, oz = o["x"] - b["x"], o["z"] - b["z"]; d = math.sqrt(ox * ox + (o["y"] - b["y"]) ** 2 + oz * oz)
+            if d < best and (d < MATE_TOUCH_M or ((ox * dx + oz * dz) > 0.0 and abs(ox * dz - oz * dx) < MATE_SIDE_M * L)): best = d
+        if best > STALL_MATE_M and self._mate_d(i, b, team) < STALL_MATE_M: self.ctx.inc("n3d_mate_beside")
+        return best
     def _seg_fail(self, i, b, st, M, a, why, team):
         """v47n: log a failed segment (from node a to path[0]); unlink it unless a teammate is in the way (YIELD)."""
         n = st["path"][0]; A, B = M.nodes[a], M.nodes[n]; md = self._mate_d(i, b, team)
@@ -460,6 +547,49 @@ class Nav3D:
         f = getattr(self.nav, "field", None)
         return not f or any(v[k] != 65535 for v in f.values())
 
+    def dead_exits(self):
+        """s8t500 DEADEXIT (rules in deadexit.py), once per loaded map: exits onto ground that leads nowhere lose their mark"""
+        self._dead = {}; self._dead_ver = getattr(self.nav, "fields_ver", 0); self._dead_job = None
+        if not deadexit.DEADEXIT_ON or self.pg is None or self.nav is None or not getattr(self.nav, "field", None): return
+        try: r = deadexit.apply(self.pg, self.nav, self._reach)
+        except Exception as e_: self.ctx.inc("n3d_dead_exc"); self.ctx.log(f"DEADEXIT failed {e_!r}"); return
+        if r is not None: self.__dict__.pop("_pcache", None); self.ctx.log(f"DEADEXIT {r[0]} exits of the building map in {r[1]} places lead to closed ground - no exits any more ({r[2]} kept: no other way out; {r[3]:.0f} ms)")
+
+    def _dead_tick(self):
+        """the walking fields were made anew (walls, doors, self-audit cells): the exits again, DEAD_MS a loop"""
+        v = getattr(self.nav, "fields_ver", 0)
+        if v != getattr(self, "_dead_ver", v) and deadexit.DEADEXIT_ON and self.pg is not None and getattr(self.nav, "field", None):
+            self._dead_ver = v; self._dead = {}; self._dead_job = deadexit.steps(self.pg, self.nav, self._reach)
+        g = getattr(self, "_dead_job", None)
+        if g is None: return
+        t = time.perf_counter()
+        try:
+            while time.perf_counter() - t < deadexit.DEAD_MS / 1000.0: next(g)
+            return
+        except StopIteration as e_: r = e_.value
+        except Exception as e_: r = None; self.ctx.inc("n3d_dead_exc"); self.ctx.log(f"DEADEXIT failed {e_!r}")
+        self._dead_job = None; self._dead = {}; self.__dict__.pop("_pcache", None); self.ctx.inc("n3d_dead_again")
+        if r is not None: self.ctx.log(f"DEADEXIT again (walking fields made anew): {r[0]} exits in {r[1]} places lead to closed ground ({r[2]} kept: no other way out; {r[3]} lead on again)")
+
+    def _dead_ground(self, k): return deadexit.DEADEXIT_ON and not self._reach(k)
+
+    def _dead_cell(self, b, kc):
+        """he stands on open ground of the walking map that leads nowhere, and the building map has a way on"""
+        if not deadexit.DEADEXIT_ON or self.pg is None: return False
+        low = (b["x"], b["z"]) in getattr(self.nav, "offk", ())   # (nav.fence_tick: below the ground of his cell, no cell on his level beside him)
+        if not low and self._reach(kc): return False
+        s = self.on_map(b); r = s is not None and deadexit.dead_cell(self.pg, self.nav, self._reach, s, kc, self.__dict__.setdefault("_dead", {}), low)
+        if r and low: self.ctx.inc("n3d_low")
+        return r
+
+    def _afloat(self, b):
+        """a swimmer over the floor of a flooded trench: the same man as if he stood on that floor (s8t500: Broodseinde's trenches lie under the water level; the men in them float 0.3-0.8 m over the
+        floor, 39743 refusals 'swim' in 9 min, and pressed on the bank); no floor of the building map under him: as he is"""
+        if not deadexit.DEADEXIT_ON or self.pg is None or b.get("terr") is None: return b
+        s = self.pg.nearest(b["x"], b["terr"], b["z"], ON_MAP_M, 1.2)
+        y = None if s is None else self.pg.p(s)[1] + FOOT_UP
+        return b if y is None or y >= b["y"] else dict(b, y=y)
+
     def ground_cell(self, b):
         """v59z223: the walking-map cell of a man standing on the ground: his own open cell, or - beside the building map - the nearest open one within
         1 m; reachable ones only. None: up on something, or the walking map has no way for him"""
@@ -472,11 +602,33 @@ class Nav3D:
             if k is None: return None
         return k if self._reach(k) or self.on_map(b) is None else None
 
+    def _ledge_out(self, i, b):
+        """s8t500 LEDGEOUT (rules in ledgeout.py): the man's piece of the building map has no exit -> its open ledges become exits; True = plan again"""
+        t_ = getattr(self.ctx, "terr", None); gr_ = getattr(t_, "ground", None) or getattr(t_, "height", None)
+        if not ledgeout.LEDGEOUT_ON or self.pg is None or self.nav is None or gr_ is None: return False
+        s = self.pg.nearest(b["x"], b["y"] - FOOT_UP, b["z"], ON_MAP_M, ON_MAP_DY); seen = self.__dict__.setdefault("_ledge", set())
+        if s is None or s in seen: return False
+        try: r = ledgeout.open_piece(self.pg, self.nav, gr_, s, self._reach)
+        except Exception as e_: r = None; self.ctx.inc("n3d_ledge_exc"); self.ctx.log(f"LEDGEOUT failed {e_!r}")
+        seen.add(s)
+        if r is None: return False
+        self.__dict__.pop("_pcache", None); self.ctx.inc("n3d_ledge")
+        self.ctx.log(f"LEDGEOUT bot{i} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}): his piece of the building map ({r[1]} nodes) has no exit -> {r[0]} ledge nodes over open ground are exits now (lowest {r[2]:.1f} m)")
+        return True
+
     def _nopath(self, i, b, st, now):
         """v59z224 (rules at NOPATH_S): True when this exit walk has had no way for NOPATH_S"""
+        if self._ledge_out(i, b): st["np0"] = now; return False
         if now - st.setdefault("np0", now) < NOPATH_S: return False
         self.__dict__.setdefault("np_spots", {})[self._spot(b)] = now; self.ctx.inc("n3d_nopath_out")
         if self.ctx.rn("n3d_nopath_out") <= 40: self.ctx.log(f"NAV3D bot{i} no way out on the building map at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) for {NOPATH_S:.0f} s -> the walking map")
+        if LEARNSEAL_ON and self.pg is not None:   # s8t459: is his piece sealed by learned blocks / narrow passages? -> opened, he plans again
+            try:
+                k_ = self.pg.nearest(b["x"], b["y"] - FOOT_UP, b["z"], PRE_START_M, 1.2)
+                if k_ is not None and self.unseal(nodes=[k_], log=self.ctx.log, why=f"bot{i} no way out"): st["np0"] = now; self.np_spots.pop(self._spot(b), None); return False
+            except Exception as e_:
+                self.ctx.inc("n3d_unseal_exc")
+                if self.ctx.rn("n3d_unseal_exc") <= 3: self.ctx.log(f"LEARNSEAL exception {e_!r}")
         return True
     def _spot(self, b): return (int(math.floor(b["x"] * 2)), int(round(b["y"] - FOOT_UP)), int(math.floor(b["z"] * 2)))
 
@@ -539,8 +691,11 @@ class Nav3D:
         # bot on an upper floor - nav3d never takes one, and lets go of one that walked into the water
         nv_ = self.nav
         if nv_ is not None and getattr(nv_, "water", None) is not None and b.get("y") is not None and nv_.swimming(b["x"], b["z"], b["y"]):
-            if i in self.st: self.leave(i, now, "swim")
-            self.ctx.inc("n3d_skip_swim"); return False
+            ks_ = nv_._k(b["x"], b["z"]); bs_ = self._afloat(b) if ks_ is not None and not nv_.grid[ks_] and (not self._reach(ks_) or (b["x"], b["z"]) in getattr(nv_, "offk", ())) else b
+            if bs_ is b or not self._dead_cell(bs_, ks_):
+                if i in self.st: self.leave(i, now, "swim")
+                self.ctx.inc("n3d_skip_swim"); return False
+            b = bs_; self.ctx.inc("n3d_swim_floor")   # s8t500: a flooded trench, not a river - the building map has the way out
         agl = b["y"] - b["terr"]
         if i not in self.st:
             if now - self.left.get(i, -1e9) <= REENTER_S: return False
@@ -551,10 +706,13 @@ class Nav3D:
             # west through the pillar for 20 s; the building graph has a node there and a street-door exit 2 m east): a bot standing on a
             # building node inside a blocked 2D cell with no open cell within 1 m leaves through the building walker (exit mode) first
             if self.blocked_here(b): self.ctx.inc("n3d_enter_blocked"); return True
+            kd_ = self.nav._k(b["x"], b["z"]) if self.nav else None
+            if kd_ is not None and not self.nav.grid[kd_] and self._dead_cell(b, kd_): self.ctx.inc("n3d_enter_dead"); return True   # s8t500 DEADEXIT
             return False
         kc = self.nav._k(b["x"], b["z"]) if self.nav else None
         og_ = agl < EXIT_AGL and kc is not None and not self.nav.grid[kc]
         if not og_ and agl < GROUND_AGL and self.pg is not None and self.ground_cell(b) is not None: og_ = True; self.ctx.inc("n3d_exit_onground")   # v59z223 (rules at GROUND_AGL)
+        if og_ and kc is not None and not self.nav.grid[kc] and self._dead_cell(b, kc): og_ = False; self.ctx.inc("n3d_exit_dead")   # s8t500 DEADEXIT: this ground leads nowhere
         if og_:
             s = self.st.pop(i); self.waiting.pop(i, None); self.ctx.inc("n3d_exit"); self.left[i] = now; self.__dict__.get("sjobs", {}).pop(i, None)   # v59m
             self.ctx.log(f"NAV3D bot{i} out at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) after {now - s['t0']:.0f} s, {s['scans']} scans, {s['segs']} segments")
@@ -566,6 +724,8 @@ class Nav3D:
         v47b goal = (x, floor y, z): plan toward that point instead of down (user 16:47 test: send bots INTO / UP buildings)."""
         M = self.maps.get(team)
         if M is None: return None
+        nv_ = self.nav
+        if nv_ is not None and getattr(nv_, "water", None) is not None and b.get("y") is not None and nv_.swimming(b["x"], b["z"], b["y"]): b = self._afloat(b)   # s8t500
         st = self.st.get(i)
         if st is not None and st.get("sol") != b.get("sol"): st = None; self.st.pop(i, None); self.waiting.pop(i, None); self.__dict__.get("sjobs", {}).pop(i, None)   # v47h: respawned soldier -> fresh state
         if st is None:
@@ -707,13 +867,13 @@ class Nav3D:
         STALL_REPEAT_M of its previous failure (< STALL_REPEAT_S) gives up (noplan_t -> bwalk FAIL -> the spot is skipped this run) without
         blocking more links. Exits (no goal) keep learning. -> True when given up."""
         lf = st.get("lastfail")
-        if goal and lf and time.time() - lf[0] < STALL_REPEAT_S and math.hypot(b["x"] - lf[1], b["z"] - lf[2]) < STALL_REPEAT_M and self._mate_d(i, b, team) >= STALL_MATE_M:
+        if goal and lf and time.time() - lf[0] < STALL_REPEAT_S and math.hypot(b["x"] - lf[1], b["z"] - lf[2]) < STALL_REPEAT_M and self._mate_way(i, b, team, (st.get("pp") or [None])[0]) >= STALL_MATE_M:
             st["noplan_t"] = time.time(); st["pp"] = None; st.pop("stall", None); st.pop("lastfail", None); self.ctx.inc("n3d_stall_giveup")
             if self.ctx.stats.get("n3d_faillog", 0) < 300: self.ctx.inc("n3d_faillog"); self.ctx.log(f"N3FAIL bot{i} PRE {why} again at ({b['x']:.2f},{b['y']:.2f},{b['z']:.2f}) - goal walk given up")
             return True
         st["lastfail"] = (time.time(), b["x"], b["z"])
         G = self.pg; raw = st.get("praw") or []; a, n = st.get("pcur"), (st.get("pp") or [None])[0]; blk = []; xb_ = []; mn_ = False
-        md0_ = self._mate_d(i, b, team) if N3RISE_ON and N3RISE_FIX_ON else 1e9   # s8t369 review N3RISE FIX: the teammate guard holds for the rules below too
+        md0_ = self._mate_way(i, b, team, n) if N3RISE_ON and N3RISE_FIX_ON else 1e9   # s8t369 review N3RISE FIX: the teammate guard holds for the rules below too
         if N3RISE_ON and a is not None and n is not None and a in raw and n in raw:   # s8t369 N3RISE (rules at N3RISE_ON): a steep segment / one 2 men failed
             ia_, ib_ = raw.index(a), raw.index(n); sg_ = raw[min(ia_, ib_):max(ia_, ib_) + 1]; ln_ = [(min(u, w), max(u, w)) for u, w in zip(sg_, sg_[1:])]
             fm_ = self.__dict__.setdefault("_n3f", {}).setdefault(team, {}); men_ = fm_.setdefault((min(a, n), max(a, n)), set())
@@ -739,14 +899,25 @@ class Nav3D:
                 else:
                     self.ctx.inc("n3d_pre_offseg")
                     if xb_ and N3RISE_FIX_ON: xb_ = []; self.ctx.inc("n3d_rise_offseg")   # s8t369 review N3RISE FIX: he left the segment - nothing learned
-        md = self._mate_d(i, b, team)
+        md = self._mate_way(i, b, team, n)
         if md < STALL_MATE_M: blk = []   # a teammate in the way is not geometry
+        elif vehblock.ON:
+            try: vehblock.close(self, i, b, time.time(), FOOT_UP)   # s8t510 VEHBLD: a parked gun is - while it stands there
+            except Exception as e_:
+                self.ctx.inc("n3d_vehbld_exc")
+                if self.ctx.rn("n3d_vehbld_exc") <= 3: self.ctx.log(f"VEHBLD exception {e_!r}")
+        if N3VEH_ON and (blk or xb_) and self._veh_near(b): blk = []; xb_ = []; self.ctx.inc("n3d_veh_noblock")   # s8t443 N3VEH: nor is a vehicle
         if xb_:
             if N3RISE_FIX_ON:   # s8t369 review N3RISE FIX: links only the rise / men rule blocked stay this round's (navauto.save_bld skips pblk_round)
                 R_ = self.__dict__.setdefault("pblk_round", {}).setdefault(team, set()); R_.update(set(xb_) - set(blk)); R_.difference_update(blk)
             blk = sorted(set(blk) | set(xb_))   # s8t369 N3RISE: whatever teammates stand near
         elif blk and N3RISE_FIX_ON and self.__dict__.get("pblk_round"): self.pblk_round.setdefault(team, set()).difference_update(blk)
         self.pblk.setdefault(team, set()).update(blk); self.ctx.inc("n3d_pre_" + why); self.ctx.inc("n3d_pre_blocked", len(blk))
+        if blk and LEARNSEAL_ON:   # s8t459 LEARNSEAL: a new learned block may not seal the piece it lies in
+            try: self.unseal(teams=(team,), hint=blk, log=self.ctx.log)
+            except Exception as e_:
+                self.ctx.inc("n3d_unseal_exc")
+                if self.ctx.rn("n3d_unseal_exc") <= 3: self.ctx.log(f"LEARNSEAL exception {e_!r}")
         A = G.p(a) if a is not None else (0, 0, 0); B = G.p(n) if n is not None else (0, 0, 0)
         if mn_:   # s8t369 N3RISE: N3_MEN_N men failed the way to this start node - not from this spot, at any distance
             self.__dict__.setdefault("nostart", {}).setdefault(self._spot(b), {})[n] = time.time(); self.ctx.inc("n3d_men_nostart")
@@ -764,28 +935,38 @@ class Nav3D:
         """v48a: goal navigation on the PRECOMPUTED building graph (REFERENCE 7.2b): A* + corner points -> DLL 'wp' follower.
         No ray scans; stalls / timeouts block links in the team's learned set."""
         G = self.pg; fy = b["y"] - FOOT_UP; P = st.get("pp")
+        if _gunclock.paused(st, now): self.ctx.inc("n3d_paused")   # s8t510 GUNCLOCK
         if pl.get("state") == "BLKEXIT": st["bx"] = now   # s8t336 (rule at BLK_WALK): a rescue / blocked-cell exit stepped this walk session (when: review [gates2])
         ey = None
         if P and st.get("pcur") is not None:   # v48k: expected floor at the bot's projection on the current segment (descending a 3.2 m flight
             a_, c_ = G.p(st["pcur"]), G.p(P[0]); sx_, sz_ = c_[0] - a_[0], c_[2] - a_[2]; L2_ = sx_ * sx_ + sz_ * sz_   # put the bot > 1.5 m
             t_ = max(0.0, min(1.0, ((b["x"] - a_[0]) * sx_ + (b["z"] - a_[2]) * sz_) / L2_)) if L2_ > 1e-6 else 1.0   # below its start point)
             ey = a_[1] + t_ * (c_[1] - a_[1])
-        if P and ey is not None and fy < ey - FALL_M:
+        lad_ = _climb.on_ladder(self, st) is not None   # s8t510 LADDERLINK (rules in brainlib/climb.py): on a ladder the climb decides
+        if P and ey is not None and fy < ey - FALL_M and not lad_:
             c = G.p(st["pcur"]); self.ctx.inc("n3d_fall")
             if self.ctx.stats.get("n3d_falllog", 0) < 200:
                 self.ctx.inc("n3d_falllog"); self.ctx.log(f"N3FALL bot{i} PRE from ({c[0]:.2f},{c[1]:.2f},{c[2]:.2f}) to ({b['x']:.2f},{b['y']:.2f},{b['z']:.2f})")
                 for ln in self.trace.get(i, [])[-8:]: self.ctx.log(f"N3TRACE bot{i} {ln}")
             P = st["pp"] = None
-        if P and st.get("pcur") is not None:   # v59z223: carried off its leg (fight / push / another state) -> a new plan from where it is
+        if P and st.get("pcur") is not None and not lad_:   # v59z223: carried off its leg (fight / push / another state) -> a new plan from where it is
             a_, c_ = G.p(st["pcur"]), G.p(P[0]); ux_, uz_ = c_[0] - a_[0], c_[2] - a_[2]; L2_ = ux_ * ux_ + uz_ * uz_
             t_ = max(0.0, min(1.0, ((b["x"] - a_[0]) * ux_ + (b["z"] - a_[2]) * uz_) / L2_)) if L2_ > 1e-6 else 0.0
             if math.hypot(a_[0] + t_ * ux_ - b["x"], a_[2] + t_ * uz_ - b["z"]) > STRAY_M: P = st["pp"] = None; st.pop("stall", None); self.ctx.inc("n3d_stray")
-        if P:   # advance: the bot STANDS at P[j] (xz + height, never xz alone - REFERENCE 7.3); furthest point first
+        if P and not lad_:   # advance: the bot STANDS at P[j] (xz + height, never xz alone - REFERENCE 7.3); furthest point first
             for j in range(min(6, len(P)) - 1, -1, -1):
                 q = G.p(P[j])
                 if math.hypot(q[0] - b["x"], q[2] - b["z"]) < ARRIVE_M and abs(q[1] - fy) < PRE_REACH_DY:
                     st["pdone"] = (st.get("pdone", []) + [(k_, now) for k_ in P[:j + 1]])[-6:]   # v48m: recently passed points
                     st["pcur"] = P[j]; st["segs"] += j + 1; del P[:j + 1]; st["seg_t"] = now; st.pop("stall", None); break
+        if P and st.get("latch"):   # s8t510 LADFREE (rules in brainlib/climb.py)
+            q_ = _climb.release(self, i, b, st, pl, now, G.p(P[0])[::2])
+            if q_ is not None: st["seg_t"] = now; return q_
+        if P and G.lad and not lad_: _climb.arrive(self, st, b, fy)
+        if P and G.lad:
+            q_ = _climb.step(self, i, b, st, pl, now, team, FOOT_UP)
+            if q_ is not None: return q_
+            P = st.get("pp")
         # v59z91 (s8t162 FACT [V bld_learned.json after 30 rounds]: 56,212 graph links blocked for good, 54,402 of them on the Arnhem bridge DECK;
         # log: 'N3FAIL ... PRE segtimeout seg (1192.50,41.79,1020.25)->(1192.00,40.04,966.50) ... blocked 8 links', '... blocked 56 links' - the
         # simplified path has straight segments of 50+ m there and SEG_S is 8 s for ANY length, so a bot walking a long segment 'timed out'
@@ -802,6 +983,7 @@ class Nav3D:
             if abs(e_) >= 40.0 or sp is None or sp[3] != P[0] or math.hypot(b["x"] - sp[1], b["z"] - sp[2]) > STALL_M:
                 st["stall"] = (now, b["x"], b["z"], P[0])
             elif now - sp[0] > STALL_S:
+                if _climb.held(self, b, st, sp, now, FOOT_UP): return _climb.release(self, i, b, st, pl, now, q[::2])   # s8t510 LADFREE
                 tr_ = self._traffic(i, b, st, team, now, True) if MW_ON else None   # v59z207: a man in the way -> somebody makes way / queue
                 if tr_ is None: self._pre_fail(i, b, st, team, "stall", goal); return None
                 st["stall"] = (now, b["x"], b["z"], P[0]); st["seg_t"] = now
@@ -827,10 +1009,15 @@ class Nav3D:
             # link (teammate near / no link at the bot) changes nothing): the route (and its pulled / rounded points, and 'no route') depends only
             # on the start node, the goal and the team's learned blocks (a set that only grows) on a graph that does not change in a round ->
             # cached per team on (start, goal, number of learned blocks); same result, the repeat costs nothing
-            blk_ = self.pblk.setdefault(team, set()); pc_ = self.__dict__.setdefault("_pcache", {}).setdefault(team, {})
+            vehblock.tick(self, now)   # s8t510 VEHBLD
+            blk_ = self.blk(team); pc_ = self.__dict__.setdefault("_pcache", {}).setdefault(team, {})   # s8t459: + the standing doors (DOORBLD)
             ck_ = ("g", s, gk, len(blk_)) if goal else ("x", s, len(blk_)); hit_ = pc_.get(ck_); sp0_ = None
             if hit_ is not None: raw, sp0_ = hit_; self.ctx.inc("n3d_pcache_hit")
-            elif goal: raw = G.astar(s, gk, blocked=blk_)
+            elif goal:
+                raw = G.astar(s, gk, blocked=blk_)
+                if not raw:   # s8t510 VEHBLD: no way round the parked vehicles
+                    tb_ = vehblock.through(self, team)
+                    if tb_ is not None: raw = G.astar(s, gk, blocked=tb_)
             else:
                 # v49r (t97j bot20: after a window hold the exit led to entry node (480.75,301.25) inside the 2D-blocked footprint (open cell 2.25 m
                 # away beyond the wall) -> 41 STUCKPOS on the street map): leave through a STREET door (spots.attach_doors), else any exit
@@ -838,6 +1025,14 @@ class Nav3D:
                 raw = G.to_exit(s, blocked=blk_, exits=ex_) if ex_ else None
                 if raw is None: raw = G.to_exit(s, blocked=blk_)
                 elif ex_: self.ctx.inc("n3d_exit_door")
+                if not raw:
+                    tb_ = vehblock.through(self, team)
+                    if tb_ is not None: raw = G.to_exit(s, blocked=tb_)
+            if OWNDOOR_ON and hit_ is None and self.__dict__.get("_dmeta") and now - st.get("owd_t", -1e9) >= OWNDOOR_GAP_S:   # s8t459 OWNDOOR (rule at OWNDOOR_ON)
+                try: self._own_door_check(i, b, team, s, gk if goal else None, raw, now, st)
+                except Exception as e_:
+                    self.ctx.inc("n3d_owndoor_exc")
+                    if self.ctx.stats.get("n3d_owndoor_exc", 0) <= 3: self.ctx.log(f"OWNDOOR check failed {e_!r}")
             if hit_ is None:
                 if len(pc_) > PCACHE_N: pc_.clear()
                 if not raw or (not goal and len(raw) == 1): pc_[ck_] = (raw, None)   # no route / standing on an exit: nothing to pull
@@ -855,7 +1050,7 @@ class Nav3D:
                 if not goal and self._nopath(i, b, st, now): return "GROUND"   # v59z224
                 if st.get("noplan_log", 0) < 3: st["noplan_log"] = st.get("noplan_log", 0) + 1; self.ctx.log(f"NAV3D bot{i} PRE no path (learned blocks {len(self.pblk[team])})")
                 return None
-            sp_ = sp0_ if sp0_ is not None else G.round_corners(G.pull(raw))
+            sp_ = sp0_ if sp0_ is not None else G.corners(raw)   # s8t510: pull + round_corners between the ladders
             if hit_ is None: pc_[ck_] = (raw, sp_)
             st["praw"] = raw; st["pcur"] = sp_[0]
             if MW_ON: self._stamp(team, i, raw, now)   # v59z207: the cells this route crosses (holders keep off walkers' passages)
@@ -868,12 +1063,12 @@ class Nav3D:
                 # lies inside the same 2D-blocked strip (z 865-866) -> active() never hands the bot to the 2D map; s7t47 bot16 390 lines there):
                 # an exit path shorter than EXIT_NEAR_M from a blocked 2D cell -> walk to the nearest open 2D cell within EXIT_OPEN_R instead
                 L0 = sum(math.dist(G.p(u), G.p(w)) for u, w in zip(raw, raw[1:])); kc = self.nav._k(b["x"], b["z"])
-                if L0 < EXIT_NEAR_M and kc is not None and not self.nav.grid[kc]:
+                if L0 < EXIT_NEAR_M and kc is not None and not self.nav.grid[kc] and not self._dead_cell(b, kc):
                     # v58z3 (s7t51 FACT: bot39 stood ~24 s on its exit node at (560.4, 82.3, 861.3), 2D cell OPEN, agl 1.1 > EXIT_AGL 1.0 -> 'PRE EXIT
                     # 2 nodes -> 1 points 0.3 m' every tick (245 lines); bot22 86 lines at (709.9, 860.6)): at the exit on an open 2D cell -> the 2D map
                     self.ctx.inc("n3d_exit_near_open"); return "GROUND"
                 if L0 < EXIT_NEAR_M and kc is not None and self.nav.grid[kc]:
-                    nv = self.nav; best = None; r_ = EXIT_OPEN_R
+                    nv = self.nav; best = dead_ = None; r_ = EXIT_OPEN_R
                     # v58z3 (s7t51 FACT: bot2 walked at (560.5, 546.5) from (562.6, 546.5) for 80 s, moved 0.00-0.14 m per 1.5 s at full throttle - the
                     # nearest open cell lay beyond an edge): a cell the bot made no progress toward in EXIT_OPEN_TRY_S is dropped, the next nearest is tried
                     eo = st.get("exo"); bad_ = st.setdefault("exo_bad", set())
@@ -886,9 +1081,14 @@ class Nav3D:
                             kk = nv._k(b["x"] + ox, b["z"] + oz)
                             if kk is None or nv.grid[kk] or kk in bad_: continue
                             cx, cz = nv.x0 + kk % nv.w + 0.5, nv.z0 + kk // nv.w + 0.5; d = math.hypot(cx - b["x"], cz - b["z"])
-                            if d <= r_ + 0.5 and (best is None or d < best[0]): best = (d, cx, cz, kk)
+                            if d > r_ + 0.5: continue
+                            if self._dead_ground(kk):   # s8t500 DEADEXIT: open, but no way leads on from there - only when nothing else is near
+                                if dead_ is None or d < dead_[0]: dead_ = (d, cx, cz, kk)
+                            elif best is None or d < best[0]: best = (d, cx, cz, kk)
+                    if best is None: best = dead_
+                    elif dead_ is not None and dead_[0] < best[0]: self.ctx.inc("n3d_exit_open_dead")
                     lo_ = (self.ctx.__dict__.get("last_open") or {}).get(i) if BLK_WALK else None   # s8t336: the man's last open cell first (rule at BLK_WALK)
-                    if eo is None and lo_ is not None and lo_ not in bad_ and 0 <= lo_ < len(nv.grid) and not nv.grid[lo_]:
+                    if eo is None and lo_ is not None and lo_ not in bad_ and 0 <= lo_ < len(nv.grid) and not nv.grid[lo_] and not self._dead_ground(lo_):
                         lx_, lz_ = nv.x0 + lo_ % nv.w + 0.5, nv.z0 + lo_ // nv.w + 0.5; ld_ = math.hypot(lx_ - b["x"], lz_ - b["z"])
                         if ld_ <= r_ + 0.5: best = (ld_, lx_, lz_, lo_); self.ctx.inc("n3d_exit_open_lastopen")
                     if eo is not None and eo[0] not in bad_: best = (math.hypot(eo[1] - b["x"], eo[2] - b["z"]), eo[1], eo[2], eo[0])
@@ -910,6 +1110,11 @@ class Nav3D:
                 self.ctx.inc("n3d_plan_log"); L = sum(math.dist(G.p(u), G.p(w)) for u, w in zip(raw, raw[1:]))
                 self.ctx.log(f"NAV3D bot{i} PRE {'plan' if goal else 'EXIT'} {len(raw)} nodes -> {len(P)} points {L:.1f} m from ({b['x']:.1f},{fy:.1f},{b['z']:.1f}) | "
                              + " ".join("(%.2f,%.2f,%.2f)" % G.p(k) for k in P))
+        if G.lad and _climb.on_ladder(self, st) is not None:   # s8t510: the new plan starts at a ladder
+            q_ = _climb.step(self, i, b, st, pl, now, team, FOOT_UP)
+            if q_ is not None: return q_
+            P = st.get("pp")
+            if not P: return None   # (a new plan on the next tick)
         if MW_ON and now - st.get("mw_chk", -1e9) >= MW_CHECK_S:   # v59z207 HEAD-ON (rules at MW_ON): decided before the two meet
             st["mw_chk"] = now
             if self._traffic(i, b, st, team, now, False) == "yield": return None
@@ -920,6 +1125,7 @@ class Nav3D:
         # (turn >= HAIRPIN_DEG) - the follower releases the throttle there (bf42ai.c: list end -> thr 0) and the next tick's list starts at the
         # corner, turning before it moves on.
         cut_ = hairpin_cut(G, st.get("pcur"), P, 6)
+        if G.lad: cut_ = min(cut_, _climb.cut(G, P[:6]))   # s8t510: the follower stops at the ladder
         if cut_ < min(6, len(P)): self.ctx.inc("n3d_hairpin")
         pl["wp_pts"] = [(G.p(k)[0], G.p(k)[2]) for k in P[:cut_]]
         if KEEPDLL and st.get("pdone"):   # v48m: the DLL keeps its place when its current point is in the list (bf42ai.c 'wp' resend rule)
@@ -1041,11 +1247,112 @@ class Nav3D:
         side_ = [i] + self._followers(i, b, me, team, now); polys = [p_ for p_ in (self._ahead(k_, now, MW_PASS_M) for k_ in side_) if p_]
         men = [(self.ctx.bots[k_]["x"], self.ctx.bots[k_]["y"] - FOOT_UP, self.ctx.bots[k_]["z"]) for k_ in side_ if k_ in self.ctx.bots]
         return "wait" if self.make_way(j, team, now, polys, men, f"standing in bot{i}'s way", False) else None
+    # ------------------------------------------------------------------ s8t459 DOORBLD / LEARNSEAL (rules above class Nav3D)
+    def blk(self, team):
+        """the building-map links team's planning may not use: its learned blocks + the standing doors' slabs (DOORBLD)"""
+        p = self.pblk.setdefault(team, set())
+        if not self.dblk: return p
+        h = self._bu.get(team)
+        if h is None or h[0] is not p or h[1] != len(p) or h[2] != len(self.dblk) or h[3] != id(self.dblk): h = self._bu[team] = (p, len(p), len(self.dblk), id(self.dblk), p | self.dblk)
+        return h[4]
+    def _own_door_check(self, i, b, team, s, gk, raw, now, st):
+        """s8t459 OWNDOOR (rule at OWNDOOR_ON): would one standing door of the bot's own team (or of nobody) near it make this plan a lot shorter?"""
+        G = self.pg; near = []
+        for k, m in self._dmeta.items():
+            if m[0] in (0, team):
+                dd = math.hypot(m[1] - b["x"], m[2] - b["z"])
+                if dd <= OWNDOOR_NEAR_M: near.append((k, dd))
+        if not near: return
+        st["owd_t"] = now; p = self.pblk.setdefault(team, set()); L1 = self._plen(raw)
+        if len(self._owc) > 4000: self._owc = {}
+        for k, dd in near:
+            if L1 is not None and L1 < dd + OWNDOOR_GAIN_M: continue   # the way through the door is at least as long as the walk to it
+            ck = (team, k, s, gk, len(p), len(self.dblk)); r = self._owc.get(ck)
+            if r is None:
+                others = [v for kk, v in self._dkeys.items() if kk != k]; bl = p.union(*others) if others else p
+                if gk is not None: raw2 = G.astar(s, gk, blocked=bl)
+                else:
+                    ex_ = getattr(self, "exits", None)
+                    raw2 = G.to_exit(s, blocked=bl, exits=ex_) if ex_ else None
+                    if raw2 is None: raw2 = G.to_exit(s, blocked=bl)
+                prs = self._dkeys.get(k) or set(); r = None
+                if raw2 and any((u, w) in prs or (w, u) in prs for u, w in zip(raw2, raw2[1:])): r = self._plen(raw2)
+                self._owc[ck] = r = (r,); self.ctx.inc("n3d_owndoor_plan")
+            L2 = r[0]
+            if L2 is None: continue
+            gain = (L1 - L2) if L1 is not None else float("inf")
+            if gain < OWNDOOR_GAIN_M: continue
+            w_ = self.door_wish.setdefault(k, {}); new = i not in w_; w_[i] = (now, gain, team); self.ctx.inc("n3d_owndoor_wish")
+            if new and self.ctx.stats.get("n3d_owndoor_log", 0) < 40:
+                self.ctx.inc("n3d_owndoor_log")
+                self.ctx.log(f"OWNDOOR bot{i} t{team} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}): door {k} in the way - "
+                             + ("no way at all with it shut" if L1 is None else f"{L1:.0f} m with it shut") + f", {L2:.0f} m through it")
+    def _plen(self, raw):
+        """length (m) of a building-map node path, None for no path"""
+        if not raw: return None
+        G = self.pg; L = 0.0; a = G.p(raw[0])
+        for q in raw[1:]:
+            c = G.p(q); L += math.dist(a, c); a = c
+        return L
+    def wished(self, key, team, now):
+        """s8t459 OWNDOOR -> (men who wished door key open inside OWNDOOR_WIN_S, any 'only way' wish); team = the wishers' team"""
+        w_ = self.door_wish.get(key)
+        if not w_: return 0, False
+        for j in [j for j, v in w_.items() if now - v[0] > OWNDOOR_WIN_S]: w_.pop(j, None)
+        n = 0; only = False
+        for j, (tj, g, tm) in w_.items():
+            if tm != team: continue
+            n += 1; only = only or g == float("inf")
+        return n, only
+    def door_slab(self, c, n, w, hw, foot_y):
+        """-> links (u, w) of the building-map nodes in a door's slab (c = its centre (x, y, z), n / w = its normal / width unit vectors (x, z), hw its half width)"""
+        G = self.pg
+        if G is None: return set()
+        return G.slab_links(c, n, w, hw, foot_y, DOOR_SLAB_N, DOOR_SLAB_W, DOOR_SLAB_DN, DOOR_SLAB_UP)
+    def door_block(self, key, pairs, on, meta=None):
+        """DOORBLD: a door's slab links on / off (key = the door; meta = (team, x, z) for OWNDOOR)"""
+        if not DOORBLD_ON or self.pg is None: return 0
+        dm_ = self.__dict__.setdefault("_dmeta", {}); dw_ = self.__dict__.setdefault("door_wish", {})
+        if on:
+            self._dkeys[key] = set(pairs)
+            if meta is not None and pairs: dm_[key] = meta
+        else: self._dkeys.pop(key, None); dm_.pop(key, None); dw_.pop(key, None)
+        self._owc = {}
+        self.dblk = set().union(*self._dkeys.values()) if self._dkeys else set(); self._bu = {}
+        pc_ = self.__dict__.get("_pcache")
+        if pc_: pc_.clear()   # (the plan cache keys on the block count only)
+        return len(pairs)
+    def unseal(self, teams=(1, 2), hint=None, log=None, nodes=None, why="learned"):
+        """LEARNSEAL -> number of learned links dropped + bridge nodes lifted (navgraph.seal_fix): the building-map pieces of the learned links
+        (hint: only these links; nodes: these nodes' pieces) - none may be shut off from every way out a body can walk with only the doors shut"""
+        G = self.pg
+        if not LEARNSEAL_ON or G is None: return 0
+        L = set().union(*[self.pblk.get(t) or set() for t in teams])
+        seeds = sorted(set(nodes) if nodes is not None else {u for e in (hint if hint is not None else L) for u in e})
+        if not seeds: return 0
+        now = time.time(); gap_ = self.__dict__.setdefault("_useal_t", {})
+        seeds = [k for k in seeds if now - gap_.get(k, -1e9) > UNSEAL_GAP_S]
+        if not seeds: return 0
+        for k in seeds: gap_[k] = now
+        r = G.seal_fix(seeds, doors=self.dblk, learned=L, min_n=UNSEAL_MIN, rounds=UNSEAL_ROUNDS, piece_max=UNSEAL_PIECE_MAX)
+        drop = set(r["drop"]); lift = set(r["lift"]); self.ctx.inc("n3d_unseal_check")
+        if not drop and not lift: return 0
+        for t2 in (1, 2): self.pblk.get(t2, set()).difference_update(drop)
+        for k in lift: G.bridge[k] = 0
+        self.unsealed |= drop; self.__dict__.setdefault("lifted", set()).update(lift); self._bu = {}
+        pc_ = self.__dict__.get("_pcache")
+        if pc_: pc_.clear()
+        self.ctx.inc("n3d_unseal", len(drop)); self.ctx.inc("n3d_unbridge", len(lift))
+        if log is not None and self.ctx.rn("n3d_unseal_log") < 20:
+            self.ctx.inc("n3d_unseal_log"); p0 = G.p((sorted(lift) or [min(drop)[0]])[0])
+            log(f"AUDIT LEARNSEAL ({why}) {r['sealed0']} building-map nodes near ({p0[0]:.0f},{p0[1]:.1f},{p0[2]:.0f}) were shut off from every way out a man can walk (only the doors shut): "
+                f"{len(drop)} learned blocks dropped, {len(lift)} narrow-passage nodes opened -> {r['sealed']} still shut")
+        return len(drop) + len(lift)
     def _aside(self, y, b, team, polys, men, now, quiet=False):
         """nearest building node (walking distance, MW_SEARCH_M) off the given paths / stairs / passages -> node path from bot y's spot, or None"""
         G = self.pg; fy = b["y"] - FOOT_UP; s = G.nearest(b["x"], fy, b["z"], PRE_START_M, 1.2)
         if s is None: return None
-        blk = self.pblk.get(team, set()); dist = {s: 0.0}; par = {s: None}; pq = [(0.0, s)]; n = 0; F = G.flags
+        blk = self.blk(team); dist = {s: 0.0}; par = {s: None}; pq = [(0.0, s)]; n = 0; F = G.flags
         mates = [(o["x"], o["y"] - FOOT_UP, o["z"]) for j, o in self._mates(y, team) if o.get("x") is not None and math.hypot(o["x"] - b["x"], o["z"] - b["z"]) < MW_SEARCH_M + 2.0]
         for j, m in self.mkway.items():   # spots other men are stepping aside to are taken
             if j != y and m.get("goal"): mates.append(m["goal"])
@@ -1148,7 +1455,7 @@ class Nav3D:
         s = self.st.pop(i, None); self.waiting.pop(i, None); self.__dict__.get("sjobs", {}).pop(i, None)   # v59m: a stale job must not resume
         if self.mkway.pop(i, None) is not None: self.ctx.inc("mw_end_leave")   # v59z207: hit / plan change - the step aside ends too
         if s is None: return
-        self.left[i] = now; self.ctx.inc("n3d_exit_" + why)
+        self.left[i] = now - (REENTER_S - RESUME_S if N3RESUME_ON and why in RESUME_WHY else 0.0); self.ctx.inc("n3d_exit_" + why)
         self.ctx.log(f"NAV3D bot{i} out ({why}) after {now - s['t0']:.0f} s, {s['scans']} scans, {s['segs']} segments")
 
     def dump(self, path):

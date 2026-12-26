@@ -5,10 +5,13 @@ several rows (airtest, ferrytest, ladtest, climbtest) use ';' between rows: 'air
 Lookup order [D]: switches.txt, then the old single file <name>.txt (kept working so nothing breaks while old files are still in the folder),
 then the code's default. The DLL reads 'hotkeys' and 'autobrain_*' from the same file (bf42ai.c swGet)."""
 import os
+import time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILE = os.path.join(HERE, "switches.txt")
 _vals = None
+_none = {}   # s8t498 (slow loop [V 12-22 03:19:06]: 0.39 s in open() of a file that does not exist - bf42brain._objmap asks 'objnonative' every loop): name -> until when a missing old file is not looked for again
+NONE_S = 60.0
 
 
 def _parse(text):
@@ -36,7 +39,10 @@ def raw(name):
     """the switch's text: switches.txt value, else the old <name>.txt file's content; OSError when neither exists (callers' old except paths)"""
     v = values()
     if name.lower() in v: return v[name.lower()]
-    return open(os.path.join(HERE, name + ".txt")).read()
+    now = time.monotonic()
+    if _none.get(name, 0.0) > now: raise FileNotFoundError(name)
+    try: return open(os.path.join(HERE, name + ".txt")).read()
+    except OSError: _none[name] = now + NONE_S; raise
 
 
 def flag(name, default):

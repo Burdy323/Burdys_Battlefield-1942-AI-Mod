@@ -24,6 +24,7 @@ if not os.path.exists(os.path.join(TOOLS, "worldnav.py")) and os.path.exists(LIV
 else: HERE = os.path.dirname(TOOLS)
 sys.path[:0] = [TOOLS, HERE, os.path.join(HERE, "pylib")]
 import numpy as np
+import navio   # s8t501: walking maps, packed or not
 TRAP_VER = 1
 FINE = 0.25
 STEP_M = 0.30       # [D] highest step walked without a jump (hazards OBST_BAND starts at 0.3; navgraph: stalls at a 0.31 m step)
@@ -55,7 +56,7 @@ def log(s): print(s, flush=True)
 
 
 def read_nav(path):
-    with open(path, "rb") as fh:
+    with navio.opened(path) as fh:
         n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n)); w, h = int(m["w"]), int(m["h"]); g = fh.read(w * h)
     wet = np.zeros(w * h, bool)
     for k in ("wet", "water"):
@@ -454,7 +455,7 @@ def main():
     t0 = time.time()
     import worldnav, solidraster
     T = worldnav.Terrain(open(hm, "rb").read())
-    D = solidraster.build(so, store, worldnav.WORLD, log)
+    D = solidraster.build(so, store, worldnav.WORLD, log, par=True)
     m, E, wet, sets = static_grid(navf, key, args)
     bset = bld_cells(bldf, T, m)
     log(f"walking map {m['w']} x {m['h']} at ({m['x0']},{m['z0']}): open {int((E == 0).sum())}, building ground-floor cells {len(bset)}, deck rim {len(sets['deckrim'])}, wire {len(sets['wire'])} ({time.time() - t0:.0f} s)")

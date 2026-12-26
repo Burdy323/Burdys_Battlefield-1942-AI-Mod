@@ -14,6 +14,7 @@ tools/bldlinks.py and tools/navlearn.py keep the swim cost when they rebuild fie
 usage: python navwater.py <nav file (updated in place)> <level archive> [<patch archive> ...]"""
 import sys, os, json, struct, zlib, base64, heapq, array
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import navio   # s8t501: walking maps, packed or not
 #WATER_VER = 2         # v58d: + meta['wet'] (every cell, open or not, whose terrain lies more than WET_M under the water level)
 WET_M = 0.2            # [D] v58d: s7t25 FACT (bilinear heightmap): stuck swimmers sat 1.0-1.6 m deep, aimed at 'land' cells 0.26-0.66 m under water
 SWIM_MULT = 3          # [D] cost of a step into deep water = 3 walking steps
@@ -90,82 +91,32 @@ def deep_water(meta, grid, lw, any_cell=False, margin=WATER_MARGIN_M):
     """mask (bytearray) of blocked cells under the water level - WATER_MARGIN_M; v58d any_cell: every cell (open or blocked) under it -
     s7t25 FACT: open walking-map cells under the Cassino bridge lie 2.4-2.8 m under the water level (the deck is walkable in the 2D map), and
     swimmers sent to them as 'land' never got out"""
-    w, h, x0, z0 = meta["w"], meta["h"], meta["x0"], meta["z0"]; sz = w * h; m = bytearray(sz)
-    hm, ws, ys, wl = lw.get("hm"), lw.get("ws"), lw.get("ys"), lw.get("wl")
-    if not hm or not ws or not ys or wl is None: return m
-    nh = int(round((len(hm) // 2) ** 0.5)); H = array.array("H"); H.frombytes(hm[:2 * nh * nh])
-    if sys.byteorder != "little": H.byteswap()
-    cell = ws / nh; k = ys / 256.0; lim = wl - margin
-    def height(x, z):
-        u, v = x / cell, z / cell; i0, j0 = max(0, min(nh - 1, int(u))), max(0, min(nh - 1, int(v))); i1, j1 = min(nh - 1, i0 + 1), min(nh - 1, j0 + 1)
-        fu, fv = max(0.0, min(1.0, u - i0)), max(0.0, min(1.0, v - j0))
-        return k * (H[j0 * nh + i0] * (1 - fu) * (1 - fv) + H[j0 * nh + i1] * fu * (1 - fv) + H[j1 * nh + i0] * (1 - fu) * fv + H[j1 * nh + i1] * fu * fv)
-    for gz in range(h):
-        for gx in range(w):
-            q = gz * w + gx
-            if (any_cell or grid[q]) and height(x0 + gx + 0.5, z0 + gz + 0.5) < lim: m[q] = 1
-    return m
+    import fastgrid as fg
+    w, h = meta["w"], meta["h"]
+    if not lw.get("hm") or not lw.get("ws") or not lw.get("ys") or lw.get("wl") is None: return bytearray(w * h)
+    Y = fg.height_grid(*fg.heightmap(lw), *fg.centres(meta)); m = Y < lw["wl"] - margin
+    if not any_cell: m &= fg.arr(grid, w, h) != 0
+    return bytearray(m.astype("u1").tobytes())
 
 def wade_cost(meta, grid, lw, water, deck=()):
     """s8t366 WADE COST: per-cell extra walking cost (bytes, 0.1 m units) of open, non-swim cells by water depth (deep_water's height model);
     deck cells (deck_cells) none"""
-    w, h, x0, z0 = meta["w"], meta["h"], meta["x0"], meta["z0"]; m = bytearray(w * h)
-    hm, ws, ys, wl = lw.get("hm"), lw.get("ws"), lw.get("ys"), lw.get("wl")
-    if not hm or not ws or not ys or wl is None: return m
-    nh = int(round((len(hm) // 2) ** 0.5)); H = array.array("H"); H.frombytes(hm[:2 * nh * nh])
-    if sys.byteorder != "little": H.byteswap()
-    cell = ws / nh; k = ys / 256.0; top = wl - WADE_FROM_M
-    for gz in range(h):
-        for gx in range(w):
-            q = gz * w + gx
-            if grid[q] or (water is not None and water[q]) or q in deck: continue
-            x, z = x0 + gx + 0.5, z0 + gz + 0.5
-            u, v = x / cell, z / cell; i0, j0 = max(0, min(nh - 1, int(u))), max(0, min(nh - 1, int(v))); i1, j1 = min(nh - 1, i0 + 1), min(nh - 1, j0 + 1)
-            fu, fv = max(0.0, min(1.0, u - i0)), max(0.0, min(1.0, v - j0))
-            y = k * (H[j0 * nh + i0] * (1 - fu) * (1 - fv) + H[j0 * nh + i1] * fu * (1 - fv) + H[j1 * nh + i0] * (1 - fu) * fv + H[j1 * nh + i1] * fu * fv)
-            if y >= top: continue
-            m[q] = max(1, min(WADE_PEN, int(round(WADE_PEN * (top - y) / (WADE_FULL_M - WADE_FROM_M)))))
-    return m
+    import fastgrid as fg, numpy as np
+    w, h = meta["w"], meta["h"]
+    if not lw.get("hm") or not lw.get("ws") or not lw.get("ys") or lw.get("wl") is None: return bytearray(w * h)
+    top = lw["wl"] - WADE_FROM_M; Y = fg.height_grid(*fg.heightmap(lw), *fg.centres(meta)); on = (fg.arr(grid, w, h) == 0) & (Y < top)
+    if water is not None: on &= fg.arr(water, w, h) == 0
+    for q in deck:
+        if 0 <= q < w * h: on[q // w, q % w] = False
+    v = np.maximum(1, np.minimum(WADE_PEN, np.rint(WADE_PEN * (top - Y) / (WADE_FULL_M - WADE_FROM_M)))); return bytearray(np.where(on, v, 0).astype("u1").tobytes())
 
 def fields(meta, grid, water):
     """walking-cost fields (tools/navlearn.py model) with the swim cost; -> list of bytes per CP in meta['order']"""
-    w, hh, X0, Z0 = meta["w"], meta["h"], meta["x0"], meta["z0"]; sz = w * hh
-    near = bytearray(sz)
-    for z in range(hh):
-        for x in range(w):
-            if grid[z * w + x]: continue
-            for r in (1, 2):
-                if any(not (0 <= x + ox < w and 0 <= z + oz < hh) or grid[(z + oz) * w + x + ox]
-                       for oz in range(-r, r + 1) for ox in range(-r, r + 1) if max(abs(ox), abs(oz)) == r): near[z * w + x] = r; break
-    PEN = {0: 0, 1: 20, 2: 8}; out = []; adj = {}
-    WD = wade_of(meta) or bytes(sz)   # s8t366 WADE COST (meta['wade'], none = 0 everywhere)
-    for l in meta.get("links", []): adj.setdefault(l[0], []).append((l[1], l[2])); adj.setdefault(l[1], []).append((l[0], l[2]))
-    for name in meta["order"]:
-        cx, cz, rad = meta["cps"][name]; d = array.array("I", [0xFFFFFFFF]) * sz; pq = []
-        for z in range(int(cz - 4), int(cz + 5)):
-            for x in range(int(cx - 4), int(cx + 5)):
-                gx, gz = x - X0, z - Z0
-                if 0 <= gx < w and 0 <= gz < hh and not grid[gz * w + gx] and (x - cx) ** 2 + (z - cz) ** 2 <= 16: d[gz * w + gx] = 0; pq.append((0, gz * w + gx))
-        heapq.heapify(pq)
-        while pq:
-            dd, k = heapq.heappop(pq)
-            if dd > d[k]: continue
-            gx, gz = k % w, k // w
-            for ox, oz, cst in ((1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10), (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14)):
-                a, b = gx + ox, gz + oz
-                if not (0 <= a < w and 0 <= b < hh): continue
-                nn = b * w + a
-                if grid[nn] or (ox and oz and (grid[gz * w + a] or grid[b * w + gx])): continue
-                nd = dd + (cst * SWIM_MULT if water is not None and water[nn] else cst + PEN[near[nn]] + WD[nn])
-                if nd < d[nn]: d[nn] = nd; heapq.heappush(pq, (nd, nn))
-            for nn, c in adj.get(k, ()):
-                if grid[nn]: continue
-                if dd + c < d[nn]: d[nn] = dd + c; heapq.heappush(pq, (dd + c, nn))
-        out.append(array.array("H", [65535 if v == 0xFFFFFFFF else min(v, 65534) for v in d]).tobytes())
-    return out
+    import fastgrid as fg
+    return fg.cost_fields(meta, grid, water, wade_of(meta), [l[:3] for l in meta.get("links", [])], SWIM_MULT, {0: 0, 1: 20, 2: 8})   # s8t366 WADE COST: meta['wade']
 
 def patch(path, archives):
-    data = open(path, "rb").read(); n = struct.unpack_from("<I", data, 0)[0]; meta = json.loads(data[4:4 + n]); p = 4 + n
+    data = navio.read(path); n = struct.unpack_from("<I", data, 0)[0]; meta = json.loads(data[4:4 + n]); p = 4 + n
     w, hh = meta["w"], meta["h"]; sz = w * hh; grid = bytearray(data[p:p + sz]); p += sz
     p += 2 * sz * len(meta["order"]); metric = data[p:p + 2 * sz * len(meta.get("dist_order", []))]
     old = mask_of(meta)
@@ -185,7 +136,7 @@ def patch(path, archives):
     meta["water_info"] = {"level": lw.get("wl"), "inf_depth": lw.get("depth"), "cells": nwat, "swim_mult": SWIM_MULT, "margin": WATER_MARGIN_M, "wet_cells": sum(dm), "wet_m": WET_M,
                           "wade_cells": nwade, "wade_from_m": WADE_FROM_M, "wade_full_m": WADE_FULL_M, "wade_pen": WADE_PEN if nwade else 0}
     hdr = json.dumps(meta).encode(); tmp = path + ".wtmp"
-    with open(tmp, "wb") as f:
+    with navio.create(tmp) as f:
         f.write(struct.pack("<I", len(hdr))); f.write(hdr); f.write(bytes(grid))
         for o in out: f.write(o)
         f.write(metric)

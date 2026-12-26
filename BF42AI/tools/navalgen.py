@@ -76,7 +76,7 @@ def spawns(folder):
     out = []; cur = None
     for l in open(sp, encoding='latin1'):
         p = l.split()
-        if not p or p[0].lower() == 'rem': continue
+        if len(p) < 2 or p[0].lower() == 'rem': continue   # s8t456 BARELINE (tools/tplres.py): a line with no value is skipped
         k = p[0].lower()
         if k == 'object.create': cur = {'spawner': p[1].lower(), 'tpls': S.get(p[1].lower(), {}), 'pos': None, 'rot': [0, 0, 0], 'team': None}; out.append(cur)
         elif cur and k == 'object.absoluteposition': cur['pos'] = pos3(p[1])   # v59z137 (tools/conpos.py); None = unreadable
@@ -148,7 +148,7 @@ def ship(tpl):
             fw_ = R @ np.array([0, 0, 1.0]); pcos.append({'pco': nm, 'pos': [round(float(v), 3) for v in P], 'yaw': round(math.degrees(math.atan2(fw_[0], fw_[2])), 1)})
         if typ == 'entrypoint': seat_ent.append({'pco': owner, 'pos': [round(float(v), 3) for v in P], 'radius': ERAD.get(nm)}); continue
         if typ == 'objectspawner': spawners.append({'name': nm, 'tpls': SPW.get(nm, {}), 'pos': [round(float(v), 3) for v in P]}); continue
-        if typ == 'spawnpoint': spawnpts.append({'name': nm, 'pos': [round(float(v), 3) for v in P]}); continue
+        if typ == 'spawnpoint': spawnpts.append({'name': nm, 'pos': [round(float(v), 3) for v in P], 'group': (tplres.OT.get(nm.lower()) or {}).get('grp')}); continue   # s8t455: + its spawn group
         if typ == 'supplydepot': depots.append({'name': nm, 'pos': [round(float(v), 3) for v in P]}); continue
         if not f or co == '0': continue
         cm = colmesh(f)
@@ -206,7 +206,7 @@ class Water:   # deck graph: no terrain under a ship; a far-down dummy surface, 
     def y(self, x, z): return -1000.0
 
 def deck(tris, entries, nets, ladders):
-    if not len(tris): return [], {}
+    if not len(tris): return [], {}, None
     lo = tris.reshape(-1, 3).min(0); hi = tris.reshape(-1, 3).max(0)
     Z = worldnav.Zone(tris, [lo[0] - 1, lo[2] - 1, hi[0] + 1, hi[2] + 1], Water()); nodes, adj = Z.graph()
     keep = [i for i, n in enumerate(nodes) if n[3] == 0]; idx = {o: i for i, o in enumerate(keep)}
@@ -226,7 +226,130 @@ def deck(tris, entries, nets, ladders):
         for e in entries:
             p = e['pos']; r = max(1.0, e.get('radius', 1.5))
             fl_[((N[:, 0] - p[0]) ** 2 + (N[:, 1] - p[1]) ** 2 + (N[:, 2] - p[2]) ** 2) < r * r] |= 2
-    return (N, fl_), E
+        if DECKTIGHT:   # s8t457 DECKTIGHT (facts / rule: tools/decktight.py): flag 32 = a pinch a man's body does not pass
+            try: fl_[decktight.tight_nodes(N, Z, sel=decktight.near_walls(len(N), E), touch=decktight.DT_TOUCH_M if DECKTOUCH else 0.0)] |= 32   # s8t457 part 2: + DECKTOUCH
+            except Exception as e_: print('DECKTIGHT failed', repr(e_))
+    return (N, fl_), E, Z
+
+# s8t453 SHIP WALK CHECK (USER 2026-12-16, an FHSW player on release 0.1: 'the US troops tend to get stuck inside the aircraft carrier' - 'stuck in
+# the carrier object i.e. clipping'; 'you wouldn't know what those carrier/unique vehicle objects pathfinding is without testing, so I was asking if
+# there was anyway for the map generator to find out in cases such as this with a new mod it's never been tested on'). FACTS [V code]: this tool
+# built every ship's deck graph and listed its SpawnPoints, nets, ladders and child spawners, but never asked whether a man on a spawn point can
+# walk to a way off; the brain met a trapped man only in play (naval DECKSTALL: stalls, then over the side only with a point within 350 m - the
+# tester's men left once a human drove the carrier to the beach); naval.spawn_node notes its biggest piece near a spawn can be the hull bottom
+# (Fletcher bow) or a lower interior deck (Hatsuzuki stern). RULES [D] (switch shipwalk; 0 = no check, no flag 8):
+#  WAYS OFF - a net's top nodes; a ladder's top nodes when no floor lies at its foot (else its top and foot nodes link both ways); deck nodes within
+#             WC_CRAFT_R of a landing craft hanging on the ship (its deck edge: boarding starts there); a deck edge (flag 4) with no wall at
+#             WC_BODY_Y over the edge (lower rails are jumped), open air WC_OPEN_M outward at that height (not an enclosed space) and nothing under
+#             head height at one of WC_OUT_M beyond it = over the side into the water.
+#  DROPS    - a deck edge with a lower floor WC_DROP_M or less under it links down one way (a man walks off a ledge, not up it).
+#  TRAPPED  - a node from which no way off is reached (walk links + ladders + drops) gets flag 8 in deck_<tpl>.bin (the brain: naval TRAPFIX).
+#  SPAWNS   - each SpawnPoint lands on the highest floor within WC_SP_XZ across and WC_SP_UP over / WC_SP_DOWN under it (else a floor up to WC_SP_FALL
+#             lower: he falls); verdict ok / trapped / no floor ('inside the geometry, or over the water'); fix = the nearest node with a way off.
+#  A ship where no way off is found at all gets no flag 8 (the check, not the ship, is the likely fault) and verdict 'unknown'.
+SHIPWALK = _switch('shipwalk', True)
+DECKTIGHT = _switch('decktight', True); import decktight   # s8t457
+DECKTOUCH = _switch('decktouch', True)   # s8t457 part 2 (rule at tools/decktight.DT_TOUCH_M)
+# s8t457 part 2 RAMPFULL (USER 2026-12-17 19:40 round: 'it doesn't drop it's ramp fully so tanks were taking damage trying to leave the LCT5'). FACTS [V replay_20261217-194055 joint
+# 'LCT_MK5_Ramp' + FH objects.con LCT_MK5_Ramp: setMaxRotation 0/60/0, setMaxSpeed 0/12/0, setAcceleration 0/30/0, setInputToPitch c_PIPitch]: the ferry held the ramp key 2.5 s
+# (RAMP_S, made for the LCVP); the ramp went 0 -> 42.2 deg at 12 deg/s and stayed there; both Shermans rolled off its raised tip (100 -> 43 and 100 -> 0 hp, attacker none).
+# RULE [D] (switch rampfull): every ship / craft gets 'ramp' = the rotational bundle driven by the DRIVER's pitch input (c_PIPitch) under its root PCO: travel (deg, the largest
+# max - min of its three axes), max speed, acceleration and the full travel time; the ferry holds the ramp key that long (+ a margin), never less than before.
+RAMPFULL = _switch('rampfull', True)
+WC_BODY_Y, WC_DROP_M, WC_OUT_M, WC_CRAFT_R, WC_OPEN_M = 1.5, 5.0, (1.0, 2.5, 4.0), 12.0, 25.0
+WC_SP_XZ, WC_SP_UP, WC_SP_DOWN, WC_SP_FALL, WC_FIX_M = 1.0, 0.3, 3.0, 20.0, 80.0   # UP / DOWN [V 30 spawn points of 8 ship types stand 0.15-1.83 m over their floor]
+def walk_check(N, fl_, E, Z, nets, ladders, craft, spawnpts):
+    """-> (trapped mask or None, report dict)"""
+    n = len(N); g = GRID_DECK; cells = collections.defaultdict(list)
+    for i in range(n): cells[(int(round(N[i, 0] / g)), int(round(N[i, 2] / g)))].append(i)
+    def col(x, z, r):
+        ci, cj = int(round(x / g)), int(round(z / g)); o = []
+        for di in range(-r, r + 1):
+            for dj in range(-r, r + 1): o += cells.get((ci + di, cj + dj), [])
+        return o
+    fwd = [list(E.get(i, ())) for i in range(n)]; way = {}; kinds = collections.Counter()
+    for c in nets:
+        for i in col(c['centre'][0], c['centre'][2], 3):
+            if abs(N[i, 1] - c['top_y']) < 1.5: way.setdefault(i, 'net')
+    for c in ladders:
+        cc = col(c['centre'][0], c['centre'][2], 3)
+        T = [i for i in cc if abs(N[i, 1] - c['top_y']) < 1.5]; B = [i for i in cc if abs(N[i, 1] - c['bottom_y']) < 1.5 and i not in T]
+        if T and B: fwd[T[0]].append(B[0]); fwd[B[0]].append(T[0])
+        for i in (T if not B else ()): way.setdefault(i, 'ladder')
+    for p in craft:
+        d2 = (N[:, 0] - p[0]) ** 2 + (N[:, 2] - p[2]) ** 2
+        for i in np.nonzero((d2 < WC_CRAFT_R ** 2) & (N[:, 1] > p[1] - 2.0) & ((fl_ & 4) > 0))[0]: way.setdefault(int(i), 'craft')
+    for i in np.nonzero(fl_ & 4)[0]:
+        x, y, z = (float(v) for v in N[i]); ci, cj = int(round(x / g)), int(round(z / g)); p0 = np.array([x, y + WC_BODY_Y, z])
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if any(abs(N[j, 1] - y) < 1.0 for j in cells.get((ci + dx, cj + dz), ())): continue   # floor on this side
+            if Z.blocked(p0, p0 + np.array([dx * 1.0, 0.0, dz * 1.0])): continue   # a wall over the edge
+            land = None
+            for o in (0.5, 1.0, 1.5):
+                lo_ = [j for j in col(x + dx * o, z + dz * o, 1) if y - WC_DROP_M <= N[j, 1] < y - 0.5]
+                if lo_: land = max(lo_, key=lambda j: N[j, 1]); break
+            if land is not None: fwd[i].append(land); continue
+            if Z.blocked(p0, p0 + np.array([dx * WC_OPEN_M, 0.0, dz * WC_OPEN_M])): continue   # an enclosed space [V Wake run: the Shokaku's hull bottom
+            for o in WC_OUT_M:                                                                  # (y -9) 'left over the side' at the bow, inside the hull]
+                qx, qz = x + dx * o, z + dz * o
+                if o > 1.0 and Z.blocked(p0, np.array([qx, y + WC_BODY_Y, qz])): break
+                ks = Z.cand(qx - 0.01, qz - 0.01, qx + 0.01, qz + 0.01)
+                hs = Z.vhits(qx, qz, ks)[0] if len(ks) else np.zeros(0)
+                if not np.any(hs < y + WC_BODY_Y): way.setdefault(int(i), 'side'); break   # nothing in that column under head height [V Wake run: the
+                # hull bottom inside the Shokaku (y -9) read 'over the side' with 'nothing under the feet' - the V-hull's wall 1 m out lies ABOVE them]
+    for k in way.values(): kinds[k] += 1
+    if os.environ.get('WC_DEBUG'):   # s8t453: offline look at the check (ways off + the links it added)
+        json.dump({'way': {str(k): v for k, v in way.items()}, 'extra': {str(a_): [b_ for b_ in fwd[a_] if b_ not in E.get(a_, ())] for a_ in range(n) if len(fwd[a_]) > len(E.get(a_, ()))}},
+                  open(os.environ['WC_DEBUG'] + '_%d.json' % n, 'w'))
+    rep = {'nodes': n, 'ways_off': dict(kinds)}
+    if not way:
+        rep['verdict'] = 'unknown: no way off found anywhere on the ship (the check, not the ship, is the likely fault)'
+        rep['spawns'] = [{'name': s_['name'], 'pos': s_['pos'], 'verdict': 'unknown'} for s_ in spawnpts]; return None, rep
+    radj = [[] for _ in range(n)]
+    for a_ in range(n):
+        for b_ in fwd[a_]: radj[b_].append(a_)
+    ok = np.zeros(n, bool); dq = collections.deque(way)
+    for i in way: ok[i] = True
+    while dq:
+        b_ = dq.popleft()
+        for a_ in radj[b_]:
+            if not ok[a_]: ok[a_] = True; dq.append(a_)
+    okI = np.nonzero(ok)[0]; sp = []
+    for s_ in spawnpts:
+        px, py, pz = s_['pos']; cc = [j for j in col(px, pz, 2) if (N[j, 0] - px) ** 2 + (N[j, 2] - pz) ** 2 <= WC_SP_XZ ** 2]
+        on = [j for j in cc if py - WC_SP_DOWN <= N[j, 1] <= py + WC_SP_UP]; why = None
+        if on:   # the highest floor under him; a split level (a wall through it) counts as ok when part of it leads off [V FH Tarawa Fletcher
+            top = max(float(N[q, 1]) for q in on); lv_ = [q for q in on if N[q, 1] >= top - 0.3]   # spawn (0,5,-40): y 3.69 both trapped and free]
+            j = next((q for q in lv_ if ok[q]), lv_[0])
+        else:
+            lw = [q for q in cc if py - WC_SP_FALL <= N[q, 1] < py - WC_SP_DOWN]
+            j = max(lw, key=lambda q: N[q, 1]) if lw else None
+            why = (f'falls {py - float(N[j, 1]):.1f} m to a lower floor' if j is not None else "no floor under it (inside the ship's geometry, or over the water)")
+        v_ = 'no floor' if j is None else ('ok' if ok[j] else 'trapped')
+        if v_ == 'trapped': why = (why + '; ' if why else '') + 'no way off from that floor'
+        e = {'name': s_['name'], 'pos': s_['pos'], 'verdict': v_}
+        if why: e['why'] = why
+        if j is not None: e['node'] = [round(float(v), 2) for v in N[j]]
+        if v_ != 'ok' and len(okI):
+            d3 = (N[okI, 0] - px) ** 2 + (N[okI, 2] - pz) ** 2 + 4.0 * (N[okI, 1] - (py - 1.0)) ** 2; k = int(okI[int(np.argmin(d3))])
+            if math.sqrt(float(d3.min())) <= WC_FIX_M: e['fix'] = [round(float(v), 2) for v in N[k]]
+        sp.append(e)
+    rep.update(trapped_nodes=int((~ok).sum()), spawns=sp, verdict=('%d of %d spawn points trapped / without floor' % (sum(1 for e in sp if e['verdict'] != 'ok'), len(sp))))
+    return ~ok, rep
+
+def ramp_info(tpl):
+    """s8t457 RAMPFULL -> {'bundle', 'deg', 'speed', 'accel', 'full_s'} of the bundle the driver's pitch input turns (c_PIPitch, under the root PCO), or None"""
+    acc = []; walk(tpl, np.zeros(3), np.eye(3), 0, acc); best = None
+    for typ, nm, f, P, R, co, owner in acc:
+        if typ != 'rotationalbundle' or owner != tpl.lower(): continue
+        r = (tplres.OT.get(nm) or {}).get('rot') or {}
+        if r.get('inp') != 'c_pipitch': continue
+        mx = r.get('maxrotation', (0.0, 0.0, 0.0)); mn = r.get('minrotation', (0.0, 0.0, 0.0)); sp = r.get('maxspeed', (0.0, 0.0, 0.0)); ac = r.get('acceleration', (0.0, 0.0, 0.0))
+        ax = max(range(3), key=lambda a: abs(mx[a] - mn[a])); deg = abs(mx[ax] - mn[ax]); v = abs(sp[ax]); a = abs(ac[ax])
+        if deg <= 0.0 or v <= 0.0: continue
+        full = deg / v + (v / a if a > 0 else 0.0)
+        if best is None or full > best['full_s']: best = {'bundle': nm, 'deg': round(deg, 1), 'speed': round(v, 2), 'accel': round(a, 2), 'full_s': round(full, 2)}
+    return best
 
 def write_deck(path, N, fl_, E):
     n = len(N); ptr = [0]; ind = []
@@ -257,10 +380,17 @@ for t in todo:
     vo_ = veh_obst(vob, hull0)
     if vo_ is not None: VOB[t] = vo_
     v = V.get(t, {}); entries = v.get('entry_pts') or []
-    (dk, E) = deck(tris, entries, nets, ladders)
-    nn = 0
+    (dk, E, Zd) = deck(tris, entries, nets, ladders)
+    nn = 0; wc_ = None
     if dk:
-        N, fl_ = dk; write_deck(os.path.join(outd, 'deck_%s.bin' % t), N, fl_, E); nn = len(N)
+        N, fl_ = dk
+        if SHIPWALK:   # s8t453 SHIP WALK CHECK (see walk_check)
+            try:
+                craft_ = [s_['pos'] for s_ in spawners if any(c_ in SEA for c_ in (s_.get('tpls') or {}).values())]
+                tw0_ = time.time(); trap_, wc_ = walk_check(N, fl_, E, Zd, nets, ladders, craft_, spawnpts); wc_['seconds'] = round(time.time() - tw0_, 1)
+                if trap_ is not None: fl_[trap_] |= 8
+            except Exception as e_: wc_ = {'verdict': 'check failed: %r' % (e_,)}
+        write_deck(os.path.join(outd, 'deck_%s.bin' % t), N, fl_, E); nn = len(N)
     ne = sum(len(x) for x in E.values()) // 2 if E else 0
     out['ships'][t] = {'vtype': v.get('vtype'), 'hp': v.get('hp'), 'critical': v.get('critical'),
                        'seats': [{'role': s_.get('role'), 'pco': s_.get('pco')} for s_ in v.get('seats', [])], 'entry_pts': entries,
@@ -270,18 +400,26 @@ for t in todo:
                        'keel_y': round(float(hull[0][1]), 2) if hull else None,
                        'seat_entries': seat_ent, 'pcos': pcos,   # v59b: SHIP-LOCAL entry points per seat PCO (vehicles json entries are relative to the seat)
                        'nets': nets, 'ladders': ladders, 'spawners': spawners, 'spawnpoints': spawnpts, 'supply': depots,
+                       'walk_check': wc_,   # s8t453 SHIP WALK CHECK
+                       'ramp': ramp_info(t) if RAMPFULL else None,   # s8t457 part 2 RAMPFULL
                        'deck': {'file': 'deck_%s.bin' % t if nn else None, 'nodes': nn, 'links': ne,
-                                'flag_counts': {k: int(((dk[1] & b) > 0).sum()) for k, b in (('net_or_ladder', 1), ('entry', 2), ('edge', 4))} if nn else {}},
+                                'flag_counts': {k: int(((dk[1] & b) > 0).sum()) for k, b in (('net_or_ladder', 1), ('entry', 2), ('edge', 4), ('trapped', 8))} if nn else {}},
                        'veh_obst': ({'file': 'veh_obst.json', 'deck_y': vo_['deck_y'], 'deck_x': vo_['deck_x'], 'deck_z': vo_['deck_z'], 'tris': len(vo_['tris'])}
                                     if vo_ is not None else None)}   # v59z232
     print('%-12s tris %5d nodes %6d links %7d nets %d ladders %d spawners %s  %.1f s' % (t, len(tris), nn, ne, len(nets), len(ladders),
           [(s_['name'], s_['tpls']) for s_ in spawners], time.time() - t0), flush=True)
     if vo_ is not None: print('%-12s vehicle deck y %.2f x %s z %s, %d obstacle triangles (first collision meshes)' % (t, vo_['deck_y'], vo_['deck_x'], vo_['deck_z'], len(vo_['tris'])), flush=True)
+    if wc_ is not None:   # s8t453
+        print('%-12s SHIPWALK %s; ways off %s, trapped nodes %s of %s (%.1f s)' % (t, wc_.get('verdict'), wc_.get('ways_off'), wc_.get('trapped_nodes'), wc_.get('nodes'), wc_.get('seconds', 0.0)), flush=True)
+        for e_ in (wc_.get('spawns') or []):
+            if e_.get('verdict') != 'ok': print('%-12s SHIPWALK spawn %s at %s: %s - %s%s' % (t, e_['name'], e_['pos'], e_['verdict'], e_.get('why', ''), (' -> fix node %s' % (e_['fix'],)) if e_.get('fix') else ''), flush=True)
 out['tpl_coop'] = bool(tplres.COOP)   # v59z232: the template files were read as the co-op game does (if v_is_coop == True)
 out['notes']['veh_obst'] = ('v59z232: FIRST collision mesh triangles (what vehicles meet) above the vehicle deck - 0.5 m within its z range, ship-local, in veh_obst.json;'
                             ' deck_x / deck_z = the vehicle deck (hull first mesh)')
 json.dump({'ver': 1, 'ships': VOB}, open(os.path.join(outd, 'veh_obst.json'), 'w'), separators=(',', ':'))   # v59z232
 if tplres.COOP: print('co-op template branches: skipped lines', dict(tplres.COND_SKIPPED.most_common(8)))
+out['water_dmg'] = {t_: tplres.OT[t_]['wdmg'] for t_ in sorted(V) if t_ in tplres.OT and tplres.OT[t_].get('wdmg') is not None}   # s8t455 FORD: ObjectTemplate.damageFromWater of every vehicle template (0 = it may wade)
+print('water damage off for %d of %d vehicle templates' % (sum(1 for v_ in out['water_dmg'].values() if v_ == 0), len(out['water_dmg'])))
 json.dump(out, open(os.path.join(outd, 'naval.json'), 'w'), indent=1)
 print('ships on map', [(s['mode'], s['team'], s['tpl']) for s in ships_on_map])
 print('sea: side %d cell %.1f water %.1f depth min %.1f max %.1f' % (side, WORLD / side, WATER, float(depth.min()), float(depth.max())))

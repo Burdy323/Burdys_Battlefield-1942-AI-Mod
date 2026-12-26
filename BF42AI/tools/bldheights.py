@@ -11,9 +11,9 @@ def main():
     _lv.CURRENT.clear(); _lv.CURRENT.update(key=key, level=key, archives=[a for a in arcs.split(os.pathsep) if a], chain=[c for c in chain.split(os.pathsep) if c])
     rows, info = B.compute(here, key, print)
     if rows is None: print(f"buildings: {info}"); return 2
-    B.write(out, rows, info, key)
+    B.write(out, rows, info, key, getattr(B.compute, "posts", ()))   # s8t500 LOWPOSTS
     hi = sorted(rows, key=lambda r: -r[7])[:5]
-    print(f"buildings: {info}; highest " + ", ".join(f"{r[8]} {r[7]:.0f} m" for r in hi))
+    print(f"buildings: {info}; highest " + ", ".join(f"{r[8]} {r[7]:.0f} m" for r in hi) + f"; {len(getattr(B.compute, 'posts', ()))} thin posts of 2.5-4 m")
     return 0
 
 

@@ -35,7 +35,7 @@ def spawns(folder, mode=None):
     out = []; cur = None
     for line in open(sp, encoding='latin1'):
         p = line.split()
-        if not p or p[0].lower() == 'rem': continue
+        if len(p) < 2 or p[0].lower() == 'rem': continue   # s8t456 BARELINE (tools/tplres.py): a line with no value is skipped
         k = p[0].lower()
         if k == 'object.create' and len(p) >= 2: cur = {'spawner': p[1].lower(), 'team': 0, 'pos': None, 'yaw': 0.0, 'osid': None}; out.append(cur)
         elif k == 'object.absoluteposition' and cur is not None: v3 = pos3(p[1]); cur['pos'] = [round(v, 3) for v in v3] if v3 else None

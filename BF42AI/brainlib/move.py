@@ -9,7 +9,8 @@ v21c (2026-10-26 eve): the last STUCK (bot28, 19:20:39, Throttle 0.00) was a FAL
 MOVE/FMOVE. bot28's window started at its MOVE 19:20:13, it then fought prone in place until 19:20:37, and the first MOVE tick after that
 compared against the 26 s old point -> 'moved 0.00 m in 1.5 s'. Throttle 0.00 = the fight's ctl, the new ctl had not landed yet.
 Fix: the progress window and turn observation restart when the bot was not driven for > GAP_S or its soldier object changed (respawn)."""
-import json, math, os, time, shutil
+import json, math, os, sys, time, shutil
+from . import bankout, bodyrays, climb as _climb, geostep as _geostep   # s8t498, s8t510
 from .core import wrap, CTL_MS
 
 ARRIVE_M = 1.0
@@ -37,6 +38,51 @@ try:
     STUCK_CAP_ON = _swmv.flag("stuckcap", True)
 except Exception: STUCK_CAP_ON = True
 STUCK_BOT_GAP_S, STUCK_LATE_N = 10.0, 300
+# s8t476 ORBITSTOP (USER 2026-12-19: 'bots run circles at full speed round a spot 1-2 m away' - saved round 21:26 FH Alpenfestung). FACTS [V bf42brain.log
+# 21:30:26-21:30:56]: bot9 (BOARD the M19, just out of a building rescue) on the 2D per-frame follower ran -2130 deg in 12 s at 5.4 m/s within 1.8 m of its
+# first route point (1217.5,330.5), 2.1 m off, for 30 s: at run speed the hull turns ~177 deg/s, a circle of 5.4 / 3.1 = 1.75 m - the point (reached within
+# WP2D_R 0.5 m) lies inside it and the man orbits it. RULE: within ORBIT_NEAR_M of its point, no closer for ORBIT_S and the heading more than ORBIT_ERR_DEG
+# off -> stand and turn to it (up to ORBIT_STOP_S, until within ORBIT_GO_DEG), then on from a standstill - straight at it [D]
+try: ORBIT_ON = _swmv.flag("orbitstop", True)
+except Exception: ORBIT_ON = True
+ORBIT_NEAR_M, ORBIT_S, ORBIT_ERR_DEG, ORBIT_STOP_S, ORBIT_GO_DEG = 3.0, 1.0, 45.0, 1.0, 20.0
+# s8t477 ORBITSPIN (test round 12-19 22:54 FH Alpenfestung: 15 CIRCLE lines, 3 ORBITSTOP). FACTS [V replay 225433 pid 212 t 508-528, bf42brain.log]:
+# bot42 (BOARD for the B26 after a kit pickup) ran 1.2 m loops round (1316.7,327), one every 2 s, -1352 deg in 12 s; ORBITSTOP stayed silent - its
+# 'no closer for 1 s' clock restarts whenever the man faces the point or gains 0.3 m, which an orbit off the point's centre does every lap. RULE [D]:
+# a man who turned ORBIT_SPIN_DEG within ORBIT_WIN_S while every position stayed within ORBIT_SPIN_R_M of their mean is circling, whatever his point's
+# distance: the same stand-and-turn (ORBIT_STOP_S / ORBIT_GO_DEG), the history cleared after it
+try: ORBITSPIN_ON = _swmv.flag("orbitspin", True)
+except Exception: ORBITSPIN_ON = True
+ORBIT_SPIN_DEG, ORBIT_WIN_S, ORBIT_SPIN_R_M = 330.0, 3.0, 2.5
+# s8t490 ORBITAIM. FACT [V bf42brain.log soak 12-21]: Goodwood 04:07:10-04:07:28 bot14 circled its route point (541.5,816.5) for 18 s, ORBITSTOP came seven times, each time 1.7 m off with err +31..+38 deg; Alpenfestung 03:25
+# bot3 five times, 1.4-1.8 m, +30..+44. [V] He may run on from ORBIT_GO_DEG = 20 deg, but at 1.7 m the point's 0.5 m circle is only 17 deg wide. [U] That alone does not keep a man circling (movement model in tests/test_play8.py: he
+# arrives with the old rule too), so the cause is open: ORBITSTOP now logs his track of the lap (x, z, heading every ~0.3 s), the steering in use and the detour point.
+# RULE [D]: (1) he runs on when his heading leads through the inner ORBIT_HIT of the point's radius, at the latest after ORBIT_STOP_S; (2) a second stop at the same point within ORBIT_AGAIN_S: he goes straight at it with the
+# vector drive ('mv': sideways too, no turning circle) for up to ORBIT_MV_S. Switch orbitaim
+try: ORBITAIM_ON = _swmv.flag("orbitaim", True)
+except Exception: ORBITAIM_ON = True
+ORBIT_HIT, ORBIT_GO_MIN_DEG, ORBIT_AGAIN_S, ORBIT_MV_S = 0.6, 6.0, 8.0, 1.5
+def mv_over(md, i, pl, now):
+    """-> True: man i's vector drive (md = {man: time of its last order}) belongs to a walk that ended. FACT [V Alpenfestung 04:42:36-04:42:50, bot4 (BOARD) circled for 14 s]: move_orbit_mv_ticks 258 = mv_drive_stop 258 - the
+    main loop took the drive back in the tick that gave it, for every state but OBJ / MOVE / FMOVE; an order of this very tick is not a leftover"""
+    if i not in md: return False
+    if ORBITAIM_ON and abs(now - md[i]) < 0.02: return False
+    return pl is None or pl.get("state") not in ("OBJ", "MOVE", "FMOVE")
+# s8t490 TGTSWAP (log only). FACT [V server Alpenfestung 2026-12-21 05:22:47 bot48, 05:23:27 bot13]: a walking man's point flipped every 0.3 s between two places tens of metres
+# apart (two rules, each sure of its own way) - he turned on the spot; no line named the rules. Now: his point goes A > B > A within SWAP_S, SWAP_N times, A and B more than
+# SWAP_M apart -> one line with both points and the code line that gave each (counter move_tgtswap). Switch tgtswap
+SWAP_S, SWAP_N, SWAP_M = 1.5, 3, 4.0
+try: TGTSWAP_ON = _swmv.flag("tgtswap", True)
+except Exception: TGTSWAP_ON = True
+# s8t490 ARRHOLD. FACT [V same log, the cause in lanes.py VIALAST]: step() says 'arrived' and leaves the last full-throttle order standing (the caller gives the next point); a caller that keeps the same point sends the man through
+# it and back for ever. RULE [D]: he left the radius of an unchanged point and came to it again within ARR_AGAIN_S -> he stands there until the point changes. Switch arrhold
+try: ARRHOLD_ON = _swmv.flag("arrhold", True)
+except Exception: ARRHOLD_ON = True
+ARR_AGAIN_S, ARR_SAME_M = 12.0, 0.3
+def orbit_go(dist):
+    """s8t490 ORBITAIM: the heading error (deg) from which a run at a point dist m off hits it"""
+    if not ORBITAIM_ON: return ORBIT_GO_DEG
+    return max(ORBIT_GO_MIN_DEG, min(ORBIT_GO_DEG, math.degrees(math.asin(min(1.0, ORBIT_HIT * WP2D_R / max(dist, 0.1))))))
 # v59z72 (USER Tobruk test s8t141, 4 pics of bots piled against sandbags: 'the bots for one don't seem to jump to try and get over obstacles such as
 # sandbags (mainly), but they also don't seem to accelerate through the jump. So the key ... is running up to them, hit them, pressing space whilst
 # continuing to run, and then you clear it'). FACTS [V s8t141 log]: 457 stuck probes, 2 jumps - the rule wanted the ray at floor + 0.85 m free;
@@ -54,7 +100,28 @@ JUMP_TOP_M, JUMP_PUSH_S = 1.6, 1.2
 # 1.54 m seen) and a RUN-UP: back off JUMP_BACK_S, run JUMP_RUN_S at full throttle, jump, keep the throttle JUMP_PUSH_S. 'Got over' = 1 m
 # beyond the stuck spot along the heading.
 JUMP_BACK_S, JUMP_RUN_S = 0.8, 0.35
+from . import switches as _sw490
 WEDGE_JUMP_S = 10.0
+# s8t490 WEDGESOON (soak rounds 12-21, FACTS [V logs]: 12 / 17 / 28 men a round stuck within 20 s of leaving a gun or seat, 113 / 111 / 255 s in all; every man who left the Nebelwerfer (1033,1292) of FH Alpenfestung stood
+# wedged against it for 20-32 s on ground the map calls open, the run-up jump at the 6th stuck freed him at once; the same at Foy's Flak18 and Flak38): out of a seat less than WEDGE_SOON_S ago and on open ground the
+# jump comes at the WEDGE_SOON_N th stuck
+WEDGESOON_ON, WEDGE_SOON_S, WEDGE_SOON_N = _sw490.flag("wedgesoon", True), 20.0, 2
+# s8t490 STUCKSTAND. FACT [V 12 server rounds]: 358 of 1063 stuck events were CROUCHING men, 183 of them in runs of 4+ at one spot (Foy 12-21 06:44: bot25 45 s, bot47 45 s behind the knee-high sandbags of their guns; OBJHOLD, GUNWALK).
+# Every jump that frees a man (pit, wedge, knee) asks for a standing one. Why they crouch: bf42brain's idle rule crouches a holder on his way who has not moved for 1.5 s - a man pushing at a wall; the probe's own stand-up (once per spot)
+# was undone 0.8 s later. RULE [D]: from the STUCKSTAND_N th stuck on a spot a crouching man stands up (at most every STUCKSTAND_S), and for STUCK_IDLE_S after a stuck he is no idle man. Switch stuckstand; counter jump_stuck_up
+STUCKSTAND_ON, STUCKSTAND_N, STUCKSTAND_S, STUCK_IDLE_S = _sw490.flag("stuckstand", True), 2, 3.0, 5.0
+# s8t498 GUNSTAND. FACTS [V EoD server rounds 12-22]: 69 of 83 stuck events on the walk to a gun were CROUCHING men (Irving (1415.5,1375.1): two men 19 and 9 times, bot48 30 s before a knee-high thing he could jump: 'POSEFLIP 2->1 |
+# idle_pose_pass'). gunuse.py walks a man with a plan of its own; the idle rule read only his main plan (none / OBJHOLD), so its time of the last stuck was never seen there. RULE [D] (switch gunstand): the time is kept per man
+# (ctx.stuck_at), and a man on his way to a gun (gunuse.walk) is no idle man. 0 = as before.
+try: GUNSTAND_ON = _sw490.flag("gunstand", True)
+except Exception: GUNSTAND_ON = True
+def pushing(pl, now, ctx=None, i=None):
+    """a man whose plan got stuck a moment ago: he is trying to walk, not resting"""
+    if GUNSTAND_ON and STUCKSTAND_ON and ctx is not None and now - (ctx.__dict__.get("stuck_at") or {}).get(i, -1e9) < STUCK_IDLE_S: return True
+    return bool(STUCKSTAND_ON and pl and now - pl.get("stuck_t", -1e9) < STUCK_IDLE_S)
+def gun_walker(gu, i):
+    """he is on his way to a gun"""
+    return bool(GUNSTAND_ON and gu is not None and i in (getattr(gu, "walk", None) or ()))
 # s8t335 ROTATED WEDGE JUMP (FACT [V r335 analysis C]: an Allied spawn point in the Foy trench (223.6,65.9,924.0) held one bot 1095-1674 s in 3 of 6 rounds -
 # every wedge jump ran along its heading toward the blocked waypoint (95-180 jumps a round), while bot35 / bot42 / bot19 got out east-south-east, the way
 # the learned bot link 111,462,3 points): the k-th wedge jump on one spot takes a learned jump link's direction (take-off within WEDGE_LINK_M) first,
@@ -122,6 +189,11 @@ JUMP_CELL_M = 2.0   # = tools/replaylearn.py
 NOTE_TAKEOFF_M = 1.5   # v59z73 [V s8t142: the player takes off 1.7-2.0 m before the obstacle; the link fires within JUMPSPOT_R 1.0 of its point]
 NOTE_MIN_M, NOTE_CELLS_M, NOTE_BOT_CELLS_M = 1.0, 6.0, 2.5   # v59z69 live jump links: least travel of a jump that counts (= the stuck-jump 'got over' test); cells under at most
 # the replay tool's longest jump (human: take-off -> landing measured); a bot's position is read 1-2.5 s after its jump, so only the first 2.5 m count [D: knee ray hit <= JUMP_RAY_M + the obstacle]
+def _body_vt():
+    from .core import BODY_VT
+    return BODY_VT
+
+
 class Mover:
     rescue = None   # v59z224: bf42brain bld_rescue
     def load_jumps(self, path):
@@ -140,17 +212,18 @@ class Mover:
     def save_jump_failed(self, path):
         """v59z100: this run's results of the SURVEY links ('s' keys: jumps over, jumps not over) summed into jump_failed.json; a link with
         JUMP_FAIL_N or more jumps and none over is not loaded again and its strip stays closed (brainlib/navrules.py) -> links failed for good"""
-        new = {k: v for k, v in self.jstat.items() if str(k)[:1] in ("s", "g") and (v[0] or v[1])}   # s8t341: + the map build's geometry links ('g', tools/geowalls.py) - one that never gets a man up is not loaded again (navrules.geo_links)
+        new = {k: v for k, v in self.jstat.items() if str(k)[:1] in ("s", "g", "l") and (v[0] or v[1])}   # s8t341: + the map build's geometry links ('g', tools/geowalls.py) - one that never gets a man up is not loaded again (navrules.geo_links)
         if not new: return None
         try: J = json.load(open(path))
         except (OSError, ValueError): J = {}
         L = J.setdefault("links", {}); J.setdefault("note", "survey jump links tried by bots: key -> [jumps that got over, jumps that did not]; 0 over and 3+ not = closed for good (brainlib/navrules.py v59z100)")
         for k, v in new.items():
             e = L.setdefault(k, [0, 0]); e[0] += v[0]; e[1] += v[1]
+        _geostep.fade(L, new)   # s8t510 GEOSHUT
         try:
             tmp = path + ".tmp"; json.dump(J, open(tmp, "w"), separators=(",", ":")); os.replace(tmp, path)
         except OSError as e_: self.ctx.log(f"JUMPSPOT jump_failed.json write failed {e_!r}"); return None
-        self.jstat = {k: v for k, v in self.jstat.items() if str(k)[:1] not in ("s", "g")}
+        self.jstat = {k: v for k, v in self.jstat.items() if str(k)[:1] not in ("s", "g", "l")}
         return sum(1 for v in L.values() if v[0] == 0 and v[1] >= JUMPSPOT_FAILS)
     def drop_deck_links(self, nav, rim=()):
         """s8t336 (JUMP_FALL): learned links (not survey links) whose first DECK_LINK_M cross a bridge deck's edge (nav.deck cell vs not) or touch a deck-rim
@@ -256,6 +329,18 @@ class Mover:
             tmp = path + ".tmp"; json.dump(J, open(tmp, "w"), separators=(",", ":")); os.replace(tmp, path)
         except OSError as e_: self.ctx.log(f"JUMPNOTE write failed {e_!r}"); return None
         n = len(self.jnew); self.jnew = []; return len(links), n
+    def _wedge_soon(self, i, b, rep, now):
+        """s8t490 WEDGESOON (rule at WEDGESOON_ON): stuck for the rep-th time here, just out of a seat, on open ground of the walking map -> True"""
+        if not WEDGESOON_ON or rep < WEDGE_SOON_N or b.get("seated") == 1 or now - (self.ctx.__dict__.get("seat_left") or {}).get(i, -1e9) > WEDGE_SOON_S: return False
+        nv = getattr(self.ctx, "nav", None); k = nv._k(b["x"], b["z"]) if nv is not None else None
+        return k is not None and not nv.grid[k] and not nv.swimming(b["x"], b["z"], b.get("y"))
+    def _stuck_stand(self, i, b, pl, rep, now):
+        """s8t490 STUCKSTAND (rule at STUCKSTAND_ON): a crouching man stuck for the rep-th time here stands up, so that he can jump -> True"""
+        t = self.__dict__.setdefault("stand_t", {})
+        if not STUCKSTAND_ON or rep < STUCKSTAND_N or b.get("pose") not in (1, 2) or b.get("seated") == 1 or now - t.get(i, -1e9) < STUCKSTAND_S: return False
+        t[i] = now; self.ctx.set_pose(i, "stand"); self.ctx.inc("jump_stuck_up")
+        if pl.get("pose"): pl["pose"] = "stand"
+        return True
     def _wedge_dir(self, i, b):
         """s8t335 (WEDGE_ROT): the bearing of this bot's next wedge jump on its spot - learned links within WEDGE_LINK_M (nearest two) first, then
         the first wedge heading + WEDGE_OFFS, in turn"""
@@ -279,6 +364,7 @@ class Mover:
         if tr is not None and now - tr[0] > 1.5:   # result of the last learned jump: carried on JUMPSPOT_OK_M along the link's direction?
             self.jtry.pop(i, None); ok = (b["x"] - tr[1]) * tr[4] + (b["z"] - tr[2]) * tr[5] >= JUMPSPOT_OK_M
             st = self.jstat.setdefault(tr[3], [0, 0]); st[0 if ok else 1] += 1; ctx.inc("jump_spot_ok" if ok else "jump_spot_fail")
+            if not ok: _geostep.failed(self, tr[3])   # s8t510 GEOSHUT
             if not ok and st[0] == 0 and st[1] == JUMPSPOT_FAILS:
                 ctx.inc("jump_spot_off"); nc_ = 0; nv_ = getattr(ctx, "nav", None)
                 if str(tr[3]).startswith("s") and nv_ is not None:   # v59z100: a survey link - its strip cells are closed now (and for good: save_jump_failed / navrules)
@@ -351,7 +437,9 @@ class Mover:
             if abs(f[3]) < 1e-3 and abs(f[4]) < 1e-3: dd_[i] = time.time()
             else: dd_.pop(i, None)
     def _ray(self, data):
-        p = data.split(); self.ctx.log(f"STUCKRAY {p[1]}: kind={p[2]} dist={p[3]} hitobj={p[10] if len(p)>10 else '?'}")
+        p = data.split()
+        if bodyrays.TOUCHRAY_ON and p[2] != "0": p[3] = f"{float(p[3]) - bodyrays.BACK_M:.3f}"   # s8t498 TOUCHRAY: counted from his middle
+        self.ctx.log(f"STUCKRAY {p[1]}: kind={p[2]} dist={p[3]} hitobj={p[10] if len(p)>10 else '?'}")
         try: ho = int(p[10], 16) if len(p) > 10 else 0
         except ValueError: ho = 0
         if ho: self.ctx.send(f"peek g{p[1]} {ho:#x} 4")
@@ -372,7 +460,7 @@ class Mover:
             if kv["anim"] in kv["vehAnim"].split("/"):
                 if bi not in seat: self.ctx.inc("seated"); self.ctx.log(f"SEATED bot{bi}: lower-body anim {kv['anim']} is an in-vehicle anim ({kv['vehAnim']}) - brain lets go")
                 seat[bi] = seat.get(bi) or [time.time(), time.time()]
-            elif bi in seat: seat.pop(bi); self.ctx.log(f"SEATED bot{bi} ended: anim {kv['anim']}")
+            elif bi in seat: seat.pop(bi); self.ctx.__dict__.setdefault("seat_left", {})[bi] = time.time(); self.ctx.log(f"SEATED bot{bi} ended: anim {kv['anim']}")
     def _side_apply(self, i, b, pl, now, sp, res):
         """v48x: probe replies -> (1) learn: forward ray hit a non-soldier object within LEARN_M -> nav.learn at the hit point (+0.3 m inside);
         (2) sidestep: escape point SIDE_STEP_M (or the free distance - 0.4) toward the most open of l60/l90/r60/r90 (ties: the side nearer
@@ -387,18 +475,18 @@ class Mover:
         if lrn_ and nv is not None and by_ is not None:
             try:
                 if (getattr(nv, "water", None) is not None and nv.swimming(b["x"], b["z"], by_)) or nv.under_deck(b["x"], b["z"], by_): lrn_ = False; ctx.inc("learn_skip_level")
+                elif bodyrays.upstairs(nv, b): lrn_ = False; ctx.inc("learn_skip_upstairs")   # s8t498 UPFLOOR
             except Exception: pass
         if lrn_ and f is not None and f[0] != 0 and f[1] <= LEARN_M:
             # v59z95 (Market Garden test 4: 56 of 310 learned cells within 6 m of a vehicle spawner; the two Mustangs stood in 17 of them
             # and never passed the take-off check): a wall hit within LEARN_VEH_M of a vehicle is that vehicle - nothing to learn [D]
             try:
                 a_ = math.radians(sp["hd"]); hx_, hz_ = sp["x"] + (f[1] + 0.3) * math.sin(a_), sp["z"] + (f[1] + 0.3) * math.cos(a_)
-                for v_ in (getattr(getattr(ctx, "vehmod", None), "v", None) or {}).values():
-                    if v_.get("x") is not None and (v_["x"] - hx_) ** 2 + (v_["z"] - hz_) ** 2 <= LEARN_VEH_M * LEARN_VEH_M: lrn_ = False; ctx.inc("learn_skip_vehicle"); break
+                if bodyrays.veh_near(ctx, hx_, hz_, LEARN_VEH_M): lrn_ = False; ctx.inc("learn_skip_vehicle")   # s8t498 GUNLEARN: a fixed gun only right at itself
             except Exception: pass
         if lrn_ and nv is not None and f is not None and f[0] != 0 and f[1] <= LEARN_M and not (len(f) > 2 and f[2] == BODY_VT):
-            a_ = math.radians(sp["hd"]); d_ = f[1] + 0.3
-            new = nv.learn(sp["x"] + d_ * math.sin(a_), sp["z"] + d_ * math.cos(a_), by_); ctx.inc("learn_new" if new else "learn_known")
+            a_ = math.radians(sp["hd"]); d_ = max(f[1], 0.3) + 0.3   # s8t498 TOUCHRAY: never the cell he stands in
+            new = bankout.learn(nv, sp["x"] + d_ * math.sin(a_), sp["z"] + d_ * math.cos(a_), by_, sp["x"], sp["z"]); ctx.inc("learn_new" if new else "learn_known")   # s8t498 GAPKEEP
             if ctx.rn("learn_new") + ctx.rn("learn_known") <= 40:
                 ctx.log(f"LEARN bot{i} wall {f[1]:.2f} m ahead at ({sp['x'] + d_ * math.sin(a_):.1f},{sp['z'] + d_ * math.cos(a_):.1f}) vt {f[2] if len(f) > 2 else '?'} - {'new block' if new else 'already blocked'}")
         elif f is not None and len(f) > 2 and f[2] == BODY_VT: ctx.inc("side_soldier_ahead")
@@ -415,7 +503,9 @@ class Mover:
             for d_ in (f[1] + 0.3, 0.5 * (f[1] + kf_[1]) + 0.3):
                 cx_, cz_ = sp["x"] + d_ * math.sin(a_), sp["z"] + d_ * math.cos(a_)
                 if (int(math.floor(cx_)), int(math.floor(cz_))) == own_: continue
-                nn_ += bool(nv.learn(cx_, cz_, by_)); ctx.inc("learn_slope")
+                nn_ += bool(bankout.learn(nv, cx_, cz_, by_, sp["x"], sp["z"])); ctx.inc("learn_slope")   # s8t498 GAPKEEP
+            bo_ = getattr(ctx, "bankout", None)
+            if bo_ is not None: bo_.bank(i, sp["x"], sp["z"], sp["hd"], now)   # s8t498 BANKOUT
             if ctx.rn("learn_slope") <= 60:
                 ctx.log(f"LEARN bot{i} bank ahead at ({sp['x']:.1f},{sp['z']:.1f}) hd {sp['hd']:.0f}: terrain at knee {kf_[1]:.2f} m, at chest {f[1]:.2f} m "
                         f"({math.degrees(math.atan2(0.9, max(0.05, f[1] - kf_[1]))):.0f} deg) - {nn_} cell(s) newly closed for this run")
@@ -423,6 +513,8 @@ class Mover:
         tr0 = pl.get("side_tried")
         if JUMP_STUCK and ctx.rn("jump_probe_log") < 40:   # v51c (tv1: 15 side probes, 0 jumps) - why no jump: the knee / clear rays
             ctx.inc("jump_probe_log"); ctx.log(f"JUMPPROBE bot{i} at ({sp['x']:.1f},{b['y']:.1f},{sp['z']:.1f}) pose {b.get('pose')} chest {f} knee {kf} clear {res.get('hf')} top {hf}")
+        what_, bd_ = bodyrays.judge(res, BODY_VT)   # s8t498 BODYRAYS
+        if what_ in ("rail", "low"): kf = (1, bd_, ""); ctx.inc("body_" + what_)
         if (JUMP_SHIPEDGE and JUMP_STUCK and kf is not None and kf[0] != 0 and kf[1] <= JUMP_RAY_M and hf is not None and hf[0] == 0
                 and self._ship_edge(i, b, pl, sp["hd"], kf[1], "skip")): kf = None   # s8t348 (rule at JUMP_SHIPEDGE): a ship's rail with nothing beyond - no jump / stand-for-jump
         # v59z70 (sim with the replay world model [V]: 6 of 24 stuck probes in front of a jumpable obstacle - knee ray hit, clear ray free - came from
@@ -454,6 +546,7 @@ class Mover:
                     new = nv.learn(cx_, cz_, by_); ctx.inc("learn_soft")
                     if ctx.rn("learn_soft") <= 40: ctx.log(f"LEARN bot{i} stuck at ({sp['x']:.1f},{sp['z']:.1f}) hd {sp['hd']:.0f} before the jump / survey cell ({int(math.floor(cx_))},{int(math.floor(cz_))}) - {'closed for this run' if new else 'counted'}")
                     break
+        way_ = bodyrays.teach(ctx, nv if lrn_ else None, bankout.learn, i, b, sp, what_, bd_, now)   # s8t498 BODYRAYS
         tb_ = math.degrees(math.atan2(sp["gx"] - sp["x"], sp["gz"] - sp["z"])); best = None
         # v48z (t96m: 9/30 sidesteps left the bot on the same spot, bot0 4x l60 with the chest probe 'free 2.5 m'): free = min(chest, knee) and a
         # side already tried from this spot (within 0.5 m) is skipped
@@ -465,7 +558,7 @@ class Mover:
             free = min(SIDE_RAY_M if r[0] == 0 else r[1], SIDE_RAY_M if rk is None or rk[0] == 0 else rk[1])
             if free < 1.0: continue
             off = abs(((sp["hd"] + da) - tb_ + 180) % 360 - 180)
-            k = (round(free, 1), -off)
+            k = (round(free, 1) + (3.0 if way_ and tag[0] == way_ else 0.0), -off)
             if best is None or k > best[0]: best = (k, tag, da, free)
         if best is None: ctx.inc("side_none"); return
         _, tag, da, free = best; st = min(SIDE_STEP_M, free - 0.4); a_ = math.radians(sp["hd"] + da); tr[2].add(tag)
@@ -510,11 +603,70 @@ class Mover:
             self.ctx.inc("jump_shipedge_" + what)
             if self.ctx.rn("jump_shipedge_" + what) <= 20: self.ctx.log(f"JUMPSTUCK bot{i} {pl.get('state')} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) hd {hd:.0f}: a ship's deck edge ahead (no deck beyond at this floor) - no {what} jump")
         return e_
+    def _orbit_trace(self, i, pl, h):
+        """s8t490: the lap as he ran it, for the log"""
+        try:
+            q = [h[0]]; same = lambda a, b: a is not None and b is not None and math.hypot(a[0] - b[0], a[1] - b[1]) < 0.3
+            for p in h[1:]:
+                if p[0] - q[-1][0] >= 0.3 or not same(p[4], q[-1][4]): q.append(p)   # + each change of his point
+            a_ = (self.ctx.__dict__.get("aim_until") or {}).get(i, 0.0) - time.time(); d_ = pl.get("orb_det"); tg = pl.get("target")
+            return (f" | point ({tg[0]:.1f},{tg[1]:.1f}) of {len(pl.get('wp2d_pts') or [])}, detour {'(%.1f,%.1f)' % d_ if d_ else '-'}, follower {'off' if pl.get('no_wp2d') or pl.get('stucks') else 'on'}, aim {'on' if a_ > 0 else '-'} | "
+                    + " ".join(f"({p[1]:.1f},{p[2]:.1f},{p[3]:.0f})" + ("" if k and same(p[4], q[k - 1][4]) or p[4] is None else f">({p[4][0]:.1f},{p[4][1]:.1f})") for k, p in enumerate(q[:16])))
+        except Exception: self.ctx.inc("move_orbit_trace_exc"); return ""
+    def _orbit_again(self, pl, now):
+        """s8t490 ORBITAIM (2): the second stop at the same point - the vector drive takes him there"""
+        t_ = pl.get("target"); l_ = pl.get("orb_l"); pl["orb_l"] = (now, t_)
+        if ORBITAIM_ON and t_ is not None and l_ is not None and l_[1] is not None and now - l_[0] < ORBIT_AGAIN_S and math.hypot(t_[0] - l_[1][0], t_[1] - l_[1][1]) < 1.0:
+            pl["orb_mv"] = now + ORBIT_MV_S; pl.pop("orb", None); self.ctx.inc("move_orbit_mv")
+    def _orbit(self, i, pl, dist, err, now, b=None):
+        """s8t476 ORBITSTOP: True while the man stands to turn toward a point he was circling (rule at ORBIT_ON; s8t477 ORBITSPIN)"""
+        ob = pl.get("orb")
+        if ob is not None:
+            if now < ob and abs(err) > orbit_go(dist): return True
+            pl.pop("orb", None); pl.pop("orb_h", None)
+        if ORBITSPIN_ON and b is not None and b.get("hd") is not None:
+            h_ = pl.setdefault("orb_h", []); h_.append((now, b["x"], b["z"], b["hd"], pl.get("target"), h_[-1][5] + ((b["hd"] - h_[-1][3] + 180.0) % 360.0) - 180.0 if h_ else 0.0))   # s8t506: [5] = turned so far (was summed anew each step)
+            while h_ and now - h_[0][0] > ORBIT_WIN_S: h_.pop(0)
+            if len(h_) >= 6 and now - h_[0][0] >= 0.6 * ORBIT_WIN_S:
+                tn_ = h_[-1][5] - h_[0][5]
+                if abs(tn_) >= ORBIT_SPIN_DEG:
+                    cx_ = sum(q[1] for q in h_) / len(h_); cz_ = sum(q[2] for q in h_) / len(h_)
+                    if max(math.hypot(q[1] - cx_, q[2] - cz_) for q in h_) <= ORBIT_SPIN_R_M:
+                        pl["orb"] = now + ORBIT_STOP_S; pl.pop("orb_h", None); pl.pop("orb_n0", None); self.ctx.inc("move_orbit_spin"); self._orbit_again(pl, now)
+                        if self.ctx.stats.get("move_orbit_spin", 0) <= 40: self.ctx.log(f"ORBITSTOP bot{i} {pl.get('state')}: turned {tn_:+.0f} deg in {now - h_[0][0]:.1f} s within {ORBIT_SPIN_R_M:.1f} m, its point {dist:.1f} m off (err {err:+.0f} deg) - stands and turns to it" + self._orbit_trace(i, pl, h_))
+                        return True
+        if dist > ORBIT_NEAR_M or abs(err) < ORBIT_ERR_DEG: pl.pop("orb_n0", None); return False
+        n0 = pl.get("orb_n0")
+        if n0 is None or dist < n0[1] - 0.3: pl["orb_n0"] = (now, dist); return False
+        if now - n0[0] < ORBIT_S: return False
+        pl["orb"] = now + ORBIT_STOP_S; pl.pop("orb_n0", None); self.ctx.inc("move_orbit_stop"); self._orbit_again(pl, now)
+        if self.ctx.stats.get("move_orbit_stop", 0) <= 40: self.ctx.log(f"ORBITSTOP bot{i} {pl.get('state')}: {dist:.1f} m from its point, err {err:+.0f} deg, no closer in {ORBIT_S:.0f} s - stands and turns to it" + (self._orbit_trace(i, pl, pl["orb_h"]) if pl.get("orb_h") else ""))
+        return True
+    def _swap_note(self, i, b, pl, now):
+        """s8t490 TGTSWAP (rule above): called with a new point"""
+        f = sys._getframe(2); q = self.__dict__.setdefault("swaps", {}).setdefault(i, []); nm = []   # (t, point, the caller of step() < its caller)
+        while f is not None and len(nm) < 2:
+            if f.f_code.co_name != "w_": nm.append(f"{f.f_code.co_name}:{f.f_lineno}")   # not the brain's timing wrapper (_slowcall_wrap)
+            f = f.f_back
+        q.append((now, pl["target"], "<".join(nm) + (f"[{pl.get('br')}]" if pl.get("br") else "")))
+        while q and now - q[0][0] > SWAP_S: q.pop(0)
+        far = lambda a, c: math.hypot(a[0] - c[0], a[1] - c[1]) > SWAP_M
+        if len(q) < SWAP_N + 2 or sum(far(x[1], y[1]) and not far(x[1], z[1]) for x, y, z in zip(q, q[1:], q[2:])) < SWAP_N: return
+        self.ctx.inc("move_tgtswap"); a, c = q[-2], q[-1]; q.clear()
+        if self.ctx.rn("move_tgtswap") <= 60: self.ctx.log(f"TGTSWAP bot{i} {pl.get('state')} at ({b['x']:.1f},{b['z']:.1f}): point flips between ({a[1][0]:.1f},{a[1][1]:.1f}) by {a[2]} and ({c[1][0]:.1f},{c[1][1]:.1f}) by {c[2]}")
     def step(self, i, b, pl, now):
         """Drive toward pl['target']. Returns True on arrival."""
+        if self.__dict__.get("latch"): _climb.walk_step(self, i, b, pl, now)   # s8t510 LADWALK
+        if pl.get("lad_go") is not None and _climb.drive(self.ctx, i, pl.pop("lad_go"), now): return False   # s8t510 LADDERLINK (rules in brainlib/climb.py)
         if self.rescue is not None and pl.get("state") != "BLKEXIT" and self.rescue(i, b, pl, now): return False   # v59z224: stuck beside / inside a building - out on the building map (bf42brain bld_rescue)
+        # after the rescue: it drives the man from inside this call with its own point (42 of 44 lines of a server round were that)
+        if TGTSWAP_ON and self.__dict__.setdefault("swap_l", {}).get(i) != pl["target"]:
+            self.swap_l[i] = pl["target"]
+            try: self._swap_note(i, b, pl, now)
+            except Exception: self.ctx.inc("move_tgtswap_exc")
         ctx = self.ctx; gx, gz = pl["target"]; ddx, ddz = gx - b["x"], gz - b["z"]
         dist = math.hypot(ddx, ddz)
+        if ctx.__dict__.get("xs") and b.get("veh") in (None, "0x00000000", "0") and hasattr(ctx, "foot_slots"): ctx.foot_slots(i)   # s8t490 STALESTEER (rule in core.py)
         sa_ = getattr(ctx, "stuckaudit", None)   # s8t337 review: the stuck ledger's presence = the time the Mover drives a man at his 2 m spot (every walk kind, as its stucks)
         if sa_ is not None: sa_.seen(i, b, now)
         wg_ = self.__dict__.get("wedge_go", {}).get(i)
@@ -545,10 +697,10 @@ class Mover:
             pl.pop("jump_push", None)
         sp = self.side_pend.get(i)
         if sp and (ctx.ray_ready(sp["gm"]) or now - sp["t"] > SIDE_WAIT_S):
-            self.side_pend.pop(i, None); self._side_apply(i, b, pl, now, sp, ctx.ray_take(sp["gm"]))
+            self.side_pend.pop(i, None); self._side_apply(i, b, pl, now, sp, bodyrays.front(ctx.ray_take(sp["gm"]), _body_vt()))   # s8t498 TOUCHRAY
         sc_ = self.scan_pend.get(i)
         if sc_ and (ctx.ray_ready(sc_["gm"]) or now - sc_["t"] > SCAN_WAIT_S):
-            self.scan_pend.pop(i, None); self._scan_apply(i, b, pl, now, sc_, ctx.ray_take(sc_["gm"]))
+            self.scan_pend.pop(i, None); self._scan_apply(i, b, pl, now, sc_, bodyrays.front(ctx.ray_take(sc_["gm"]), _body_vt()))   # s8t498 TOUCHRAY
         us = pl.get("unstick")
         if us:   # v41u: escaping from geometry - drive to the escape point with the (verified) 'mv' vector, keep facing as is
             if now < us[2] and math.hypot(us[0] - b["x"], us[1] - b["z"]) > 0.4:
@@ -567,7 +719,10 @@ class Mover:
                 ctx.inc("ferry_beachleft_tgt_arrived"); return True
         det = None; hz = getattr(ctx, "hazards", None)   # v54 (USER: avoid barbed wire / vehicles): a detour point for this tick (brainlib/hazards.py)
         if hz is not None and not pl.get("mvnav") and b.get("veh") in (None, "0x00000000", "0"):
-            hx_, hz_ = hz.guard(i, b["x"], b["z"], gx, gz, now, b.get("y"))
+            hx_, hz_ = hz.guard(i, b["x"], b["z"], gx, gz, now, b.get("y"), pl)
+            if getattr(getattr(hz, "hgoal", None), "stand", None) == i:   # s8t490 HULLGOAL: his place lies under a parked vehicle, he is beside it
+                if ctx.__dict__.get("mv_drive", {}).pop(i, None) is not None: ctx.send(f"mv {i} 0 0 0 0")
+                ctx.send(f"ctl {i} 0.00 0.000 {CTL_MS}"); return True
             if abs(hx_ - gx) > 1e-3 or abs(hz_ - gz) > 1e-3: det = (hx_, hz_)
         if pl.get("wpnav") and pl.get("wp_pts"):
             # v47t: DLL v90 per-frame waypoint follower (faces + throttles every frame, turns at points, slows before the last / sharp
@@ -577,11 +732,23 @@ class Mover:
             ctx.__dict__.setdefault("wp_on", {})[i] = now; ctx.inc("wpnav_ticks"); pl["mv_thr"], pl["mv_err"] = 1.0, 0.0
             # v47v: no Run press here - the soldier movement code never reads Run (exe 0x500190, REFERENCE 3.2); it only cost ctlx slots
             self._wake(i, b); self.progress[i] = (now, b["x"], b["z"]); return False
+        a_ = pl.get("arr2")   # s8t490 ARRHOLD: [x, z, t of the last arrival, left the radius since, holds]
+        if a_ is not None and (math.hypot(a_[0] - pl["target"][0], a_[1] - pl["target"][1]) > ARR_SAME_M or now - a_[2] > ARR_AGAIN_S): pl.pop("arr2", None); a_ = None
+        if a_ is not None and dist >= pl.get("arrive_m", ARRIVE_M): a_[3] = True
         if dist < pl.get("arrive_m", ARRIVE_M):   # v47j: nav3d follows 0.5 m stair points with a smaller radius
             if ctx.__dict__.get("mv_drive", {}).pop(i, None) is not None: ctx.send(f"mv {i} 0 0 0 0")   # v41t: stop the vector drive
+            if a_ is None: pl["arr2"] = [pl["target"][0], pl["target"][1], now, False, False]
+            else:
+                a_[2] = now
+                if a_[3] and ARRHOLD_ON and pl.get("state") != "BOARD":   # (a man on his way to a door / a kit has to touch it)
+                    ctx.send(f"ctl {i} 0.00 0.000 {CTL_MS}"); ctx.inc("move_arrhold_ticks")
+                    if not a_[4]:
+                        a_[4] = True; ctx.inc("move_arrhold")
+                        if ctx.stats.get("move_arrhold", 0) <= 40: ctx.log(f"ARRHOLD bot{i} {pl.get('state')} [{pl.get('br')}]: back at the same point ({a_[0]:.1f},{a_[1]:.1f}) - stands until it changes")
             return True
         if det:   # steer to the detour; arrival above stays on the real target
             gx, gz = det; ddx, ddz = gx - b["x"], gz - b["z"]   # (dist = the real target's, for the progress / closing windows)
+        pl["orb_det"] = det   # s8t490: for ORBITSTOP's log line
         if JUMP_SPOT and self.jumps and b.get("pose") == 0 and not pl.get("mvnav") and b.get("veh") in (None, "0x00000000", "0"): self._jump_spot(i, b, now, ddx, ddz)   # v59z67
         err = wrap(math.degrees(math.atan2(ddx, ddz)) - b["hd"])
         # v22b diagnostics for FMOVE failures (3/5 timed out at 20:58): per plan min distance, ticks, ticks with throttle, sum |err|
@@ -604,7 +771,14 @@ class Mover:
                 self.turnobs[i] = (prev[0], prev[1], mism)
         look = max(-1.0, min(1.0, err / 30.0))
         if dist > 3.0 and not pl.get("mvnav") and not pl.get("wpnav"): ctx.inc("mverr_n"); ctx.inc("mverr_sum", int(abs(err)))   # v49h: 2D heading error while walking
-        if pl.get("mvnav"):
+        os_ = ORBIT_ON and not pl.get("mvnav") and not pl.get("wpnav") and self._orbit(i, pl, dist, err, now, b); om_ = pl.get("orb_mv")
+        if om_ is not None and (now >= om_ or dist > 2.0 * ORBIT_NEAR_M): pl.pop("orb_mv", None); om_ = None; ctx.send(f"mv {i} 0 0 0 0")
+        if om_ is not None:   # s8t490 ORBITAIM (2): straight at the point, whatever way he faces
+            l_ = max(0.1, math.hypot(ddx, ddz)); thr = 1.0; ctx.send(f"ctl {i} 0.00 {look:.3f} {CTL_MS}"); ctx.send(f"mv {i} {gx + MV_EXT * ddx / l_:.2f} {gz + MV_EXT * ddz / l_:.2f} 1 {MV_MS}")
+            ctx.__dict__.setdefault("mv_drive", {})[i] = now; ctx.inc("move_orbit_mv_ticks")
+        elif os_:   # s8t476 ORBITSTOP: stand, face the point, then on
+            thr = 0.0; ctx.send(f"ctl {i} 0.00 {look:.3f} {CTL_MS}"); ctx.inc("move_orbit_ticks")
+        elif pl.get("mvnav"):
             # v47s (t1 trace: the brain tick is 0.2-0.4 s, bots covered 1.7-2.1 m per tick on 0.5 m stair nodes and overshot off edges):
             # the DLL 'mv' drive steers EVERY FRAME and stops within 0.7 m of its point -> aim 0.7 m beyond the node (along bot->node),
             # so the per-frame stop lands on the node; ctl only turns the body toward it
@@ -690,7 +864,7 @@ class Mover:
             if moved >= 0.3:   # v21c: measured speed (window is thr>0 time only: thr==0 restarts it)
                 v = moved / (now - pr[0]); old = ctx.speed.get(i); ctx.speed[i] = v if old is None else 0.5 * (old + v)
             if moved < 0.3:
-                ctx.inc("stuck"); pl["stucks"] = pl.get("stucks", 0) + 1; pl["stuck_t"] = now   # v49j: ctl steering for WP2D_STUCK_S
+                ctx.inc("stuck"); pl["stucks"] = pl.get("stucks", 0) + 1; pl["stuck_t"] = now; ctx.__dict__.setdefault("stuck_at", {})[i] = now   # v49j: ctl steering for WP2D_STUCK_S; s8t498 GUNSTAND
                 sa_ = getattr(ctx, "stuckaudit", None)   # s8t337 (rules at brainlib/stuckaudit.py): the stuck ledger books the event at its 2 m spot
                 if sa_ is not None:
                     try: sa_.stuck(i, b, pl, now)
@@ -707,6 +881,8 @@ class Mover:
                 rep_ = sum(1 for q in sp_ if math.hypot(q[0] - b["x"], q[1] - b["z"]) < SPOT_R)
                 if rep_ >= 3 and pl["stucks"] <= SIDE_MAX: pl["stucks"] = SIDE_MAX + 1; ctx.inc("stuck_spot_repeat")
                 if rep_ >= 6: pl["scans"] = SCAN_MAX; pl["stucks"] = max(pl["stucks"], 2 + SIDE_MAX + SCAN_MAX); ctx.inc("stuck_spot_blocked")
+                self._stuck_stand(i, b, pl, rep_, now)   # s8t490 STUCKSTAND
+                if _climb.walk_stuck(self, i, b, pl, now, moved, rep_): self.progress[i] = (now, b["x"], b["z"]); return False   # s8t510 LADWALK
                 # s8t336 PIT_JUMP / RESCAN_S (rules at their definitions)
                 pitj_ = resc_ = False
                 if PIT_JUMP and self.obst and b.get("pose") == 0 and not pl.get("jump_run") and i not in self.__dict__.get("wedge_go", {}) and now - self.__dict__.setdefault("wedge_t", {}).get(i, -1e9) > PIT_JUMP_S:
@@ -727,7 +903,8 @@ class Mover:
                 # v59z74 (s8t143 [V]: ONE bot made 125 of the round's 256 stuck events on one spot (1749.6,626.4), 2.3 m from a waypoint the map
                 # calls reachable, no ray hit - wedged for 9 min): six stucks on one spot -> a run-up jump along its heading as a last resort,
                 # at most every WEDGE_JUMP_S (jump_wedge) [D]
-                if rep_ >= 6 and not pitj_ and not resc_ and b.get("pose") == 0 and now - self.__dict__.setdefault("wedge_t", {}).get(i, -1e9) > WEDGE_JUMP_S and not pl.get("jump_run") and i not in self.__dict__.get("wedge_go", {}):
+                soon_ = self._wedge_soon(i, b, rep_, now); wj0_ = self.__dict__.get("wedge_t", {}).get(i)   # s8t490 WEDGESOON
+                if (rep_ >= 6 or soon_) and not pitj_ and not resc_ and b.get("pose") == 0 and now - self.__dict__.setdefault("wedge_t", {}).get(i, -1e9) > WEDGE_JUMP_S and not pl.get("jump_run") and i not in self.__dict__.get("wedge_go", {}):
                     self.wedge_t[i] = now; hr_ = math.radians(b["hd"]); ctx.inc("jump_wedge")
                     br_ = self._wedge_dir(i, b) if WEDGE_ROT else None
                     if self._ship_edge(i, b, pl, b["hd"] if br_ is None else br_, None, "wedge"): pass   # review s8t348: the last-resort jump never over a ship's rail either
@@ -741,32 +918,37 @@ class Mover:
                     # first back out to the nearest point with clearance, then resume the path
                     pl["unstick"] = (esc[0], esc[1], now + UNSTICK_S); ctx.inc("unstick_start")
                     if ctx.rn("unstick_start") <= 40: ctx.log(f"UNSTICK bot{i} {pl.get('state')} at ({b['x']:.1f},{b['z']:.1f}) -> ({esc[0]:.1f},{esc[1]:.1f})")
+                elif soon_ and self.__dict__.get("wedge_t", {}).get(i) != wj0_: ctx.inc("jump_wedge_soon")   # s8t490: the jump runs - no probe / scan in this tick
                 elif pitj_: ctx.inc("jump_pit_noprobe")   # s8t336: the pit jump runs - no probe / scan, and the plan is not given up in this tick
                 elif SIDESTEP and pl["stucks"] <= SIDE_MAX and i not in self.side_pend:
                     # v48x: the 2D map has no wall here (escape() needs a blocked cell) -> probe forward + left/right, decided next tick (_side_apply)
                     hd = b["hd"]; o = (b["x"], b["y"] + 0.3, b["z"]); req = {}
                     ok_ = (b["x"], (b["terr"] + 0.4) if b.get("terr") is not None else b["y"] - 0.6, b["z"])   # v48z: + knee height (cover.knee_y)
+                    if bodyrays.BODYRAYS_ON: ok_ = (b["x"], bodyrays.floor(b) + 0.4, b["z"])   # s8t498 BODYRAYS: the floor he stands on
                     for tag, da, L in (("f", 0, LEARN_M + 0.5), ("l60", -60, SIDE_RAY_M), ("l90", -90, SIDE_RAY_M), ("r60", 60, SIDE_RAY_M), ("r90", 90, SIDE_RAY_M)):
                         a_ = math.radians(hd + da); req[tag] = (i, o, (L * math.sin(a_), 0.0, L * math.cos(a_)))
                         if tag != "f": req["k" + tag] = (i, ok_, (L * math.sin(a_), 0.0, L * math.cos(a_)))
                     if JUMP_STUCK:   # v50e: low obstacle ahead? knee ray hits close, a ray at floor + JUMP_CLEAR_M passes (REFERENCE: jump rise 0.92 m, speed kept)
                         a_ = math.radians(hd); fl_ = b["y"] - 1.0   # position point ~1.0 m above the floor (REFERENCE 3.3)
                         if b.get("terr") is not None and abs(fl_ - b["terr"]) < 0.8: fl_ = b["terr"]   # v59z72: on the ground the terrain itself (any pose)
+                        if bodyrays.BODYRAYS_ON: fl_ = bodyrays.floor(b); bodyrays.ask(req, i, b, hd)   # s8t498
                         req["tf"] = (i, (b["x"], fl_ + JUMP_TOP_M, b["z"]), ((JUMP_RAY_M + 0.8) * math.sin(a_), 0.0, (JUMP_RAY_M + 0.8) * math.cos(a_)))
                         req["kf"] = (i, (b["x"], fl_ + 0.4, b["z"]), (JUMP_RAY_M * math.sin(a_), 0.0, JUMP_RAY_M * math.cos(a_)))
                         req["hf"] = (i, (b["x"], fl_ + JUMP_CLEAR_M, b["z"]), ((JUMP_RAY_M + 0.8) * math.sin(a_), 0.0, (JUMP_RAY_M + 0.8) * math.cos(a_)))
-                    self.side_pend[i] = dict(gm=ctx.ray_submit(req), t=now, x=b["x"], z=b["z"], hd=hd, gx=gx, gz=gz); ctx.inc("side_probe")
+                    self.side_pend[i] = dict(gm=ctx.ray_submit(bodyrays.back(req)), t=now, x=b["x"], z=b["z"], hd=hd, gx=gx, gz=gz); ctx.inc("side_probe")
                 elif SCAN and pl.get("scans", 0) < SCAN_MAX and i not in self.scan_pend and i not in self.side_pend:
                     # s8t50: side-steps used up -> stop and scan all around (chest + knee, every 360/SCAN_N deg) + one ray straight at the target
                     pl["scans"] = pl.get("scans", 0) + 1; hd = b["hd"]; L = SCAN_RAY_M; req = {}
                     o = (b["x"], b["y"] + 0.3, b["z"]); ok_ = (b["x"], (b["terr"] + 0.4) if b.get("terr") is not None and b["terr"] > b["y"] - 3.0 else b["y"] - 0.6, b["z"])
+                    if bodyrays.BODYRAYS_ON: ok_ = (b["x"], bodyrays.floor(b) + 0.4, b["z"])   # s8t498
                     for k in range(SCAN_N):
                         a_ = math.radians(hd + k * 360.0 / SCAN_N); v_ = (L * math.sin(a_), 0.0, L * math.cos(a_)); req[f"c{k}"] = (i, o, v_); req[f"k{k}"] = (i, ok_, v_)
                     tb_ = math.atan2(ddx, ddz); Lt = max(0.5, min(dist, 8.0)); req["t"] = (i, o, (Lt * math.sin(tb_), 0.0, Lt * math.cos(tb_)))
-                    self.scan_pend[i] = dict(gm=ctx.ray_submit(req), t=now, x=b["x"], z=b["z"], hd=hd, gx=gx, gz=gz, dist=dist); ctx.inc("scan_probe")
+                    self.scan_pend[i] = dict(gm=ctx.ray_submit(bodyrays.back(req)), t=now, x=b["x"], z=b["z"], hd=hd, gx=gx, gz=gz, dist=dist); ctx.inc("scan_probe")
                     ctx.send(f"ctl {i} 0.00 0.000 {CTL_MS}")   # stop while scanning
                 elif pl["stucks"] >= 2 + (UNSTICK_MAX if UNSTICK else 0) + (SIDE_MAX if SIDESTEP else 0) + (SCAN_MAX if SCAN else 0): pl["blocked"] = True   # v22c: give the target up
                 late_ = False
+                _geostep.stuck(self, i, b, gx, gz, now)   # s8t510 GEOSHUT
                 if STUCK_CAP_ON and ctx.rn("stuck") > 100 and ctx.rn("stuck_late_log") < STUCK_LATE_N:   # s8t368 STUCKCAP (rule at STUCK_CAP_ON): once per bot per STUCK_BOT_GAP_S
                     sl_ = self.__dict__.setdefault("_stuck_lt", {})
                     if now - sl_.get(i, -1e9) >= STUCK_BOT_GAP_S: sl_[i] = now; late_ = True; ctx.inc("stuck_late_log")
@@ -789,7 +971,7 @@ class Mover:
                             ctx.send(f"botrep {jv}"); self.stuck_rep.add(jv)   # v40t (B3): driver's anim id = control reading for DLL v81 'anim'/'vehAnim'
                     fx, fz = math.sin(math.radians(b["hd"])), math.cos(math.radians(b["hd"]))
                     for tag, dy in (("hi", 0.3), ("lo", -0.6)):
-                        ctx.send(f"rayx k{i}{tag} {i} {b['x']:.3f} {b['y']+dy:.3f} {b['z']:.3f} {2*fx:.3f} 0 {2*fz:.3f}")
+                        _, o_, v_ = bodyrays.back({0: (i, (b["x"], b["y"] + dy, b["z"]), (2 * fx, 0.0, 2 * fz))})[0]; ctx.send(f"rayx k{i}{tag} {i} {o_[0]:.3f} {o_[1]:.3f} {o_[2]:.3f} {v_[0]:.3f} 0 {v_[2]:.3f}")   # s8t498 TOUCHRAY
             self.progress[i] = (now, b["x"], b["z"])
         elif thr == 0: self.progress[i] = (now, b["x"], b["z"])
         return False

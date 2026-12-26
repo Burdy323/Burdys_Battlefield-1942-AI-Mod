@@ -64,6 +64,12 @@ except Exception: MED_MOVE_ON = True
 # HEAL_MAX_S, NO_GAIN_S, and switches back to the previous item. Heals of teammates keep the HEAL plan (medmove). 0 = as before
 try: MED_WALK_ON = _swmed.flag("medwalk", True)
 except Exception: MED_WALK_ON = True
+# s8t498 MEDWALKKEEP. FACTS [V Kharkov 12-22 02:29 / Bocage 01:41, scratch medw.py]: 19 of 34 walking self-heals ended 'MedPack taken out of his hands' within 0.5-2 s and healed nothing (bot53 02:33:54-02:34:00: five in a row);
+# fight.at_hold - asked every tick about a REMEMBERED target of a man who sees nobody - put the rifle back (its v29c rule 'not a firearm -> firearm'). RULE [D] (switch medwalkkeep): the main loop stamps 'keep' while the
+# walking healer sees no enemy (or only a far one); at_hold leaves the MedPack alone then (True = no fight this tick). An enemy in sight: no stamp, the rifle comes back as before. Counter medwalk_pack_kept. 0 = as before
+try: MEDWALKKEEP_ON = _swmed.flag("medwalkkeep", True)
+except Exception: MEDWALKKEEP_ON = True
+KEEP_S = 0.5   # [D] a stamp is good for that long (a slow brain cycle)
 WALK_RESEL_MAX = 2   # [D] the walk code / an item rule took the MedPack out of his hands more often -> the walking heal ends
 WALK_STAND_S = 0.6   # [D] review: his last ctl older than this (no walk ctl last tick = he waits) -> walk_tick sends a standing heal ctl
 # s8t368 HEALWET (USER 2026-12-08 Wake quick test). FACTS [V bf42brain.log]: 'HEALGO bot21 -> hurt teammate bot51 12.4/30 at 12.6-13.8 m' six times
@@ -87,6 +93,10 @@ def walk_ok(nav, x0, z0, x1, z1):
         x = x0 + (x1 - x0) * s / n; z = z0 + (z1 - z0) * s / n; k = nav._k(x, z)
         if k is None or nav.grid[k] or nav.is_wet(x, z): return False
     return True
+
+from . import switches as _sw506m
+MEDSEAT_ON = _sw506m.flag("medseat", True)   # s8t506: rule at Medic._seated
+
 
 class Medic:
     def __init__(self, ctx, items, health, hits):
@@ -149,11 +159,16 @@ class Medic:
             if d > r_use: continue
             tj = self.hits.team.get(j)
             if tj is None or team is None or tj != team: continue   # only known teammates are targets (enemies cannot be healed - user)
-            if self._hurt(j) and self.ban.get((i, j), 0) < now: tg.append(j)
+            if self._hurt(j) and self.ban.get((i, j), 0) < now and not self._seated(j, o): tg.append(j)
         if self._hurt(i) and self.ban.get((i, i), 0) < now: tg.append(i)
         uf_ = URGENT_EAGER_FRAC if MED_EAGER_ON else URGENT_FRAC   # s8t364 medeager
         if urgent and not any(self.health.hp[j][0] < uf_ * self.health.hp[j][1] for j in tg): return None
         return tg or None
+    def _seated(self, j, o):
+        """s8t506 MEDSEAT. FACT [V 4 server rounds with medics]: 73 of 80 treatments without any gain were on men in a gun or vehicle, 0 of 206 with a gain; 122 of 542 heal walks went to such men (Bocage: six medics, 12
+        sessions on one gunner). RULE [D] (switch medseat): no treatment for a man in a seat"""
+        if not MEDSEAT_ON or not (o.get("veh") not in (None, "0x00000000", "0") or o.get("seated") == 1 or o.get("bseat") == 1): return False
+        self.ctx.inc("heal_seated_skip"); return True
     def seek_range(self, base):
         """s8t364 medeager: the heal-walk reach (bf42brain MEDSEEK_M = base)"""
         return max(base, SEEK_EAGER_M) if MED_EAGER_ON else base
@@ -173,7 +188,7 @@ class Medic:
         go_ = self.__dict__.setdefault("go_t", {})
         for j, o in self.ctx.bots.items():
             if j == i or o["kind"] != 2 or team is None or self.hits.team.get(j) != team: continue
-            if not self._hurt(j) or self.ban.get((i, j), 0) >= now: continue
+            if not self._hurt(j) or self.ban.get((i, j), 0) >= now or self._seated(j, o): continue
             if HEAL_WET_ON and now - go_.get((i, j), -1e9) < HEAL_RETRY_S: self.ctx.inc("heal_retry_cool"); continue
             if nav_ is not None and nav_.swimming(o["x"], o["z"], o.get("y")): self.ctx.inc("heal_wet_skip"); continue
             d = math.dist((b["x"], b["y"], b["z"]), (o["x"], o["y"], o["z"]))
@@ -286,6 +301,12 @@ class Medic:
         if self.ctx.rn("medwalk_start") <= 30: self.ctx.log(f"bot{i} MEDWALK start #{self.session}: heals himself {h[0]:.1f}/{h[1]:.0f} while walking on (item {self.wh[i]['prev']} -> MedPack {self.medpack_index(i)})")
         return True
     def walking(self, i): return i in self.wh
+    def keep_pack(self, i, now):
+        """s8t498 (rule at MEDWALKKEEP_ON): the main loop - this man sees no near enemy in this tick"""
+        s = self.wh.get(i)
+        if s is not None and MEDWALKKEEP_ON: s["keep"] = now
+    def pack_kept(self, i, now):
+        s = self.wh.get(i); return s is not None and s["back"] is None and now - s.get("keep", -1e9) < KEEP_S
     def walk_tick(self, i, b, now):
         """one tick of the walking self-heal; the caller's OBJ step runs after it (its ctl gets Fire through ctx.fire_ovl)"""
         s = self.wh.get(i)

@@ -23,6 +23,7 @@ import json, os, math, time
 VER = 1
 SPOT_M = 2.0
 STUCK_EV_S = 1.5        # move.py progress window (now - pr[0] > 1.5)
+WAIT_R = 8.0            # s8t500 _drop_waits
 DECAY = 0.85            # [D] old totals per finished round
 PROBLEM_S = 60.0        # [D]
 PROBLEM_RATE = 0.10     # [D]
@@ -34,7 +35,17 @@ AVOID_PEN = 40          # [D] nav.extra_pen units (10 = 1 m of walking)
 SPOT_KEEP = 3000        # [D] spots kept in the file (most stuck first)
 NEAR_SOLDIER_M, NEAR_VEH_M = 1.2, 4.0
 TOP_N = 6
-RUNGS = ("trap_off", "avoid", "gun_off", "kit_off")   # review: the gentle remedies first
+RUNGS = ("trap_off", "avoid3d", "avoid", "gun_off", "kit_off")   # review: the gentle remedies first; s8t509: avoid3d
+# s8t509 AREAJUDGE (check of all self-auditors). FACTS [V stuck_audit.json of 35 maps, brain logs w541-w550]: (1) a remedy was judged on its own 2 m square: 29 of 34 'kept' verdicts rest on under 120 s of presence, trap_off at Amiens (1190,966) was kept on 0 s in
+# 8 rounds while the square beside it stayed stuck 38 % of the time - it had closed the way out of a spawn place; a kept remedy was never looked at again. (2) A spot for which no remedy fits (men in blocked cells) or whose last one was reverted was not
+# reported: 22 such spots, 2 reported. (3) 'avoid' acts on the walking map only, 15 of the 25 worst spots lie on the building map (houses, trenches): no remedy at all. RULES [D] (switch areajudge): (a) before / after are the stuck shares of the spot and
+# the squares round it (as / ap: this round's, old rounds decayed); too little presence after TRIAL_MAX_ROUNDS keeps a detour or a closed gun, never a trap_off; (b) a kept remedy whose surroundings are a problem again after KEPT_N rounds is
+# taken back; (c) avoid3d: the building map's nodes in the square cost AVOID3_COST times their length more (NavGraph.ncost; a way that has no other way stays open), for spots with BLD_SHARE of their stucks on the building map; 'avoid' not above BLD_ONLY;
+# (d) unresolved() names every problem spot with no remedy left.
+KEPT_N, AVOID3_COST, BLD_SHARE, BLD_ONLY = 3, 3.0, 0.5, 0.9
+try:
+    from . import switches as _sw509; AREA_ON = _sw509.flag("areajudge", True)
+except Exception: AREA_ON = True
 # s8t338 REMEDY BY CAUSE (FACT [V Foy stuck_audit.json after 10 rounds]: the first trial was trap_off at (840,1016), where 1 of 72 stuck events was in a
 # trap-audit cell - the spot's stucks were the walk to kit axiskit9 into small-object cells; a trial costs 3+ rounds of the spot): trap_off only where
 # TRAP_SHARE or more of the spot's stuck events touched a trap-audit cell; a trial the current rules would not give is dropped at the next start (not
@@ -88,6 +99,7 @@ class Ledger:
             self.gunuse.shut_pts = list(getattr(self.gunuse, "shut_pts", None) or []) + [(float(g[0]), float(g[1])) for g in d["gun_off"]]
         if self.kitpick is not None and d["kit_off"]:
             self.kitpick.shut_kits = list(self.kitpick.__dict__.get("shut_kits") or []) + [(float(k[0]), float(k[1]), float(k[2])) for k in d["kit_off"]]
+        for e in d.get("avoid3d") or []: self._pen3(e, 1.0)
         drop = [k for k, r in d["remedies"].items() if r.get("state") == "trial" and r.get("rule", 0) < RULE_VER and not self._fits(r.get("rung"), d["spots"].get(k))]   # s8t338 REMEDY BY CAUSE
         self.hold = set(drop)
         for k in drop:
@@ -158,6 +170,21 @@ class Ledger:
             elif o.get("kind") == 2 and d_ <= NEAR_SOLDIER_M and o.get("dying") in (0, None) and "soldier near" not in out: out.append("soldier near")
         return out or ["open"]
 
+    def waited(self, b):
+        """s8t500 RIDEWAIT (audit.py): a man waits here for a ride on purpose"""
+        k = spot_key(b["x"], b["z"]); w = self.__dict__.setdefault("waits", {}); w[k] = w.get(k, 0) + 1
+
+    def _drop_waits(self):
+        """round end: cells to avoid and stuck records within WAIT_R of a place where men waited for a ride and nobody was stuck this round are dropped (they came from the waiting itself)"""
+        w = [spot_xy(k) for k in self.__dict__.pop("waits", {})]; d = self.d; out = []
+        if not w: return out
+        near = lambda k: any(math.hypot(spot_xy(k)[0] - x, spot_xy(k)[1] - z) <= WAIT_R for x, z in w) and not (self.cur.get(k) or [0.0])[0]
+        for k, rm in list(d["remedies"].items()):
+            if rm.get("rung") == "avoid" and near(k): self._undo(k, rm); del d["remedies"][k]; out.append(k)
+        for k in [k for k in d["spots"] if near(k)]: del d["spots"][k]
+        if self.ctx is not None and out: self.ctx.inc("selfaudit_waitdrop", len(out))
+        return [f"DROPPED avoid at {len(out)} places where men wait for a ride: {' '.join('(' + k + ')' for k in out[:6])}"] if out else []
+
     def stuck(self, i, b, pl, now):
         """one stuck event of bot i (move.py)"""
         if getattr(self.ctx, "frozen", False): return   # s8t338 (move.py books none while frozen - kept here for any other caller)
@@ -166,6 +193,7 @@ class Ledger:
         e[0] += STUCK_EV_S; e[2] += 1
         m = self.meta.setdefault(k, {"c": {}, "st": {}, "g": {}, "k": {}})
         for c in self.cause(i, b): _bump(m["c"], c)
+        if b.get("y") is not None: m["y"] = round(b["y"], 1)
         st = (pl or {}).get("state") or "none"; _bump(m["st"], st)
         gw = (getattr(self.gunuse, "walk", None) or {}).get(i) if self.gunuse is not None else None
         if gw and isinstance(gw.get("inf"), dict):
@@ -199,11 +227,16 @@ class Ledger:
                 for f in ("c", "st", "g", "k"):
                     for a, n in m[f].items(): _bump(v[f], a, n)
                     v[f] = _top(v[f])
+                if m.get("y") is not None: v["y"] = m["y"]
+        if AREA_ON:
+            for k, v in sp.items():
+                if v["s"] >= 0.5 * PROBLEM_S or k in d["remedies"] or v.get("ap"): S, P = self._area(k); v["as"] = round(DECAY * v.get("as", 0.0) + S, 1); v["ap"] = round(DECAY * v.get("ap", 0.0) + P, 1)
         if len(sp) > SPOT_KEEP:
             keep = set(sorted(sp, key=lambda k_: -sp[k_]["s"])[:SPOT_KEEP]) | set(d["remedies"])
             for k_ in list(sp):
                 if k_ not in keep: del sp[k_]
         lines = []
+        lines += self._drop_waits()
         if self.fix: lines += self._trials(R) + self._new(R)
         hist = d["history"]; hist.append([R, round(tot_s), round(tot_p), time.strftime("%Y-%m-%d %H:%M")]); d["history"] = hist[-60:]
         self._save(); self._report(tot_s, tot_p)
@@ -213,10 +246,38 @@ class Ledger:
         self.cur, self.meta = {}, {}
         return lines
 
+    def _area(self, k):
+        """s8t509 AREAJUDGE: this round's (stuck s, present s) of spot k and the eight squares round it"""
+        a, b = (int(q) for q in k.split(",")); m = int(SPOT_M); E = [self.cur.get(f"{a + i},{b + j}") for i in (-m, 0, m) for j in (-m, 0, m)]
+        return sum(e[0] for e in E if e), sum(e[1] for e in E if e)
+    def _pen3(self, e, sign):
+        """avoid3d entry e = [x, z, y, spot]: the building-map nodes of its square dearer (sign 1) or as before (-1)"""
+        G = getattr(getattr(self.ctx, "nav3d", None) or self.__dict__.get("nav3d"), "pg", None)
+        if G is None or not hasattr(G, "ncost"): return 0
+        n = 0; r = int(math.ceil(SPOT_M / 2 / G.g)); i0, j0 = round(e[0] / G.g), round(e[1] / G.g)
+        for i in range(i0 - r, i0 + r + 1):
+            for j in range(j0 - r, j0 + r + 1):
+                for q in G.cell.get((i, j), ()):
+                    if e[2] is None or abs(G.p(q)[1] - (e[2] - 1.0)) <= 1.5: G.ncost[q] += sign * AVOID3_COST; n += 1
+        if n and sign: G.__dict__["_ec"] = None; self.ctx.inc("selfaudit_avoid3d")   # the kept link costs
+        return n
+    def _problem(self, k, v, R): return v["s"] >= PROBLEM_S and self._rate(v["s"], v["p"]) >= PROBLEM_RATE and v["r"] >= PROBLEM_ROUNDS and v["last"] == R
+    def _next(self, k, v):
+        """-> (the next remedy to try at spot k, its data), (None, None) = none left"""
+        tried = set(self.d["tried"].get(k, ()))
+        for rg in RUNGS:
+            data = None if rg in tried else self._make(rg, k, v)
+            if data is not None: return rg, data
+        return None, None
     def _rate(self, s, p): return s / max(p, s, 1e-6) if (s > 0 or p > 0) else 0.0
     def unresolved(self):
         """s8t339 (brainlib/bundle.py): spots still a problem after two or more remedies were tried and reverted"""
         d = self.d; sp = d["spots"]; R = d["rounds"]; out = []
+        if AREA_ON:
+            for k, v in sorted(sp.items(), key=lambda e: -e[1]["s"]):
+                if k in d["remedies"] or k in self.hold or not self._problem(k, v, R) or self._next(k, v)[0] is not None: continue
+                tr = d["tried"].get(k); out.append(f"stuck spot ({k}): {', '.join(tr) + ' tried and reverted' if tr else 'no remedy fits'}, stuck {100 * self._rate(v['s'], v['p']):.0f} % of the time there, {v['s']:.0f} s, causes {', '.join(list(v['c'])[:3])}, walks {', '.join(list(v['st'])[:2])}")
+            return out[:12]
         for k, tr in d["tried"].items():
             v = sp.get(k)
             if v and k not in d["remedies"] and v.get("last") == R and len(tr) >= 2 and self._rate(v["s"], v["p"]) >= PROBLEM_RATE:
@@ -231,22 +292,32 @@ class Ledger:
     def _fits(self, rung, v):
         """s8t338 REMEDY BY CAUSE: does the cause rule let this rung act on spot v (the data rules stay in _make)"""
         if rung == "trap_off": return self._share(v, "trap cell") >= TRAP_SHARE
+        if rung == "avoid3d": return AREA_ON and self._share(v, "building node") >= BLD_SHARE
+        if rung == "avoid" and AREA_ON: return self._share(v, "building node") < BLD_ONLY
         return True
 
     def _trials(self, R):
         d = self.d; out = []
         for k, rm in list(d["remedies"].items()):
+            if AREA_ON and rm.get("state") == "kept":   # (b)
+                S, P = self._area(k); rm["ks"] = round(DECAY * rm.get("ks", 0.0) + S, 1); rm["kp"] = round(DECAY * rm.get("kp", 0.0) + P, 1); rm["kn"] = rm.get("kn", 0) + 1; q = self._rate(rm["ks"], rm["kp"])
+                if rm["kn"] >= KEPT_N and rm["ks"] >= PROBLEM_S and q >= PROBLEM_RATE and q > KEEP_RATIO * rm.get("b3", rm["base"]):
+                    self._undo(k, rm); d["tried"].setdefault(k, []).append(rm["rung"]); del d["remedies"][k]; self.ctx is None or self.ctx.inc("selfaudit_takenback")
+                    out.append(f"TAKEN BACK {rm['rung']} at ({k}): kept in round {rm.get('r1')}, the place and what is round it are stuck {100 * q:.0f} % of the time again")
+                continue
             if rm.get("state") != "trial": continue
-            if k not in self.live and rm["rung"] not in ("avoid", "gun_off", "kit_off"): continue   # trap_off acts only from the next brain start
-            e = self.cur.get(k) or [0.0, 0.0, 0]; rm["ts"] += e[0]; rm["tp"] += e[1]; rm["tr"] += 1
+            if k not in self.live and rm["rung"] not in ("avoid", "avoid3d", "gun_off", "kit_off"): continue   # trap_off acts only from the next brain start
+            e = self.cur.get(k) or [0.0, 0.0, 0]; a3 = AREA_ON and "b3" in rm; e = self._area(k) if a3 else e; rm["ts"] += e[0]; rm["tp"] += e[1]; rm["tr"] += 1
             if rm["tr"] < TRIAL_ROUNDS or (rm["tp"] < TRIAL_PRESENT_S and rm["tr"] < TRIAL_MAX_ROUNDS): continue   # (little traffic after TRIAL_MAX_ROUNDS = the walks went elsewhere: kept)
             after = self._rate(rm["ts"], rm["tp"])
-            if rm["ts"] <= 0 or after <= KEEP_RATIO * rm["base"]:
-                rm["state"] = "kept"; rm["after"] = round(after, 3); rm["r1"] = R; out.append(f"KEPT {rm['rung']} at ({k}): stuck rate {100 * rm['base']:.0f} % -> {100 * after:.0f} %")
+            if a3: good = after <= KEEP_RATIO * rm["b3"] and (rm["tp"] >= TRIAL_PRESENT_S or rm["rung"] != "trap_off")
+            else: good = rm["ts"] <= 0 or after <= KEEP_RATIO * rm["base"]
+            if good:
+                rm["state"] = "kept"; rm["after"] = round(after, 3); rm["r1"] = R; out.append(f"KEPT {rm['rung']} at ({k}): stuck rate {100 * rm['b3' if a3 else 'base']:.0f} % -> {100 * after:.0f} %")
                 if self.ctx is not None: self.ctx.inc("selfaudit_kept")
             else:
                 self._undo(k, rm); d["tried"].setdefault(k, []).append(rm["rung"]); del d["remedies"][k]
-                out.append(f"REVERTED {rm['rung']} at ({k}): stuck rate {100 * rm['base']:.0f} % -> {100 * after:.0f} % (not halved)")
+                out.append(f"REVERTED {rm['rung']} at ({k}): stuck rate {100 * rm['b3' if a3 else 'base']:.0f} % -> {100 * after:.0f} % (not halved)")
                 if self.ctx is not None: self.ctx.inc("selfaudit_reverted")
         return out
 
@@ -256,13 +327,10 @@ class Ledger:
         cand = [k for k, v in sp.items() if k not in d["remedies"] and k not in self.hold and v["s"] >= PROBLEM_S and self._rate(v["s"], v["p"]) >= PROBLEM_RATE and v["r"] >= PROBLEM_ROUNDS and v["last"] == R]
         for k in sorted(cand, key=lambda k_: -sp[k_]["s"]):
             if active >= MAX_TRIALS: break
-            v = sp[k]; tried = set(d["tried"].get(k, ())); data = None; rung = None
-            for rg in RUNGS:
-                if rg in tried: continue
-                data = self._make(rg, k, v)
-                if data is not None: rung = rg; break
+            v = sp[k]; rung, data = self._next(k, v)
             if rung is None: continue
             rm = {"rung": rung, "state": "trial", "r0": R, "base": round(self._rate(v["s"], v["p"]), 3), "ts": 0.0, "tp": 0.0, "tr": 0, "data": data, "rule": RULE_VER}
+            if AREA_ON and v.get("ap"): rm["b3"] = round(self._rate(v["as"], v["ap"]), 3)
             d["remedies"][k] = rm; self._do(k, rm); active += 1
             out.append(f"TRIAL {rung} at ({k}): stuck {v['s']:.0f} s / {v['p']:.0f} s on foot ({100 * rm['base']:.0f} %), causes {', '.join(list(v['c'])[:3])}")
             if self.ctx is not None: self.ctx.inc("selfaudit_trial")
@@ -286,6 +354,9 @@ class Ledger:
             if rung == "kit_off" and not any(len(r) > 4 and abs(float(r[2]) - pos[0]) <= 1.5 and abs(float(r[4]) - pos[2]) <= 1.5 for r in (self.traps.get("kits") or [])):
                 return None   # review: a map kit spawner only (traps.json kits) - a dropped kit is gone soon, its place would stay off
             return {"pos": pos}
+        if rung == "avoid3d":
+            e = [x, z, v.get("y")]; G = getattr(getattr(self.ctx, "nav3d", None), "pg", None); n = 0 if G is None or v.get("y") is None else self._pen3(e, 0.0)
+            return {"pos": e} if n else None
         if rung == "avoid":
             if self.nav is None: return None
             ok = [c for c in cells if (lambda k_: k_ is not None and not self.nav.grid[k_])(self.nav._k(float(c.split(",")[0]) + 0.5, float(c.split(",")[1]) + 0.5))]
@@ -303,6 +374,7 @@ class Ledger:
         elif r == "kit_off":
             p = data["pos"]; d["kit_off"].append(p[:3] + [k])
             if self.kitpick is not None: self.kitpick.shut_kits = list(self.kitpick.__dict__.get("shut_kits") or []) + [tuple(p[:3])]
+        elif r == "avoid3d": d.setdefault("avoid3d", []).append(data["pos"][:3] + [k]); self._pen3(data["pos"], 1.0)
         elif r == "avoid":
             ks = []
             for c in data.get("cells") or ():
@@ -323,6 +395,8 @@ class Ledger:
             d["kit_off"] = [g for g in d["kit_off"] if g[-1] != k]
             if self.kitpick is not None:
                 p = tuple(rm["data"]["pos"][:3]); self.kitpick.shut_kits = [q for q in (self.kitpick.__dict__.get("shut_kits") or []) if tuple(q) != p]
+        elif r == "avoid3d":
+            for e in [e for e in d.get("avoid3d") or [] if e[-1] == k]: self._pen3(e, -1.0); d["avoid3d"].remove(e)
         elif r == "avoid":
             gone = [c for c, s in d["avoid"].items() if s == k]; d["avoid"] = {c: s for c, s in d["avoid"].items() if s != k}
             if self.nav is not None:

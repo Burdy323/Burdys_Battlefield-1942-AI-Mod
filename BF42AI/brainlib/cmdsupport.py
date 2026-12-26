@@ -53,6 +53,16 @@ FOLLOW_S, FOLLOW_PICK_M, FOLLOW_BACK_M, FOLLOW_MOVE_M, HOLD_S, ASSIST_S, COVER_R
 # ends when the player is dead FOLLOW_LOST_S, jumps FOLLOW_JUMP_M (respawned) or flies, for a man who respawns farther than FOLLOW_BACKIN_M; the nearest
 # man within ANSWER_M answers; GO also sends on men near him who halt in fire-and-movement positions (GO_SKIP_S)
 FOLLOW_MEN, FOLLOW_LOST_S, FOLLOW_JUMP_M, FOLLOW_BACKIN_M, ANSWER_M, GO_SKIP_S, ORDER_RETRY_S = 8, 2.0, 100.0, 150.0, 70.0, 30.0, 10.0
+# s8t436 FOLLOWSWIM (USER 2026-12-13, Op Hastings: 'When you have a group following you and decide to swim across a body of water as opposed to run, they seem to
+# stop following you as opposed to following you across the body of water'). FACTS [V replay + bf42brain.log 23:52-23:53]: the player swam (1680,740) ->
+# (1677,771) in 18 s; order_for gave None while he was in deep water; bot45, 40-50 m behind, reached the bank at (1671,740): 'was holding ... (ORDER: following
+# the player) in the water -> travels to the point, squad position ignored 40 s' and turned round; bot9 at 23:37: 'the way crosses deep water - to land, waits
+# for a ride'; bots 7 and 21 took fixed guns while they were under the follow order. RULE [D] (switch followswim): the player's footsteps on foot are kept
+# (a point per TRAIL_GAP_M, TRAIL_KEEP points, TRAIL_S); a follower within TRAIL_NEAR_M of them who has a swum stretch still ahead goes along them - the same way
+# in, across and out - and stays TRAIL_BACK_M (+ TRAIL_RANK_M per man) behind; farther men come to the spot where the player went in; none of the 'no
+# swimming' rules counts for them; a man who follows takes no fixed gun and no vehicle of his own. 0 = as before.
+FOLLOWSWIM_ON = _sw.flag("followswim", True)
+TRAIL_GAP_M, TRAIL_KEEP, TRAIL_S, TRAIL_NEAR_M, TRAIL_AHEAD_M, TRAIL_BACK_M, TRAIL_RANK_M, TRAIL_JUMP_M = 2.0, 150, 240.0, 35.0, 5.0, 5.0, 2.0, 15.0
 ASSIST_MAX_M = 390.0   # [D] v59z219: no squad is called to the player from farther (bf42brain.ORDER_DIRECT_M 400: an order position is walked to from 400 m)
 FOLLOW_NEAR_M = 80.0   # [D] v59z46: the follow pick counts squad members this near the player
 ROGER_BOT_S, ROGER_TEAM_S = 20.0, 4.0   # [D] v59z52 roger dedup
@@ -60,8 +70,16 @@ REPAIR_CALL_M, REPAIR_CALL_S = 250.0, 150.0   # [D] v59z52: player REPAIRS radio
 REPAIR_BUSY = ("FIGHT", "FMOVE", "GREN", "HEAL", "HEALGO", "REPAIR", "BOARD", "UNDERFIRE", "VFIGHT", "SWIM")
 PLANE_VT = ("VTFighter", "VTDiveBomber", "VTBomber", "VTLevelBomber")
 TANK_ROLES = ("tank", "td")
-CALL_KEYS = ("antitank", "air", "arty", "apc", "naval", "reinforcement", "inf_spotted", "armor_spotted", "air_spotted", "ship_spotted", "unit_spotted")
+CALL_KEYS = ("antitank", "air", "arty", "apc", "naval", "reinforcement", "inf_spotted", "armor_spotted", "air_spotted", "ship_spotted", "unit_spotted", "scout_spotted")
 CALL_R_M, CALL_GAP_S = 150.0, 60.0   # [D] v59z46: one call of a kind per team per 150 m per minute
+
+
+from . import switches as _sw506r
+# s8t506 RAIDHELP. FACT [V audit, all 9 such orders of 17 logs]: 'not busy' (few known enemies at its target) describes the squad on its way to an empty enemy point: 7 of 9 calls for help took that one, the raid point then drew another squad
+# within 5-15 s - 6 times the one that had asked: foy 04:16:43 sq1 leaves cammobunker to reinforce sq2, 04:16:58 sq2 is sent to cammobunker. 5 of 7 raids there ended so, the point was never taken. RULE [D] (switch raidhelp): a raid squad is not
+# called; the squad that asked keeps its point as long as the help is on its way (HELP_S; commander._plan). 0 = as before
+RAIDHELP_ON = _sw506r.flag("raidhelp", True)
+REINFBUSY_ON = _sw506r.flag("reinfbusy", True)   # s8t506: rule at _reinforce
 
 
 class CommanderSupport:
@@ -153,6 +171,8 @@ class CommanderSupport:
             if now - s.setdefault("few_t", now) >= REINF_FRAC_S: return f"{al} of {len(s['members'])} men left"
         return None
 
+    # s8t506 REINFBUSY. FACT [V 13 server rounds]: 32 of 38 calls for reinforcements found 'no free squad': one known enemy anywhere near its own flag made a squad 'busy'. RULE [D] (switch reinfbusy): busy = at least 2 known
+    # enemies there and at least half as many as it has men on foot. 0 = as before
     def _reinforce(self, t, now):
         S = self.sq[t]
         for s in list(S.values()):
@@ -165,9 +185,10 @@ class CommanderSupport:
                 if q is s or not q["members"] or sum(1 for m in q["members"] if self._foot(m)) < 3: continue
                 if q.get("help") and now - q["help"][1] < HELP_S: continue
                 if self.squad_ordered(q, now) or self._needs_help(t, q, now): continue
+                if RAIDHELP_ON and q.get("raid") and q["task"] and q["task"][1] == q["raid"][0]: self.ctx.inc("cmd_reinf_raid_left"); continue   # s8t506 RAIDHELP
                 if q["task"]:
                     pq = (self.pic.get(t) or {}).get(q["task"][1]) or {}
-                    if pq.get("enemy_w", 0) > 0 and q["task"][1] != cp: continue   # busy with its own fight
+                    if pq.get("enemy_w", 0) > (0 if not REINFBUSY_ON else max(1.0, 0.5 * sum(1 for m in q["members"] if self._foot(m)) - 0.01)) and q["task"][1] != cp: continue   # busy with its own fight
                     if q["task"][1] == cp: continue   # already there
                 rq = self._ref(q)
                 d = math.hypot(rq[0] - c[0], rq[1] - c[1]) if rq else 1e9
@@ -179,7 +200,9 @@ class CommanderSupport:
                 if oth and said_: self._say(oth[0], "negative", now + 0.01, "no squad free", urgent=True)
                 continue
             d, q = best; own = (self.pic.get(t) or {}).get(cp, {}).get("owner") == t
-            q["help"] = (s["id"], now); self._set_task(t, q, ("reinforce" if own else "attack", cp), now, f"reinforces sq{s['id']} at {cp} ({why}), {d:.0f} m away")
+            q["help"] = (s["id"], now); s["helped"] = (cp, now)   # s8t506 RAIDHELP: who asked for help stays, too
+            q["way"] = ((cp, now), d if d < 1e8 else None)   # s8t506 GOWAY
+            self._set_task(t, q, ("reinforce" if own else "attack", cp), now, f"reinforces sq{s['id']} at {cp} ({why}), {d:.0f} m away")
             self.ctx.inc("cmd_reinf_sent"); self._say(q.get("leader"), "roger", now + 0.01, f"sq{q['id']} coming to sq{s['id']}", urgent=True)
 
     # ---------- support requests ----------
@@ -202,6 +225,14 @@ class CommanderSupport:
                 reqs[t] = (x, z, now, f"sq{s['id']} {s['task'][1]} ({e:.0f} enemies)"); self.ctx.inc("cmd_req_air")
                 self.ctx.log(f"CMD t{t} AIR SUPPORT requested by sq{s['id']} on ({x:.0f},{z:.0f}): {e:.0f} known enemies near {s['task'][1]}")
                 self._say(L, "air", now, "air support", urgent=True); self._say(pl[0][1], "roger", now + 0.01, "pilot", urgent=True)
+            try:   # s8t436 HELISUP: a gunship of ours flies - the squad asks for it
+                from . import heli as _hm
+                from .radio import says
+                a_ = self._air(); hq_ = self.__dict__.setdefault("_hsup_t", {})
+                if _hm.HELISUP_ON and a_ is not None and now - hq_.get(t, -1e9) > REQ_S and any(q[1].get("sup") is None for q in _hm.gunships(a_, t)) and says(self.ctx, "RADIO_APC_SUPPORT"):
+                    r_ = _hm.support_call(a_, t, x, z, L, now, f"sq{s['id']} {s['task'][1]}, {e:.0f} enemies")
+                    if r_ is not None: hq_[t] = now; self._say(L, "apc", now, "helicopter support", urgent=True); self._say(r_[0], "roger", now + 0.01, "gunship pilot", urgent=True)
+            except Exception as e_: self.ctx.inc("cmd_heli_sup_exc"); self.ctx.log(f"CMD helicopter support exception {e_!r}")
             ar = self._own_vehicles(t, ("arty",))
             if ar and now - (areqs.get(t) or (0, 0, -1e9))[2] > REQ_S:
                 areqs[t] = (x, z, now, f"sq{s['id']} {s['task'][1]}"); self.ctx.inc("cmd_req_arty")
@@ -257,7 +288,9 @@ class CommanderSupport:
             open_ = [v for v in open_ if dm_[v.get("root")] <= SUP_ASK_M]
             if not open_ and any(not covered(v) for v in near): self.ctx.inc("cmd_req_armour_far"); continue   # nobody of this squad near the vehicle yet (asks again at the next check, SUP_S)
             if not open_: s["at_req_t"] = now; self.ctx.inc("cmd_req_armour_dup"); continue   # every enemy vehicle here already has enough tanks sent
-            tgt_ = min(open_, key=lambda v: math.hypot(v["x"] - p["x"], v["z"] - p["z"]))
+            kl_ = getattr(self.crew, "killers", None); top_ = {v_["root"]: n_ for n_, v_ in kl_.top(t, now)} if kl_ is not None else {}   # s8t498 TOPKILLER: the one that knocks out our vehicles first
+            tgt_ = min(open_, key=lambda v: (-top_.get(v.get("root"), 0), math.hypot(v["x"] - p["x"], v["z"] - p["z"])))
+            if tgt_.get("root") in top_: self.ctx.inc("killer_armour")
             free = []
             for r_, (v, d) in own_.items():
                 cg0 = self.crew.vstate(v).get("cmd_goal")
@@ -296,6 +329,12 @@ class CommanderSupport:
         except Exception: return 1.0
 
     # ---------- spotting / order radio ----------
+    def _hspot(self):
+        try:
+            from . import heli as _hm
+            from .radio import says
+            return _hm.HELISUP_ON and self._air() is not None and says(self.ctx, "RADIO_SCOUT_SPOTTED")
+        except Exception: return False
     def _spotting(self, t, now):
         from .vehicles import HUNT_TYPES
         ev = self._enemy_vehicles(t, now)
@@ -306,6 +345,11 @@ class CommanderSupport:
             kinds = {"inf_spotted": bool(self._squad_foes(t, b["x"], b["z"], INF_SPOT_M, now)),
                      "armor_spotted": any(v.get("vtype") in HUNT_TYPES and math.hypot(v["x"] - b["x"], v["z"] - b["z"]) < ARM_SPOT_M for v in ev),
                      "air_spotted": any(v.get("vtype") in PLANE_VT and math.hypot(v["x"] - b["x"], v["z"] - b["z"]) < AIR_SPOT_M for v in ev)}
+            if self._hspot():   # s8t436: 'Enemy helicopter spotted'
+                from . import heli as _hm
+                hs_ = [v for v in ev if math.hypot(v["x"] - b["x"], v["z"] - b["z"]) < AIR_SPOT_M and _hm.is_heli(self._air(), v)]
+                kinds["scout_spotted"] = bool(hs_)
+                if hs_: kinds["air_spotted"] = any(v.get("vtype") in PLANE_VT and v not in hs_ and math.hypot(v["x"] - b["x"], v["z"] - b["z"]) < AIR_SPOT_M for v in ev)
             for k, on in kinds.items():
                 was = sp.get(k)
                 if on and not (was and was[0]) and now - (was[1] if was else -1e9) > SPOT_GAP_S:
@@ -355,6 +399,63 @@ class CommanderSupport:
         """half of the squad's men on foot or more are under a player order"""
         n = sum(1 for m in s["members"] if self.ordered(m, now) and not (self.__dict__.get("porder") or {}).get(m, {}).get("bot"))   # s8t374: field-job orders do not count
         return n > 0 and 2 * n >= sum(1 for m in s["members"] if self._foot(m))
+    def following(self, i, now):
+        """bot i is under the player's follow order (s8t436)"""
+        o = (self.__dict__.get("porder") or {}).get(i)
+        return o is not None and now <= o["until"] and o["kind"] == "follow"
+    def awaits_heli(self, i, now):
+        """bot i is under a 'meet the helicopter' field order (heli.gather, s8t436)"""
+        o = (self.__dict__.get("porder") or {}).get(i)
+        return o is not None and now <= o["until"] and o["kind"] == "heli"
+    def _trail_tick(self, p, now):
+        """s8t436 FOLLOWSWIM: the player's footsteps: list of (seq, x, z, wet, t)"""
+        tr = self.__dict__.setdefault("_trail", [])
+        if p is None or self.nav is None or self._hveh() is not None: tr.clear(); self.__dict__.get("_trk", {}).clear(); return
+        if tr:
+            d = math.hypot(p[0] - tr[-1][1], p[2] - tr[-1][2])
+            if d > TRAIL_JUMP_M: tr.clear(); self.__dict__.get("_trk", {}).clear()
+            elif d < TRAIL_GAP_M: return
+        wet = bool(self.nav.swimming(p[0], p[2], p[1])) if hasattr(self.nav, "swimming") else False
+        n = self.__dict__.get("_trn", 0) + 1; self._trn = n; tr.append((n, p[0], p[2], wet, now))
+        while len(tr) > TRAIL_KEEP or (tr and now - tr[0][4] > TRAIL_S and len(tr) > 2): tr.pop(0)
+    def _trail_at(self, i, b):
+        """(index into the footsteps bot i is at, distance to it): the nearest one, never behind the one he had reached"""
+        tr = self.__dict__.get("_trail") or (); k0 = self.__dict__.setdefault("_trk", {}).get(i, -1); best = None
+        for k, q in enumerate(tr):
+            if q[0] < k0: continue
+            d = math.hypot(q[1] - b["x"], q[2] - b["z"])
+            if best is None or d < best[1]: best = (k, d)
+        return best
+    def trail_goal(self, i, b, now, swims):
+        """s8t436 FOLLOWSWIM -> (x, z, wait) the next of the player's footsteps for a follower with a swum stretch ahead of him (wait: close enough behind him), None =
+        the ordinary follow rules"""
+        if not FOLLOWSWIM_ON or not self.following(i, now): return None
+        tr = self.__dict__.get("_trail") or ()
+        if len(tr) < 2 or not any(q[3] for q in tr): return None
+        o = self.porder[i]
+        if o.get("air"): return None
+        at = self._trail_at(i, b)
+        if at is None or at[1] > TRAIL_NEAR_M: return None
+        k = at[0]; last = max(j for j, q in enumerate(tr) if q[3])
+        if k > last and not swims: return None   # across
+        if at[1] < 6.0: self._trk[i] = tr[k][0]
+        rank = sorted(o["men"]).index(i) if i in o["men"] else 0; back = TRAIL_BACK_M + TRAIL_RANK_M * rank
+        L = 0.0; left = sum(math.hypot(tr[j + 1][1] - tr[j][1], tr[j + 1][2] - tr[j][2]) for j in range(k, len(tr) - 1))
+        if left <= back and at[1] < 6.0 and last >= len(tr) - 2: return (b["x"], b["z"], True)   # he is in the water just ahead
+        if at[1] > TRAIL_AHEAD_M: return (tr[k][1], tr[k][2], False)   # onto the footsteps first
+        for j in range(k, len(tr) - 1):
+            L += math.hypot(tr[j + 1][1] - tr[j][1], tr[j + 1][2] - tr[j][2])
+            if L >= TRAIL_AHEAD_M: return (tr[j + 1][1], tr[j + 1][2], False)
+        return (tr[-1][1], tr[-1][2], False)
+    def _bank(self, i):
+        """s8t436: the dry footstep where the player went into the water, for a follower who is still on that side; None = no water between"""
+        tr = self.__dict__.get("_trail") or (); b = self.ctx.bots.get(i)
+        if not FOLLOWSWIM_ON or not tr or b is None or b.get("x") is None or not any(q[3] for q in tr): return None
+        at = self._trail_at(i, b)
+        if at is None: return None
+        for j in range(at[0], len(tr)):
+            if tr[j][3]: return tr[max(0, j - 1)]
+        return None
     def order_for(self, i, now):
         """-> the position tuple of bot i's player order (commander.def_pos form), None without one"""
         o = (self.__dict__.get("porder") or {}).get(i)
@@ -364,6 +465,8 @@ class CommanderSupport:
         if o["kind"] == "follow":
             p = self._hpos()
             if p is None or o.get("air"): return None
+            bk_ = self._bank(i)
+            if bk_ is not None and not bk_[3]: return (bk_[1], bk_[2], vn.height(bk_[1], bk_[2]) if vn else p[1], self._human_hd(now), "ORDER: following the player into the water")   # s8t436 FOLLOWSWIM
             hd = self._human_hd(now); x, z = p[0] - FOLLOW_BACK_M * math.sin(math.radians(hd)), p[2] - FOLLOW_BACK_M * math.cos(math.radians(hd))
             def bad_(x_, z_):   # off the walking map, blocked, deep water (not a deck over it)
                 k = self.nav._k(x_, z_)
@@ -402,9 +505,10 @@ class CommanderSupport:
 
     def follow_tick(self, now):
         """every tick: orders that ended, men that left them, a following group re-slots when the player moved FOLLOW_MOVE_M"""
-        po = self.__dict__.get("porder")
+        po = self.__dict__.get("porder"); p = self._hpos()
+        if FOLLOWSWIM_ON: self._trail_tick(p, now)
         if not po: return
-        p = self._hpos(); v = None; seen = set()
+        v = None; seen = set()
         for o in list(po.values()):
             if id(o) in seen: continue
             seen.add(id(o))
@@ -480,6 +584,14 @@ class CommanderSupport:
             except Exception as e:
                 self.ctx.inc("cmd_human_exc"); self.ctx.log(f"CMD player order {name} failed {e!r} " + __import__("traceback").format_exc().replace(chr(10), " | ")[-500:])
 
+    def _heli_go(self, now, log):
+        """s8t436 HELIGROUP (1): the player sits in a bot-flown helicopter that stands on the ground and says GO -> it lifts off at once"""
+        from . import heli as _hm
+        v = self._hveh(); a = self._air()
+        if not _hm.HELIGROUP_ON or v is None or a is None or not _hm.is_heli(a, v): return False
+        d = self.crew.driver_of(v); st = a.st.get(d) if d is not None else None
+        if st is None or not st.get("heli") or st.get("phase") not in ("board", "pickup"): return False
+        a.__dict__.setdefault("_hgo", {})[v["root"]] = now; self.ctx.inc("cmd_player_heli_go"); log(f"{v.get('name')} (bot{d}) takes off now"); self._say(d, "roger_l", now, urgent=True); return True
     def _nearest_squad(self, t, p, maxd, ok=lambda s: True):
         best = None
         for s in self.sq[t].values():
@@ -490,6 +602,16 @@ class CommanderSupport:
             if d <= maxd and (best is None or d < best[0]): best = (d, s)
         return best
 
+    def _heli_support(self, t, p, now, log):
+        """s8t436 HELISUP (rule at heli.HELISUP_ON): the player's radio 14 in a mod that calls it 'Requesting helicopter support' -> True (answered)"""
+        from . import heli as _hm
+        from .radio import says
+        a = self._air()
+        if not _hm.HELISUP_ON or a is None or not says(self.ctx, "RADIO_APC_SUPPORT"): return False
+        r = _hm.support_call(a, t, p[0], p[2], "H", now, "player radio")
+        if r is not None: log(f"helicopter support: gunship of bot{r[0]}, {r[1]:.0f} m away"); self._say(r[0], "roger", now, urgent=True); return True
+        if not any(_hm.is_heli(a, v) and self.veh.alive(v) for v in self.veh.v.values()): return False   # a map without helicopters: the tank rule
+        log("no own gunship with a bot pilot"); self._say(self._nearest_bot(t, p), "negative", now, urgent=True); return True
     def _nearest_bot(self, t, p, maxd=200.0):
         best = None
         for j, b in self.ctx.bots.items():
@@ -498,6 +620,12 @@ class CommanderSupport:
             if d <= maxd and (best is None or d < best[0]): best = (d, j)
         return best[1] if best else None
 
+    def _at_wheel(self, j):
+        """s8t436 (FACT [V Op Hastings 23:47]: the pilot of a waiting Huey was taken as a follower): bot j drives / flies a vehicle (his row can look like a man on foot)"""
+        try:
+            v = self.crew.vehicle_of_bot(j); return v is not None and self.crew.driver_of(v) == j
+        except Exception: return False
+    def _air(self): return getattr(getattr(self.crew, "naval", None), "air", None)
     def _answer(self, t, p, key, now):
         """v59z219: the man on foot nearest the player within ANSWER_M says it (local radio is shown within 70 m); nobody there = nothing"""
         j = self._nearest_bot(t, p, ANSWER_M)
@@ -510,7 +638,7 @@ class CommanderSupport:
             ds_ = []; v_ = self._hveh() or {}; fl_ = v_.get("vtype") in PLANE_VT and (v_.get("speed") or 0.0) > 15.0
             if fl_: ds_ = [(0.0, j) for j in (v_.get("crew") or []) if isinstance(j, int) and self.hits.team.get(j) == t and self.ab.controlled(j)]   # in the air: the men aboard (FACT [V 23:51:54]: FOLLOW, then BAIL OUT from a C47)
             for j, bj in () if fl_ else self.ctx.bots.items():
-                if not self._foot(j) or self.hits.team.get(j) != t or not self.ab.controlled(j): continue
+                if not self._foot(j) or self.hits.team.get(j) != t or not self.ab.controlled(j) or self._at_wheel(j): continue
                 if (self.ctx.plan.get(j) or {}).get("state") in ("BOARD", "DISARM", "MINE", "VEXP", "BREACH"): continue
                 ds_.append((math.hypot(bj["x"] - p[0], bj["z"] - p[2]), j))
             ds_.sort(); near_ = [q for q in ds_ if q[0] <= FOLLOW_NEAR_M] or [q for q in ds_ if q[0] <= FOLLOW_PICK_M]
@@ -528,6 +656,7 @@ class CommanderSupport:
                     pm = self.ctx.plan.get(m)
                     if pm and pm.get("state") == "OBJHOLD" and pm.get("defpos"): self.release(m)
             log(f"{n} following men hold their position"); self._answer(t, p, "roger_l" if n else "negative_l", now)
+        elif name in ("go", "attacking", "enemy_flag") and self._heli_go(now, log): return
         elif name in ("go", "attacking", "enemy_flag"):
             n = 0
             for o in {id(q): q for q in (self.__dict__.get("porder") or {}).values()}.values():
@@ -587,6 +716,7 @@ class CommanderSupport:
             x, z = sum(q[0] for q in grp) / len(grp), sum(q[1] for q in grp) / len(grp)
             self.ctx.__dict__.setdefault("air_req" if name == "air" else "arty_req", {})[t] = (x, z, now, "player request")
             log(f"on {len(grp)} known enemies at ({x:.0f},{z:.0f})"); self._say(src[0][1], "roger", now, urgent=True)
+        elif name == "apc" and self._heli_support(t, p, now, log): return
         elif name in ("apc", "antitank"):
             tanks = [(math.hypot(v["x"] - p[0], v["z"] - p[2]), v, d) for v, d in self._own_vehicles(t, TANK_ROLES)]
             if not tanks: log("no own tank with a bot driver"); self._say(self._nearest_bot(t, p), "negative", now, urgent=True); return
@@ -639,7 +769,7 @@ class CommanderSupport:
             def foot_bots(x, z):
                 out = []
                 for j, b in self.ctx.bots.items():
-                    if b.get("kind") != 2 or self.hits.team.get(j) != t or not self._foot(j) or not self.ab.controlled(j): continue
+                    if b.get("kind") != 2 or self.hits.team.get(j) != t or not self._foot(j) or not self.ab.controlled(j) or self._at_wheel(j): continue
                     if only_ is not None and j not in only_: continue   # s8t429 FOLLOWRIDE
                     if (self.ctx.plan.get(j) or {}).get("state") in ("BOARD", "REPAIR", "DISARM", "MINE", "VEXP"): continue
                     d = math.hypot(b["x"] - x, b["z"] - z)

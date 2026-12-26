@@ -26,7 +26,7 @@ def main(here, key, outp):
     if q is None:
         rep["skipped"] = "vclear.bin does not fit vnav.bin (made for another box) - not checked"
         json.dump(rep, open(outp, "w"), indent=1); print(f"vburn {key}: {rep['skipped']}"); return 0
-    rows = json.load(open(os.path.join(M, "buildings.json"))).get("rows") or []
+    bj = json.load(open(os.path.join(M, "buildings.json"))); rows = bj.get("rows") or []
     keep = []
     try:
         vj = json.load(open(os.path.join(M, "vehicles.json")))
@@ -34,7 +34,7 @@ def main(here, key, outp):
             keep += [(float(s["pos"][0]), float(s["pos"][1]), float(s["pos"][2])) for s in (vj.get(k) or []) if s.get("pos")]
         keep += [(float(p[0]), float(p[1]), float(p[2])) for p in (vj.get("cps") or {}).values() if p and len(p) >= 3]
     except (OSError, ValueError, TypeError, KeyError, IndexError) as e: print(f"vburn: no spawns / points to keep ({e!r})")
-    po = vn.set_posts(rows, keep)   # s8t425 POSTS / POLELINE (rules at vnav.POSTS_ON): poles the tank map has too thin, pole rows along roads
+    po = vn.set_posts(vnm.post_rows(bj) if hasattr(vnm, "post_rows") else rows, keep)   # + s8t500 LOWPOSTS; s8t425 POSTS / POLELINE (rules at vnav.POSTS_ON): poles the tank map has too thin, pole rows along roads
     on_ = vnm.BLDBURN_ON; vnm.BLDBURN_ON = True   # the check is reported even with the switch off (the brain then leaves the map as it is)
     try: r = vn.burn_buildings(rows, keep)
     finally: vnm.BLDBURN_ON = on_

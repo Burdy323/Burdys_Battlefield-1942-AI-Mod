@@ -20,6 +20,24 @@ LOCAL = {"defending": 29, "attacking": 30, "roger_l": 31, "negative_l": 32, "wai
 NAME = {v: k for k, v in TEAM.items()}; NAME.update({v: k for k, v in LOCAL.items()})
 POLL_S, SEND_GAP_S, BOT_GAP_S, TEAM_GAP_S, QMAX, QAGE_S = 0.4, 0.7, 6.0, 1.5, 8, 6.0
 LOG_MAX = 400
+# s8t436 (USER 2026-12-13: 'Make sure the AI knows how to use the ... Requesting Helicopter Support radio calls'). FACT [V Mods/EoD/lexiconAll.dat]: a mod renames the
+# stock radio messages in its text file - RADIO_APC_SUPPORT (14) is 'Requesting helicopter support' in EoD, RADIO_SCOUT_SPOTTED (21) 'Enemy helicopter spotted'.
+_LEX = {}
+
+
+def says(ctx, key, word="helicopter"):
+    """does this mod's (English) text of radio message `key` (RADIO_...) contain `word`? False when its text file or the entry is missing"""
+    mod = str(getattr(ctx, "modname", "") or "bf1942"); k = (mod.lower(), key, word)
+    if k not in _LEX:
+        import os
+        t = ""
+        try:
+            p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Mods", mod, "lexiconAll.dat")
+            d = open(p, "rb").read(); q = (key + "\0").encode("utf-16-le"); i = d.find(b"\0\0" + q)
+            if i >= 0: t = d[i + 2 + len(q):i + 2 + len(q) + 200].decode("utf-16-le", "ignore").split("\0")[0]
+        except OSError: pass
+        _LEX[k] = word in t.lower(); ctx.log(f"RADIOTEXT {mod} {key}: '{t}'")
+    return _LEX[k]
 
 
 class Radio:

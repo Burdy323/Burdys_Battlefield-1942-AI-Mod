@@ -20,10 +20,11 @@ stand off BOMBARD_M from the nearest enemy-held control point. Every ship: never
 over headings), routes around land on a coarse sea grid (A*), slows to stop at its goal. Driver-seat guns (destroyer / battleship turrets) use the
 tank turret code (crew.turret) unchanged.
 Not yet: landing-craft ferry, crew repair rotation, submarines, planes (next stages)."""
-import json, math, os, struct, zlib, heapq, time, sys, traceback
+import json, math, os, struct, zlib, heapq, time, sys, traceback, collections
 from .core import occupied   # s8t347 (DLL v105s pcrew)
 from .core import person_row   # s8t347
 from . import switches as _sw
+from . import vehicles as _vh498   # s8t498 HULLHDSEA
 # v59b FIX (s8t2 FACT: the brain stopped after its 'LEARNED start' line - 'from brainlib.crew import Crew' -> this module's 'import numpy' raised:
 # the PC's Python has no numpy [V brainlib/mapauto.py note, site-packages: pip only]; numpy 2.5.4 for cp314 lives in BF42AI/pylib (installed by the
 # map builder) - the brain never had pylib on its path). pylib is APPENDED (never shadows the standard library); no numpy -> np None, ships stay
@@ -178,6 +179,7 @@ FS_ROUTE_CAP_M, FS_DWELL_S, FS_STALL_S, FS_PROG_S, FS_PROG_M, FS_FAIL_S, FS_PRIO
 # FS_DRIFT_REACH_M of one or after DRIFT_CHECK_S without DRIFT_MIN_M of way; a point not in the ship's safe water / too near the map edge is not
 # used. 0 = as before (fsdrift's open arc)
 FSDRIFTARC_ON = _sw.flag("fsdriftarc", True)
+KPBACK_ON, KPBACK_S = _sw.flag("kpback", True), 120.0   # s8t506 (rule in fs_dstation)
 FS_DRIFT_ARC_DEG, FS_DRIFT_REACH_M = 15.0, 80.0   # [D] (FS_DRIFT_REACH_M > STOP_M: it swings before it stops)
 # s8t369 SHIPARC (same USER test). FACTS [V bf42brain.log SHIP bot0 13:42:30-13:45:04]: the Hatsuzuki ran east along the map edge at z 11-12 with
 # 'route | arc guard -1.0->+0.0' (171 of its 317 SHIP lines, 105 'back off ground'): arc_safe_s held the rudder the whole 45 s - a 270-360 deg circle
@@ -386,6 +388,10 @@ DECK_LEARN_AT_M, DECK_LEARN_PASS_M, DECK_LEARN_PASS_S, DECK_LEARN_LOG_N = 0.8, 2
 # put ('place', as SPAWNFIX) on the next deck node of his walk 1-4 m off (else the most open one; never at a ship root, never within SPAWN_EXIT_S
 # of a seat); still not walking REL_STRAND_PLACE_S later -> 'use' (up to REL_STRAND_USE_N tries) puts him back in his post - a manned gun / a
 # driven ship beats a frozen man. A man who walks REL_STRAND_OK_M, leaves the ship, dies / respawns, or is watched REL_STRAND_WIN_S is let go.
+# s8t498 RELCANCEL. FACTS [V Wake soak 2026-12-22 01:32:51-01:34:37]: bot51 released from a Shokaku gun ('release Shokaku (extra post)'), frozen at the exit (planCalls 0),
+# RELSTRAND's E seated him again 8 s later - and gunner.release_check, whose order lives GUN_REL_ORDER_S 12 s (rel_go), sent him out 1 s after that ('use 51 exited'); the
+# watch was gone by then, he stood frozen 95 s through 7 BOARD plans (21 stucks). RULE [D] (switch relcancel): the E back into the post ends the order that put him out.
+REL_CANCEL_ON = _sw.flag("relcancel", True)
 REL_STRAND_ON = _sw.flag("relstrand", True)
 REL_STRAND_OK_M, REL_STRAND_FROZEN_M, REL_STRAND_FZ, REL_STRAND_PLACE_S, REL_STRAND_USE_N, REL_STRAND_WIN_S, REL_STRAND_LOG_N = 1.5, 0.1, 2, 6.0, 5, 150.0, 40
 # s8t362 review RELSTRAND (same switch relstrand). FACTS [V logs/bf42brain_20261207_190223_prev.log.gz 18:57:44 'botrep 6 ext=1 kind=2 planCalls=0
@@ -450,7 +456,64 @@ REL_NOLEARN_S, REL_NOLEARN_M = 150.0, 2.0
 #          DS_POST_S later still stalled: E at a ship post ('use i ship gunner', 5 m reach); DS_OUT_S after that: the deck walk fails and he gets no
 #          deck boarding on that ship for DS_OUT_KEEP_S - ship_hold sends him over the side (crew.py);
 #  PUSH  - at the STALL step a next path point within DS_SELF_M of him (a kept point on another floor) is dropped.
+# s8t455 LCTWALK. FACTS [V replay_20261217-014943 + log 01:54:44-01:55:21, FH Tarawa LCT_Mk5]: one of its two spawn points is the raised stern (local y 3.75); bot37 started there,
+# walked straight at his goal into the side wall (STUCK x5, 'moved 0.00 m') and stood there for the rest of the ride: the deck graph (2619 nodes, both spawn points joined to both
+# tanks and the wheel, down the ladder at x +-4.7 z -12) was used on ships only. NOW: a man on a landing craft of at least LCTW_MIN_W_M x LCTW_MIN_L_M walks to a vehicle on its deck /
+# its wheel along that graph (round the other vehicles on it), and off a landed craft over the bow when there is nothing to board. lctwalk 0 = straight as before
+# s8t457 (USER 2026-12-17 FH Tarawa 17:51 round: 'bots getting stuck on objects on the LCT5'; 'Make sure the Destroyers are shelling the enemy emplacements').
+# DECKTIGHT. FACTS [V bf42brain.log 17:54:51-17:57:28, tools/decktight.py]: men stood still beside the LCT's two 20 mm guns, a locker and a post on its stern; the deck
+# graph's nodes and links are tested on their centre lines only, thin_path keeps a path point every 1.5 m and the walker cuts the corner between them (the chord from
+# (2.5,-14.5) to (4.0,-14.0) passes 1 cm behind the gun). RULE [D] (switch decktight): nodes the map build flagged 32 (a pinch a body does not pass) cost
+# DECK_TIGHT_MUL x - used only when no other way exists; a path keeps every point that lies within one grid step of a wall, rail or object (clearance <= 1), so
+# the man follows the tested links there instead of a chord. 0 = as before
+# FLEETREAL. FACTS [V bf42brain.log 17:51:40 / 17:52:47 + Maps/FH_Tarawa-1943/naval.json]: 'SHIPSTATION Fletcher2 team 2: landing station: enemy fleet on the map
+# (type94) -> screen (the old rules)' - the map's co-op 'truckspawner' gives team 2 an LVT4 and team 1 a Type94 TRUCK; navalgen lists a spawner when any of its
+# templates is a sea vehicle, dstation_fleet took the owner's template for an enemy ship. Both destroyers stayed in the screen 400-900 m out and fired 10 shells all
+# round [V replay: fletcher_GunBarrel 10 'f' records] while the Type88 guns fired 355. RULE [D] (switch fleetreal): a map spawner counts as an enemy fleet only when
+# the template it gives the enemy is a warship (vehicle data vtype in SHIP_ROLE) or a submarine. 0 = as before
+# SHIPEMPL. FACTS [V same log + guns_FH / vehicles_FH]: 'SHIPGUNS team 2: 0 hostile coastal guns' - gunuse calls a gun 'coast' only under 250 m/s (FH 5inch_CoastalGun
+# 551, 8in_CoastalGun 420 = 'mg', Type88DPGun / 25mmAA = 'aa'); a ship's guns took soldiers and vehicles the team knows, and a gun emplacement only while it hit
+# the ship (SHIPCOUNTER, 'coast' guns only). A Type88 at (1285,881) killed the first Sherman off the LCT 2 s after it left the ramp [V replay 17:55:07-08].
+# RULE [D] (switch shipempl): emplacements() = every hostile gun emplacement (a gunuse gun that is a vehicle, any kind, not at a point the team holds); a ship of
+# SHORE_ROLES takes a MANNED one within its fire range as a target right after enemy ships (as a counter target), an empty one last (after every soldier and
+# vehicle) - it is wrecked before the next crew comes; a manned one within range is also a reason to keep a fire-support station, and of the spots round a point
+# to take the fire-support station is the one with the most emplacements in its fire range (FS_EMPL_M of sea route each, a manned one twice, FS_EMPL_N at most). 0 = as before
+DECKTIGHT_ON = _sw.flag("decktight", True); DECK_TIGHT_MUL = 30.0   # [D]
+def _crew_mod_flags():
+    from . import crew as _c; return _c
+FLEETREAL_ON = _sw.flag("fleetreal", True)
+SHIPEMPL_ON = _sw.flag("shipempl", True); EMPL_KEEP_S, FS_EMPL_M, FS_EMPL_N = 2.0, 60.0, 8   # [D]
+# s8t457 part 2 EMPLRANGE (USER 2026-12-17 19:26 round: 'Not sure if the destroyers were firing at emplacements/enemy tanks. If they were they weren't effective'). FACTS [V replay_20261217-
+# 192643 + bf42brain_20261217_194057_prev.log]: in 14 min the Fletcher fired 18 shells (9 two-gun salvos) and they WERE effective - 5inch_CoastalGun 553 / 2261 / 3477 and Type88 556
+# destroyed, two Type99 MGs hurt; Fletcher2 fired none ('keeps its start station (no station in range of a point to take)' x10, ship_fs_nocand 118); the fire range is 0.9 x the map
+# view distance (MAPVIEW 350 m -> 315 m, crew_fogcap_skip 855992): the Fletcher could not keep within it ('no way made toward its station off Pier ... 120 s' twice; it stood 300-430 m
+# from the guns). RULE [D] (switch emplrange): a gun emplacement is a map object whose place every player knows - a ship's guns fire at one out to EMPL_FIRE_M (and the gun's own
+# reach) without the view-distance cap; the fire-support station's ring round a point to take reaches FS_RANGE_F x that range when it has emplacements in it (counted at that range).
+# 0 = as before
+EMPLRANGE_ON = _sw.flag("emplrange", True); EMPL_FIRE_M = 650.0   # [D]
+LCTWALK_ON = _sw.flag("lctwalk", True); LCTW_MIN_W_M, LCTW_MIN_L_M, LCTW_PAD_M, LCTW_OFF_S, LCTW_WAIT_S = 4.4, 14.0, 0.45, 60.0, 25.0   # [D] size as crew.LCT_MIN_*; WAIT: a lost tank stands on the deck again ~20 s later [V same replay]
 DECK_STALL_ON = _sw.flag("deckstall", True)
+# s8t453 TRAPFIX (USER 2026-12-16: an FHSW tester's US troops 'stuck inside the aircraft carrier ... stuck in the carrier object i.e. clipping'; 'is
+# there anyway for the map generator to find out ... with a new mod it's never been tested on'). FACTS [V tools/navalgen.py walk_check, 9 ship
+# maps offline]: the map build now marks deck nodes from which no way off (net, ladder to the water, open side, a hung landing craft) is reached
+# with flag 8 - the hull bottom inside the Shokaku (y -9, 12421 nodes), the Hatsuzuki's interior decks (y 0-5), pieces inside turrets; every
+# stock / FH spawn point lands on a free floor (0 of 151 on 11 ship maps, 24 ship types). Maps built before MAPGEN 42 have no flag 8: nothing changes there. RULES [D]:
+#  SPAWNFIX - a fresh spawn standing on a flag-8 node is placed like one in the water (its whole SPAWN_FIX_S window, not only the off-graph 3 s);
+#  spawn_node / DECKSTALL back-step / free_node choose no flag-8 node;
+#  STUCK    - a bot (not seated, not on a ladder, not a human) on a flag-8 node of a ship TRAP_FIX_S after his spawn window is placed on the
+#             nearest free node (a piece of SPAWN_PIECE_MIN nodes, above the waterline) within TRAP_FIX_M, at most TRAP_FIX_TRIES times a life;
+#             under the waterline + 1 m (the Shokaku's hull bottom is 9 m under it; a man there reads 'in the water') only after TRAP_FIX_WET_S
+#             within TRAP_FIX_STILL_M of one spot (a swimmer passing the hull moves on).
+TRAP_FIX_ON = _sw.flag("trapfix", True)
+TRAP_FIX_S, TRAP_FIX_TRIES, TRAP_FIX_M, TRAP_FIX_WET_S, TRAP_FIX_STILL_M = 6.0, 2, 40.0, 12.0, 3.0
+TRAP_NEAR_M = 0.8   # [D] trapped = every floor node within this of him is flag 8 (deck grid 0.5 m: a man just inside a wall is not 'trapped')
+# s8t447 DECKPROG (USER 2026-12-15 FH Tarawa: "Bots seemed to get stuck on the allied Destroyer"). FACTS [V bf42brain 02:55 round]: bot4 spent the
+# whole round (02:56:21-03:03:04, replay soldier 778) on Fletcher2: released from the aft gun post at local (0, 3.7, -36.5) he rocked between
+# z -35.3 and -38.2 beside the mount, never reaching the next node 1.5-2 m away (74 DECKWALK lines, 11 boarding tries of the stern Lcvps, BOARD
+# end "time limit" 5x / "craft entry not reachable" 4x); STALL counted any 2 m from its start point as progress, so it fired once, at 03:03:02.
+# RULE [D] (switch deckprog): a move counts as progress only when his deck path left got DS_PROG_M shorter (same goal) or, for a new goal, he
+# stands DS_PROG_M nearer to it than at the stall start point
+DECKPROG_ON = DECK_STALL_ON and _sw.flag("deckprog", True)
 DS_ROUND_N, DS_PROG_M, DS_STALL_S, DS_GAP_S, DS_RING_M0, DS_RING_M1 = 5, 2.0, 60.0, 30.0, 0.6, 1.5
 DS_BACK_S, DS_POST_S, DS_OUT_S, DS_OUT_KEEP_S, DS_SELF_M, DS_LOG_N = 3.0, 20.0, 10.0, 90.0, 0.6, 40
 DS_RING_S, DS_LANE_M = 40.0, 0.6   # s8t369 review DECKSTALL HALF RING: block time of the half ring (the stall steps last 33 s), lane half width to the back-step node
@@ -492,9 +555,44 @@ GUN_RING_M, GUN_BRG_DEG, GUN_FILL_S = 80.0, 15, 0.004   # [D] station candidates
 BOMBARD_FAR_M, CARRIER_SHIFT_M, SCREEN_SHIFT_M, STATION_CP_M, STATION_SEP_M = 700.0, 800.0, 400.0, 300.0, 300.0   # [D] how far a station may move for cover; least distance from a point the enemy holds
 SHIP_HIT_S = 30.0          # [D] a ship that lost health within this long is 'under fire' (no halt for its landing craft)
 SHIP_LOAD_MAX_S = 90.0    # [D] v59k: a destroyer / battleship holds still at most this long while its landing craft load
+# s8t453 FERRY (rules at crew.SHIPSTRAND_ON, switch shipstrand): a ship whose deck holds STRANDED men (crew.ship_hold -> strand_note: no ride for their
+# team on the map, too much deep water to swim) gets, while a note is fresher than FERRY_KEEP_S, the goal of a FERRY STATION: along the straight line
+# from the ship to the men's point, the first cell that is not deep water (nav.in_water, FERRY_STEP_M steps) is the shore spot P; the station is
+# the nearest water deep enough for this ship (safe_point) to P, kept when the deep water from it to P is FERRY_SWIM_M or less (under crew.STRAND_SWIM_M,
+# the men's own swim test); else the same for the lines to the other points (the cheapest: ship travel + P to the men's point); none -> no ferry
+# (SHIPSTRAND line, vehaudit 'no ferry station'). The station is worked out again every FERRY_RECALC_S. A carrier that reached its station keeps it
+# as its HQ station (no sailing back out between waves); a carrier with an enemy surface ship within DANGER_M runs first (mission's old rules);
+# ships under fire (GUNSAFE) keep the old missions. Maps where every team keeps a ride never get a note.
+FERRY_ON = _sw.flag("shipstrand", True)
+FERRY_KEEP_S, FERRY_RECALC_S, FERRY_SWIM_M, FERRY_STEP_M = 120.0, 30.0, 120.0, 8.0   # [D] FERRY_SWIM_M [V sim s453d Wake: water deep enough for the
+                                                                                     # Hatsuzuki began 116-148 m off the shore - 80 m found no station]; men
+                                                                                     # on a ship at its station swim up to crew.STRAND_AT_STATION_M 170 m
+FERRY_AT_M = 30.0             # [D] s8t453: a ship within this of its ferry station is AT it (ferry_at)
+FERRY_HOLD_S = 180.0          # [D] s8t453: a found ferry station is kept this long (then looked at again: the ship may be blocked)
 SPAWN_PIECE_MIN = 200     # [D] v59f: deck pieces smaller than this are ledges / bits (s8t4 bridge piece 67 nodes)
 SPAWN_FIX_TRIES = 3       # [D] ... at most this many 'place' commands per soldier (SPAWNFIX logs whether it stays up)
 SPAWN_EXIT_S = 6.0         # [D] v59z63: no spawn-fix place within this of the bot sitting in a vehicle (an exiting bot still carries the vehicle matrix)
+# s8t466 SPAWNVEH (USER 2026-12-19 200-player FH Tarawa: 'a lot of allied bots clipping on one of the destroyers seemingly unable to leave'). FACTS
+# [V replay_20261219-001503 + bf42brain 00:15-00:29]: bots that spawned INTO the co-op LVT4 at its lvtspawner (390.2,61.2,834.5) - Fletcher2's spawn
+# group, 41.6 m off its side - were SPAWNFIX 'in the water' at 0.0 s (the seat shows in the state a tick later, so the seated skip above missed them);
+# DLL 'place' moved the SEATED soldier's vehicle: the LVT4 jumped onto the bow spawn point (18 times), threw the men standing there into the sea
+# (2-5 at a time, hp 30 -> 5-23), blocked the bow pocket's deck walk ('knee ray hit 0.44 m' vt 0x8F8670) and stuck at the bow (VSTUCK x24); the
+# thrown men swam into the hull and were placed back on the bow (82 'in the water' fixes at local x 4.4). RULE [D] (switch spawnveh): a fresh bot
+# within SPAWN_VEH_M (x / z) and SPAWN_VEH_DY of a non-ship vehicle's root is in that vehicle -> no place, and the SPAWN_EXIT_S clock starts.
+# DLL v106u PLACEBODY refuses to move anything but a soldier body ('place err seated') whatever the brain asks.
+SPAWN_VEH_ON = _sw.flag("spawnveh", True)
+SPAWN_VEH_M, SPAWN_VEH_DY = 2.0, 2.0   # [D] the LVT4 spawns: bot vs vehicle root 0.0 m x / z, 0.2 m y
+# s8t466 SWIMHULL (USER 2026-12-19 'Add hull swimming now', after the Fletcher2 jam). FACTS [V bf42brain 00:15-00:29 FH Tarawa]: men in the water by
+# Fletcher2's bow (local x 4.4, y -1, z 29-31) swam their swim-exit straight at land 424-441 m away on the far side of the ship ('SWIM ... only 2.1 m
+# nearer in 10 s - slides along something', 'exit stalled (1..4)', 'escape 0 deg 25 m' after 3 stalls, ~40-60 s each, bot193 dead in the water at 00:18:12);
+# the swim lane (nav.swim_via) rounds walls of the map only, ships are not in it; v59z51 (Enterprise gunners, every exit through the hull) got only
+# the 3-stall escape. RULE [D] (switch swimhull): a swim-exit plan whose straight way to its target runs into a ship's hull box (naval.json extent
+# + HULL_SWIM_M) steers over legs round it - first straight out sideways when he is in the box, then the shortest way over the corners of the box grown
+# HULL_SWIM_D more (bow or stern), re-planned every HULL_SWIM_S; a leg within HULL_SWIM_NEAR_M is done. The other swim rules (exit choice, stalls,
+# lanes, climb points) keep working on the real target (pl['sx_hgoal'], hull_restore / hull_apply). Ships = carriers / destroyers / battleships
+# (ships_now) within HULL_SWIM_R; a target on the ship itself is left alone.
+HULL_SWIM_ON = _sw.flag("swimhull", True)
+HULL_SWIM_M, HULL_SWIM_D, HULL_SWIM_R, HULL_SWIM_S, HULL_SWIM_NEAR_M = 2.0, 2.0, 250.0, 0.5, 3.0   # [D] m, m, m, s, m
 CRAFT_USE_M = 1.5          # [D] v59o USER: landing-craft 'use' only this close (xz) to the entry ('close to the center')
 # s8t348 ONE FLOOR ABOVE THE BOAT SPOT IS NOT THE BOAT SPOT (USER Iwo Jima co-op test 2026-12-06: 'often times they were jumping into the water and
 # subsequently drowning trying to enter a landing craft'). FACTS [V bf42brain.log 01:31-01:34 + Maps/Iwo_Jima/deck_enterprise.bin]: the Enterprise's starboard
@@ -637,6 +735,7 @@ class Naval:
         except (OSError, ValueError, zlib.error) as e: ctx.log(f"NAVAL no sea.bin ({e!r})")
         self.md = md; self.decks = {}; self.grids = {}; self.st = {}; self.nogo = {}   # nogo: (bot, root) -> time a deck walk failed
         self.reach = {}; self.pulled = {}; self.pull_for = {}; self.post_t = 0.0; self.out_log = set()   # v59c ship posts
+        self.lctwalk = LCTWALK_ON   # s8t455
         self.craft_board = {}; self.released = {}; self.aa_quota = {}; self.lcvp_t = {}; self.still = {}; self.watch = {}   # v59e craft boarding
         self.plane_team = {}; self.sp_sol = {}; self.sp_fix = {}; self.sp_used = []; self.blk = {}   # blk: ship root -> {deck node: expiry} (v59g learned obstacles)   # v59f spawn fix: bot -> (soldier, first seen) / (tries, last t, target) / recent targets
         cal = {}
@@ -707,6 +806,82 @@ class Naval:
         vv = self.veh.v
         if getattr(self, "_ships_src", None) is not vv: self._ships_src = vv; self._ships = [v for v in vv.values() if self.is_ship(v) and v.get("y") is not None]
         return self._ships
+    # ------------------------------------------------------------------ s8t466 SWIMHULL: swim round a ship's hull (rules at HULL_SWIM_ON)
+    @staticmethod
+    def _seg_box(ax, az, bx, bz, x0, x1, z0, z1):
+        """t (0..1) where segment a->b enters the open box, or None when it misses it (0 when a is inside)"""
+        t0, t1 = 0.0, 1.0
+        for p, q0, q1, d in ((ax, x0, x1, bx - ax), (az, z0, z1, bz - az)):
+            if abs(d) < 1e-9:
+                if p <= q0 or p >= q1: return None
+                continue
+            ta, tb = (q0 - p) / d, (q1 - p) / d
+            if ta > tb: ta, tb = tb, ta
+            t0, t1 = max(t0, ta), min(t1, tb)
+            if t0 >= t1: return None
+        return t0
+    def hull_detour(self, x, z, gx, gz):
+        """-> (ship, [(wx, wz), ...] legs before the goal) for the first ship hull (naval.json extent + HULL_SWIM_M) the straight swim x,z -> gx,gz runs
+        into, or None. The legs: out of the box sideways when he is inside it, then the shortest way over the corners of the box grown HULL_SWIM_D more"""
+        best = None
+        for v in self.ships_now():
+            if abs(v["x"] - x) > HULL_SWIM_R or abs(v["z"] - z) > HULL_SWIM_R or not self.veh.alive(v): continue
+            e = self.sd(v).get("extent")
+            if not e or not e.get("x") or not e.get("z"): continue
+            M = HULL_SWIM_M; x0, x1, z0, z1 = e["x"][0] - M, e["x"][1] + M, e["z"][0] - M, e["z"][1] + M
+            p = self.to_local(v, x, 0.0, z); g = self.to_local(v, gx, 0.0, gz)
+            if x0 < g[0] < x1 and z0 < g[2] < z1: continue   # the goal is at / on this ship: not this rule's business
+            t = self._seg_box(p[0], p[2], g[0], g[2], x0, x1, z0, z1)
+            if t is not None and (best is None or t < best[0]): best = (t, v, (x0, x1, z0, z1), (p[0], p[2]), (g[0], g[2]))
+        if best is None: return None
+        _, v, (x0, x1, z0, z1), (px, pz), (gx_, gz_) = best; D = HULL_SWIM_D; e_ = 0.01
+        lead = []
+        if x0 < px < x1 and z0 < pz < z1:   # in the box (pressed to the hull): straight out to the nearest side of the corner box first
+            s_ = min((px - x0, 0), (x1 - px, 1), (pz - z0, 2), (z1 - pz, 3))[1]
+            px, pz = (x0 - D, pz) if s_ == 0 else (x1 + D, pz) if s_ == 1 else (px, z0 - D) if s_ == 2 else (px, z1 + D)
+            lead = [(px, pz)]
+        nodes = [(px, pz), (x0 - D, z0 - D), (x1 + D, z0 - D), (x1 + D, z1 + D), (x0 - D, z1 + D), (gx_, gz_)]
+        vis = lambda a, b: self._seg_box(a[0], a[1], b[0], b[1], x0 + e_, x1 - e_, z0 + e_, z1 - e_) is None
+        dist = {0: 0.0}; prev = {}; todo = set(range(len(nodes)))
+        while todo:
+            k = min((k for k in todo if k in dist), key=lambda k: dist[k], default=None)
+            if k is None or k == 5: break
+            todo.discard(k)
+            for j in todo:
+                if vis(nodes[k], nodes[j]):
+                    d = dist[k] + math.hypot(nodes[j][0] - nodes[k][0], nodes[j][1] - nodes[k][1])
+                    if d < dist.get(j, 1e18): dist[j] = d; prev[j] = k
+        if 5 not in dist: return None
+        legs, k = [], prev.get(5)
+        while k is not None and k != 0: legs.append(nodes[k]); k = prev.get(k)
+        legs = lead + legs[::-1]
+        if not legs: return None
+        return v, [self.to_world(v, lx, lz) for lx, lz in legs]
+    def hull_restore(self, pl):
+        """the real swim target back in pl['target'] (the other swim rules work on it), unless something else set a new target meanwhile"""
+        if pl.get("sx_hull"):
+            if pl.get("target") == pl.get("sx_hwp"): pl["target"] = pl["sx_hgoal"]
+            pl["sx_hull"] = False
+    def hull_apply(self, i, b, pl, now):
+        """steer a swim-exit plan round a ship's hull: pl['target'] = the next leg, the real target kept in pl['sx_hgoal'] (hull_restore)"""
+        if not HULL_SWIM_ON or not pl.get("target"): return
+        g = tuple(pl["target"]); c = pl.get("sx_hpath")
+        if c is None or c[2] != g or now - c[0] >= HULL_SWIM_S:
+            try: r = self.hull_detour(b["x"], b["z"], g[0], g[1])
+            except Exception as e_:
+                r = None; self.ctx.inc("swim_hull_exc")
+                if self.ctx.rn("swim_hull_exc") <= 3: self.ctx.log(f"SWIMHULL exception {e_!r}")
+            c = pl["sx_hpath"] = [now, list(r[1]) if r else [], g]
+            if r is not None and not pl.get("sx_hlog"):
+                pl["sx_hlog"] = True; self.ctx.inc("swim_hull_route")
+                if self.ctx.rn("swim_hull_route") <= 40:
+                    lz_ = self.to_local(r[0], r[1][-1][0], 0.0, r[1][-1][1])[2]
+                    self.ctx.log(f"SWIMHULL bot{i} at ({b['x']:.1f},{b['z']:.1f}): {r[0].get('name')} lies between him and ({g[0]:.1f},{g[1]:.1f}) -> {len(r[1])} leg(s) round its "
+                                 + ("bow" if lz_ > 0 else "stern") + " by " + " ".join(f"({q[0]:.0f},{q[1]:.0f})" for q in r[1]))
+        while c[1] and math.hypot(c[1][0][0] - b["x"], c[1][0][1] - b["z"]) < HULL_SWIM_NEAR_M: c[1].pop(0)   # a leg reached: on to the next
+        if not c[1]: return
+        wp = c[1][0]
+        pl["sx_hgoal"] = pl["target"]; pl["target"] = pl["sx_hwp"] = wp; pl["sx_hull"] = True; self.ctx.inc("swim_hull_ticks")
     def on_ship(self, b):
         """the ship whose hull box (ship-local, +2 m) contains this bot, else None. v59z14: cached in the row dict (bot rows are rebuilt every state
         packet, vehicle rows every vehicle poll) for the current ship list"""
@@ -855,6 +1030,7 @@ class Naval:
         if tpl in self.__dict__.setdefault("_csr", {}): return self._csr[tpl]
         d = self.deck(tpl); N, P, I, LL, CL = d[0], d[2], d[3], d[4], d[7]; n = len(N)
         mul = np.array([DECK_CLR_MUL[c] if c < 3 else 1.0 for c in range(4)])[np.minimum(CL, 3)]
+        if DECKTIGHT_ON and len(d[1]) == n and ((d[1] & 32) > 0).any(): mul = np.where((d[1] & 32) > 0, DECK_TIGHT_MUL, mul); self.ctx.inc("deck_tight_ships")   # s8t457 DECKTIGHT
         src = np.repeat(np.arange(n), np.diff(P)); dst = I.astype(np.int64)
         w = np.linalg.norm(N[src] - N[dst], axis=1) * (mul[src] + mul[dst]) / 2.0
         la = [(a, b) for a, l in LL.items() for b, _ in l]
@@ -907,7 +1083,7 @@ class Naval:
                 pts.append((u, lad))
             res = [tuple(float(q) for q in N[pts[0][0]]) + (None,)]
             for j in range(1, len(pts)): res.append(tuple(float(q) for q in N[pts[j][0]]) + (pts[j - 1][1],))   # as the A*: ladder index on the node it climbs TO
-            return self.thin_path(res)
+            return self.thin_path(res, [bool(CL[u] <= 1) for u, _ in pts] if DECKTIGHT_ON else None)   # s8t457 DECKTIGHT
         gx, gy, gz = N[t]; op = [(0.0, s)]; came = {s: -1}; cost = {s: 0.0}; n = 0
         while op and n < max_exp:
             _, u = heapq.heappop(op); n += 1
@@ -927,10 +1103,11 @@ class Naval:
             pu = came[u]; lad = next((k for w, k in LL.get(pu, []) if w == u), None) if pu != -1 else None   # this step climbs ladder k
             out.append(tuple(float(q) for q in N[u]) + (lad,)); u = pu
         out.reverse(); return self.thin_path(out)
-    def thin_path(self, out):
+    def thin_path(self, out, cr=None):
         keep = [out[0]]
         for k_, p in enumerate(out[1:], 1):   # a point every ~1.5 m, where the floor height changes, and both ends of every ladder
             nxt_lad = k_ + 1 < len(out) and out[k_ + 1][3] is not None
+            if cr is not None and cr[k_]: keep.append(p); self.ctx.inc("deck_path_cramped"); continue   # s8t457 DECKTIGHT: beside a wall / an object - no chord
             if p[3] is not None or nxt_lad or math.hypot(p[0] - keep[-1][0], p[2] - keep[-1][2]) >= 1.5 or abs(p[1] - keep[-1][1]) > 0.4: keep.append(p)
         if keep[-1] != out[-1]: keep.append(out[-1])
         self.ctx.inc("deck_path_ok"); return keep
@@ -1264,7 +1441,7 @@ class Naval:
         key = (round(ex, 1), round(ez, 1))
         if pl.get("deck_goal") != key or not pl.get("deck_path") or now - pl.get("deck_t", 0) > 8.0:
             bk_ = self.blocked(v["root"], now); bkey = (v["root"], self.__dict__.get("_bver", {}).get(v["root"], 0)) if bk_ else None
-            pn_, psig = self.plane_nodes(v, pl.get("craft"))   # v59i: parked planes (not the one boarded) are obstacles
+            pn_, psig = self.plane_nodes(v, pl.get("craft")) if not pl.get("lw_tgt") and not pl.get("lg") else self._lct_nodes(v, pl.get("lw_tgt"))   # v59i: parked planes (not the one boarded) are obstacles
             if pn_:
                 bk_ = dict(bk_ or {}); bk_.update({k: 1e18 for k in pn_ if k not in bk_}); bkey = (bkey, psig); self.ctx.inc("deck_plane_obst")
             if DECK_LEARN_ON:   # s8t361 DECKLEARN (rules at DECK_LEARN_ON): learned bad deck links block like a DECKBLOCK (not within 3 m of the goal)
@@ -1353,6 +1530,107 @@ class Naval:
                 xs = [p[0] for p in P]; ys = [p[1] for p in P]; zs = [p[2] for p in P]
                 box = (min(xs) - PLANE_MARGIN_X, max(xs) + PLANE_MARGIN_X, min(zs) - PLANE_MARGIN_Z, max(zs) + PLANE_MARGIN_Z, min(ys) - 2.5, max(ys) + 1.0)
         c[nm] = box; return box
+    def _lct_deck_vehs(self, S, excl):
+        """s8t455 LCTWALK: land vehicles standing on landing craft S except root excl -> [(root, local x, local z, box, forward on S)]"""
+        S = self.veh.v.get(S["root"]) or S   # (craft_walk passes a copy moved on to this tick; the vehicles' rows are of the same list as the craft's)
+        out = []; crew = self.crew; sfx, sfz, srx, srz = self.axes(S)
+        for W in self.veh.v.values():
+            if W is S or W.get("root") == excl or W.get("y") is None or W.get("fx") is None or abs(W["x"] - S["x"]) > 30.0 or abs(W["z"] - S["z"]) > 30.0: continue
+            if not self.veh.alive(W) or CRAFT_VT.get(W.get("vtype")) is not None or crew._veh_craft(W) is not S: continue
+            f_ = (crew.data(W) or {}).get("footprint") or [-1.6, 1.6, -3.0, 3.0]; lx, _, lz = self.to_local(S, W["x"], W["y"], W["z"]); n_ = math.hypot(W["fx"], W["fz"]) or 1.0
+            a_, b_ = W["fx"] / n_, W["fz"] / n_; out.append((W["root"], lx, lz, [float(q) for q in f_[:4]], (a_ * srx + b_ * srz, a_ * sfx + b_ * sfz)))
+        return out
+    def _lct_nodes(self, S, excl):
+        """s8t455 LCTWALK: plane_nodes() for a landing craft: the deck nodes under the vehicles it carries (+ LCTW_PAD_M, half a man) -> (frozenset, signature)"""
+        d = self.deck((S.get("name") or "").lower()); vs = self._lct_deck_vehs(S, excl)
+        if d is None or not vs: return None, None
+        sig = tuple(sorted((r, round(x * 2), round(z * 2), round(f[0] * 5), round(f[1] * 5)) for r, x, z, _, f in vs)); pc = self.__dict__.setdefault("_pncache", {})
+        if (S["root"], sig) in pc: return pc[(S["root"], sig)], sig
+        N = d[0]; out = set()
+        for r, x, z, bx, (fx, fz) in vs:
+            dx, dz = N[:, 0] - x, N[:, 2] - z; u = dx * fz - dz * fx; w = dx * fx + dz * fz
+            out.update(np.flatnonzero((u > bx[0] - LCTW_PAD_M) & (u < bx[1] + LCTW_PAD_M) & (w > bx[2] - LCTW_PAD_M) & (w < bx[3] + LCTW_PAD_M)).tolist())
+        if len(pc) > 200: pc.clear()
+        pc[(S["root"], sig)] = frozenset(out); return pc[(S["root"], sig)], sig
+    def on_lct_deck(self, W, b):
+        """s8t455 LCTWALK: man b stands ON landing craft W (its well deck, stern, ladder or ramp) - not in the water / on the sand beside or under its hull; True without a
+        deck graph. Sim s455c: men wading beside the landed LCT were offered its tank and walked the hull's bottom nodes"""
+        d = self.deck((W.get("name") or "").lower())
+        if d is None or b.get("y") is None: return True
+        c = self.__dict__.setdefault("_lctfl", {}); t = (W.get("name") or "").lower(); lo = float(self.sd(W).get("keel_y") or -1.0) + 1.0; ok = (d[1] & 8) == 0
+        if t not in c: m = ok & (d[0][:, 1] > lo); c[t] = float(np.median(d[0][m, 1])) if m.any() else None
+        if c[t] is None: return True
+        bl = self.to_local(W, b["x"], b["y"], b["z"]); fl = bl[1] - 1.0
+        if fl >= c[t] - 0.5: return True
+        q = self.near_idx(d, bl[0], bl[2], 1.0)
+        return bool(len(q)) and bool(np.any(ok[q] & (d[0][q, 1] > lo) & (np.abs(d[0][q, 1] - fl) < 0.5)))
+    def _craft_live(self, W):
+        """s8t455 LCTWALK: craft W as it lies now - the vehicle list is up to 0.5 s old (4 m at 8 m/s): its driver's own row (x, z, heading; B rows give a driver the
+        vehicle's place), or the list's row moved on along its heading by its speed; W itself at rest"""
+        sp = W.get("speed") or 0.0
+        if sp < 0.6: return W
+        d = self.crew.driver_of(W); q = self.ctx.bots.get(d) if d is not None else None
+        if q and q.get("x") is not None and q.get("hd") is not None and math.hypot(q["x"] - W["x"], q["z"] - W["z"]) < (40.0 if hasattr(self.veh, "drv_xz") else 12.0):
+            h = math.radians(_vh498.sea_hd(q, W, time.time(), self.ctx)); px, pz = self.veh.drv_xz(d, q, W) if hasattr(self.veh, "drv_xz") else (q["x"], q["z"])   # s8t457 ROWXZ: his place less his offset (was his body: 13.5 m astern on the LCT)
+            if math.hypot(px - W["x"], pz - W["z"]) < 12.0: return dict(W, x=px, z=pz, fx=math.sin(h), fz=math.cos(h))
+        a = min(0.5, max(0.0, time.time() - (getattr(self.veh, "t", None) or time.time()))); fx, fz, _, _ = self.axes(W); return dict(W, x=W["x"] + fx * sp * a, z=W["z"] + fz * sp * a)
+    def craft_walk(self, i, b, pl, v, now):
+        """s8t455 LCTWALK (rules at LCTWALK_ON): man i, on foot on a large landing craft, boards v = a vehicle on its deck / its own wheel -> a board_walk()
+        result along the craft's deck graph, or None = not such a case (walks as before)"""
+        W = self.crew.craft_under(b.get("x"), b.get("y"), b.get("z"), skip=None if CRAFT_VT.get(v.get("vtype")) == "lcvp" else v)
+        if W is None or self.is_ship(W) or not self._lct_big(W) or self.deck((W.get("name") or "").lower()) is None or self.crew.bot_swimming(b) or not self.on_lct_deck(W, b):
+            if pl.get("lw_tgt") is not None:   # s8t457: he was on its deck a moment ago - say why the deck walk lets go (sim s457b: 'no path' every second, no reason logged)
+                why_ = "no craft under him" if W is None else "a ship" if self.is_ship(W) else "craft too small" if not self._lct_big(W) else "no deck graph" if self.deck((W.get("name") or "").lower()) is None else "swimming" if self.crew.bot_swimming(b) else "not on its deck"
+                self.ctx.inc("lctwalk_lost"); (self.ctx.rn("lctwalk_lost") <= 12) and self.ctx.log(f"LCTWALK bot{i} -> {v.get('name')}: deck walk ends - {why_} (he at ({b.get('x', 0):.1f},{b.get('y', 0):.1f},{b.get('z', 0):.1f}))")
+            return None
+        own = v.get("root") == W["root"]
+        if own and pl.get("seat") != "driver": return None
+        if not own and self.crew._veh_craft(v) is not W:   # a vehicle ashore: off the landed craft first
+            if pl.get("lw_tgt") == v.get("root"):
+                self.ctx.inc("lctwalk_tgt_off"); (self.ctx.rn("lctwalk_tgt_off") <= 12) and self.ctx.log(f"LCTWALK bot{i} -> {v.get('name')}: it no longer stands on {W.get('name')} (row at ({v.get('x', 0):.1f},{v.get('y') or 0:.1f},{v.get('z', 0):.1f}), craft at ({W['x']:.1f},{W.get('y') or 0:.1f},{W['z']:.1f}))")
+            return self.craft_off(i, b, now)
+        L = self._craft_live(W); bl = self.to_local(L, b["x"], b["y"], b["z"]); tpl = (W.get("name") or "").lower(); best = None; pl["lw_tgt"] = v["root"]
+        for wx, wy, wz, rad in self.craft_entries(v, pl.get("seat") or "driver") or self.craft_entries(v, "driver"):
+            lp = self.to_local(W, wx, wy, wz)
+            if math.dist(lp, bl) < max(0.8, rad * 0.85): return "use", None
+            tg = self.entry_node(tpl, bl, lp, rad)
+            if tg is not None and (best is None or math.dist(tg, bl) < math.dist(best, bl)): best = tg
+        self.ctx.inc("lctwalk_ticks")
+        if best is None:
+            self.ctx.inc("lctwalk_noentry"); (self.ctx.rn("lctwalk_noentry") <= 12) and self.ctx.log(f"LCTWALK bot{i} -> {v.get('name')} {pl.get('seat')}: no deck node of his piece at one of its entries (he at local ({bl[0]:.1f},{bl[1] - 1.0:.1f},{bl[2]:.1f}), craft speed {W.get('speed') or 0.0:.1f})")
+            return ("walk", (b["x"], b["z"])) if (W.get("speed") or 0.0) >= 0.6 and now - pl.get("t0", now) < 30.0 else None   # under way: stands and looks again (the land planner knows no deck)
+        if not pl.get("lw_log"):
+            pl["lw_log"] = True; self.ctx.inc("lctwalk")
+            if self.ctx.rn("lctwalk") <= 40: self.ctx.log(f"LCTWALK bot{i} on the deck of {W.get('name')} at local ({bl[0]:.1f},{bl[1] - 1.0:.1f},{bl[2]:.1f}) -> {'its wheel' if own else v.get('name')} {pl.get('seat')} at ({best[0]:.1f},{best[1]:.1f},{best[2]:.1f})")
+        return self._board_walk2(i, b, pl, L, now, best[0], best[1], best[2], bl, nostraight=True)
+    def _lct_big(self, W):
+        ex = (self.sd(W) or {}).get("extent") or {"x": [0.0, 0.0], "z": [0.0, 0.0]}
+        return ex["x"][1] - ex["x"][0] >= LCTW_MIN_W_M and ex["z"][1] - ex["z"][0] >= LCTW_MIN_L_M
+    def craft_off(self, i, b, now, wait=False):
+        """s8t455 LCTWALK: man i, on foot on the deck of a large landing craft that has landed, with nothing to board there, leaves it over the bow.
+        -> a board_walk() result or None"""
+        if b.get("x") is None or b.get("y") is None: return None
+        W = self.crew.craft_under(b["x"], b["y"], b["z"], skip=None)
+        if W is None or self.is_ship(W) or not self._lct_big(W) or self.crew.bot_swimming(b) or not self.on_lct_deck(W, b): return None
+        d = self.deck((W.get("name") or "").lower())
+        if d is None or not self.crew.craft_landed(W, now): return None
+        bl = self.to_local(W, b["x"], b["y"], b["z"]); bow = self.sd(W)["extent"]["z"][1]; O = self.__dict__.setdefault("_lwo", {}); pl = O.get(i)
+        if pl is None or pl["root"] != W["root"] or now - pl["seen"] > 3.0: pl = O[i] = dict(root=W["root"], t0=now, seen=now, seat="driver")
+        pl["seen"] = now
+        if wait and self.sd(W).get("spawners") and now - pl["t0"] < LCTW_WAIT_S: self.ctx.inc("lctoff_man_wait"); return "hold", None   # its next tank may come
+        if now - pl["t0"] > LCTW_OFF_S + (LCTW_WAIT_S if wait else 0.0): self.ctx.inc("lctoff_man_giveup"); return None
+        g_ = self.__dict__.setdefault("_lwg", {}); tpl = (W.get("name") or "").lower()
+        if tpl not in g_:   # the foremost floor of the largest walkable piece nearest the keel line
+            N, C = d[0], d[5]; ok = (N[:, 1] > float(self.sd(W).get("keel_y") or -1.0) + 1.0) & (np.abs(N[:, 0]) < 1.5) & ((d[1] & 8) == 0); g_[tpl] = None
+            if ok.any(): m = ok & (C == np.bincount(C[ok]).argmax()) & (N[:, 1] < np.median(N[ok, 1]) + 0.6); k = int(np.flatnonzero(m)[np.argmax(N[m, 2] - 0.5 * np.abs(N[m, 0]))]); g_[tpl] = tuple(float(q) for q in N[k])
+        g = g_[tpl]
+        if g is None: return None
+        self.ctx.inc("lctoff_man_ticks")
+        if not pl.get("lg"):
+            pl["lg"] = True; self.ctx.inc("lctoff_man")
+            if self.ctx.rn("lctoff_man") <= 30: self.ctx.log(f"LCTWALK bot{i} on the landed {W.get('name')} at local ({bl[0]:.1f},{bl[1] - 1.0:.1f},{bl[2]:.1f}) with nothing to board -> over the bow")
+        if bl[2] >= g[2] - 1.5 and abs(bl[1] - 1.0 - g[1]) < 1.2: return "walk", self.to_world(W, max(-1.0, min(1.0, bl[0])), bow + 6.0)
+        return self._board_walk2(i, b, pl, W, now, g[0], g[1], g[2], bl, nostraight=True)
     def plane_nodes(self, S, excl):
         """v59i (USER s8t10: bots clip the planes spawned on the carrier deck - the deck graph is the ship mesh only): deck nodes under every plane
         parked on ship S (craft_ship, speed < 1 m/s) except the one being boarded -> (frozenset of nodes, signature) """
@@ -1542,15 +1820,27 @@ class Naval:
     def _ds_log(self, msg):
         self.ctx.inc("deckstall_log")
         if self.ctx.rn("deckstall_log") <= DS_LOG_N: self.ctx.log(msg)
+    @staticmethod
+    def _ds_rem(bl, pth):
+        """s8t447 DECKPROG: metres of deck path left from bl along pth (xz)"""
+        r = math.hypot(pth[0][0] - bl[0], pth[0][2] - bl[2])
+        for a, b in zip(pth, pth[1:]): r += math.hypot(b[0] - a[0], b[2] - a[2])
+        return r
     def _ds_stall(self, i, v, pl, bl, pth, now):
         """STALL: man i's deck progress on ship v (any deck walk, kept across plans) -> block round him / back-step or place, then E at a post, then out"""
         ds = self.__dict__.setdefault("_dks", {}); e = ds.get(i); root = v["root"]
         if e is not None and e["st"] == 3 and e["S"] == root and now - e["t3"] < DS_OUT_KEEP_S: e["seen"] = now; return None
-        if (e is None or e["S"] != root or now - e["seen"] > DS_GAP_S or e["st"] == 3 or math.hypot(bl[0] - e["p"][0], bl[2] - e["p"][2]) >= DS_PROG_M
+        mv_ = math.hypot(bl[0] - e["p"][0], bl[2] - e["p"][2]) >= DS_PROG_M if e is not None else True
+        if DECKPROG_ON and mv_ and e is not None and pth and e.get("rem") is not None and e["S"] == root and abs(bl[1] - e["p"][1]) <= 1.0:   # s8t447 DECKPROG (rule at DECKPROG_ON)
+            g_ = pth[-1]; rem_ = self._ds_rem(bl, pth)
+            if math.hypot(g_[0] - e["g"][0], g_[2] - e["g"][2]) < 1.0: ok_ = rem_ <= e["rem"] - DS_PROG_M
+            else: ok_ = math.hypot(g_[0] - bl[0], g_[2] - bl[2]) <= math.hypot(g_[0] - e["p"][0], g_[2] - e["p"][2]) - DS_PROG_M
+            if not ok_: mv_ = False; self.ctx.inc("deckstall_rock")
+        if (e is None or e["S"] != root or now - e["seen"] > DS_GAP_S or e["st"] == 3 or mv_
                 or abs(bl[1] - e["p"][1]) > 1.0):
             if e is not None and 0 < e["st"] < 3 and e["S"] == root and now - e["seen"] <= DS_GAP_S:
                 self.ctx.inc("deckstall_moved"); self._ds_log(f"DECKSTALL bot{i} {v.get('name')}: walks again after step {e['st']} ({now - e['t']:.0f} s)")
-            ds[i] = {"S": root, "p": bl, "t": now, "seen": now, "st": 0}
+            ds[i] = {"S": root, "p": bl, "t": now, "seen": now, "st": 0, "g": pth[-1] if pth else None, "rem": self._ds_rem(bl, pth) if pth else None}
             if len(ds) > 200:
                 for k_ in [k_ for k_, q_ in ds.items() if now - q_["seen"] > 120.0]: ds.pop(k_, None)
             return None
@@ -1849,6 +2139,11 @@ class Naval:
                     self.ctx.inc("airferry_tick_exc")
                     if self.ctx.rn("airferry_tick_exc") <= 5: self.ctx.log(f"AIR/FERRY tick exception {e_!r} " + __import__("traceback").format_exc().replace(chr(10), " | ")[-400:])
         self.spawn_tick(now)   # v59f
+        if TRAP_FIX_ON:   # s8t453 TRAPFIX STUCK
+            try: self.trap_tick(now)
+            except Exception as e_:
+                self.ctx.inc("trapfix_exc")
+                if self.ctx.rn("trapfix_exc") <= 3: self.ctx.log(f"TRAPFIX exception {e_!r} " + __import__("traceback").format_exc().replace(chr(10), " | ")[-600:])
         if REL_STRAND_ON:   # s8t362 RELSTRAND (rules at REL_STRAND_ON): released ship-post men frozen at their seat's exit
             try: self.strand_tick(now)
             except Exception as e_:
@@ -2019,6 +2314,7 @@ class Naval:
         if not len(c_): return None
         N = d[0]; q = N[c_]; dd = np.hypot(q[:, 0] - bl[0], q[:, 2] - bl[2])
         m = (dd >= 1.0) & (dd <= 4.0) & (np.abs(q[:, 1] - fl) < 0.8)
+        if TRAP_FIX_ON: m &= (d[1][c_] & 8) == 0   # s8t453 TRAPFIX: never step onto a piece with no way off
         bk_ = self.blk.get(S["root"]) or {}
         if bk_: m &= np.array([int(k) not in bk_ for k in c_], dtype=bool)
         if not m.any(): return None
@@ -2029,6 +2325,9 @@ class Naval:
     def _rs_use(self, c, e, S):
         """s8t362 review RELSTRAND: E aimed at his post - 'use i <ship root> driver|gunner' (5 m reach) when the root is a game address, else plain 'use i'"""
         kd_ = "driver" if e["post"] == "driver" else "gunner"
+        if REL_CANCEL_ON:   # s8t498 (rule at REL_CANCEL_ON)
+            a_ = (getattr(getattr(self, "gunner", None), "rel_go", None) or {}).pop(c, None); b_ = (getattr(getattr(self, "crew", None), "exit_req", None) or {}).pop(c, None)
+            if a_ is not None or b_ is not None: self.ctx.inc("relstrand_order_cancel")
         self.ctx.send(f"use {c} {S['root']} {kd_}" if str(S["root"]).startswith("0x") else f"use {c}")
     def strand_tick(self, now):
         """s8t362 RELSTRAND (rules at REL_STRAND_ON): the released ship-post men -> stranded at the exit: post kept, place (not for a man no input reaches),
@@ -2623,6 +2922,18 @@ class Naval:
                         dk_ = 0; self.ctx.inc("lcvp_shipfill_exc")
                         if self.ctx.rn("lcvp_shipfill_exc") <= 3: self.ctx.log(f"BOATHOLD shipfill exception bot{i} {e_!r}")
                     if dk_ > 0: go_ = False; shf_ = True; self.ctx.inc("lcvp_shipfill_deck")
+            if go_ and getattr(_crew_mod_flags(), "LCTLOAD_ON", False) and self._lct_big(W) and "H" not in crew_ and not W.get("pcrew"):   # s8t457 LCTLOAD (rules at crew.LCTTANK_ON)
+                try:
+                    lt_ = self.__dict__.setdefault("_lctload", {}); t0_ = lt_.setdefault(W["root"], now)
+                    if now - t0_ > 120.0: t0_ = lt_[W["root"]] = now   # a new loading (the craft came back / a new round)
+                    nt_ = self.crew.lct_tanks_coming(W, i, now) if now - t0_ < _crew_mod_flags().LCT_LOAD_S else 0
+                    if nt_ > 0:
+                        go_ = False; self.ctx.inc("lct_load_hold")
+                        if not lt_.get(("log", W["root"], int(t0_))):
+                            lt_[("log", W["root"], int(t0_))] = True; self.ctx.log(f"LCTLOAD bot{i} {W['name']}: waits for the crew of {nt_} tank(s) on its deck ({_crew_mod_flags().LCT_LOAD_S:.0f} s at most)")
+                except Exception as e_:
+                    self.ctx.inc("lct_load_exc")
+                    if self.ctx.rn("lct_load_exc") <= 3: self.ctx.log(f"LCTLOAD exception bot{i} {e_!r}")
             if not go_:   # v59z48: free men on deck get LCVP_FREE_WAIT_S to come, nobody more than LCVP_HOLD_MAX_S
                 self.hold_ctl(i, now); self.ctx.inc("lcvp_driver_hold")
                 if sw_set_: self.ctx.inc("lcvp_sws_wait")   # s8t328 review 3: ticks held with a swimmer round the hull / at it
@@ -2823,6 +3134,10 @@ class Naval:
         elif proven and not (len(old_) > 4 and old_[4]):
             rd_[W["root"]] = old_[:4] + (True,); self.ctx.inc("lcvp_ramp_proven")
             if self.ctx.rn("lcvp_ramp_proven") <= 40: self.ctx.log(f"RAMPMEM {W['name']} ramp proven down: {why}")
+    def ramp_opening(self, W, now, s):
+        """s8t498 RAMPWAIT (rules at ferry.RAMP_OPEN_S): True while W's ramp was dropped less than s seconds ago and nobody walked out over it yet"""
+        r_ = (self.__dict__.get("_rampdn") or {}).get(W.get("root"))
+        return bool(r_ and now - r_[2] < s and not (len(r_) > 4 and r_[4]))
     def ramp_proven(self, W):
         """v59z205: True when W's remembered ramp was proven down (a man walked out past the bow)"""
         r_ = (self.__dict__.get("_rampdn") or {}).get(W.get("root"))
@@ -2947,6 +3262,51 @@ class Naval:
         d = self.deck((S.get("name") or "").lower())
         if d is None: return True   # no graph: nothing to fix
         return self.bot_node(d, self.to_local(S, b["x"], b["y"], b["z"])) is not None
+    def trap_node(self, S, b):
+        """s8t453 TRAPFIX: (deck, nearest node) when EVERY deck node within TRAP_NEAR_M of him (floor = y - 1, +-0.8 m) is flag 8 (map build: no
+        way off from it), else None. Not bot_node: it prefers the LARGEST piece within 1.5 m, and a deckhouse / interior deck can be larger than
+        the walkway outside its wall [V sim s453i: Fletcher interior y 3.9 beside the free walkway 1 m away]"""
+        if not TRAP_FIX_ON or S is None or b.get("y") is None: return None
+        d = self.deck((S.get("name") or "").lower())
+        if d is None: return None
+        p = self.to_local(S, b["x"], b["y"], b["z"]); N, F = d[0], d[1]; c = self.near_idx(d, p[0], p[2], TRAP_NEAR_M)
+        if not len(c): return None
+        dd = np.hypot(N[c, 0] - p[0], N[c, 2] - p[2]); c = c[(dd <= TRAP_NEAR_M) & (np.abs(N[c, 1] - (p[1] - 1.0)) < 0.8)]
+        if not len(c) or not bool(np.all(F[c] & 8)): return None
+        return (d, int(c[int(np.argmin(np.hypot(N[c, 0] - p[0], N[c, 2] - p[2]) + np.abs(N[c, 1] - (p[1] - 1.0))))]))
+    def free_node(self, d, p, wl, m=TRAP_FIX_M):
+        """s8t453 TRAPFIX: the deck node nearest ship-local p (floor = p y - 1; height x2) that is not flag 8, above the waterline + 1 m (wl = water -
+        ship y) and in a piece of >= SPAWN_PIECE_MIN nodes, within m -> (x, floor y, z) or None"""
+        N, F, Zs = d[0], d[1], d[6]
+        sel = np.nonzero(((F & 8) == 0) & (N[:, 1] > wl + 1.0) & (Zs >= SPAWN_PIECE_MIN))[0]
+        if not len(sel): return None
+        c = np.sqrt((N[sel, 0] - p[0]) ** 2 + (N[sel, 2] - p[2]) ** 2 + 4.0 * (N[sel, 1] - (p[1] - 1.0)) ** 2); k = int(np.argmin(c))
+        return (float(N[sel[k], 0]), float(N[sel[k], 1]), float(N[sel[k], 2])) if c[k] <= m else None
+    def trap_tick(self, now):
+        """s8t453 TRAPFIX STUCK (rules at TRAP_FIX_ON)"""
+        tf = self.__dict__.setdefault("_trapfix", {})
+        for i, b in self.ctx.bots.items():
+            if b.get("kind") != 2 or person_row(i, b) or b.get("x") is None or b.get("y") is None: tf.pop(i, None); continue
+            e = tf.get(i)
+            if e is None or e["sol"] != b.get("sol"): e = tf[i] = {"sol": b.get("sol"), "since": None, "n": 0, "seat": -1e9, "t0": now}
+            if b.get("veh") not in (None, "0x00000000", "0") or b.get("bseat") == 1: e["seat"] = now; e["since"] = None; continue
+            if now - e["t0"] < SPAWN_FIX_S or now - e["seat"] < SPAWN_EXIT_S or e["n"] >= TRAP_FIX_TRIES: e["since"] = None; continue
+            S = self.hull_of(b); tr_ = self.trap_node(S, b) if S is not None else None
+            if tr_ is None: e["since"] = None; continue
+            wet_ = b["y"] <= self.water + 1.0; p_ = (b["x"], b["y"], b["z"])
+            if e["since"] is None or (wet_ and math.dist(p_, e["p0"]) > TRAP_FIX_STILL_M): e["since"] = now; e["p0"] = p_; continue
+            if now - e["since"] < (TRAP_FIX_WET_S if wet_ else TRAP_FIX_S): continue
+            bl = self.to_local(S, b["x"], b["y"], b["z"])
+            if self.on_ladder(S, bl) is not None or any(abs(b["x"] - o["x"]) < 1.0 and abs(b["z"] - o["z"]) < 1.0 and abs(b["y"] - o["y"]) < 1.5 for o in self.ships_now()): continue
+            nd = self.free_node(tr_[0], bl, self.water - S["y"]); e["n"] += 1; held_ = now - e["since"]; e["since"] = None
+            q_ = tr_[0][0][tr_[1]]; nm_ = S.get("name") or "?"
+            self.trapped_n = getattr(self, "trapped_n", None) or collections.Counter(); self.trapped_n[nm_] += 1
+            if nd is None:
+                self.ctx.inc("trapfix_nonode"); self.ctx.log(f"TRAPFIX bot{i} {nm_}: on a deck piece with no way off (map build) at local ({bl[0]:.1f},{bl[1]:.1f},{bl[2]:.1f}) - no free node within {TRAP_FIX_M:.0f} m"); continue
+            wx, wz = self.to_world(S, nd[0], nd[2]); wy = S["y"] + nd[1] + 1.3   # floor + 1.3 m as SPAWNFIX
+            self.ctx.send(f"place {i} {wx:.2f} {wy:.2f} {wz:.2f}"); self.ctx.inc("trapfix_place")
+            self.ctx.log(f"TRAPFIX bot{i} #{e['n']} {nm_}: {held_:.0f} s{' under the waterline' if wet_ else ''} on a deck piece with no way off (map build; node ({float(q_[0]):.1f},{float(q_[1]):.1f},{float(q_[2]):.1f}))"
+                         f" -> placed on ({nd[0]:.1f},{nd[1]:.1f},{nd[2]:.1f}) = ({wx:.1f},{wy:.1f},{wz:.1f})")
     def spawn_pending(self, i, b, now):
         """v59g: a new bot (spawn-fix window) still in the water near a ship's spawn point - it gets no BOARD plan until it stands on the deck
         (s8t6: the first BOARD of every ship bot failed in the water at t+0 and set the 30 s per-ship 'nogo' -> SHIPHOLD 'nothing free')"""
@@ -2956,7 +3316,7 @@ class Naval:
         f = self.sp_fix.get(i)
         if f and f[0] >= SPAWN_FIX_TRIES and now - f[1] > 2.5: return False
         S = self.spawn_ship(b)
-        return S is not None and not (b["y"] > self.water + 1.0 and (self.hull_of(b) is not S or self.on_deck_graph(S, b)))
+        return S is not None and not (b["y"] > self.water + 1.0 and (self.hull_of(b) is not S or self.on_deck_graph(S, b)) and self.trap_node(S, b) is None)
     def spawn_node(self, tpl, sp, avoid, wl):
         """deck node for a soldier spawn point (ship-local): among nodes within 8 m (x / z) of the point, above the waterline + 1 m (wl = water - ship
         y) and in a deck piece of >= SPAWN_PIECE_MIN nodes, the one nearest the floor under the point (position - 1 m [V board_walk]; height x2),
@@ -2966,8 +3326,8 @@ class Naval:
         if d is None: return None
         N, Z = d[0], d[6]
         dxz = np.hypot(N[:, 0] - sp[0], N[:, 2] - sp[2])
-        sel = np.nonzero((dxz < 8.0) & (N[:, 1] > wl + 1.0) & (Z >= SPAWN_PIECE_MIN))[0]
-        if not len(sel): return None
+        sel = np.nonzero((dxz < 8.0) & (N[:, 1] > wl + 1.0) & (Z >= SPAWN_PIECE_MIN) & (((d[1] & 8) == 0) if TRAP_FIX_ON else True))[0]   # s8t453 TRAPFIX
+        if not len(sel): return self.free_node(d, (sp[0], sp[1] + 1.0, sp[2]), wl) if TRAP_FIX_ON else None
         cost = np.sqrt(dxz[sel] ** 2 + 4.0 * (N[sel, 1] - (sp[1] - 1.0)) ** 2)
         for k in np.argsort(cost):
             q = N[sel[k]]
@@ -3051,7 +3411,7 @@ class Naval:
             if now - s0[1] > SPAWN_FIX_S + 5.0: continue
             f = self.sp_fix.get(i)
             if f and f[2] is not None and now - f[1] > 2.0 and not f[3]:   # result of the last place, once
-                S_ = self.spawn_ship(b); ok = b["y"] > self.water + 1.0 and (S_ is None or self.on_deck_graph(S_, b)); f[3] = True; self.ctx.inc("spawnfix_ok" if ok else "spawnfix_fell")
+                S_ = self.spawn_ship(b); ok = b["y"] > self.water + 1.0 and (S_ is None or (self.on_deck_graph(S_, b) and self.trap_node(S_, b) is None)); f[3] = True; self.ctx.inc("spawnfix_ok" if ok else "spawnfix_fell")
                 self.ctx.log(f"SPAWNFIX bot{i} after place: ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) {'ON DECK' if ok else 'STILL LOW'} (target y {f[2]:.1f})")
             if b.get("veh") not in (None, "0x00000000", "0") or b.get("bseat") == 1: self.__dict__.setdefault("_sp_veh_t", {})[i] = now; continue   # v59z63: last seated time
             self.deck_spawn(i, b, s0, now)   # v59z162: landing-craft deck spawn points (learn / move a fresh spawn of the same group there)
@@ -3067,13 +3427,20 @@ class Naval:
                 self.ctx.inc("spawnfix_skip_root")
                 if self.ctx.rn("spawnfix_skip_root") <= 5: self.ctx.log(f"SPAWNFIX bot{i}: at a ship ROOT ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) - still attached, no place")
                 continue
-            if b["y"] > self.water + 1.0 and (self.hull_of(b) is not S or self.on_deck_graph(S, b)): continue   # v59h: in the water, or inside the hull box
+            vr_ = next((o for o in self.veh.v.values() if o.get("x") is not None and o.get("y") is not None and not self.is_ship(o) and abs(b["x"] - o["x"]) < SPAWN_VEH_M
+                        and abs(b["z"] - o["z"]) < SPAWN_VEH_M and abs(b["y"] - o["y"]) < SPAWN_VEH_DY), None) if SPAWN_VEH_ON else None
+            if vr_ is not None:   # s8t466 SPAWNVEH (rule at SPAWN_VEH_ON): spawned INTO a vehicle - its seat shows a tick later; as seated from now on
+                self._sp_veh_t[i] = now; self.ctx.inc("spawnfix_skip_veh")
+                if self.ctx.rn("spawnfix_skip_veh") <= 20: self.ctx.log(f"SPAWNFIX bot{i}: at the root of a {vr_.get('name')} ({vr_['x']:.1f},{vr_['y']:.1f},{vr_['z']:.1f}) - spawned into it, no place")
+                continue
+            tr_ = self.trap_node(S, b) if b["y"] > self.water + 1.0 else None   # s8t453 TRAPFIX: standing on a deck piece with no way off (map build)
+            if tr_ is None and b["y"] > self.water + 1.0 and (self.hull_of(b) is not S or self.on_deck_graph(S, b)): continue   # v59h: in the water, or inside the hull box
             # v59q (USER s8t22: bots ran back and forth at ladders). FACT [V s8t22]: 0 of 26 SPAWNFIX were 'in the water' (DLL v103w fixed the
             # sinking at its source); 'off the deck graph' fired up to 13 s after spawn, e.g. bot47 HANGING ON Shokaku ladder #12 -> 'place'
             # left it there and it stood still ~60 s. Off-graph fixes now only in the first SPAWN_FIX_OFFGRAPH_S, never on a ladder.
             if b["y"] > self.water + 1.0:
                 bl_ = self.to_local(S, b["x"], b["y"], b["z"])
-                if now - s0[1] > SPAWN_FIX_OFFGRAPH_S or self.on_ladder(S, bl_) is not None: self.ctx.inc("spawnfix_skip_offgraph"); continue
+                if (tr_ is None and now - s0[1] > SPAWN_FIX_OFFGRAPH_S) or self.on_ladder(S, bl_) is not None: self.ctx.inc("spawnfix_skip_offgraph"); continue
             # but OFF the deck graph (s8t7 bot11: spawned at y 32.0 on the Shokaku, fell 3.2 m into the hull - no deck node within 3 m - idle 3 min)
             if f and (f[0] >= SPAWN_FIX_TRIES or now - f[1] < 2.5): continue
             tpl = (S.get("name") or "").lower(); sps = self.sd(S).get("spawnpoints") or []
@@ -3081,13 +3448,15 @@ class Naval:
             bl = self.to_local(S, b["x"], b["y"], b["z"])
             sp = min(sps, key=lambda e: math.hypot(e["pos"][0] - bl[0], e["pos"][2] - bl[2]))["pos"]
             avoid = [(u[0], u[1], u[2]) for u in self.sp_used if u[4] == S["root"]]
-            nd = self.spawn_node(tpl, sp, avoid, self.water - S["y"])
+            nd = self.free_node(tr_[0], bl, self.water - S["y"]) if tr_ is not None else None   # s8t453 TRAPFIX: the nearest spot with a way off from
+            if nd is None: nd = self.spawn_node(tpl, sp, avoid, self.water - S["y"])            # HIM [V sim s453j: 19 s after spawn, 48 m back to the island]
             if nd is None: self.ctx.inc("spawnfix_nonode"); continue
             wx, wz = self.to_world(S, nd[0], nd[2]); wy = S["y"] + nd[1] + 1.3   # [D] floor + 1.3 m (position point 1.0 m over the floor + 0.3 m drop)
             self.sp_used.append((nd[0], nd[1], nd[2], now, S["root"]))
             n = (f[0] if f else 0) + 1; self.sp_fix[i] = [n, now, wy, False]
             self.ctx.send(f"place {i} {wx:.2f} {wy:.2f} {wz:.2f}"); self.ctx.inc("spawnfix_place")
-            self.ctx.log(f"SPAWNFIX bot{i} #{n} {S['name']}: {'in the water' if b['y'] <= self.water + 1.0 else 'off the deck graph'} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) local ({bl[0]:.1f},{bl[1]:.1f},{bl[2]:.1f})"
+            if tr_ is not None: self.ctx.inc("spawnfix_trapped"); self.trapped_n = getattr(self, "trapped_n", None) or collections.Counter(); self.trapped_n[S.get("name") or "?"] += 1
+            self.ctx.log(f"SPAWNFIX bot{i} #{n} {S['name']}: {'in the water' if b['y'] <= self.water + 1.0 else ('on a deck piece with no way off (map build)' if tr_ is not None else 'off the deck graph')} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) local ({bl[0]:.1f},{bl[1]:.1f},{bl[2]:.1f})"
                          f" -> spawn point {tuple(round(q, 1) for q in sp)} deck node {tuple(round(q, 1) for q in nd)} = ({wx:.1f},{wy:.1f},{wz:.1f}) {now - s0[1]:.1f} s after spawn")
     def pull_tick(self, i, b, now):
         """a bot seated in a class with no brain controller (plane / landing craft): E when the ship-post logic pulled it, else leave it alone"""
@@ -3562,12 +3931,46 @@ class Naval:
         """s8t361 review DSTATION (a) -> the name of an enemy surface ship / sub on this map, else None: map data (naval.json ships_on_map, any game mode -
         a player knows the map's fleets) or alive in the vehicle list with an enemy team (team_ships, subs)"""
         for s in self.nd.get("ships_on_map") or []:
-            if s.get("team") not in (t, None, 0): return str(s.get("tpl") or "?")
+            if s.get("team") not in (t, None, 0):
+                if FLEETREAL_ON and not self.warship_tpl(s.get("tpl")): self.ctx.inc("ship_dstation_nofleet"); continue   # s8t457 FLEETREAL: a truck / raft / launch is no fleet
+                return str(s.get("tpl") or "?")
         for w in self.team_ships(t, now, True): return str(w.get("name") or "?")
         if self.sub is not None:
             for w in list(self.veh.v.values()):
                 if self.sub.is_sub(w) and self.veh.alive(w) and self.crew.own_team(w) not in (t, None, 0): return str(w.get("name") or "?")
         return None
+    def warship_tpl(self, tpl):
+        """s8t457 FLEETREAL: template name -> it is a warship (vehicle data vtype in SHIP_ROLE) or a submarine; unknown data = True (as before)"""
+        d = (getattr(self.crew, "vdata", None) or {}).get((tpl or "").lower())
+        if not d: return True
+        return d.get("vtype") in SHIP_ROLE or d.get("vtype") == "VTSubmarine"
+    def emplacements(self, t, now):
+        """s8t457 SHIPEMPL (rules at SHIPEMPL_ON) -> [dict(key = vehicle key, W = its row, manned)] of the hostile gun emplacements alive now; kept EMPL_KEEP_S per team"""
+        gu = getattr(self.ctx, "gunuse", None); c = self.__dict__.setdefault("_empl", {}); h = c.get(t)
+        if h is not None and now - h[0] < EMPL_KEEP_S: return h[1]
+        out = []
+        if SHIPEMPL_ON and gu is not None and getattr(gu.gunner, "map", None):
+            cpd = self.crew.cp_list() or {}; own = (self.crew.cps.owner if self.crew.cps is not None else {}) or {}; seen = set()
+            for sp in gu.gunner.map:
+                try:
+                    k = sp.get("veh"); W = self.veh.v.get(k) if k else None
+                    if W is None or k in seen or not self.veh.alive(W) or W.get("x") is None or self.is_ship(W): continue
+                    tm = self.crew.own_team(W); crew = [q for q in (W.get("crew") or [])]; man = bool(W.get("pcrew")) or bool(crew)
+                    if man and not (W.get("pcrew") and any(self.crew.team(p) not in (t, None) for p in W.get("pcrew") or [])) and not any(q == "H" or self.crew.team(q) not in (t, None) for q in crew):
+                        continue   # our own men sit in it
+                    if tm == t: continue
+                    if not man:
+                        ncp = min(cpd.items(), key=lambda nc: math.hypot(nc[1][0] - W["x"], nc[1][1] - W["z"])) if cpd else None
+                        if ncp is None or own.get(ncp[0]) in (t, 0, None): continue   # an empty gun counts as the enemy's only at a point the enemy holds
+                    seen.add(k); out.append(dict(key=k, W=W, manned=man))
+                except Exception as e:
+                    self.ctx.inc("ship_empl_exc")
+                    if self.ctx.rn("ship_empl_exc") <= 3: self.ctx.log(f"SHIPEMPL emplacement skipped: {e!r}")
+        c[t] = (now, out); sig = (len(out), sum(1 for e in out if e["manned"]))
+        if out and self.__dict__.setdefault("_empl_log", {}).get(t) != sig and self.ctx.stats.get("ship_empl_log", 0) < 12:
+            self._empl_log[t] = sig; self.ctx.inc("ship_empl_log")
+            self.ctx.log(f"SHIPEMPL team {t}: {len(out)} hostile gun emplacements, {sig[1]} manned: " + ", ".join(f"{e['W'].get('name')} ({e['W']['x']:.0f},{e['W']['z']:.0f}){' MANNED' if e['manned'] else ''}" for e in out[:14]))
+        return out
     def dstation_home(self, v, t, now):
         """s8t361 review DSTATION (b) -> destroyer v's start station this round (x, z), or None (under way with no map spawn near: not known yet).
         Kept per round (ctx.rbase - roundsum puts a new dict there at each round start); the entries of ships gone / dead are dropped (a reused address
@@ -3812,6 +4215,11 @@ class Naval:
             c_[k_] = rch
         lim_ = [q for q in (_pm_.VIEW_M, c_[k_]) if q]
         return FS_RANGE_F * min(lim_) if lim_ else None
+    def fs_range_empl(self, v):
+        """s8t457 EMPLRANGE -> the fire range for gun emplacements (FS_RANGE_F x min(EMPL_FIRE_M, the main gun's reach)), None when switched off / unknown"""
+        if not (SHIPEMPL_ON and EMPLRANGE_ON): return None
+        self.fs_range(v); r = (self.__dict__.get("_fsr") or {}).get((v.get("name") or "").lower())
+        return FS_RANGE_F * min(EMPL_FIRE_M, r) if r else FS_RANGE_F * EMPL_FIRE_M
     def fs_targets(self, v, st, t, now, R):
         """s8t368 FSSTATION (a) -> (what, distance, (x, z) or None) of the nearest reason to keep station: its gun had a ground target within FS_KEEP_S
         (position = the nearest enemy-held point within R, if any), else the nearest enemy-held point / enemy soldier the team knows (perception memory,
@@ -3832,6 +4240,12 @@ class Naval:
             if CRAFT_VT.get(w.get("vtype")) == "plane" or self.is_ship(w) or not (w.get("crew") or w.get("pcrew")) or self.crew.own_team(w) in (t, None, 0): continue
             d = math.hypot(w["x"] - x, w["z"] - z)
             if d <= R and (best is None or d < best[1]): best = (f"enemy {w.get('name')}", d, (w["x"], w["z"]))
+        if SHIPEMPL_ON:   # s8t457 SHIPEMPL: a manned gun emplacement in range (EMPLRANGE: its own range)
+            Re_ = max(R, self.fs_range_empl(v) or 0.0)
+            for e in self.emplacements(t, now):
+                if not e["manned"]: continue
+                d = math.hypot(e["W"]["x"] - x, e["W"]["z"] - z)
+                if d <= Re_ and (best is None or d < best[1]): best = (f"enemy gun {e['W'].get('name')}", d, (e["W"]["x"], e["W"]["z"])); self.ctx.inc("ship_fs_empl")
         return best
     def fs_hot(self, st, t, now):
         """s8t368 FSSTATION (c) -> (all hostile coastal guns, those manned now or within DSTATION_GUN_KEEP_S) - the dstation memory st['dgun']"""
@@ -3913,18 +4327,25 @@ class Naval:
         prio, pwhy = self.dstation_target(t, home)
         rmax = max(DSTATION_RING_M, R - FS_STN_PAD_M); rmin = min(DSTATION_MIN_M, 0.6 * R, rmax); cands = []
         em_ = SHIP_EDGE_M if SHIPEDGE_ON else EDGE_M   # s8t369 SHIPEDGE: stations this far inside the map
+        el_ = [(e["W"]["x"], e["W"]["z"], 2 if e["manned"] else 1) for e in self.emplacements(t, now)] if SHIPEMPL_ON else []   # s8t457 SHIPEMPL: a spot with gun emplacements in its fire range is worth FS_EMPL_M of sea route each (a manned one twice)
+        Re_ = max(R, self.fs_range_empl(v) or 0.0) if el_ else R; rmax2 = max(rmax, Re_ - FS_STN_PAD_M) if el_ else rmax   # s8t457 EMPLRANGE
         for cp in pool:
-            q = cpd[cp]; best = None; r = rmin
-            while r <= rmax + 1.0:
+            q = cpd[cp]; best = None; r = rmin; bk_ = 0.0
+            while r <= rmax2 + 1.0:
                 for a in range(0, 360, GUN_BRG_DEG):
                     px, pz = q[0] + r * math.sin(math.radians(a)), q[1] + r * math.cos(math.radians(a))
                     if not (em_ <= px <= self.world - em_ and em_ <= pz <= self.world - em_): continue
                     i_, j_ = int(px / c), int(pz / c)
                     if not (0 <= i_ < n and 0 <= j_ < n and ok[j_, i_]) or (l0 and int(lab[j_, i_]) != l0): continue
                     dd = float(dist[j_, i_])
-                    if math.isfinite(dd) and (best is None or dd < best[0]): best = (dd, px, pz)
+                    if math.isfinite(dd):
+                        ne_ = sum(w_ for ex_, ez_, w_ in el_ if (ex_ - px) ** 2 + (ez_ - pz) ** 2 <= Re_ * Re_) if el_ else 0
+                        if r > rmax + 1.0 and not ne_: continue   # s8t457 EMPLRANGE: beyond the point's range only for emplacements
+                        k_ = dd - FS_EMPL_M * min(FS_EMPL_N, ne_) if el_ else dd
+                        if best is None or k_ < bk_: best = (dd, px, pz); bk_ = k_
                 r += DSTATION_RING_M
             if best is not None:
+                if el_ and bk_ < best[0] - 1.0: self.ctx.inc("ship_fs_empl_spot")
                 sl = math.hypot(best[1] - v["x"], best[2] - v["z"])
                 cands.append(dict(cp=cp, x=round(best[1], 1), z=round(best[2], 1), rl=best[0], acc=best[0] <= FS_ROUTE_MAX_M or best[0] <= FS_ROUTE_F * max(sl, 1.0),
                                   why=pwhy if cp == prio else "nearest by sea route", rx=0))
@@ -4033,7 +4454,11 @@ class Naval:
             kp = st.get("fs_kp")
             # s8t369 review FSDRIFTARC: the swing never moves the kept spot - 2 x FS_KP_DRIFT_M was passed from r0 ~900 m (chord 0.26 r0 + overshoot), fs_kp
             # moved, the drift key k changed and the drift stepped round the target. fs_drift ends when the ship leaves the station (fs_dstation tail).
-            if kp is None or (not (FSDRIFTARC_ON and st.get("fs_drift")) and math.hypot(kp[0] - x, kp[1] - z) > FS_KP_DRIFT_M): kp = st["fs_kp"] = (round(x, 1), round(z, 1))
+            # s8t506 KPBACK. FACT [V audit, Wake 01:30:37-01:31:08]: beyond nr_ the swing was dropped and the goal was the kept spot again; on the next tick there was no fs_drift, the kept spot moved to where the ship lay and a new swing
+            # began there: 368 m off its station, 590 m from the point with a 450 m gun, 5 minutes. RULE [D] (switch kpback): the ship on its way back to the kept spot keeps it (KPBACK_S)
+            bk_ = st.get("fs_back")
+            if bk_ is not None and (kp is None or now - bk_ > KPBACK_S or math.hypot(kp[0] - x, kp[1] - z) <= FS_HOLD_NEAR_M): st.pop("fs_back", None); bk_ = None
+            if kp is None or (bk_ is None and not (FSDRIFTARC_ON and st.get("fs_drift")) and math.hypot(kp[0] - x, kp[1] - z) > FS_KP_DRIFT_M): kp = st["fs_kp"] = (round(x, 1), round(z, 1))
             elif FSDRIFTARC_ON and st.get("fs_drift") and math.hypot(kp[0] - x, kp[1] - z) > FS_KP_DRIFT_M: self.ctx.inc("ship_fs_driftarc_kpkeep")
             if FSCOMMIT_ON:   # s8t369 FSCOMMIT: the picked station stays (reached here = its dwell starts) - no fresh pick each time the targets go
                 m_ = st.get("fs_stn")
@@ -4052,6 +4477,7 @@ class Naval:
                 mode = "fire support: keeps its start station (no station in range of a point to take)"; det = f"range {R:.0f} m"
             else:
                 cq = (self.crew.cp_list() or {}).get(pk["cp"]) or (pk["x"], pk["z"]); goal = (pk["x"], pk["z"]); anchor = (cq[0], cq[1]); self.ctx.inc("ship_fs_station"); drift_ok_ = True; moved_ = False
+                if EMPLRANGE_ON: rmax = max(rmax, math.hypot(goal[0] - anchor[0], goal[1] - anchor[1]) + 20.0)   # s8t457 EMPLRANGE: a station out of the point's range keeps its distance
                 mode = f"fire support: station off {pk['cp']} ({pk['why']})"
                 det = f"{math.hypot(goal[0] - anchor[0], goal[1] - anchor[1]):.0f} m from it, sea route {pk['rl']:.0f} m{', its route open to a manned coastal gun' if pk.get('rx') else ''} (range {R:.0f} m)"
         if hot:
@@ -4086,7 +4512,9 @@ class Naval:
             if dg_ is not None and (not hot or self.gun_expo(hot, dg_[0], dg_[1], time.perf_counter()) == 0):
                 st["fs_base"] = (goal[0], goal[1]); goal = dg_; mode += ", under way along it"; self.ctx.inc("ship_fs_drift")
             elif dg_ is not None: self.ctx.inc("ship_fs_drift_gun")
-        else: st.pop("fs_drift", None)
+        else:
+            if KPBACK_ON and st.get("fs_drift") and tg_ is not None and st.get("fs_kp") == goal and math.hypot(goal[0] - x, goal[1] - z) > nr_ and st.get("fs_back") is None: st["fs_back"] = now; self.ctx.inc("ship_fs_kpback")   # s8t506 KPBACK
+            st.pop("fs_drift", None)
         st.pop("ds_fb", None)
         return (round(goal[0], 1), round(goal[1], 1)), None, mode + " at " + det + tail_
     def fs_flank_brg(self, v, st, t, now, R):
@@ -4221,6 +4649,81 @@ class Naval:
             if best is not None: pick = best[1]
         if pick[0] != near[0]: self.ctx.inc("ship_fs_bcp_route")
         st["fs_bcp"] = pick[0]; return pick
+    def strand_note(self, S, t, cp_name, cp_xy, i, now):
+        """s8t453 FERRY (rules at FERRY_ON): man i of team t stands stranded on ship S (crew.ship_hold), bound for point cp_name"""
+        e = self.__dict__.setdefault("strand", {}).setdefault(S["root"], {"men": {}})
+        e.update(t=t, cp=cp_name, cxy=(float(cp_xy[0]), float(cp_xy[1])), last=now); e["men"][i] = now
+    def ferry_at(self, S):
+        """s8t453: ship S holds a ferry station and lies within FERRY_AT_M of it (its men may swim crew.STRAND_AT_STATION_M)"""
+        fr = (self.st.get(S["root"]) or {}).get("ferry")
+        return bool(fr and fr[1] is not None and math.hypot(S["x"] - fr[1][0], S["z"] - fr[1][1]) < FERRY_AT_M)
+    def ferry_cp(self, S, t):
+        """s8t453: the point of ship S's current ferry station for team t (the men's swim test aims there), else None"""
+        fr = (self.st.get(S["root"]) or {}).get("ferry")
+        e = (self.__dict__.get("strand") or {}).get(S["root"])
+        return fr[5] if (fr and fr[1] is not None and e and e.get("t") == t) else None
+    @staticmethod
+    def _sea(nav, x, z):
+        """s8t453 FERRY: deep water for a swimmer - a deep-water cell, or off the walking map [V sim s453c: Wake's walking map is x 642-1533
+        z 565-1394, its ships lie outside, where in_water reads False - the s453b station was the destroyer's own spot]"""
+        kf_ = getattr(nav, "_k", None)
+        return bool(nav.in_water(x, z)) or (kf_ is not None and kf_(x, z) is None)
+    def _deep_m(self, ax, az, bx, bz, step=4.0):
+        nav = getattr(self.crew, "nav", None)
+        if nav is None or not hasattr(nav, "in_water"): return 0.0
+        n = int(math.hypot(bx - ax, bz - az) // step)
+        return sum(1 for k in range(1, n) if self._sea(nav, ax + (bx - ax) * k / n, az + (bz - az) * k / n)) * step if n > 1 else 0.0
+    def _ferry_station(self, v, e, now):
+        """-> (requested point, station (x, z) or None, shore spot, swim m or why, time, chosen point)"""
+        nav = getattr(self.crew, "nav", None); cps = self.crew.cp_list() or {}
+        if nav is None or not hasattr(nav, "in_water") or not cps: return (e["cp"], None, None, "no walking map / no points", now, None)
+        x, z = v["x"], v["z"]; best = None; why = "no shore along the lines to the points"
+        for nm in [e["cp"]] + [n for n in cps if n != e["cp"]]:
+            cx, cz = (e["cxy"] if nm == e["cp"] else (cps[nm][0], cps[nm][1]))
+            L = math.hypot(cx - x, cz - z); n = int(L // FERRY_STEP_M); P = None
+            for k in range(1, n):
+                px, pz = x + (cx - x) * k / n, z + (cz - z) * k / n
+                if not self._sea(nav, px, pz): P = (px, pz); break
+            if P is None: continue
+            F = self.safe_point(v, P[0], P[1])
+            if F is None: why = "no water deep enough for it near the shore"; continue
+            sw = self._deep_m(F[0], F[1], P[0], P[1])
+            if sw > FERRY_SWIM_M: why = f"water deep enough for it lies {sw:.0f} m of deep water off the shore or more"; continue
+            rl_ = math.hypot(F[0] - x, F[1] - z)
+            if callable(getattr(self, "route", None)):   # by the sea route [V sim s453f Wake: a station 180 m away in a straight line lay 1.5 km round the atoll]
+                rt_ = self.route(v, F[0], F[1])
+                if rt_ is None: why = "no sea route to a station"; continue
+                q_, rl_ = (x, z), 0.0
+                for p_ in rt_: rl_ += math.hypot(p_[0] - q_[0], p_[1] - q_[1]); q_ = p_
+            c = rl_ + math.hypot(P[0] - e["cxy"][0], P[1] - e["cxy"][1])
+            if best is None or c < best[0]: best = (c, (round(F[0], 1), round(F[1], 1)), (round(P[0], 1), round(P[1], 1)), sw, nm)
+        if best is None: return (e["cp"], None, None, why, now, None)
+        return (e["cp"], best[1], best[2], best[3], now, best[4])
+    def ferry_goal(self, v, st, t, now, foes):
+        """s8t453 FERRY (rules at FERRY_ON) -> (goal, None, why) for a ship with stranded men on deck, else None"""
+        e = (self.__dict__.get("strand") or {}).get(v["root"])
+        if not FERRY_ON or not e or e.get("t") != t or now - e["last"] > FERRY_KEEP_S:
+            st.pop("ferry", None); return None
+        x, z = v["x"], v["z"]
+        if self.role(v) == "carrier" and any(self.role(s) in ("destroyer", "battleship") and math.hypot(s["x"] - x, s["z"] - z) < DANGER_M for s in foes): return None
+        fr = st.get("ferry")
+        # sticky [V sim s453e Wake: recomputed whenever a man's note named another point, the Hatsuzuki's goal went Airfield -> north base -> south
+        # base -> Beach every 5 s and it never arrived]: a found station holds FERRY_HOLD_S unless a note names a point neither asked nor chosen
+        if fr is None or e["cp"] not in (fr[0], fr[5]) or now - fr[4] > (FERRY_HOLD_S if fr[1] is not None else FERRY_RECALC_S):
+            fr = st["ferry"] = self._ferry_station(v, e, now)
+            if (st.get("ferry_log") or "") != f"{fr[0]}/{fr[5]}" or (fr[1] is None and now - st.get("ferry_log_t", -1e9) > 120.0):   # (no-station lines: 2 min)
+                st["ferry_log"] = f"{fr[0]}/{fr[5]}"; st["ferry_log_t"] = now
+                self.ctx.log(f"SHIPSTRAND {v.get('name')} team {t}: " + (f"ferry station ({fr[1][0]:.0f},{fr[1][1]:.0f}) for point {fr[5]} - shore at ({fr[2][0]:.0f},{fr[2][1]:.0f}), {fr[3]:.0f} m of deep water to swim"
+                                                                           if fr[1] is not None else f"no ferry station toward {fr[0]}: {fr[3]}"))
+        va_ = getattr(self.ctx, "vehaudit", None)
+        if fr[1] is None:
+            if va_ is not None: va_.note(v.get("name"), "noferry")
+            return None
+        if va_ is not None: va_.note(v.get("name"), "ferry_s", 5.0)   # (mission runs every 5 s)
+        if self.role(v) == "carrier" and math.hypot(fr[1][0] - x, fr[1][1] - z) < STOP_M * 2: st["home"] = fr[1]   # its HQ station from now on
+        self.ctx.inc("ship_ferry")
+        n_ = sum(1 for q in e["men"].values() if now - q < FERRY_KEEP_S)
+        return (fr[1][0], fr[1][1]), None, f"ferry: {n_} men stranded on deck - station off the shore toward {fr[5]} ({fr[3]:.0f} m swim)"
     def mission(self, i, v, st, t, now):
         """-> (goal x, z or None, broadside heading or None, why)"""
         if self.sub is not None and self.sub.is_sub(v): return self.sub.mission(i, v, st, t, now)   # v59z60
@@ -4244,6 +4747,12 @@ class Naval:
                 rt_ = None; self.ctx.inc("ship_fs_exc")
                 if self.ctx.rn("ship_fs_exc") <= 3: self.ctx.log(f"SHIPFS {v.get('name')} team {t} retreat exception {e_!r} " + traceback.format_exc().replace(chr(10), " | ")[-400:])
             if rt_ is not None: return rt_
+        if FERRY_ON and not uf_:   # s8t453 FERRY (rules at FERRY_ON): stranded men on the deck - a station off the shore
+            try: fg_ = self.ferry_goal(v, st, t, now, foes)
+            except Exception as e_:
+                fg_ = None; self.ctx.inc("ship_ferry_exc")
+                if self.ctx.rn("ship_ferry_exc") <= 3: self.ctx.log(f"SHIPSTRAND {v.get('name')} ferry exception {e_!r} " + traceback.format_exc().replace(chr(10), " | ")[-400:])
+            if fg_ is not None: return fg_
         if (role in ("destroyer", "battleship") or (role == "carrier" and st.get("gstn") is not None and math.hypot(st["gstn"][0] - x, st["gstn"][1] - z) > STOP_M)) and not uf_:   # v59z84: not while shells land on it; the carrier on its way to a station too   # v59k USER s8t12 (screenshot: bots at the Hatsuzuki's landing craft never boarded) FACT: 51 'not entered
             ld = self.loading(v, now)               # after 5 tries' - the game's own entry query found no Daihatsu entry within its radius (nearest 17 m)
             sk_ = None
@@ -4332,7 +4841,7 @@ class Naval:
         x, z = v["x"], v["z"]; hull = hd_of(v["fx"], v["fz"])
         # v59z12 (s8t41 FACT: the Fletcher's 'spd' read 2.7 / 15.7 / 0.3 / 72.4 m/s while it moved a steady ~11 m/s - V rows change every 0.5 s,
         # the drive runs every tick): the driver's own B row carries the vehicle matrix every tick (core 'ox' / 'oz', 'hd' as crew.drive uses)
-        if b.get("ox") is not None and math.hypot(b["ox"] - x, b["oz"] - z) < 30.0: x, z = b["ox"], b["oz"]; hull = b.get("hd", hull)
+        if b.get("ox") is not None and math.hypot(b["ox"] - x, b["oz"] - z) < 30.0: x, z = self.veh.drv_xz(i, b, v) if hasattr(self.veh, "drv_xz") else (b["ox"], b["oz"]); h498_ = _vh498.sea_hd(b, v, now, ctx); hull = hull if h498_ is None else h498_   # s8t457 ROWXZ; s8t498 HULLHDSEA
         if st["last"] is not None:
             dt = max(1e-3, now - st["last"][2]); fx_, fz_, _, _ = self.axes(v)
             vf_ = ((x - st["last"][0]) * fx_ + (z - st["last"][1]) * fz_) / dt   # signed: + ahead, - astern (sim: unsigned speed backed a Fletcher onto the reef)

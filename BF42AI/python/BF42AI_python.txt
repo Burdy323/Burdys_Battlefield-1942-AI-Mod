@@ -1,0 +1,4 @@
+Python 3.14.11, Windows embeddable package (64-bit), from https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip
+SHA-256 52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964 (checked), Authenticode: 33 files signed by Python Software Foundation / Microsoft Corporation
+made by tools\pybundle.py 2026-12-15 14:33; changes: python314._pth 'import site' on, sitecustomize.py added (script folder first on sys.path)
+Python's license: LICENSE.txt in this folder. Used by BF42AI.dll (autobrain) and server\files\setup.py before any installed Python.

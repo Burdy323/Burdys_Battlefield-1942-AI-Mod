@@ -8,6 +8,7 @@ usage: python navlearn_auto.py <level dir> [min_events]"""
 import sys, os, glob, shutil, time
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 import navlearn
+import navio   # s8t501: walking maps, packed or not
 lvl = sys.argv[1]; mn = sys.argv[2] if len(sys.argv) > 2 else "2"
 lj = os.path.join(lvl, "learned_blocks.json"); lock = os.path.join(lvl, "navlearn_auto.lock"); logp = os.path.join(lvl, "navlearn_auto.log")
 def log(s):
@@ -24,12 +25,13 @@ try:
         if b == "nav_bld.bin" or b.endswith("_prelearn.bin"): continue
         pre = f[:-4] + "_prelearn.bin"
         import struct, json as _j
-        with open(f, "rb") as fh: n_ = struct.unpack("<I", fh.read(4))[0]; meta_ = _j.loads(fh.read(n_))
+        with navio.opened(f) as fh: n_ = struct.unpack("<I", fh.read(4))[0]; meta_ = _j.loads(fh.read(n_))
         if not os.path.exists(pre) or "learned" not in meta_:   # first time, or a fresh (never baked) file was installed since: it is the new original
             shutil.copy2(f, pre); log(f"kept the original as {os.path.basename(pre)}")
         tmp = f + ".tmp"; t0 = time.time()
         sys.argv = ["navlearn.py", pre, lj, tmp, mn]; navlearn.main()
         os.replace(tmp, f); log(f"{os.path.basename(f)} baked from {os.path.basename(pre)} + {os.path.basename(lj)} in {time.time() - t0:.0f} s")
+    navio.pack_folder(lvl, log)   # s8t501: the spares an older version left unpacked (this job holds the folder's lock)
 except Exception as e: log(f"bake failed: {e!r}")
 finally:
     try: os.remove(lock)

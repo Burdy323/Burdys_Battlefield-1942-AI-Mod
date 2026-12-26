@@ -12,6 +12,22 @@ import gzip, json, os, shutil, threading, time
 
 KEEP_LOGS = 200     # [D] archives kept in logs/ (~1-2 MB each gzipped)
 KEEP_DLL, DLL_SZ_S = 40, 10.0   # [D] v59z194 BF42AI.log copies kept in logs/ / how often its size is read
+# s8t490 DLLLOGSRC. FACT [V logs/ 2026-12-21]: 22 of the 40 kept BF42AI_*.log.gz were the same file - on a dedicated server the DLL writes server/BF42AI.log, the copy took the
+# game's old BF42AI.log every round and pushed the logs of the user's own rounds out of the 40. RULE: the log written last is the live one; a server round's copy is named
+# BF42AIsrv_* and has its own count. Switch dlllogsrc
+try:
+    from . import switches as _sw490; DLLLOGSRC_ON = _sw490.flag("dlllogsrc", True)
+except Exception: DLLLOGSRC_ON = True
+# s8t490 DLLLIVE. FACT [V logs/ 12-21]: the server restarts at every new map and the new DLL empties BF42AI.log; a round that ends by time has no team at 0 tickets, so the copy came at the brain stop, 30 s too late:
+# 4 of 4 archived server logs held only the first 24 lines of the NEXT round (no FLY / FLYFEED line of a finished one). RULE: on a server a copy every DLL_LIVE_S, and a much smaller file never replaces it. Switch dlllive
+DLLLIVE_ON = _sw490.flag("dlllive", True) if DLLLOGSRC_ON else False
+DLL_LIVE_S = 60.0   # [D] ~650 kB of text a round, ~10 ms in a background thread
+def dll_log(here):
+    """-> (path, name prefix of its archive) of the DLL log that is being written: the game's or the dedicated server's"""
+    a = os.path.join(here, "BF42AI.log"); b = os.path.join(here, "server", "BF42AI.log")
+    try: srv = DLLLOGSRC_ON and os.path.exists(b) and (not os.path.exists(a) or os.path.getmtime(b) > os.path.getmtime(a))
+    except OSError: srv = False
+    return (b, "BF42AIsrv_") if srv else (a, "BF42AI_")
 DELTA_PREFIX = ("killedby_", "hd_t", "fd_", "hits_team", "hwalk_", "human_", "tank_drv_", "crew_close_flee", "crew_pack_flee", "crew_main_cluster", "gun_at_plane_skip", "fm_order_yield",
                 "pocket_", "ferry_beach_", "ferry_exit_",   # v59z225 (s325_mimo2 FACT [V brain.log]: no pocket_ / ferry_beach_nowalk / ferry_exit_ counter in any line - the pocket rule, the landing refusals and the exit watch could not be audited per round)
                 "vlearn_pass", "steerab_")   # v59z55; v59z57: human learning + v59z56 checks; v59z195: steering A/B (crew.STAB_*)
@@ -40,30 +56,36 @@ class RoundSum:
         # session's (smaller than the size seen last); the size is read every DLL_SZ_S
         if now - self.__dict__.get("_dsz_t", -1e9) >= DLL_SZ_S:
             self._dsz_t = now
-            try: self._dsz = os.path.getsize(os.path.join(self.here, "BF42AI.log"))
+            try: self._dsz = os.path.getsize(dll_log(self.here)[0])
             except OSError: pass
+        if DLLLIVE_ON and now - self.__dict__.get("_dlv_t", now) >= DLL_LIVE_S and not self.__dict__.get("_dll_kept") and self.__dict__.get("_live") and dll_log(self.here)[1] == "BF42AIsrv_": self._dlv_t = now; self.keep_dll_log("live copy", quiet=True)
+        self.__dict__.setdefault("_dlv_t", now)
         cur_ = getattr(self.tk, "cur", None) if self.tk is not None else None; st_ = getattr(self.tk, "start", None) if self.tk is not None else None
         if st_ and all(v_ > 0 for v_ in st_.values()): self._live = True   # v59z195: this brain session saw a live round (see final)
         if cur_ and st_ and all(v_ > 0 for v_ in st_.values()) and any(v_ <= 0 for v_ in cur_.values()) and not self.__dict__.get("_dll_kept"):
             self._dll_kept = True; self.keep_dll_log("tickets 0")
 
-    def keep_dll_log(self, why, final=False):
+    def keep_dll_log(self, why, final=False, quiet=False):
         """v59z194 (rule in tick): gzip BF42AI.log -> logs/BF42AI_<round start>_r<n>.log.gz in a background thread (the newest KEEP_DLL kept)"""
-        src = os.path.join(self.here, "BF42AI.log")
+        src, pre = dll_log(self.here)   # s8t490 DLLLOGSRC
         try: sz = os.path.getsize(src)
         except OSError: return
         if final and sz < self.__dict__.get("_dsz", 0) * 0.5:
             self.ctx.log(f"DLLLOG not kept at the brain stop: BF42AI.log is {sz} bytes, {self._dsz} before - a newer game session's"); return
-        dst = os.path.join(self.ldir, "BF42AI_" + time.strftime("%Y%m%d_%H%M%S", time.localtime(self.t0)) + f"_r{self.n}.log.gz")
+        if DLLLIVE_ON and self.__dict__.get("_dlv_n") == self.n and sz < self._dlv_sz * 0.5:   # s8t490
+            if not quiet: self.ctx.log(f"DLLLOG {why}: BF42AI.log is {sz} bytes, the live copy {self._dlv_sz} - a newer game session's, the copy stays")
+            return
+        self._dlv_n, self._dlv_sz = self.n, sz
+        dst = os.path.join(self.ldir, pre + time.strftime("%Y%m%d_%H%M%S", time.localtime(self.t0)) + f"_r{self.n}.log.gz")
         def run_():
             try:
                 os.makedirs(self.ldir, exist_ok=True)
                 with open(src, "rb") as fi, gzip.open(dst + ".tmp", "wb", compresslevel=6) as fo: shutil.copyfileobj(fi, fo, 1 << 20)
                 os.replace(dst + ".tmp", dst)
-                arch = sorted(f for f in os.listdir(self.ldir) if f.startswith("BF42AI_") and f.endswith(".log.gz"))
+                arch = sorted(f for f in os.listdir(self.ldir) if f.startswith(pre) and f.endswith(".log.gz"))
                 for f in arch[:-KEEP_DLL]: os.remove(os.path.join(self.ldir, f))
             except OSError as e: self.ctx.log(f"DLLLOG copy failed {e!r}")
-        self.ctx.log(f"DLLLOG {why}: BF42AI.log ({sz} bytes) -> logs/{os.path.basename(dst)}")
+        if not quiet: self.ctx.log(f"DLLLOG {why}: BF42AI.log ({sz} bytes) -> logs/{os.path.basename(dst)}")
         if final: run_()
         else: threading.Thread(target=run_, daemon=True).start()
 
@@ -99,8 +121,12 @@ class RoundSum:
             td_ = os.path.join(self.here, "tools")
             if td_ not in _s.path: _s.path.insert(0, td_)
             import roundreport as _rr
-            txt_, d_ = _rr.report(os.path.join(self.here, "bf42brain.log"), self.here)
-            self.ctx.log(f"ROUNDREPORT bf42brain.log at the brain stop: {len(d_['flags'])} red flag(s) -> reports/bf42brain_report.txt")
+            nm_ = "bf42brain_stop_" + time.strftime("%Y%m%d_%H%M%S", time.localtime(self.t0))   # s8t509: its own name - 58 of the last 60 server rounds went to bf42brain_report.txt, and the next brain wrote over it 45 s later
+            if time.time() - self.t0 < 120.0: self.ctx.log("ROUNDREPORT none at the brain stop: under 2 minutes"); return
+            txt_, d_ = _rr.report(os.path.join(self.here, "bf42brain.log"), self.here, name=nm_)
+            self.ctx.log(f"ROUNDREPORT bf42brain.log at the brain stop: {len(d_['flags'])} red flag(s) -> reports/{nm_}_report.txt")
+            od_ = os.path.join(self.here, "reports"); L_ = sorted(f for f in os.listdir(od_) if f.startswith("bf42brain_stop_"))
+            for f in L_[:-80]: os.remove(os.path.join(od_, f))   # 40 rounds
         except Exception as e: self.ctx.log(f"ROUNDREPORT failed {e!r}")
 
     def round_end(self, now, last, start, partial=False):
@@ -147,9 +173,9 @@ class RoundSum:
             cur = os.path.join(self.here, "bf42brain.log")
             dst = os.path.join(self.ldir, time.strftime("bf42brain_%Y%m%d_%H%M%S") + f"_r{self.n}.log")
             ctx.logf.flush(); ctx.logf.close(); os.replace(cur, dst)
-            ctx.logf = open(cur, "w")
+            from . import logthread as _lt498; ctx.logf = _lt498.open_log(cur, "w")   # s8t498 LOGTHREAD
         except OSError as e:
-            try: ctx.logf = open(os.path.join(self.here, "bf42brain.log"), "a")
+            try: from . import logthread as _lt498; ctx.logf = _lt498.open_log(os.path.join(self.here, "bf42brain.log"), "a")
             except OSError: pass
             ctx.log(f"ROUNDSUM log rotation failed {e!r}"); return
         threading.Thread(target=self._gzip, args=(dst,), daemon=True).start()

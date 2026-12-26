@@ -14,10 +14,10 @@ Maps/<key>/sw_trial.json; SWTRIAL log lines; a section of audit_report.txt."""
 import os, json, time
 
 ELIGIBLE = ("pitjump", "wedgerot", "wedgesortn", "rescan", "n3dblkwalk", "lastopenall", "rescidle", "kitstuckuse")
-START_SHARE, MIN_FOOT_S, MIN_ROUNDS, MAX_STARTS = 1.0, 600.0, 3, 12   # [D] START_SHARE in %
+START_SHARE, MIN_FOOT_S, MIN_ROUNDS, MAX_STARTS = 1.0, 600.0, 5, 20   # [D] START_SHARE in %
 KEEP_RATIO, KEEP_PP = 0.7, 0.3                                        # [D]
 VERDICT_RETRY, NOROUND_MAX = 20, 3                                     # [D] review s8t339
-RULE = 339
+RULE = 509   # s8t509: 5 rounds each instead of 3 - drawn from the real shares of 35 maps, a switch that does nothing got an OFF verdict in 6-24 % of the trials with 3
 
 
 class SwTrial:

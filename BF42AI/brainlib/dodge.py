@@ -39,6 +39,22 @@ LOG_MAX = 300
 BEARINGS = (0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0)
 SHORT_RUNS = (1.0, 0.6, 0.35)  # [D] share of the run length tried when no bearing has a clear line for all of it
 STALL_S, STALL_M = 0.6, 0.5   # [D] less than STALL_M of ground in STALL_S -> blocked
+# s8t509 SHELLDODGE (switch shelldodge). FACTS [V Amiens server round w551, DEATHWHY lines]: of the men on foot whose death has a known cause 35 of 58 died by field guns' shells (French 16 of 20), nearly all on the move
+# (state OBJ); of the crews 44 of 57; the slope west of the river lies in those guns' sight on 90 % of every way there is [V gvoff.py] - no route hides them. [V data] howitzer shells fly 100 m/s (mortars 45, ships 160) in every mod: from 250 m the shell is
+# 2.5 s in the air, its report arrives 1.8 s before it, and the gunner aims where the man will be if he walks on. Nobody ever changed his step. RULE [D]: a round of SH_V m/s with a blast of SH_R_MIN m or more and SH_FLY_S or more in the
+# air is followed to the ground (launch, speed, the weapon's gravity). SH_NOTICE of the men notice it when its report (340 m/s) has reached them, + SH_REACT_S, at most SH_AHEAD_S before it lands. A man who would stand inside the blast
+# when it lands (walking on as he does) takes the way out of 8 bearings and standing still that leaves him farthest from it, a little rather toward where he was going (SH_FWD); then he goes on with the plan he had (SH_BACK). Both sides alike.
+# Second look [V w552, 55 bursts compared]: the place reckoned was 12.6 m off in the mean, because these guns shoot flat (3-4 deg at the end: a metre of height = 15 m of way). So the danger is not a place but the stretch of the way from
+# a man's head (SH_TOP_M) to the ground: risk() = the mean nearness of the bursts along it, and the way out goes sideways, out of the line [model sdcmp.py, 250 m: bursts within 4 m of a walker 50 % without, 35 % first version, 14 % now].
+try:
+    from . import switches as _sw509; SHELL_ON = _sw509.flag("shelldodge", True)
+except Exception: SHELL_ON = True
+SH_V, SH_R_MIN, SH_FLY_S, SH_NOTICE, SH_REACT_S, SH_AHEAD_S, SH_LEFT_S = (36.0, 172.0), 8.0, 1.1, 0.8, (0.3, 0.6), 2.6, 0.45
+SH_RUN_V, SH_DANGER_F, SH_DANGER_M, SH_SAFE_M, SH_FWD, SH_SEE_M, SH_LOG_N = 5.0, 0.9, 14.0, 17.0, 0.15, 45.0, 120
+SH_TOP_M, SH_RISK, SH_GAIN = 1.9, 0.12, 0.04
+SH_LEARN_N, SH_NOTICE_B = 3, 0.5   # a falling bomb is seen by one man in two
+AIR_VT = ("VTFighter", "VTDiveBomber", "VTBomber", "VTTorpedoBomber", "VTLevelBomber")
+SH_BACK = ("OBJ", "MOVE", "KITGO", "OBJHOLD")
 KEEP_STATES = ("GREN", "BREACH")   # plans a dodge does not interrupt (v59z199: a breacher runs from its own charges by its own trail)
 
 
@@ -47,7 +63,7 @@ class Dodge:
         self.ctx, self.mover, self.clear = ctx, mover, clear
         self.team = rounds.hits.team   # bot -> team (hits.py)
         self.th = []             # active grenades: dict(t0, tb, x, z, ux, uz, own, team, proj, bots {i: distance at the start})
-        self.nlog = 0; self.on = True
+        self.nlog = 0; self.on = True; self.sh = []; self.nsh = 0; self.guns = None; self.crew = None; self.gk = {}   # s8t509 SHELLDODGE (crew: set by bf42brain)
         rounds.on_round = self.on_round
         ctx.on("peek Gd", self._pred)
         ctx.__dict__.setdefault("dodge", self)   # s8t332 (agent B): engineer.py's timed charges reach add_charge through ctx (no bf42brain wiring)
@@ -85,6 +101,9 @@ class Dodge:
     def on_round(self, r, proj):
         if not self.on or r.get("charge"): return   # v59z199: breach.py took it as a charge (add_charge)
         spd = math.sqrt(sum(c * c for c in r["vel"]))
+        if SHELL_ON:
+            B = self.bomb_of(r)
+            if B is not None or spd > V_MAX: self.shell(r, proj, spd, B); return
         if not (V_MIN <= spd <= V_MAX): return
         x, z, tl = self.predict(r["pos"], r["vel"]); hv = math.hypot(r["vel"][0], r["vel"][2]) or 1.0
         th = dict(t0=r["t"], tb=r["t"] + FUSE_S, x=x, z=z, ux=r["vel"][0] / hv, uz=r["vel"][2] / hv, own=r["own"], team=r["team"], proj=proj,
@@ -92,8 +111,125 @@ class Dodge:
                   bot=r.get("bot"))   # s8t332: the thrower (threat: own charges of a 'dodge_own' plan)
         self.th.append(th); self.ctx.inc("dodge_grenades")
 
+    # -- s8t509 SHELLDODGE
+    def gun_of(self, r, spd):
+        """-> (gravity factor, blast radius) of the weapon that launched r: his vehicle's weapon of that launch speed, else any of the mod's vehicles; None = no such shell"""
+        if self.guns is None:
+            self.guns = []; D = getattr(self.crew, "vdata", None) or {}
+            for v in D.values():
+                for s in (v.get("seats") or ()) if isinstance(v, dict) else ():
+                    for w in s.get("weapons") or ():
+                        a, R = float(w.get("velocity") or 0.0), float(w.get("radius") or 0.0)
+                        if SH_V[0] - 12.0 <= a <= SH_V[1] + 12.0 and R >= SH_R_MIN: g_ = w.get("gravity_mod"); self.guns.append((a, 1.0 if g_ is None else float(g_), R))
+        own = None
+        try: own = self.crew.vehicle_of_bot(r.get("bot")) if self.crew is not None and r.get("bot") is not None else None
+        except Exception: pass
+        if own is not None:
+            L = [w for s in self.crew.seats(own) or () for w in s.get("weapons") or () if w.get("velocity") and abs(float(w["velocity"]) - spd) <= 12.0]
+            if L:
+                w = min(L, key=lambda w: abs(float(w["velocity"]) - spd)); R = float(w.get("radius") or 0.0); g_ = w.get("gravity_mod")
+                return (1.0 if g_ is None else float(g_), R) if R >= SH_R_MIN else None
+        L = [q for q in self.guns if abs(q[0] - spd) <= 2.0]
+        if not L or (own is not None and max(q[1] for q in L) - min(q[1] for q in L) > 0.3): return None
+        L.sort(key=lambda q: q[1]); return L[len(L) // 2][1:]
+    def fall(self, pos, vel, g):
+        """-> (x, z, seconds, places) where a shell comes down, None = not within 12 s; places [(x, z, weight)]: where it may burst - from a man's head to the ground.
+        FACT [V w552]: a field gun's shell comes down at 3-4 deg: a metre of height is 15 m of way, the place reckoned was 12.6 m off in the mean (37 of 55 over 8 m), along the line of flight"""
+        x, y, z = pos; vx, vy, vz = vel; t = 0.0; P = []; m = None; terr = getattr(self.ctx, "terr", None)
+        if terr is None: return None
+        while t < 12.0:
+            t += 0.05; x += vx * 0.05; z += vz * 0.05; vy -= g * 0.05; y += vy * 0.05
+            if t < 0.3: continue
+            h = terr.h_in(x, z)
+            if h is None: continue
+            c = y - h
+            if c > SH_TOP_M:
+                if c > SH_TOP_M + 0.6: P = []; m = None   # over a crest and on
+                continue
+            P.append((x, z, 1.0 if c <= 1.1 else 0.4))
+            if m is None and c <= 0.8: m = (x, z, t)   # (a man's middle: a flat shell stops at him, not behind him)
+            if c <= 0.1: break
+        if not P: return None
+        m = m or (P[-1][0], P[-1][1], t); return m[0], m[1], m[2], P[::max(1, len(P) // 6)]
+    def risk(self, th, x, z):
+        """0-1: how near the bursts that may be would be to a man at (x, z)"""
+        R = th["R"] + 2.0; P = th.get("P") or ((th["x"], th["z"], 1.0),); return sum(w * max(0.0, 1.0 - math.hypot(x - a, z - c) / R) for a, c, w in P) / sum(w for _, _, w in P)
+    def near(self, th, x, z): return min(math.hypot(x - a, z - c) for a, c, _ in (th.get("P") or ((th["x"], th["z"], 1.0),)))
+    def bomb_of(self, r):
+        """FACT [V w551]: a slow plane's bombs (30 m/s) were taken for hand grenades - fuse 3 s, 10 m of roll: 105 men ran from the wrong place, 19 fell on the run. -> (gravity factor 1, blast radius) of a bomb, else None"""
+        a = r.get("bomb")
+        if a: return 1.0, float(a.get("rb") or 15.0)
+        if self.crew is None or r.get("bot") is None: return None
+        try: v = self.crew.vehicle_of_bot(r["bot"])
+        except Exception: return None
+        if not v or v.get("vtype") not in AIR_VT: return None
+        w = next((w for s in self.crew.seats(v) or () for w in s.get("weapons") or () if w.get("fire_slot") == 23 and float(w.get("velocity") or 0.0) <= 10.0 and float(w.get("radius") or 0.0) >= SH_R_MIN), None)
+        return None if w is None else (1.0, float(w["radius"]))
+    def shell(self, r, proj, spd, bomb=None):
+        if bomb is None and not SH_V[0] <= spd <= SH_V[1]: return
+        q = bomb or self.gun_of(r, spd)
+        if q is None: return
+        k = (int(spd // 5), round(q[0], 2)) if bomb is None else "bomb"; G = sorted(self.gk.get(k) or ()); g = G[len(G) // 2] if len(G) >= SH_LEARN_N else q[0] * self._g()   # the fall its shells were seen to have
+        f = self.fall(r["pos"], r["vel"], g)
+        if f is None or f[2] < SH_FLY_S: return
+        x, z, tl = f[:3]; R = q[1]; snap = {}; t = __import__("time").time(); r["shell_k"] = k
+        for i, b in self.ctx.bots.items():
+            if b.get("kind") == 2 and b.get("x") is not None and b.get("veh") in (None, "0x00000000", "0") and b.get("seated") != 1 and abs(b["x"] - x) < SH_SEE_M and abs(b["z"] - z) < SH_SEE_M: snap[i] = (b["x"], b["z"], t)
+        self.ctx.inc("shell_rounds"); self.ctx.inc("shell_near", len(snap)); r["shell_at"] = (x, z)
+        if snap:
+            r["shell_th"] = th = dict(P=f[3], shell=True, t0=r["t"], tb=r["t"] + tl, x=x, z=z, R=R, r=min(SH_DANGER_M, SH_DANGER_F * R), own=r["own"], team=r["team"], proj=proj, bots={}, snap=snap, nt=SH_NOTICE if bomb is None else SH_NOTICE_B, ux=0.0, uz=0.0, p0=(r["pos"][0], r["pos"][2]), bot=r.get("bot")); self.sh.append(th); del self.sh[:-40]
+    def shell_threat(self, i, b, now):
+        """-> the shell this man steps out of the way of now, or None"""
+        for th in self.sh:
+            left = th["tb"] - now; s = th["snap"].get(i)
+            if s is None or i in th["bots"] or not SH_LEFT_S <= left <= SH_AHEAD_S: continue
+            h = (i * 7919 + (th["proj"] >> 4)) % 100
+            if h >= 100 * th["nt"] or now < th["t0"] + math.hypot(b["x"] - th["p0"][0], b["z"] - th["p0"][1]) / 340.0 + SH_REACT_S[0] + h / 100.0 * (SH_REACT_S[1] - SH_REACT_S[0]): continue
+            dt = now - s[2]; vx, vz = ((b["x"] - s[0]) / dt, (b["z"] - s[1]) / dt) if dt > 0.25 else (0.0, 0.0); v = math.hypot(vx, vz)
+            if v > 8.0: vx, vz = vx * 8.0 / v, vz * 8.0 / v
+            d = self.risk(th, b["x"] + vx * left, b["z"] + vz * left)
+            if d > SH_RISK:
+                g = self.shell_pick(b, th, left, vx, vz)
+                if g is None or self.risk(th, b["x"] + g[2], b["z"] + g[3]) > d - SH_GAIN: th["bots"][i] = d; self.ctx.inc("shell_goes_on"); continue   # FACT [V w552]: walls all round -> 'stops', 5 m from the burst instead of 9
+                th.setdefault("pick", {})[i] = (self.near(th, b["x"] + vx * left, b["z"] + vz * left), g); return th
+        return None
+    def shell_pick(self, b, th, left, vx, vz):
+        """-> (value, metres, dx, dz): the best of eight ways and standing still that no wall closes"""
+        v = math.hypot(vx, vz); L = SH_RUN_V * max(0.3, left - 0.1); C = []
+        for q in range(-1, 8):
+            a = math.radians(45.0 * q) + (math.atan2(vx, vz) if v > 1.0 else math.atan2(b["x"] - th["x"], b["z"] - th["z"])); l = 0.0 if q < 0 else L; dx, dz = math.sin(a) * l, math.cos(a) * l
+            C.append((-self.risk(th, b["x"] + dx, b["z"] + dz) * (th["R"] + 2.0) + (SH_FWD * (dx * vx + dz * vz) / v if v > 1.0 else 0.0), l, dx, dz))
+        C.sort(key=lambda c: -c[0])
+        return next((c for c in C if c[1] == 0.0 or self.clear is None or self.clear(b["x"], b["z"], b["x"] + c[2], b["z"] + c[3])), None)
+    def shell_start(self, i, b, th, now, prev):
+        left = th["tb"] - now; d, g = th["pick"].pop(i); th["bots"][i] = d; self.ctx.inc("shell_dodge"); self.ctx.inc("shell_dodge_stay" if g[1] == 0.0 else "shell_dodge_run")
+        if self.nsh < SH_LOG_N:
+            self.nsh += 1; self.ctx.log(f"SHELLDODGE bot{i} ({prev}) at ({b['x']:.0f},{b['z']:.0f}): a shell comes down {th['bots'][i]:.0f} m from where he would be in {left:.1f} s, {'stops' if g[1] == 0.0 else 'runs'} -> {self.near(th, b['x'] + g[2], b['z'] + g[3]):.0f} m from it")
+        return dict(state="DODGE", t0=now, target=(b["x"] + g[2], b["z"] + g[3]), until=th["tb"] + 0.15, th=th, arrive_m=1.0)
+    def shell_hit(self, r, ip):
+        """rounds.py: where a followed shell really burst"""
+        a = r.get("shell_at")
+        if a:
+            p, v = r["pos"], r["vel"]; vh = math.hypot(v[0], v[2]) or 1.0; t = math.hypot(ip[0] - p[0], ip[2] - p[2]) / vh   # FACT [V bombs, rockets]: a world gravity 3 % off moves the end of a 700 m shot by 20 m
+            if t > 1.8:
+                g = 2.0 * (v[1] * t + p[1] - ip[1]) / (t * t)
+                if 0.5 < g < 40.0: L = self.gk.setdefault(r.get("shell_k"), []); L.append(g); del L[:-15]
+            e = math.hypot(a[0] - ip[0], a[1] - ip[2]); self.ctx.inc("shell_pred_n"); self.ctx.inc("shell_pred_far", int(e > 8.0)); self.ctx.inc("shell_pred_err_dm", int(10 * min(e, 100.0))); uh = (v[0] / vh, v[2] / vh); s_ = abs((ip[0] - p[0]) * uh[1] - (ip[2] - p[2]) * uh[0]); self.ctx.inc("shell_side_dm", int(10 * min(s_, 100.0))); th = r.get("shell_th")
+            if th is not None and s_ < 6.0: th["hit"] = True; th["x"], th["z"] = ip[0], ip[2]; th["P"] = [(ip[0], ip[2], 1.0)]
+            if self.ctx.stats["shell_pred_n"] <= 60: self.ctx.log(f"SHELLPRED {r.get('shell_k')}: {t * vh:.0f} m, {t:.1f} s: burst {((ip[0] - a[0]) * uh[0] + (ip[2] - a[1]) * uh[1]):+.0f} m along, {s_:.0f} m beside the line, height {ip[1] - p[1]:+.1f}")
+    def shell_tick(self, now):
+        for th in [q for q in self.sh if now > q["tb"] + END_PAD_S]:
+            self.sh.remove(th)
+            for i in th["snap"]:
+                b = self.ctx.bots.get(i)
+                if b is None or b.get("x") is None: continue
+                k = "in" if self.near(th, b["x"], b["z"]) < th["r"] else "out"
+                if th.get("hit"): self.ctx.inc(f"shell_real_{'ran' if i in th['bots'] else 'idle'}_{k}")
+                self.ctx.inc(f"shell_{'ran' if i in th['bots'] else 'idle'}_{k}")
+
     def tick(self, now):
         """once per loop: outcome of the grenades that went off, the prediction check."""
+        if self.sh: self.shell_tick(now)
         for th in list(self.th):
             if not th["gone"] and th["t0"] + TRACK_T0_S <= now < th["tb"] - 0.1 and now - th["trk_t"] >= TRACK_S:
                 th["trk_t"] = now; self.ctx.send(f"peek Gd{th['proj']:x} {th['proj'] + 0xA4:#x} {0xC:#x}")
@@ -158,10 +294,11 @@ class Dodge:
                 if own_: continue
             if math.hypot(b["x"] - th["x"], b["z"] - th["z"]) >= th.get("r", DANGER_M): continue
             if best is None or th["tb"] < best["tb"]: best = th
-        return best
+        return best if best is not None or not self.sh else self.shell_threat(i, b, now)
 
     def start(self, i, b, th, now, prev):
         """-> the DODGE plan (the caller stores it)."""
+        if th.get("shell"): return self.shell_start(i, b, th, now, prev)
         dx, dz = b["x"] - th["x"], b["z"] - th["z"]; d = math.hypot(dx, dz)
         if d < 1.0: dx, dz, dn = -th["ux"], -th["uz"], 1.0     # on the blast point: back along the throw (it rolls on the other way)
         else: dn = d
@@ -193,7 +330,7 @@ class Dodge:
             n = self.start(i, b, pl["th"], now, "DODGE"); n["moved_seen"] = True; n["re"] = pl.get("re"); pl.clear(); pl.update(n)
         th2 = self.threat(i, b, now)
         if th2 is not None and th2 is not pl["th"] and not pl.get("re"):   # a second grenade where the bot is now: one new direction
-            n = self.start(i, b, th2, now, "DODGE"); n["re"] = True; n["until"] = max(n["until"], pl["until"]); pl.clear(); pl.update(n)
+            n = self.start(i, b, th2, now, "DODGE"); n["re"] = True; n["until"] = max(n["until"], pl["until"]); n["keep"] = pl.get("keep"); pl.clear(); pl.update(n)
         if pl.get("arr"): self.ctx.send(f"ctl {i} 0 0 300"); return True
         g = pl["target"]
         if math.hypot(g[0] - b["x"], g[1] - b["z"]) < 1.0:

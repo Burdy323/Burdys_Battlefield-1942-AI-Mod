@@ -50,9 +50,23 @@ ROLES = ("assault", "at", "medic", "engineer", "scout")
 try:
     from . import switches as _sw372k; OBJKIT_ON = _sw372k.flag("objkit", True)
 except Exception: OBJKIT_ON = True
+# s8t506 KITSPARE. FACT [V Amiens u525, after KITGREN / KITGUN]: 50 of 107 French and 38 of 88 German lives were engineers (planned: 18 %, 25-28 % with armour about): BF1918 has no medic and no AT kit, and s8t332 spread the shares of
+# missing roles over all others in proportion - engineer 0.33 of 0.90. RULE [D] (switch kitspare): the share of a role the team has no kit for goes to the ordinary soldiers (assault). 0 = as before
+from . import switches as _sw506s
+KITSPARE_ON = _sw506s.flag("kitspare", True)
 BASE = dict(assault=0.40, at=0.05, medic=0.20, engineer=0.18, scout=0.17)   # [D] no special situation; v59z53c AT 0.15 -> 0.05 (USER s8t101: 'AT is really only necessary for enemy tanks and sometimes APC's')
 KIT_LVL_MIN_N, KIT_GLOBAL_MIN_N = 50, 200   # [D] v59z69: human spawn kits needed for a level's own shares / for the all-replays shares
 ARMOUR_NEAR_M = 350.0     # [D] enemy armour this near the squad's task point / its leader -> more AT
+# s8t490 ATCAP. FACT [V soak 12-21 04:48, FH Alpenfestung 'KITSEL ... assault2/3.7 at1/3.3']: AT_MAX is a share of all five roles; a team without medic / engineer / scout kits (FH Allies there: officer, assault, AT, support, crew) divides
+# their shares too - 3.3 of 7 men of a squad got the Bazooka (46 of 123 lives in 10 min, 0 hits on soldiers, 3 rockets at tanks). RULE: AT_MAX holds after the missing roles are left out; the rest goes to the other roles. Switch atcap
+from . import switches as _sw490k
+ATCAP_ON = _sw490k.flag("atcap", True)
+def cap_at(w, have):
+    """shares w over the roles 'have' (sum 1) with the anti-tank share held at AT_MAX"""
+    if not ATCAP_ON or w.get("at", 0.0) <= AT_MAX: return w
+    oth = sum(w[r] for r in have if r != "at")
+    if oth <= 0.0: return w
+    return {r: (AT_MAX if r == "at" else v * (1.0 - AT_MAX) / oth) for r, v in w.items()}
 AT_PER_ARMOUR, AT_MAX = 0.08, 0.30   # [D] +share per known enemy tank (v59z53c: was 0.12 / 0.50 - FACT s8t101: the DLL applied AT 34 of 77 kit preferences)
 AT_TANK_TYPES = ("VTHeavyTank", "VTLightTank", "VTTankHunter")   # v59z53c: a tank counts 1 ...
 AT_LIGHT_TYPES = ("VTApc", "VTArmoredCar")                      # ... an APC / armoured car 0.5; scout cars and artillery 0 (rifles / grenades do)
@@ -78,6 +92,13 @@ except Exception: ATREAL_ON = True
 # engineers otherwise spawn by the normal options (landing craft / land). 0 = as before (engineer first, then crew)
 try: ENGSHIP_ON = _sw32k.flag("engship", True)
 except Exception: ENGSHIP_ON = True
+# s8t490 KITRANGE. FACTS [V UNDERFIRE / KITSEL / TGTRANGE lines of the soak 12-21 and the USER round 12-21 00:59]: the men come under fire from 180-250 m in the middle (FH Foy Allies 241 m, Goodwood 204 / 226, Alpenfestung
+# 179-216), a grease gun reaches 115 m, a Thompson / Mp40 120-140, the M1A1 180, Garand / K98 / BAR / Bren 305-350 (weapons.ranges). Kits of one role went round by bot number ('1Us_ClosequartersGreasegun' 25 : Garand 16), so
+# a third of the riflemen could not answer the fire: 'target 1 at 214 m is beyond the reach of every weapon it carries (115 m)'. RULE [D]: with the distance the team was fired at from in the last 4 min (perception.fight_dist,
+# median) known, a man takes a kit of his role whose firearm reaches that far (none does: the farthest); one in KR_MIX keeps the old order (close-quarters guns for the houses). A role whose kits all fall short (engineer with
+# a carbine) gives a part of its share to the riflemen who reach. AT kits stay as they are. Fights at close range change nothing. The KITSCORE line counts lives, time on foot and hits per kit. Switch kitrange
+KITRANGE_ON = _sw32k.flag("kitrange", True)
+KR_MIX, KR_SHARE, KR_LOG_S = 4, 0.6, 120.0
 ENG_OWN_ARMOUR = 0.10     # [D] own crewed armour / ships near the task point -> engineers (repairs)
 ENG_ENEMY_ARMOUR = 0.05   # [D] enemy armour -> a little more engineer (mines)
 ENG_MINE = 0.15           # [D] s8t432 MINEWAY: a vehicle waits for mines to be cleared (brainlib/mineway.py, ctx.mine_clear) -> engineers
@@ -102,6 +123,9 @@ try:
     from . import switches as _sw32i
     ITEMUSE_ON = _sw32i.flag("itemuse", True)
 except Exception: ITEMUSE_ON = True
+try: KITSCOUT_ON, KITGUN_ON = _sw32i.flag("kitscout", True), _sw32i.flag("kitgun", True)   # s8t506: rules at bot_role / pistol_kit
+except Exception: KITSCOUT_ON = KITGUN_ON = True
+KITGUN_MIX = 12
 NAME_KEYS = [("at", ("at", "antitank", "antitanks", "bazooka", "panzerschreck", "panzershreck", "piat", "panzerfaust", "tankhunter")),   # v59z111: FH Tankhunter (rifle + mines / satchels)
              ("medic", ("medic", "medics", "corpsman", "sanitater")),
              ("engineer", ("engineer", "engineers", "eng", "sapper", "pioneer", "pionier")),
@@ -133,6 +157,7 @@ def role_of_name(name):
     if not name or name == "?": return None
     toks = [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", name)]
     low = name.lower()
+    if KITSCOUT_ON and len(toks) > 1 and toks[0] == "eng": toks = toks[1:]   # s8t506: BF1918 'Eng_Soldier' = English, not an engineer
     for role, keys in NAME_KEYS:
         if any(k in toks for k in keys): return role
     if re.search(r"(?:^|_)AT(?=[A-Z0-9_(]|$)", name): return "at"   # v59z111: FH '3Pol_ATM35', '3Rus_ATPTRD' ('AT' runs into the weapon's capitals)
@@ -189,6 +214,7 @@ class KitSel:
         self.stand = {}         # bot -> time of its last standing preference (v59z45)
         self.sent = {}          # bot -> (index, t)
         self._kt = -1e9; self._st = 0.0; self._got = 0.0; self._lg = {}
+        self.perc = None; self._reach = {}; self.ks = {}; self.ksp = {}; self._kst = 0.0   # s8t490 KITRANGE: reach per kit; score per (team, kit): [lives, s on foot, hits]
         ctx.on("kits ", self._on)
 
     # ---------- kit table ----------
@@ -341,18 +367,89 @@ class KitSel:
         """True when a spawn kit of team t has no parachute (then a bot whose kit is unknown is not sent on a paratrooper drop)"""
         return any((self.kitdata.get(n.lower()) or {}).get("nochute") for n, _ in (self.kits.get(t) or {}).values())
 
+    def role_kits(self, t, role):
+        """-> the kit indices of team t with this role (rules at role_idx)"""
+        tk = self.kits.get(t) or {}
+        if role in SPECIAL: return [k for k in sorted(tk) if tk[k][1] == role]
+        return [k for k in sorted(tk) if tk[k][1] not in SPECIAL and self.learned.get((t, k)) == role] + [k for k in sorted(tk) if tk[k][1] not in SPECIAL and (t, k) not in self.learned and tk[k][1] == role]
     def role_idx(self, t, role, i=None):
         """-> kit index of team t with this role (learned role first, then the name), or None. v59z111: a restricted kit (SPECIAL) answers
         only to its own class; several kits with one role are spread over the bots by index i"""
-        tk = self.kits.get(t) or {}
-        if role in SPECIAL:
-            ks = [k for k in sorted(tk) if tk[k][1] == role]
-        else:
-            ks = [k for k in sorted(tk) if tk[k][1] not in SPECIAL and self.learned.get((t, k)) == role]
-            ks += [k for k in sorted(tk) if tk[k][1] not in SPECIAL and (t, k) not in self.learned and tk[k][1] == role]
+        ks = self._armed(t, self.role_kits(t, role), i)
         if not ks: return None
         return ks[i % len(ks)] if isinstance(i, int) else ks[0]
+    # s8t506 KITGUN. RULE [D] (switch kitgun; facts at itemuse.KITGREN_ON): a kit whose best gun is a pistol (BF1918 officers) is taken only by one man in KITGUN_MIX while the role has a kit with a rifle or machine gun. 0 = as before
+    def pistol_kit(self, name):
+        """True: the best firearm of this kit is a pistol; None while its items are unknown"""
+        k = (name or "").lower(); c = self.__dict__.setdefault("_pk", {})
+        if k in c: return c[k]
+        d = (self.kitdata or {}).get(k); db = getattr(self.weapons, "db", None)
+        if not d or not db: return None
+        from .kitpick import gun_tier
+        low = {n.lower(): n for n in db}; g = [gun_tier(db.get(low.get(it.lower(), ""))) for it in d.get("items") or ()]; g = [q for q in g if q is not None]
+        c[k] = bool(g) and max(g) <= 0.3
+        return c[k]
+    def _armed(self, t, ks, i=None):
+        if not KITGUN_ON or len(ks) < 2 or (isinstance(i, int) and i % KITGUN_MIX == KITGUN_MIX - 1): return ks
+        tk = self.kits.get(t) or {}; g = [k for k in ks if not self.pistol_kit(tk[k][0])]
+        if g and len(g) < len(ks): self.ctx.inc("kitsel_kitgun")
+        return g or ks
 
+    # ---------- s8t490 KITRANGE (rule at KITRANGE_ON) ----------
+    def kit_reach(self, name):
+        """-> how far the best firearm of a kit template reaches (m), None while its items / weapon data are unknown"""
+        k = (name or "").lower()
+        if k in self._reach: return self._reach[k]
+        d = (self.kitdata or {}).get(k); w = self.weapons; db = getattr(w, "db", None)
+        if not d or not db: return None
+        from .weapons import ranges, model_inputs
+        low = self.__dict__.setdefault("_dblow", {})
+        if len(low) != len(db): low.clear(); low.update({n.lower(): n for n in db})
+        best = None
+        for it in d.get("items") or ():
+            n = low.get(it.lower()); q = db.get(n) if n else None
+            if not isinstance(q, dict) or not q.get("velocity") or self._at(n): continue
+            r = ranges(model_inputs(q), getattr(w, "view", None))
+            if r is not None and (best is None or r[1] > best): best = r[1]
+        self._reach[k] = best
+        return best
+    def _fight_d(self, t, now): return self.perc.fight_dist(t, now) if (KITRANGE_ON and self.perc is not None and hasattr(self.perc, "fight_dist")) else None
+    def _role_reach(self, t, role):
+        """-> {kit index: reach} of the role's kits, {} when one is unknown"""
+        tk = self.kits.get(t) or {}; R = {k: self.kit_reach(tk[k][0]) for k in self.role_kits(t, role)}
+        return R if R and all(r is not None for r in R.values()) else {}
+    def kit_for(self, t, role, i, now):
+        """role_idx, with the fighting distance: a kit of the role that reaches it"""
+        k0 = self.role_idx(t, role, i); D = self._fight_d(t, now)
+        if k0 is None or D is None or role == "at" or role in SPECIAL or i % KR_MIX == 0: return k0
+        R = self._role_reach(t, role)
+        if KITGUN_ON and R: a_ = self._armed(t, list(R), i); R = {k: R[k] for k in a_}
+        if len(R) < 2: return k0
+        ok = [k for k in R if R[k] >= D] or [max(R, key=R.get)]
+        k = k0 if k0 in ok else ok[(i // 2) % len(ok)]
+        if k != k0: self.ctx.inc("kitsel_kr_swap")
+        return k
+    def _kr_shares(self, w, t, now, why):
+        """a role whose guns all fall short of the fighting distance gives part of its share to the riflemen who reach it"""
+        D = self._fight_d(t, now)
+        if D is None: return
+        a = self._role_reach(t, "assault")
+        if not a or max(a.values()) < D: return
+        for r in ("engineer", "medic"):
+            q = self._role_reach(t, r)
+            if q and max(q.values()) < D and w.get(r): m = w[r] * (1.0 - KR_SHARE); w[r] -= m; w["assault"] += m; self.ctx.inc("kitsel_kr_share")
+        why.append(f"fired at from {D:.0f} m")
+    def _score(self, i, b, t, now):
+        """KITSCORE: lives, time on foot and hits on soldiers per spawn kit"""
+        bk = self.bot_kit(i)
+        if bk is None or now - self.t_alive.get(i, now) < 4.0: return
+        s = self.ks.setdefault((t, bk[1]), [0, 0.0, 0]); p = self.ksp.get(i); h = self.hits.by_bot.get(i, 0)
+        if p is None or p[0] != b.get("sol"): s[0] += 1
+        elif b.get("veh") in (None, "0x00000000", "0") and i not in (getattr(self.hits, "gunners", None) or {}): s[1] += min(3.0, now - p[1]); s[2] += h - p[2]
+        self.ksp[i] = (b.get("sol"), now, h)
+        if now - self._kst >= KR_LOG_S:
+            self._kst = now
+            self.ctx.log("KITSCORE " + " | ".join(f"t{q[0]} {q[1]}: {v[0]} lives {v[1]:.0f} s on foot {v[2]} hits = {60.0 * v[2] / max(1.0, v[1]):.2f} / min, reach {self.kit_reach(q[1]) or 0:.0f} m" for q, v in sorted(self.ks.items())))
     def _at(self, name):
         w = self.weapons
         return bool(w.anti_armour_name(name)) if w is not None else False
@@ -388,6 +485,9 @@ class KitSel:
         """role of an alive bot from its items (None while unknown), else its chosen role while dead / not yet read"""
         if not self.health.dead(i):
             r = self._items_role(i)
+            if r == "scout" and KITSCOUT_ON:   # s8t506 KITSCOUT. FACT [V Amiens u516]: 'scout17/1.6' with 8 scouts in the whole round: living officers carry binoculars and counted as scouts, so the assault share never filled and
+                k_ = (getattr(self, "bk", None) or {}).get(i); nr = (self.kits.get(self.hits.team.get(i)) or {}).get(k_, ("?", None))   # the next dead man got the officer kit again. RULE [D] (switch kitscout): as in the learning below
+                if nr[1] == "assault" and not any("sniper" in (n_ or "").lower() for n_ in self.items.by_index(i).values()): r = "assault"
             if r: return r
         c = self.choice.get(i)
         return c[0] if c else None
@@ -397,6 +497,7 @@ class KitSel:
         """-> ({role: share}, why) for squad s (None = the team as a whole)"""
         hb_ = (getattr(self, "base", None) or {}).get(t); w = dict(hb_ or BASE); why = ["human kit mix"] if hb_ else []
         task = s.get("task") if s else None
+        self._kr_shares(w, t, now, why)   # s8t490
         cpd = (self.cmd.nav.cps or {}) if self.cmd else {}
         ref = []
         if task and task[1] in cpd: ref.append((cpd[task[1]][0], cpd[task[1]][1]))
@@ -490,7 +591,8 @@ class KitSel:
             # s8t332 (Foy: no medic / scout kit on the US side - their 32 % went to the largest remainder, often AT): the shares of the roles WITH a
             # kit, normalised; a role whose squad target is under one man (AT at 5 %) is counted over the whole team, else every 5-7 man squad
             # rounds it up to a full man (kitsim: AT 28-39 % -> ~9 % with no armour) [D]
-            ws_ = sum(w[r] for r in short) or 1.0; w = {r: (w[r] / ws_ if r in short else 0.0) for r in ROLES}
+            if KITSPARE_ON and "assault" in short: w = dict(w, assault=w["assault"] + sum(w[r] for r in ROLES if r not in short))   # s8t506 KITSPARE
+            ws_ = sum(w[r] for r in short) or 1.0; w = cap_at({r: (w[r] / ws_ if r in short else 0.0) for r in ROLES}, short)   # s8t490 ATCAP
             short = {r: w[r] * n - cnt[r] for r in short}; tgt_ = {r: w[r] * n for r in ROLES}
             rare_ = [r for r in short if w[r] * n < 1.0]
             if rare_:
@@ -519,7 +621,7 @@ class KitSel:
         # [D] review s8t332: a rare role with no team shortfall (short < 0) is not kept by the margin - else the extra AT man keeps that kit
         if cur and cur[0] in short and not (cur[0] in rare_ and short[cur[0]] < 0) and short[cur[0]] >= short[best] - KEEP_MARGIN: best = cur[0]
         have = " ".join(f"{r}{cnt[r]}/{tgt_[r]:.1f}{' team' if r in rare_ else ''}" for r in ROLES if r in short)
-        return best, self.role_idx(t, best, i), f"{'sq' + str(s['id']) if s else 'team'} {why}: {have}"
+        return best, self.kit_for(t, best, i, now), f"{'sq' + str(s['id']) if s else 'team'} {why}: {have}"
 
     def _seat_check(self, i, b, sc):
         """v59z111 test evidence: SEAT_CHECK_S after a bot spawned on a restricted kit - does it sit in a vehicle of that class?"""
@@ -578,7 +680,7 @@ class KitSel:
             if t not in self.kits: continue
             if absent: self.ctx.inc("kitsel_absent_pick")
             if not absent and not self.health.dead(i):
-                self.t_alive.setdefault(i, now)
+                self.t_alive.setdefault(i, now); self._score(i, b, t, now)   # s8t490 KITSCORE
                 a = self.asked.get(i); inv = (self.items.inv.get(i) or {}) if self.items else {}
                 if self.bk_n and i in self.bk:
                     # v59z113: the DLL reports the kit this bot spawned with - what it carries is booked on THAT kit, once per life

@@ -23,6 +23,15 @@ Maps/<key>/fail_audit.json; a section of audit_report.txt; FAILAUDIT log lines. 
 import os, json, math, time
 
 PROB_TRIES, PROB_ROUNDS, PROB_SHARE = 6.0, 2, 0.34     # [D]
+# s8t509 WHYFADE. FACT [V fail_audit.json of 35 maps]: tries fade by the round, their causes did not - for 146 of 275 guns the causes counted were 1.5 x the failures still counted, so what failed long ago chose the remedy; 'building map' (he stood in a house / trench
+# route) had no remedy order of its own and got more time first, which cannot help a man who stands (more_time: 6 kept, 14 taken back). RULE (switch whyfade): causes fade with the tries, never more of them than failures; 'building map' -> another way in, then no gun
+try:
+    from . import switches as _sw509; WHYFADE_ON = _sw509.flag("whyfade", True)
+except Exception: WHYFADE_ON = True
+# s8t509 WALKRULES. FACT [V w560, Broodseinde]: the walking rules led every man away from the guns at (600,820) and (598,840); the ledger answered with 'gun_off' for the first (12 rounds without a try) and would have kept it with the fault
+# gone. RULE [D]: the ledger holds the number of the walking rules it was counted under (WALK); another number: every gun that is failing starts fresh - counts, tried remedies, trials and 'gun_off' dropped, remedies that proved themselves stay.
+try: WALK = sum(n for s, n in (("wayin", 1), ("freshdeck", 2), ("otherway", 4), ("ladderlink", 8), ("hoplink", 16)) if _sw509.flag(s, True))
+except Exception: WALK = 0
 TRIAL_ROUNDS, TRIAL_MIN, MAX_TRIALS = 3, 4.0, 6        # [D]
 KEEP_GAIN, KEEP_ABS = 1.5, 0.15                        # [D]
 OFF_RETRY, DECAY, KEEP_SUBJ = 12, 0.85, 400            # [D]
@@ -97,9 +106,22 @@ class FailAudit:
                 elif RULE == 339 and "rear blocked" in w_: w_["no route"] = w_.get("no route", 0) + w_.pop("rear blocked"); n_ += 1
             if n_: self.log(f"FAILAUDIT rules {d.get('rule') or 339} -> {RULE}: " + (f"the 'no route' counts of {n_} guns dropped (339 booked 'no open cell' walks there)" if RULE == 340 else f"'rear blocked' of {n_} guns counted as 'no route' again"))
             d["rule"] = RULE
+        if d.get("walk", 0) != WALK: self._walk_rules(d)
         self._rebuild()
         nt = sum(1 for r in d["rem"].values() if r.get("state") == "trial"); nk = sum(1 for r in d["rem"].values() if r.get("state") == "kept")
         self.log(f"FAILAUDIT start: {d['rounds']} rounds counted, {len(d['subj'])} subjects, remedies on trial {nt}, kept {nk} (remedies {'on' if fix else 'record only'})")
+
+    def _walk_rules(self, d):
+        """s8t509 WALKRULES (rule at WALK)"""
+        n = 0
+        for k, v in list(d["subj"].items()):
+            rm = d["rem"].get(k)
+            if v.get("kind") != "gun" or rm is not None and rm.get("state") == "kept" and rm.get("rung") != "gun_off": continue
+            if rm is None and not d["tried"].get(k) and self._share(v) > PROB_SHARE: continue
+            d["subj"].pop(k); d["rem"].pop(k, None); d["tried"].pop(k, None); n += 1
+        for k, rm in list(d["rem"].items()):
+            if rm.get("rung") == "gun_off" and k not in d["subj"]: d["rem"].pop(k); d["tried"].pop(k, None); n += 1
+        self.log(f"FAILAUDIT walking rules {d.get('walk', 0)} -> {WALK}: {n} failing guns counted afresh"); d["walk"] = WALK
 
     def _rebuild(self):
         self.rules_g = {}; self.rules_k = {}
@@ -210,7 +232,11 @@ class FailAudit:
         if not self.cur and not more: return []
         d["rounds"] += 1; R = d["rounds"]
         d["more"] = dict(sorted(more.items(), key=lambda e: -e[1])[:24])
-        for v in S.values(): v["t"] *= DECAY; v["ok"] *= DECAY
+        for v in S.values():
+            v["t"] *= DECAY; v["ok"] *= DECAY
+            if WHYFADE_ON:   # s8t509
+                n_ = sum(v["why"].values()); f_ = min(DECAY, max(0.0, v["t"] - v["ok"]) / n_) if n_ > 0 else 1.0
+                v["why"] = {a: round(q * f_, 2) for a, q in v["why"].items() if q * f_ >= 0.05}
         for k, c in self.cur.items():
             v = S.get(k)
             if v is None: v = S[k] = {"kind": c["kind"], "pos": c["pos"], "team": c["team"], "t": 0.0, "ok": 0.0, "why": {}, "r": 0, "last": 0, "dead": 0, "silent": 0}
@@ -261,7 +287,7 @@ class FailAudit:
             v = S[k]; tried = set(d["tried"].get(k, ())); top = max(v["why"].items(), key=lambda e: e[1])[0] if v["why"] else None
             if v["kind"] == "gun":
                 order = ["gun_off"] if top == "no route" else (["entry_target", "more_time", "gun_off"] if top in ("final approach", "rear blocked") else
-                                                               (["entry_target", "gun_off"] if top == "walk stall" else list(GUN_RUNGS)))   # s8t340: + rear blocked; s8t342: + walk stall (more time cannot help a stall)
+                                                               (["entry_target", "gun_off"] if top == "walk stall" or (WHYFADE_ON and top == "building map") else list(GUN_RUNGS)))   # s8t340: + rear blocked; s8t342: + walk stall (more time cannot help a stall)
             else:
                 order = ["kit_near", "kit_off"] if top == "walk short" else ["kit_off"]
             rung = next((r for r in order if r not in tried), None)

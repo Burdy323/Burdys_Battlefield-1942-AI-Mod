@@ -28,7 +28,30 @@ def _cond(cs, c, p):
     return cs[:-1]
 COND_SKIPPED = collections.Counter()   # v59z232: lines skipped per first word (navalgen prints it)
 OT = {}; GT = {}; cur = None; curg = None; kinds = collections.Counter()
-for _f in RFAS:
+# s8t441 (USER 2026-12-14 'sharing building data between maps - apply this to every aspect of the map generator'): the table of the mod's own archives is the same for every map of the mod, and
+# every step (and worker process) read it again from the archives. With BF_TPL_CACHE=<folder> (tools/mapbuild.py: mapwork/_shared) it is kept there, per list of archives (path, size, time): once for
+# the mod's archives - shared by all its maps - and once with the level's own on top
+def _ckey(n):
+    import zlib
+    return os.path.join(_CACHE, 'tpl_%08x.pkl' % zlib.crc32(repr((5, COOP, [(os.path.normcase(os.path.abspath(p)), os.path.getsize(p), int(os.path.getmtime(p))) for p in RFAS[:n]])).encode()))
+def _cload(n):
+    import pickle
+    try:
+        with open(_ckey(n), 'rb') as f: return pickle.load(f)
+    except Exception: return None
+def _csave(n):
+    import pickle
+    try:
+        q = _ckey(n); t = q + '.%d' % os.getpid(); os.makedirs(_CACHE, exist_ok=True)
+        with open(t, 'wb') as f: pickle.dump((OT, GT, cur, curg, kinds, COND_SKIPPED), f, 4)
+        os.replace(t, q)
+    except OSError: pass
+_CACHE = os.environ.get('BF_TPL_CACHE') or ''; _done = 0; _base = sum(1 for p in RFAS if '/levels/' not in p.lower().replace('\\', '/')) if _CACHE else 0
+for _n in ([len(RFAS), _base] if _CACHE and RFAS else []):
+    _c = _cload(_n) if _n else None
+    if _c: OT, GT, cur, curg, kinds, COND_SKIPPED = _c; _done = _n; break
+for _i, _f in list(enumerate(RFAS))[_done:]:
+  if _CACHE and _i == _base and _i: _csave(_i)
   d = open(_f, 'rb').read()
   for e in rfa.entries(d):
     if not e[0].lower().endswith('.con'): continue
@@ -46,11 +69,19 @@ for _f in RFAS:
             cur = OT.get(p[2].lower())
         elif cur is not None and c == 'objecttemplate.geometry' and len(p) >= 2: cur['geom'] = p[1].lower()
         elif cur is not None and c == 'objecttemplate.addtemplate' and len(p) >= 2: cur['kids'].append([p[1].lower(), (0, 0, 0), (0, 0, 0)])
-        elif cur is not None and c == 'objecttemplate.setposition' and cur['kids']: cur['kids'][-1][1] = tuple(fl(v) for v in p[1].split('/'))
-        elif cur is not None and c == 'objecttemplate.setrotation' and cur['kids']: cur['kids'][-1][2] = tuple(fl(v) for v in p[1].split('/'))
-        elif cur is not None and c == 'objecttemplate.sethascollisionphysics' and len(p) >= 2: cur['coll'] = p[1]
+        elif cur is not None and c == 'objecttemplate.setposition' and len(p) >= 2 and cur['kids']: cur['kids'][-1][1] = tuple(fl(v) for v in p[1].split('/'))   # s8t456 BARELINE: a line with no value (FHSW writes a bare 'ObjectTemplate.setPosition') is skipped - it stopped survey + laddergen, so the map got no building interiors / cover spots / ladders
+        elif cur is not None and c == 'objecttemplate.setrotation' and len(p) >= 2 and cur['kids']: cur['kids'][-1][2] = tuple(fl(v) for v in p[1].split('/'))
+        # s8t498 COLLWORD. FACTS [V EoD objects/buildings/o_temple01-03 'ObjectTemplate.HasCollisionPhysics 1'; Irving server rounds 12-22: men and tanks stuck 40 times on a low wall at (1411-1416.5,1375.3) that no map of ours held]: the
+        # game takes the word with and without 'set' (tools/vehdata.py, weapgen.py knew that); only 'set' was read here, and a building written the other way had no collision mesh in the walking / driving map, its rooms, the shots
+        elif cur is not None and c in ('objecttemplate.sethascollisionphysics', 'objecttemplate.hascollisionphysics') and len(p) >= 2: cur['coll'] = p[1]
+        elif cur is not None and c == 'objecttemplate.setgroup' and len(p) >= 2 and p[1].lstrip('-').isdigit(): cur['grp'] = int(p[1])   # s8t455: a SpawnPoint's spawn group
+        elif cur is not None and c == 'objecttemplate.damagefromwater' and len(p) >= 2 and p[1].lstrip('-').isdigit(): cur['wdmg'] = int(p[1])   # s8t455: 0 = the water does the vehicle no harm
+        elif cur is not None and c in ('objecttemplate.setmaxrotation', 'objecttemplate.setminrotation', 'objecttemplate.setmaxspeed', 'objecttemplate.setacceleration') and len(p) >= 2:   # s8t457 RAMPFULL:
+            cur.setdefault('rot', {})[c.split('.', 1)[1][3:]] = tuple(fl(v) for v in (p[1].split('/') + ['0', '0'])[:3])   # a rotational bundle's limits / speed (yaw/pitch/roll, deg)
+        elif cur is not None and c == 'objecttemplate.setinputtopitch' and len(p) >= 2: cur.setdefault('rot', {})['inp'] = p[1].lower()
         elif c == 'geometrytemplate.create' and len(p) >= 3: curg = {'type': p[1], 'file': None}; GT[p[2].lower()] = curg
         elif curg is not None and c == 'geometrytemplate.file' and len(p) >= 2: curg['file'] = p[1].replace('\\', '/').split('/')[-1].lower()
+if _CACHE and _done < len(RFAS): _csave(len(RFAS))
 INHERIT = os.environ.get('BF_COLL_INHERIT') == '1'   # v53 (Tobruk): off = the Stalingrad build rules unchanged
 def meshes(name, depth=0, _pcoll=None):
     """-> list of (mesh file, offset, (yaw, pitch, roll), collision flag) for a template, every part's transform composed down the tree.

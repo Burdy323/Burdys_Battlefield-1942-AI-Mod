@@ -6,6 +6,8 @@ for entering an exposed cell + the through-building links (inside a building = n
 (THREAT_POPS heap pops or RAYS_PER_YIELD exposure rays per brain loop - ARCHITECTURE §0) and swapped in when complete; until then the static point field is used.
 waypoint(team, cp, ...) = nav.waypoint_f on the team field (links on). All values [D]."""
 import math, heapq, array
+try: from brainlib.oneway import code as _lc   # s8t510 ONEWAY
+except ImportError: from oneway import code as _lc   # (the map tools load the modules by themselves)
 INF = 65535
 NB = ((1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10), (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14))
 THREAT_S, MEM_S, CLUSTER_M, EXPO_R, EXPO_CELL, EXPO_COST, THREAT_POPS, MAX_CLUSTERS = 10.0, 12.0, 6.0, 90.0, 4, 30, 600, 10
@@ -215,6 +217,9 @@ class Threat:
     def _field_gen(self, cp, cc):
         """walking-cost field toward point cp on cell costs cc (same model as nav.point_field / the nav file, + links); yields every THREAT_POPS pops"""
         nv = self.nav; w, h, g = nv.w, nv.h, nv.grid; self._prep(); mk, mv = self._mask, self._moves
+        if getattr(nv, "helper", None) is not None:   # s8t442 SECONDCORE (brainlib/secondcore.py)
+            f_ = yield from nv.helper.field(nv.cp_seeds(*nv.cps[cp][:2]), bytes(cc), False, frozenset(nv.link_bad), False, False)
+            if f_ is not None: return f_
         cx, cz, rad = nv.cps[cp]; d = array.array('H', [INF]) * (w * h); pq = []
         for z in range(int(cz - 4), int(cz + 5)):
             for x in range(int(cx - 4), int(cx + 5)):
@@ -232,7 +237,7 @@ class Threat:
                     if nd < d[m] and nd < INF: d[m] = nd; push(pq, (nd, m))
             if k in ladj:
                 for m, c, li in ladj[k]:
-                    if li in bad: continue
+                    if li in bad or _lc(li, nv.links[li], m) in bad: continue
                     nd = dd + c
                     if nd < d[m] and nd < INF: d[m] = nd; push(pq, (nd, m))
         return d

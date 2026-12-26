@@ -247,6 +247,8 @@ class DriveMem:
             if MEM_ON: self.gate(r_, x, z, getattr(c.ctx, "t_frame", None) or now if self.live and who == "bots" else v.get("t") or now if self.live else now)   # s8t428 GATELEARN
             cc_ = getattr(c, 'climb', None)
             if cc_ is not None: cc_.sample(r_, v, x, z, float(st.get('cmd_thr') or 0.0) if who == 'bots' else None, now)   # s8t434 CLIMBCAP
+            hs_ = getattr(c, "hill", None)
+            if hs_ is not None and who == "bots" and self.live: hs_.sample(r_, v, x, z, math.radians(b_["hd"]), float(st.get("cmd_thr") or 0.0), bool(st.get("path")), getattr(c.ctx, "t_frame", None) or now)   # s8t500 HILLSPEED
             if T.s - t[3] > 1.0 or e:
                 R = self.row(who, self.kind(v)); R["km"] += T.km - t[2]; R["s"] += T.s - t[3]; R["slow"] += T.slow - t[4]; t[2], t[3], t[4] = T.km, T.s, T.slow
                 if e == "hard": R["hard"] += 1
@@ -263,6 +265,8 @@ class DriveMem:
         if SCORE_ON and now - self.t_log >= SCORE_S: self.t_log = now; self.log("so far")
         cc_ = getattr(c, "climb", None)
         if cc_ is not None and now - cc_.t_save > 60.0: cc_.t_save = now; cc_.save()
+        hs_ = getattr(c, "hill", None)
+        if hs_ is not None and now - hs_.t_save > 60.0: hs_.t_save = now; hs_.save()
     def other(self, v, ev):
         """the vehicle an impact was with, else None"""
         L = math.hypot(ev["mx"], ev["mz"]) or 1.0; fx, fz = ev["mx"] / L, ev["mz"] / L; y = v.get("y") or 0.0

@@ -318,3 +318,25 @@ def read_some(path, want):
             out[nl] = lzo.read(blob, (name, cs, us, 0))
     for nl in [k for k in out if k.endswith(".con")]: out[nl] = strip_blockrem(out[nl])   # v59z88
     return out
+
+# s8t456: a lock file that dies with its process (an open file's byte 0 locked by the system) - tools/modgen.py holds it while it writes, the brain asks
+def lock_take(path, wait=0.0):
+    """-> the open file that holds the lock (keep it; closing it or the end of the process gives it back), None when another process holds it"""
+    import time
+    t0 = time.time()
+    while True:
+        try: f = open(path, "a+b")
+        except OSError: return None
+        try:
+            if os.name == "nt": import msvcrt; f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else: import fcntl; fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError: f.close()
+        if time.time() - t0 >= wait: return None
+        time.sleep(0.1)
+
+def lock_held(path):
+    if not os.path.exists(path): return False
+    f = lock_take(path)
+    if f is None: return True
+    f.close(); return False

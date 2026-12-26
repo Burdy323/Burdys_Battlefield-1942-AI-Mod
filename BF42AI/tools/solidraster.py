@@ -9,27 +9,34 @@ CELL, SPACING, GAP_M, TILE, K, YB = 0.25, 0.10, 0.22, 32, 8, 0.1
 SKIP = ("barb", "door", "flag", "spawn")
 
 
-def build(so, store, world, log=print):
+_J = None
+def _pinit(tris, world): global _J; _J = (tris, world)
+def _join(L):
+    key, y0, y1 = (np.concatenate([p[q] for p in L]) for q in range(3)); o = np.argsort(key); key, y0, y1 = key[o], y0[o], y1[o]; s = np.flatnonzero(np.r_[True, key[1:] != key[:-1]]) if len(key) else np.zeros(0, int)
+    return (key[s], np.minimum.reduceat(y0, s), np.maximum.reduceat(y1, s)) if len(s) else (key, y0, y1)
+def _part(idx):
+    """the surfaces of these triangles as (cell and 0.1 m height, lowest, highest point), number of points"""
+    import fastgeo
+    tris, world = _J; n = int(world / CELL); L = [(np.zeros(0, np.int64), np.zeros(0, np.float32), np.zeros(0, np.float32))]; tot = 0
+    for _, P in fastgeo.samples(tris[idx], SPACING, 1200, 150_000):
+        ix, iz, y = np.floor(P[:, :, 0] / CELL).astype(np.int64).ravel(), np.floor(P[:, :, 2] / CELL).astype(np.int64).ravel(), P[:, :, 1].ravel(); tot += len(y); ok = (ix >= 0) & (iz >= 0) & (ix < n) & (iz < n)
+        if not ok.all(): ix, iz, y = ix[ok], iz[ok], y[ok]
+        L.append(_join([((ix << 27) | (iz << 13) | np.clip(np.floor(y / YB).astype(np.int64) + 2000, 0, 8191), y, y)])); L[-1] = (L[-1][0], L[-1][1].astype(np.float32), L[-1][2].astype(np.float32))
+    return _join(L), tot
+def build(so, store, world, log=print, par=False):
     """so = StaticObjects.con path, store = the mesh store (tools/survey.py pickle path, or the loaded dict), world = Terrain.con worldSize"""
     import worldnav, geowalls
     t0 = time.time(); objs = worldnav.objects(so); geowalls.SKIP_WORDS = SKIP
     st = store if isinstance(store, dict) else pickle.load(open(store, "rb"))
     tris, own = geowalls.all_tris(objs, st); tris = tris.astype(np.float64)
     log(f"objects {len(objs)} triangles {len(tris)} ({time.time() - t0:.0f} s)")
-    L = np.max([np.linalg.norm(tris[:, (i + 1) % 3] - tris[:, i], axis=1) for i in range(3)], axis=0); ks = np.maximum(1, np.ceil(L / SPACING).astype(int)); ks = np.minimum(ks, 1200)
-    parts = []; buf = []; nb = 0; tot = 0
-    def flush():
-        nonlocal buf, nb
-        if not buf: return
-        P = np.concatenate(buf); buf = []; nb = 0; ix = np.floor(P[:, 0] / CELL).astype(np.int64); iz = np.floor(P[:, 2] / CELL).astype(np.int64); n = int(world / CELL); ok = (ix >= 0) & (iz >= 0) & (ix < n) & (iz < n)
-        ix, iz, y = ix[ok], iz[ok], P[ok, 1]; yb = np.clip(np.floor(y / YB).astype(np.int64) + 2000, 0, 8191); key = (ix << 27) | (iz << 13) | yb
-        o = np.argsort(key, kind="stable"); key, y = key[o], y[o]; s = np.flatnonzero(np.r_[True, key[1:] != key[:-1]]); parts.append((key[s], np.minimum.reduceat(y, s).astype(np.float32), np.maximum.reduceat(y, s).astype(np.float32)))
-    for k in np.unique(ks):
-        idx = np.flatnonzero(ks == k); uu, ww = np.meshgrid(np.arange(k + 1), np.arange(k + 1)); m = uu + ww <= k; t1 = (uu[m] / k)[:, None]; t2 = (ww[m] / k)[:, None]; per = len(t1); step = max(1, 2_000_000 // per)
-        for a in range(0, len(idx), step):
-            T = tris[idx[a:a + step]]; P = ((1 - t1 - t2)[None] * T[:, None, 0] + t1[None] * T[:, None, 1] + t2[None] * T[:, None, 2]).reshape(-1, 3); buf.append(P); nb += len(P); tot += len(P)
-            if nb > 4_000_000: flush()
-    flush()
+    import fastgeo
+    J = fastgeo.shares(tris, SPACING, 1200, 1_500_000) if par else [np.arange(len(tris))]
+    if par: import workers; R = workers.run(_part, J, workers.count(len(J)), _pinit, (tris, world))   # s8t441: several processes (the map build; the simulator does it alone)
+    else: _pinit(tris, world); R = map(_part, J)
+    parts = []; tot = 0
+    for r in R:
+        parts += r[:1] if len(r[0][0]) else []; tot += r[1]
     if not parts: raise RuntimeError("no static-object surfaces inside the world")
     key = np.concatenate([p[0] for p in parts]); y0 = np.concatenate([p[1] for p in parts]); y1 = np.concatenate([p[2] for p in parts]); o = np.argsort(key, kind="stable"); key, y0, y1 = key[o], y0[o], y1[o]
     s = np.flatnonzero(np.r_[True, key[1:] != key[:-1]]); key = key[s]; y0 = np.minimum.reduceat(y0, s); y1 = np.maximum.reduceat(y1, s)

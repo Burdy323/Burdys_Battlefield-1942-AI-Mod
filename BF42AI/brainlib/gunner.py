@@ -29,6 +29,8 @@ TILT_MAX_DEG = 25.0            # [D] v59z128: a bundle-vs-world pitch difference
 TAU = 0.15                     # [D] controller time constant (t98f: reached +-40 deg in 0.5-1.2 s with 0.15)
 GUNACC_S = 30.0   # [D] v59z31 GUNACC log period per gunner
 GUN_SEEN_MEM_S, GUN_COMMIT_S = 2.5, 2.5   # [D] v59z125: see _target 'COMMIT' (a seen target stays seen-class 2.5 s; fire still needs a sight within SEEN_S - no omniscience)
+VEH_FOG_KEEP_M = 12.0; SHIP_VTS486 = ("VTCarrier", "VTDestroyer", "VTBattleship", "VTSubmarine")   # s8t486 FOGCREW
+from . import switches as _sw479; GUNVHOLD_ON = _sw479.flag("gunvhold", True)   # s8t479 GUNVHOLD (rule at Gunner._seen_vehs): the held vehicle target keeps its sight memory
 GUNIMP_S, GUNIMP_M = 3.0, 60.0   # [D] v59z123: one sampled gunner-MG round per this long at a soldier within this range (impact diagnostics)
 BURST_M, BURST_ON_S, BURST_OFF_S = 80.0, 0.6, 0.35   # v53q: beyond this range fire bursts (on / off s) [U: fireDev semantics not traced]
 # v59z142 (USER 2026-11-20: dispersion for all weapon types, mod to mod). FACT [V objects.rfa]: vehicle / stationary FireArms set setMinDev /
@@ -49,14 +51,68 @@ FLANK_M, FLANK_M_VEH = 35.0, 15.0   # [D] (the vehicle / craft / ship gun seats 
 # infantry that directly threatens it from behind (i.e. me when I ... parachuted behind lines to capture the mountain)'; FACT [V log]: Defgun
 # gunner bot25 at (641,1394) kept shooting at targets 300-450 m out to sea while the player landed ~20 m behind it at (646,1412) and took
 # TopBASE; the old 15 m never triggered): 15 -> 35 m
+from . import switches as _sw506h
+GUNFLANK_ON = _sw506h.flag("gunflank", True)   # s8t506: rule at gunuse.GUNFLANK_ON
 HIT_S = 2.0                    # [D] hit while nothing inside the arc is seen -> fire from outside the arc -> leave
 EYE_UP = 0.4                   # [D] gun / eye height above the seat point (pitch bundle +0.1, camera +0.29 above it - REFERENCE 2.6)
 ARC_PAD = 2.0                  # [D] degrees kept inside the yaw / pitch limits
 TANKMG_INF, TANKMG_AA_M, TANKMG_AA_UP_M = True, 250.0, 80.0   # v59z48 [D] switch tankmg_inf: land-vehicle MGs - soldiers first, planes within 250 m and <= 80 m up only
 NEST_KNOWN_M = 200.0   # [D] v59z170: a map MG nest turns to a team-known soldier this close before any plane (its gunner sees along the gun)
+# s8t445 MGPOST + GUNSHOOTER (USER 2026-12-14 Charlie Don't Surf: 'I noticed that the NVA MG emplacements did not target me when I bailed out of a heli, despite
+# being nearby and a greater threat as I was actively shooting at them and killed them'). FACTS [V replay 20261214-225052, scratchpad t445 humanmg.py + log]:
+# after the human left the HueyT at (1042,789) the DSHK tripods 71 m / 111 m away fired 57 + 178 rounds, none within 10 deg of him, a Type63 31 m away 60
+# rounds, 4 at him; after the Loach (1003,984) the DSHKs 104 / 132 m away 207 (40 at him) and 77 (0); in the whole round gunners targeted 'H' 40 times in
+# 11654 target lines. [V code + vehicles_EoD.json]: Tripod_DSHK / Stationary_DSHK / tripod_browning / stationary_m60 are VTAAGun with ONE bullet weapon
+# (att_splash -1) and mount from seat data without a guns_<mod>.json kind 'mg', so they took the AA branch: planes / helicopters first (gun_aa_target 47719);
+# the v59z170 'MG emplacements: ground first' rule never applied; no gunner rule looks at who is shooting at it (perception.pick has PRIO_SHOOTER_M).
+# RULES [D]: (1) MGPOST (switch mgpost): a gun that does not drive, is no plane / ship gun, and whose seat has exactly one weapon firing bullets (no splash) is
+# a map MG nest (ground first; ZPU2 / Type63 explosive rounds and twin / quad mounts keep planes first); (2) GUNSHOOTER (switch gunshooter): the enemy
+# who hit this gunner within GUN_SHOOTER_S is a seen-class candidate (the gun turns to him; firing still needs a sight) counted GUN_SHOOTER_M nearer, up
+# to GUN_SHOOTER_MAX_M, and he comes before planes for every gun that can reach him (AA guns too).
+from . import switches as _sw445
+from . import gunacc as _ga   # s8t498 GUNACCEL
+from . import mortarfix   # s8t500 MORTARFIX
+from . import howitzer as _how   # s8t502 HOWITZER
+from . import artyrule as _ar   # s8t507 ARTYSEEN
+MGPOST_ON, GUNSHOOT_ON = _sw445.flag("mgpost", True), _sw445.flag("gunshooter", True)
+GUN_SHOOTER_S, GUN_SHOOTER_M, GUN_SHOOTER_MAX_M = 5.0, 60.0, 250.0
+# s8t446 GUNMUZZLE (USER 2026-12-15 Charlie Don't Surf: 'NVA emplacement MG's are missing their Infantry targets - I noticed it when I was prone. This
+# was more missing than simply a margin of error'). FACTS [V replay 20261215-000016, scratchpad t446 mgmiss.py / muzzle.py]: 95 Tripod_DSHK rounds
+# within 6 deg of the prone player passed his root point at -0.15 m (p10 -0.35, p90 +0.35; sideways p50 0.34 m) where the prone aim point is -0.75
+# (his root stays 1.0 m over the ground prone or standing - the prone body lies below it); over all soldier targets the rounds passed +0.58 / +0.61
+# / +0.52 / +0.31 m over the aim point at 50-90 / 90-130 / 130-180 / 180-250 m - a CONSTANT offset, not an angle; the rounds leave 1.60 m over the
+# gun object perpendicular to the barrel (ZPU2 +0.93, Type63 +1.23) while the brain aims from the gun pivot (DLL gpos). His pose WAS known
+# (pose_seen_2 1360). RULE [D]: every gunner's launched rounds (rounds.round_hooks: launch point + velocity, DLL v79 ring) give the launch
+# point's offset from the gun pivot perpendicular to the shot; its vertical part (median of the last GUN_MZ_N, kept per gun template + seat
+# limits) is added to the aim origin - the gun aims from where its rounds really start (any mod, any gun; learned within one burst)
+GUNMUZZLE_ON = _sw445.flag("gunmuzzle", True)
+GUN_MZ_N, GUN_MZ_MIN, GUN_MZ_MAX_M, GUN_MZ_ELEV = 40, 6, 3.0, 25.0
+# s8t446 GUNALT (USER 2026-12-15: 'Make sure the map generator/mod analyses vehicles secondary attacks/bots and players in other seats and knows how to
+# utilize their weapons' + 'I used the Apache secondary gunner to show how effective it is'). FACTS [V replay 20261215-000016]: from the EoD_Cobra
+# gunner seat the player fired EoD_CobraMinigunbarrel (Fire, 20 rounds/s) 91 and EoD_Cobra40mmGL (AltFire, slot 23, splash radius 10 m, 120 m/s)
+# 118 times; [V code]: a bot gunner fired the seat's Fire weapon only (gunner.py: fire_slot 8 everywhere; ctl carries Fire); vehicles_EoD.json:
+# M551 cupola Browning + M551RightGrenadeLauncher, the Cobra gunner minigun + 40 mm. RULE [D] (switch gunalt): a gun seat whose AltFire weapon
+# differs from its Fire weapon and is real (>= 20 m/s, >= 2 rounds, damage data) fires it (ctlx 23, DLL v102h mask bit) instead of the Fire weapon
+# (1) at a land vehicle it hurts more (crew.dmg by material x rof), (2) at a SEEN soldier GUN_ALT_MIN_M+ away (and 2.5 x its splash) who lies /
+# crouches, stands still or has another enemy within the splash, with no own man within GUN_ALT_FRIEND_K x the splash - aimed on its own arc
+# (vehicles.ballistic_el with the projectile's gravity modifier); planes keep the Fire weapon
+GUNALT_ON = _sw445.flag("gunalt", True)
+# s8t446 HELIDOOR (same USER request). FACTS [V log + replay 20261215-000016]: gun_plane_skip_ground 26036 - helicopter door / nose gunners took
+# aircraft only (the v59z184 C47 rule keys on PLANE_VT and EoD files every helicopter as VTBomber / VTFighter); bot door gunners fired 181 M134 +
+# 61 M60 rounds in the whole round, the player 136 M134 rounds in one slick flight. RULE [D] (switch helidoor): a helicopter's gun seat (vehicle
+# data phys.heli) keeps aircraft first and then fights soldiers / vehicles like any gun (ff_block guards own men; the arcs are the game's)
+HELIDOOR_ON = _sw445.flag("helidoor", True)
+GUN_ALT_SPLASH_M, GUN_ALT_MIN_M, GUN_ALT_FRIEND_K, GUN_ALT_STILL_MPS = 3.0, 25.0, 1.5, 2.0
 KEEP_M = 15.0                  # [D] keep the current target unless another is seen (current only known) or this much closer (t99b: 65 target switches in 117 s)
 PLANE_VT = ("VTFighter", "VTDiveBomber", "VTBomber", "VTLevelBomber")   # v59j: AA targets (vehicleType names, vehicles_<mod>.json)
 AA_SKY_DEG = 20.0             # [D] v59z40: a plane lower than this above the gun needs a terrain line of sight (tank-map heights, vnav.terrain_los)
+# s8t490 AAHOLD. FACTS [V server FH_Alpenfestung 2026-12-21 05:02 / 05:19 / 05:35, GUNNER lines]: of 1963 target changes within 2 s of the previous in one round 1097 were an aircraft <-> an unseen
+# soldier in turn, every 0.1-0.3 s (bot10's Hanomag MG 05:43:11-13: a Cub <-> soldier 24, ten times), the gun between the two and not firing. The aircraft sat at the picker's own limits: 200-250 m
+# (TANKMG_AA_M 250), 450-500 m (VIS_VEH_M 500), 2-4 deg up (AA_MIN_UP_DEG 2) - they were tested on the aim point AFTER the drawn aim errors (AA_ANG / AA_SHOT), new every tick. RULE [D]: the limits
+# count for where the aircraft really is (led); the held aircraft that passes one stays the target AAHOLD_S longer as not seen (the gun follows, no fire). Switch aahold
+try: from . import switches as _sw_ah; AAHOLD_ON = _sw_ah.flag("aahold", True)
+except Exception: AAHOLD_ON = True
+AAHOLD_S = 1.5
 AA_MIN_UP_DEG = 2.0            # [D] v59j: a plane at least this far above the gun's horizon is against the sky (no ray test)
 AA_AIR_M, AA_AIR_V = 8.0, 15.0 # [D] v59j: airborne = this high above the gun or this fast (a parked / rolling plane is not an AA target)
 AA_TOL_M = 4.0                 # [D] v59j: fire when the aim error is within this many metres at the target (a plane ~10-12 m span)
@@ -159,8 +215,32 @@ def aa_err2_fired(st, key, now):
 # new target - the gun walks its bursts onto the man instead of every burst being centred (at 150 m: sigma 0.8 m sideways, 0.5 m up / down; the
 # fire gate and the game's own dispersion come on top). Applied to the aim error, not the target angles, so the lead feed-forward is not kicked
 # by a redraw. Planes / vehicles / mortars: no change [D]
-MG_ERR_YAW_DEG, MG_ERR_PITCH_DEG, MG_ERR_S = 0.3, 0.2, 0.8
+# s8t447 (USER 2026-12-15: "MG Margins of error should be slightly higher across all mods"): sigma 0.3 / 0.2 -> 0.45 / 0.3 deg (at 150 m 1.2 m
+# sideways, 0.8 m up / down); every map MG nest of every mod (MGPOST guns included)
+MG_ERR_YAW_DEG, MG_ERR_PITCH_DEG, MG_ERR_S = 0.45, 0.3, 0.8
 def wrap(a): return (a + 180.0) % 360.0 - 180.0
+# s8t458 SHIPCANNON (USER 2026-12-17 21:25 FH Tarawa test: 'the destroyer is firing it's cannons at the Japanese planes. It shouldn't be' - fixed for the base game in s8t45 / s8t50).
+# FACTS [V replay_20261217-212546 'f' records + bf42brain.log + vehicles_FH / vehicles_bf1942]: bot15 in the Fletcher's rear 5-inch mount (Fletcher_Back_Canons_PCO, gunner.py) fired
+# fletcher_GunBarrel at pitch +10.0 / +12.2 with a Zero 7-14 m off the line of fire at 292-315 m ('GUNNER bot15 target ('v', '0x1DC7BF88') SEEN'). gun_kind tests 'shell faster than
+# CANNON_V 250 m/s' BEFORE 'a destroyer / battleship seat': the base game's Fletcher shell is 160 m/s (ship test reached -> 'ship', no planes), FH's is 430 m/s -> the fast-cannon branch,
+# which returns None (= AA / MG, planes first) for any gun on a ship. RULE [D] (switch shipcannon): on a destroyer / battleship a seat is AA (planes) only when its PCO name says 'aa' or
+# its guns fire CANNON_ROF+ rounds/s with no shell splashing SHIP_SHELL_R or more (FH 20 mm: 7.5/s, radius 0; base Browning 10/s); every other gun seat is 'ship' (FH 5-inch: 0.1/s,
+# radius 20; Yamato secondaries: 3/s, radius 15 - 'ship' as before). 0 = as before
+try: SHIPCANNON_ON = _sw_.flag("shipcannon", True)
+except Exception: SHIPCANNON_ON = True
+SHIP_SHELL_R = 5.0   # [D]
+# s8t461 SHIPSEC (USER 2026-12-18 Tarawa test: 'now the back destroyer guns don't shell emplacements on the island and just sit idle since we told them
+# not to fire at planes. They should be participating in the shelling of the island with the main guns'). FACTS [V bf42brain.log 12:31-12:48]: bot18 sat
+# 997 s in Fletcher2's rear 5-inch mount (fletcher_GunBarrel, limits -120..120 / -60..10), 103 status lines all 'tgt -', 0 rounds; gun_kind 'ship'
+# (SHIPCANNON) -> _ship_target (enemy ships only) -> _target_at (vehicles / soldiers this gunner SEES) - the island's guns lie 480-650 m off, the
+# driver shelled them (CREWFIRE 22x Type88DPGun ...) only through the driver's own SHIPEMPL / EMPLRANGE list (a gun emplacement's place is known).
+# RULE [D] (switch shipsec): a destroyer / battleship cannon seat ('ship') with no enemy ship and no SEEN crewed vehicle takes the nearest hostile
+# gun emplacement of naval.emplacements (manned first) within the ship's emplacement range (naval.fs_range_empl), inside its arc and pitch limits,
+# by the shell's ballistic arc - not one with an own man within SHIPSEC_OWN_M (the shell's splash). The target counts as known (seen) like the
+# driver's. 0 = as before
+try: SHIPSEC_ON = _sw_.flag("shipsec", True)
+except Exception: SHIPSEC_ON = True
+SHIPSEC_OWN_M, SHIPSEC_MIN_M = 30.0, 30.0   # [D]
 CANNON_ROF, AA_UP_MIN = 2.0, 60.0   # [D] v59z139: see gun_kind (a slow-firing stationary gun that cannot elevate to 60 deg is a cannon)
 # v59z199 MORTARS - INDIRECT FIRE (USER 2026-11-28 Omaha Charlie test 2: 'Are bots using the mortars? If not, they should.'). FACTS [V s8t291 logs +
 # vehicles_FH.json]: bots DID man all five (GUNUSE: Mortar at (850,1367) (1103,1358) (941,1156) (1063,1149), MortarBattery (1131,1573)) as
@@ -203,6 +283,12 @@ IND_TILT_MAX_DEG = 89.0
 # IND_BRACKET_K per shell, down to IND_ERR_MIN_K; a new spot starts over. The point is still CHOSEN by the true positions (enemies there); friends are
 # tested at the true point AND where the shell is really aimed.
 IND_ERR_RANGE_F, IND_ERR_LAT_F = 0.05, 0.025
+# s8t509 STAYGUN (USER: 'Adress the entire not solved list': the slope west of the river on Amiens). FACTS [V w551-w555, scratch slopewhy.py / cbat.py / switchwhy.py]: 64 of 97 French fell on the slope to the German field guns, most from
+# three places; the French howitzers fire at those guns from the first minute (12 gunners a round), but 198 of 244 times only ONE shell at a target, 208 of 280 shells at a gun with the full first error (half of them outside the blast):
+# the target counted as 'current' only while it was valid in every single tick - a friend near the line or a lost contact for one tick in the 10 s of loading and an equally good gun took its place. In 118 of 256 changes the old one was
+# shelled again within 90 s. RULE [D] (switch staygun): the standing gun / vehicle the last shell went to stays the current target for IND_STAY_S after the shell, and another one takes its place only when it is worth IND_STAY_MORE more;
+# after IND_STAY_N shells in a row the gun is free again. Dead, left or out of reach = not in the list, the gun picks anew as before.
+IND_STAY_ON = _sw_.flag("staygun", True); IND_STAY_S, IND_STAY_MORE, IND_STAY_N, IND_STAY_V = 30.0, 4, 6, 0.5
 IND_BRACKET_M, IND_BRACKET_S, IND_BRACKET_K, IND_ERR_MIN_K = 20.0, 30.0, 0.8, 0.5
 # v59z227 / s8t327 AT GUNS AGAINST INFANTRY (USER 2026-12-02 after the 02:00 Mimoyecques round: 'Look at what I did with the Pak 40 - I killed a lot of Axis
 # infantry that were bunched up. I have both not seen ai Pak 40's/AT emplacement guns be so effective, nor did I see the AI axis infantry spreading out enough
@@ -233,6 +319,29 @@ AT_GROUP_RANGE_M, AT_GROUP_RANGE_K = 250.0, 0.5   # s8t327 review: score - K per
 # s8t327 review: far targets (soldiers beyond AT_INF_MAX_M, landing craft beyond AT_CRAFT_MAX_M) are demoted, not dropped: soldiers in range and nearer
 # craft win, a far one is the fallback when nothing else is in reach (1 kill in 52 such shells - firing costs nothing then).
 ATINF = _sw_.flag("atinf", True)
+# s8t496 SLOWHOLD (audit of the USER's Goodwood round: 'gun targets flicker'). FACTS [V log 21:16-21:27, bot41, FH Pak40, a shell every ~3 s]: 163 targets in 628 s, 92 of them left without a shell (63 of the 120 it SAW), most
+# held 1-4 s, 34 shells = one in 18 s: the machine-gun rules (nearest, the one who just fired, GUN_COMMIT_S) sent it on before it had turned (~14 deg/s) and fired. RULE [D] (switch slowhold): a slow gun ('at') keeps a man it has
+# seen within GUN_SEEN_MEM_S until SLOW_SHELLS shells at him, SLOW_HOLD_S at most, unless another is nearer than SLOW_NEAR_M and half his distance. Vehicles come first as before (_target_at). 0 = as before.
+SLOWHOLD_ON = _sw_.flag("slowhold", True)
+# s8t498 LIGHTHOLD. FACTS [V server rounds 12-22 Kharkov / Bocage / Alpenfestung, scratch gtf.py]: machine gunners went back to the target left within 3 s 102, 117 and 266 times a round, and 59, 92 and 209 of these were a
+# soldier and a light vehicle, both SEEN, by turns (d1 01:09:46 bot61: vehicle 116 m, soldier 415 m, vehicle): MGLIGHT took whichever was nearer in this tick, and a vehicle between two sight checks (1 s) counted as unseen.
+# RULE [D] (switch lighthold): the held one of the two stays for GUN_COMMIT_S unless the other is seen at less than half its distance; after that, both seen, the other must be KEEP_M nearer. A held vehicle listed by
+# _seen_vehs counts as seen during the commit time. A held soldier out of sight gives way at once as before. 0 = as before
+LIGHTHOLD_ON = _sw_.flag("lighthold", True)
+def light_first(s, tgt, lv, now):
+    """soldier target tgt or None, light vehicle lv ((key, yaw, pitch, distance, seen)) -> True: the vehicle (rule at LIGHTHOLD_ON)"""
+    first = tgt is None or not tgt[4] or (lv[4] and lv[3] < tgt[3])
+    if not LIGHTHOLD_ON or tgt is None or s.get("tgt") not in (lv[0], tgt[0]): return first
+    veh = s["tgt"] == lv[0]; held, oth = (lv, tgt) if veh else (tgt, lv)
+    if not veh and not tgt[4]: return first
+    if s.get("tgt_t") is not None and now - s["tgt_t"] < GUN_COMMIT_S: return veh != bool(oth[4] and oth[3] < 0.5 * held[3])
+    if held[4] and oth[4]: return veh != (oth[3] < held[3] - KEEP_M)
+    return first
+SLOW_SHELLS, SLOW_HOLD_S, SLOW_NEAR_M = 2, 9.0, 120.0
+def slow_hold(st, now, seen_age, d_held, d_best):
+    """s8t496 (rule at SLOWHOLD_ON): st = the gunner's state, seen_age = seconds since he saw the held man, distances -> True: he stays on him"""
+    if not SLOWHOLD_ON or not st.get("at") or st.get("tgt_t") is None or seen_age >= GUN_SEEN_MEM_S or now - st["tgt_t"] >= SLOW_HOLD_S: return False
+    return (st.get("shots") or 0.0) - st.get("tgt_sh", 0.0) < SLOW_SHELLS and not (d_best < SLOW_NEAR_M and d_best < 0.5 * d_held)
 def at_group_w(d):
     """v59z227: splash weight of a man d m from the aim point (rules at AT_INF_V)"""
     return 1.0 if d <= AT_GROUP_R0 else (0.0 if d >= AT_GROUP_R1 else (AT_GROUP_R1 - d) / (AT_GROUP_R1 - AT_GROUP_R0))
@@ -256,6 +365,16 @@ def at_group_pick(cands, foes, cur=None, last=None, now=0.0):
         cc = next((c for c in cands if c[0] == cur), None)
         if cc is not None and sc[best[0]] < sc[cur] + AT_GROUP_SWITCH: best = cc
     return best, sc[best[0]], sc
+# s8t498 SEATCANNON. FACTS [V BF1918 server rounds 2026-12-22, Villers_Bretonneux / Broodseinde]: the men in the side turrets of the Mark IV (Mark4Gun: 57 mm, 100 m/s, one shell per 4 s) held the
+# trigger like a machine gunner with the gun laid straight at a SOLDIER, no drop of the shell: launch -0.23 deg at 190 m -> into the ground 86 m out, and so GUNARC found 227 of 245 arcs blocked and held the
+# fire; enemy tanks were never a target. Cause: only a gun of the map's gun list has kind 'at'. RULE [D]: the seat of a land vehicle that drives (land_mg; not the self-propelled guns, whose gunner crew.py
+# aims) whose fire weapon is a slow single shot (<= SEATCAN_ROF /s) with a splash (>= SEATCAN_R m), no indirect fire and no flak, is a cannon: the anti-tank gun's path (arc, lead, enemy vehicles first, one
+# shell per reload). Switch seatcannon
+SEATCAN_ROF, SEATCAN_R, SEATCAN_NOT = 1.5, 1.0, ("VTArtillery",)
+try:
+    from . import switches as _sw98
+    SEATCANNON_ON = _sw98.flag("seatcannon", True)
+except Exception: SEATCANNON_ON = True
 CANNON_V = 250.0      # [D] s8t50: a seat whose fastest shell is slower than this is a cannon (ships 160 / 200, Defgun 125); AA 300, MGs 1000 [V vehicles_bf1942.json]
 # s8t332 PITCH UP = POSITIVE (FH Foy FACTS [V replay 20261202-214219, scratchpad r332foy\foy_flak\pitch88.py]: the FH Flak18Artillery's pitch bundle read +10.6 deg
 # while the user's shots left at +10.7 deg elevation - positive = UP for this gun, limits -5..85 [V vehicles_FH.json]; every other gun seen so far is
@@ -353,6 +472,58 @@ GUN_SB_LOW_DEG = 1.0                                                            
 # with target 22 steady - the 145 m misses of 21:41:56 / 21:41:59 are not explained by a fast turn (their 'flight ~0.09 s' for 745 m suggests a mismatched
 # projectile record); the yaw-rate hold is a guard [D].] Counters gun_craftmg_*. Switch craftmg.
 CRAFTMG_ON = _sw_.flag("craftmg", True)
+# s8t443 BIGLOFF (USER Hastings 2026-12-14 test, found in the log sweep). FACTS [V bf42brain.log 18:53-19:09]: 'GUNLOFF gun EoD_ZPU2_AAGun @800,930: this gun's
+# rounds leave +34.20 deg vs the gun (median of 15; weapon median +34.20)' - 125 of 125 ZPU2 rounds left 30.3-42.1 deg (launch) against a planned -4.0..+7.9
+# (raw reading + 34.2 every time, at ground targets 10-313 m and aircraft alike); launch_pitch drops any median over GUN_LOFF_MAX_DEG 3 as no offset, so the
+# gun fired into the sky all round - FAILAUDIT 'silent gunner' 4 of 6 on ZPU2 guns ('61 s seated, an enemy known within 150 m, no round fired' = no hit).
+# RULE [D] (switch gunloffbig): a larger median up to GUN_LOFF_BIG_MAX_DEG counts when GUN_LOFF_MIN_N+ samples agree within GUN_LOFF_TIGHT_DEG (middle half)
+try: BIGLOFF_ON = _sw_.flag("gunloffbig", True)
+except Exception: BIGLOFF_ON = True
+GUN_LOFF_TIGHT_DEG, GUN_LOFF_BIG_MAX_DEG = 1.0, 60.0
+# s8t468 GUNMOUNT (rules at tools/vehcrew.fire_mount; USER FH Crete 2026-12-19 'jeep MG gunners ... point their guns straight in the air'): the seat
+# data's barrel turn on its pitch bundle ('mount', modgen GEN 14) is added to the mount reading and the pitch limits (gunner.step); [V bf42brain.log]
+# the WillyMG rounds left +66..+76 deg over the reading and BIGLOFF dropped them (cap 60) - a gun without the data value learns up to
+# GUN_LOFF_MOUNT_MAX_DEG from its own rounds. Switch gunmount (0 = s8t467: no mount term, cap 60).
+try: GUNMOUNT_ON = _sw_.flag("gunmount", True)
+except Exception: GUNMOUNT_ON = True
+GUN_LOFF_MOUNT_MAX_DEG, GUNMOUNT_V_MIN = 95.0, 250.0   # direct-fire guns only (rounds of 250 m/s or more): bf1918 Stokes / Werfer (-90 / -37) are mortars by the s8t340 tilt rule
+if GUNMOUNT_ON: GUN_LOFF_BIG_MAX_DEG = GUN_LOFF_MOUNT_MAX_DEG
+# s8t447 LOFFKEEP + GUNWG (USER 2026-12-15 Broken Arrow: "The Mortars seemed to miss their shots"). FACTS [V bf42brain 02:08 round + replay
+# 20261215-020819, t447 mortar2.py]: EoD USMortar / VCMortar (65 m/s, barrel -20..+25, rounds leave +30.8 deg over the barrel - GUNLOFF "aimed
+# out") - 21 of 23 ROCKETLAUNCH shells left within 0.4 deg of the plan, 2 left at +47.2 / +45.2 deg with "raw = planned": the median's middle half
+# had spread past GUN_LOFF_TIGHT_DEG 1.0 and launch_pitch fell back to 0 (shells to ~430 m at targets 158-174 m; p90 range error +174 m over 130
+# shots); the aim solved with the world g (rocket_g ~12-14) - the gun seat path never used the weapon's own measured drop (vehicles.weapon_g, used
+# by tank guns and planes), and none was learned for a mortar. RULES [D]: (keep, switch loffkeep) a large offset once agreed is used while the
+# median stays within GUN_LOFF_KEEP_DEG of it; (g, switch gunwg) gun seats solve with weapon_g of their weapon (rounds.py measures it)
+LOFFKEEP_ON = _sw_.flag("loffkeep", True)
+GUNWG_ON = _sw_.flag("gunwg", True)
+GUN_LOFF_KEEP_DEG = 3.0
+# s8t449 GUNARC + MORTKNOWN (USER 2026-12-15 Broken Arrow test: "verify that the mortar ... fixes worked"). FACTS [V bf42brain 22:51-22:59 +
+# replay 20261215-225122, t448v verify.py]: the s8t447 fix held - the +30.9 deg launch offset was kept (gun_loff_kept 38114), every ROCKETLAUNCH
+# left within 1 deg of the plan (before: 2 of 23 at +47 deg), clean impacts 1-6 m beyond the target (before: median +21 m) - but (a) 6 of 25
+# shells stopped 37-58 m out (targets 93-133 m): the flat arc (+5..+11 deg; the high arc needs 80 deg, the barrel gives 51) met the ground /
+# a pit wall / a trunk - foliage crowns on the arc did not decide it (shells through 10-14 m of crown landed on target, two stopped with none);
+# (b) FAILAUDIT "silent gunner" for 3 of 4 US mortars (61-65 s seated, an enemy known within 150 m, no round): a direct gun fires only at
+# what its gunner SEES (gun_nofire_mg_unseen 61110), and in the jungle he rarely sees (s8t447 VEGSIGHT); IND_MIN_EL 25 keeps this barrel
+# (-25..+20, rounds +30.9 over it) out of the indirect mode. RULES [D]: (gunarc) a gun whose shells fly slower than GUNARC_V casts game rays
+# along the planned arc (GUNARC_SEG chords, as GUNWALL does along the line) and holds fire at a target whose arc is hit more than
+# GUNARC_TGT_M short of it (that target is skipped GUNWALL_SKIP_S); (mortknown) a slow splash gun (radius >= MK_R_MIN) may fire at an enemy
+# the TEAM reported within MK_FRESH_S - aimed at the reported point, MK_MIN_M / 2.5 x radius .. MK_MAX_M away, no own man or the player
+# within max(MK_FRIEND_M, 1.5 x radius) of it
+GUNARC_ON = _sw_.flag("gunarc", True)
+# s8t500 GUNREACH. FACT [V ROCKETLAUNCH lines of 26 rounds]: 109 of 133 shells of BF1918's Werfer16 (40 m/s) were fired at targets 105-231 m away, twice as far as they fly:
+# ballistic_el answers 45 deg for a target out of reach, and that barrel can point at 45 deg. RULE [D]: a cannon's crew takes no target its shell cannot reach. Switch gunreach.
+GUNREACH_ON = _sw_.flag("gunreach", True)
+ARCGUN_X = (0.06, 0.16, 0.32, 0.55, 0.8, 1.0)   # s8t502 HOWITZER: ends of the ray chords along an arc gun's arc (parts of the distance)
+# s8t508 ARCLAUNCH. FACTS [V 4 Amiens server rounds v536-v540]: the arc check refused 122-138 arcs a round, 42-88 % of all it looked at, 125 of 160 logged ones at vehicles and guns: 'the arc to the
+# Ger77er (328 m, launch +8.0 deg) meets something 314 m out'; the shells fired at the same gun flew on to 340 m. The aim solves with what MORTARFIX measured of the type (the shell leaves 0.4-0.8 deg
+# steeper than the barrel is ordered, 1 m higher, 4.8 m on, and flies 0.92 of the vacuum range); the check drew its arc from the ordered angle and the gun's origin: 3 m lower where it comes down,
+# into the ground before the target. RULE [D] (switch arclaunch): the check flies the arc the aim was solved with, to the point aimed at. 0 = as before
+ARCLAUNCH_ON = _sw_.flag("arclaunch", True)
+GUNARC_V, GUNARC_SEG, GUNARC_X0_M, GUNARC_TGT_M, GUNARC_KEEP_S, GUNARC_D_BIN = 150.0, 3, 2.0, 4.0, 2.0, 5.0
+MORTKNOWN_ON = _sw_.flag("mortknown", True)
+MK_V, MK_R_MIN, MK_FRESH_S, MK_MIN_M, MK_MAX_M, MK_FRIEND_M = 150.0, 4.0, 4.0, 30.0, 250.0, 10.0
+VEGFIRE_G = _sw_.flag("vegsight", True) and _sw_.flag("vegfire", True)   # s8t449 VEGFIRE (rules at perception.VEGFIRE_ON)
 CRAFTMG_VTS, CRAFTMG_YAW_DPS = ("VTLcvp",), 9.0   # [D] naval.CRAFT_VT 'lcvp' (every stock / FH / BF1918 small boat and landing craft) / hull turn rate that holds fire
 # s8t361 GUNROF (USER 2026-12-06 Wake test: fix them all). FACTS [V bf42brain.log 'mounted gun' lines: 'rof None' for every vehicle gun; guns_bf1942.json
 # holds 3 templates (Stationary_Browning, Stationary_mg42, Pak40); vehicles_bf1942.json seat weapons: DefgunGunBarrel rof 0.2, HatsuzukiGun 0.2, AA_Allies /
@@ -780,6 +951,8 @@ class Gunner:
             if now - t < GUN_SEEN_MEM_S or (e == cur and now - t < GUN_HELD_MEM_S): cands[e] = now - t < GUN_FIRE_MEM_S   # v59z125: seen recently = still a seen-class target; fire allowed GUN_FIRE_MEM_S after the last sight; v59z129: the HELD one stays GUN_HELD_MEM_S
         for e, v in (pc.mem.get(ti) or {}).items():   # v59z128b: the HELD target stays a candidate while the team remembers it (GUN_HELD_MEM_S), others MEM_S
             if not isinstance(e, tuple) and (now - v[3] < MEM_S or (e == cur and now - v[3] < GUN_HELD_MEM_S)): cands.setdefault(e, False)
+        shk_ = self.shooter(i, now)   # s8t445 GUNSHOOTER: the man who just hit this gunner
+        if shk_ is not None: cands.setdefault(shk_, False)
         # v59z130 HELD SIGHT (USER 2026-11-18: 'Gunners still switch targets too often - please fix this now'. FACTS [V log 223529, 672 gunner
         # target changes, 343 within 2 s]: of the quick changes parsed, 81 went straight back to the target held before (A -> B -> A), SEEN -> SEEN
         # 64 (bot34 47 <-> 58 at 350 / 376 m every 2 s), SEEN -> known 66 (bot51 57 SEEN 359 m -> 16 known 215 m: the held enemy, unseen for
@@ -788,16 +961,26 @@ class Gunner:
         # in the list GUN_HELD_SEEN_S after its last sight (others GUN_SEEN_MEM_S); firing still needs a sight within GUN_FIRE_MEM_S [D]
         def seen_cls(e): return e in sa_ and (now - sa_[e] < GUN_SEEN_MEM_S or (e == cur and now - sa_[e] < GUN_HELD_SEEN_S))
         sb_ = self._sb_ctx(i, ox, oz, now, U_) if GUNSB_ON else None   # s8t361 GUNSELFBLOCK (rules at GUNSB_ON)
-        wb_ = (self.st.get(i) or {}).get("wallblk") if GUNWALL_ON else None   # s8t424 GUNWALL
+        wb_ = (self.st.get(i) or {}).get("wallblk") if (GUNWALL_ON or GUNARC_ON) else None   # s8t424 GUNWALL; s8t449 GUNARC
+        mk_ = self._mk_radius(i) if MORTKNOWN_ON else 0.0   # s8t449 MORTKNOWN (rules at MORTKNOWN_ON)
         for e, seen in cands.items():
             o = pc._obj(e)
             if not o: continue
-            if not seen and not seen_cls(e) and math.hypot(o["x"] - ox, o["z"] - oz) > GUN_KNOWN_AIM_M: continue   # v59z129: an unseen enemy this far is not a target (USER rule: only what you can engage)
+            mkp_ = None
+            if mk_ and not seen and not seen_cls(e) and e != shk_:   # s8t449 MORTKNOWN: the team's fresh report - aimed at the reported point
+                mkp_ = self._mk_point(i, ti, e, ox, oz, now, mk_)
+                if mkp_ is not None: o = mkp_; seen = True; self.ctx.inc("gun_mk_cand")
+            if mkp_ is None and VEGFIRE_G and not mk_ and not seen and not seen_cls(e) and e != shk_:   # s8t449 VEGFIRE: a man the team reported in foliage - at the reported spot
+                mkp_ = self._sus_point(i, ti, e, ox, oy, oz, now)
+                if mkp_ is not None: o = mkp_; seen = True; self.ctx.inc("gun_sus_cand")
+            from . import perception as _pm   # s8t447 FOGGUN (rules at perception.FOGGUN_ON): no man beyond the crew's fog range
+            if _pm.FOGGUN_ON and _pm.CREW_SOLDIER_M and math.hypot(o["x"] - ox, o["z"] - oz) > ((_pm.CREW_REPORT_M or _pm.CREW_SOLDIER_M) if mk_ else _pm.CREW_SOLDIER_M): self.ctx.inc("gun_fog_skip"); continue   # s8t486 FOGCREW: mortars on reports keep the old limit
+            if not seen and not seen_cls(e) and math.hypot(o["x"] - ox, o["z"] - oz) > (GUN_SHOOTER_MAX_M if e == shk_ else GUN_KNOWN_AIM_M): continue   # v59z129: an unseen enemy this far is not a target (USER rule: only what you can engage)
             dyp = pc.poses.gun_dy(e) if getattr(pc, "poses", None) else 0.0   # v59z131: aim height by pose (pose.GUN_POSE_DY; was dy() = chest-ray offset -1.05 prone = the ground)
             tx, tz = o["x"], o["z"]
             # v53q (USER 2026-11-01: Browning gunners trail their targets at range and miss): lead the target by the bullet flight time
             # (weapon velocity, guns_*.json; 1000 m/s Browning / MG42) using its velocity measured from successive positions
-            tv = self.tvel(i, e, o, now); vel_ = (self._gun_vel(i) if GUNROF_ON else ((self.st.get(i) or {}).get("w", {}).get("velocity") or self.aa_vel(i))) or 1000.0   # s8t361 GUNROF: + the seat's Fire weapon speed
+            tv = self.tvel(i, e, o, now) if mkp_ is None else None; vel_ = (self._gun_vel(i) if GUNROF_ON else ((self.st.get(i) or {}).get("w", {}).get("velocity") or self.aa_vel(i))) or 1000.0   # s8t361 GUNROF: + the seat's Fire weapon speed
             if tv is not None or vs_[0] or vs_[2]:   # s8t55: relative to the shooter's own velocity (craft guns add it - addRootSpeed)
                 tv = tv or (0.0, 0.0); tof = math.hypot(tx - ox, tz - oz) / vel_; tx += (tv[0] - vs_[0]) * tof; tz += (tv[1] - vs_[2]) * tof
             dx, dy, dz = tx - ox, o["y"] + GUN_AIM_DY + dyp - oy, tz - oz; dxz = math.hypot(dx, dz)
@@ -812,7 +995,7 @@ class Gunner:
                 if sb_[0] and self._sb_hit(sb_[0], math.degrees(math.atan2(dx, dz)), -pt) is not None: self.ctx.inc("gun_sb_band_skip"); continue
             if wb_ and wb_.get(e, 0.0) > now: self.ctx.inc("gun_wall_skip"); continue   # s8t424 GUNWALL: a walled line to him just now
             if tcl_ is not None: tcl_.append((e, yt, pt, dxz, seen, o["x"], o["z"], seen_cls(e)))   # v59z227: (key, yaw, pitch, dist, fire-able, x, z, seen class)
-            key = (0 if seen_cls(e) else 1, dxz)   # seen (recently) enemies first, then nearest; v59z130 the held one GUN_HELD_SEEN_S
+            key = (0 if (seen_cls(e) or e == shk_) else 1, dxz - (GUN_SHOOTER_M if e == shk_ else 0.0))   # seen (recently) enemies first, then nearest; v59z130 the held one GUN_HELD_SEEN_S; s8t445 the shooter
             if e == cur: curv = (key, (e, yt, pt, dxz, seen))
             if best is None or key < best[0]: best = (key, (e, yt, pt, dxz, seen))
         # v59z125 COMMIT (USER Hellendoorn round 2: 'make the bots more reactive and not so hung up on decision making to the point where they freeze ...
@@ -831,12 +1014,19 @@ class Gunner:
         if best and curv and best[1][0] != cur and best[0][0] == 1 and curv[0][0] == 1 and best[0][1] >= GUN_KNOWN_SWITCH_FRAC * curv[0][1]:
             best = curv; self.ctx.inc("gun_known_keep")
         held_ = (self.st.get(i) or {}).get("tgt_t")
-        if best and curv and best[1][0] != cur and held_ is not None and now - held_ < GUN_COMMIT_S:
+        if best and curv and best[1][0] != cur and best[1][0] != shk_ and held_ is not None and now - held_ < GUN_COMMIT_S:   # s8t445: the shooter is no switch-around
             b_now_ = best[1][4]; c_seen_ = curv[0][0] == 0
             if not ((b_now_ and not c_seen_) or (b_now_ and best[0][1] < 0.5 * curv[0][1])): best = curv; self.ctx.inc("gun_commit_keep")
         if best and curv and best[1][0] != cur and not (best[0][0] < curv[0][0] or best[0][1] < curv[0][1] - KEEP_M): best = curv   # stickiness (t99b: 65 switches)
+        if best and curv and best[1][0] != cur and slow_hold(self.st.get(i) or {}, now, now - sa_.get(cur, -1e9), curv[1][3], best[1][3]): best = curv; self.ctx.inc("gun_slow_keep")   # s8t496
         if tcl_ is not None: self._tc = (i, tcl_)   # v59z227
         return (best[1] if best else None), flank
+    def _too_far(self, d, dh, vel, g):
+        """s8t500 GUNREACH: no arc of this shell comes to a target d metres away and dh higher"""
+        if not GUNREACH_ON or not vel or not g: return False
+        from .vehicles import ballistic_reach
+        if ballistic_reach(d, dh, vel, g): return False
+        self.ctx.inc("gun_too_far"); return True
     def _target_at(self, i, b, ox, oy, oz, h0, lim, now, cur=None, full=False):
         """v57 (USER 2026-11-02: the Pak 40 works like a stationary MG but fires explosive shells; effective against infantry and armour,
         primarily armour): enemy vehicles this bot SEES (vehicles.seen_by) first - crewed armour, then other crewed, then empty -, then soldiers
@@ -845,26 +1035,30 @@ class Gunner:
         from .vehicles import ballistic_el, rocket_g, HUNT_TYPES, aim_up
         w = (self.st.get(i) or {}).get("w") or {}; vel = (self._gun_vel(i) if GUNROF_ON else (w.get("velocity") or self.aa_vel(i))) or 100.0; gm = w.get("gravityModifier"); gm = 1.0 if gm is None else gm   # s8t52: a vehicle cannon seat -> its seat's shell speed; s8t361 GUNROF: + the seat's Fire weapon speed
         g = rocket_g(self.ctx) * gm; ti = self.perc._team(i); best = None; curv = None; flank = None
+        if GUNWG_ON and gm > 0.0:   # s8t447 GUNWG: this weapon's own measured drop
+            from .vehicles import weapon_g as _wg; g = _wg(self.ctx, "gun " + str(w.get("weapon") or (self.st.get(i) or {}).get("wname") or "?"), g)
         atg_ = ATINF and bool((self.st.get(i) or {}).get("at")) and vel <= AT_INF_V   # v59z227 (rules at AT_INF_V): a slow-shell AT gun
         veh = getattr(self, "veh", None)
         if veh is not None and ti is not None:
-            for v in veh.seen_by(i, ti, now, 1.0):
+            for v, fresh_ in self._seen_vehs(veh, i, ti, now, cur):
                 vt = veh.vteam(v)
                 if vt == ti or not veh.alive(v): continue
+                if GUNARC_ON and ((self.st.get(i) or {}).get("wallblk") or {}).get(("v", v.get("root")), 0.0) > now: self.ctx.inc("gun_arc_skip_v"); continue   # s8t449 GUNARC
                 if not occupied(v): self.ctx.inc("gun_at_skip_empty"); continue   # v59z167 (USER 2026-11-22: 'Bots shouldn't target empty enemy vehicles'; was 'then empty' last); s8t347: + pcrew
                 if v.get("vtype") in PLANE_VT and ((v.get("y") or 0.0) - oy >= AA_AIR_M or (v.get("speed") or 0.0) >= AA_AIR_V):   # v59z56 (USER s8t109: 'Defguns
                     self.ctx.inc("gun_at_plane_skip"); continue   # shouldn't target planes'; FACT [V]: bot25's Defgun held ('v', 0x189244F0), 370 -> 456 m in 2 s = a plane, via this AT/cannon search)
                 tx, tz = v["x"], v["z"]; d0 = math.hypot(tx - ox, tz - oz); tof = d0 / vel
+                if self._veh_fogged(v, d0, cur): continue   # s8t486 FOGCREW
                 tx += v.get("vx", 0.0) * tof; tz += v.get("vz", 0.0) * tof
                 dx, dz = tx - ox, tz - oz; dxz = math.hypot(dx, dz)
-                if dxz < 3.0: continue
+                if dxz < 3.0 or self._too_far(dxz, v["y"] + aim_up(v) - oy, vel, g): continue
                 el = ballistic_el(dxz, v["y"] + aim_up(v) - oy, vel, g); yt = wrap(math.degrees(math.atan2(dx, dz)) - h0); pt = -el
                 if not ((full or lim[0] + ARC_PAD <= yt <= lim[1] - ARC_PAD) and lim[2] <= pt <= lim[3]): continue
                 cls = 0 if (occupied(v) and v.get("vtype") in HUNT_TYPES) else 1 if occupied(v) else 2
                 if atg_ and cls == 1 and v.get("vtype") in AT_CRAFT_VTS and dxz > AT_CRAFT_MAX_M: self.ctx.inc("gun_at_craft_far"); cls = 2   # v59z227 / s8t327 review: a landing craft beyond AT_CRAFT_MAX_M is only the fallback (soldiers first)
                 key = (cls, dxz); e = ("v", v["root"])
-                if e == cur: curv = (key, (e, yt, pt, dxz, True))
-                if best is None or key < best[0]: best = (key, (e, yt, pt, dxz, True))
+                if e == cur: curv = (key, (e, yt, pt, dxz, fresh_))
+                if best is None or key < best[0]: best = (key, (e, yt, pt, dxz, fresh_))
         if best and curv and best[1][0] != cur and not (best[0][0] < curv[0][0] or best[0][1] < curv[0][1] - KEEP_M): best = curv
         if best and best[0][0] < 2: return best[1], None
         st = self.st.get(i)   # soldiers (and empty vehicles last): the MG rule with the shell's arc
@@ -877,7 +1071,7 @@ class Gunner:
             o = self.perc._obj(e)
             if o:
                 el = ballistic_el(d, o["y"] + GUN_AIM_DY + (self.perc.poses.gun_dy(e) if getattr(self.perc, "poses", None) else 0.0) - oy, vel, g); pt = -el   # v59z131 pose
-                if lim[2] <= pt <= lim[3]: soldier = (e, yt, pt, d, seen)
+                if lim[2] <= pt <= lim[3] and not self._too_far(d, o["y"] + GUN_AIM_DY - oy, vel, g): soldier = (e, yt, pt, d, seen)
                 else: soldier = None
         if soldier is not None and (best is None or soldier[4] or (atg_ and best[0][0] == 2 and now - (self.perc.seen_all.get(i) or {}).get(soldier[0], -1e9) < (GUN_HELD_SEEN_S if soldier[0] == cur else GUN_SEEN_MEM_S))): return soldier, flank   # s8t327 review: a soldier in the seen-class window beats a demoted far craft (no swing to the craft whenever his 0.6 s fire window lapses)
         return (best[1] if best else soldier), flank
@@ -908,6 +1102,90 @@ class Gunner:
             if len(wc) > 40:
                 for k_ in [q for q, v_ in wc.items() if now - v_[0] > GUNWALL_KEEP_S]: wc.pop(k_, None)
         return bool(c is not None and now - c[0] <= GUNWALL_KEEP_S and c[1])
+    def _arc_g(self, i, s):
+        """s8t449 GUNARC: the gravity the gun's aim solves with (as _target_at: world g x gravityModifier, the weapon's measured g with gunwg)"""
+        from .vehicles import rocket_g, weapon_g as _wg
+        w = s.get("w") or {}; gm = w.get("gravityModifier"); gm = 1.0 if gm is None else gm; g = rocket_g(self.ctx) * gm
+        if GUNWG_ON and gm > 0.0: g = _wg(self.ctx, "gun " + str(w.get("weapon") or s.get("wname") or "?"), g)
+        return g
+    def _arc_mask(self, i, s, ox, oy, oz, h0, tgt, now):
+        """s8t449 GUNARC (rules at GUNARC_ON): True when fresh game rays along the planned shell arc (GUNARC_SEG chords from GUNARC_X0_M) hit
+        something more than GUNARC_TGT_M short of the target; casts them when none are fresh (one job in flight per gun)"""
+        ac = s.setdefault("arcc", {}); job = s.get("arc_job")
+        if job and (self.ctx.ray_ready(job["gm"]) or now - job["t"] > 0.6):
+            res = self.ctx.ray_take(job["gm"]); s["arc_job"] = None; blk_ = None; got_ = False
+            for n_, (xa_, fr_) in enumerate(job["seg"]):
+                h = res.get("a%d" % n_)
+                if h is None: continue
+                got_ = True
+                if h[0] != 0 and h[1] > 0.3 and xa_ + h[1] * fr_ < job["d"] - job.get("m", GUNARC_TGT_M): blk_ = xa_ + h[1] * fr_; break
+            if not got_: self.ctx.inc("gun_arc_noreply")
+            else:
+                ac[job["k"]] = (now, blk_ is not None); self.ctx.inc("gun_arc_walled" if blk_ is not None else "gun_arc_clear")
+                if blk_ is not None:
+                    self.ctx.inc("gun_arc_log")
+                    if self.ctx.rn("gun_arc_log") <= 40: self.ctx.log(f"GUNARC bot{i} {(s.get('w') or {}).get('weapon') or s.get('wname') or 'gun'} at ({ox:.0f},{oy:.0f},{oz:.0f}): the shell's arc to {job['k'][0]} ({job['d']:.0f} m, launch {job['el']:+.1f} deg) meets something {blk_:.0f} m out - no shot at it")
+        k = (tgt[0], round(tgt[3] / GUNARC_D_BIN), round(tgt[1] / 2.0)); c = ac.get(k)
+        if (c is None or now - c[0] > GUNARC_KEEP_S) and s.get("arc_job") is None:
+            d = float(tgt[3]); el = math.radians(-tgt[2]); yw = math.radians(h0 + tgt[1]); ind_ = s.get("ind") or {}
+            seg_n = len(ARCGUN_X) if ind_.get("how") else GUNARC_SEG   # s8t502
+            if d > GUNARC_X0_M + GUNARC_TGT_M + 1.0 and abs(el) < math.radians(80.0):
+                v = self._gun_vel(i) or 100.0; g = self._arc_g(i, s); ce = math.cos(el); te = math.tan(el)
+                xs = [GUNARC_X0_M] + [d * f_ if f_ < 1.0 else d for f_ in (ARCGUN_X if ind_.get("how") else [(n_ + 1) / GUNARC_SEG for n_ in range(GUNARC_SEG)])]
+                if xs[1] <= xs[0]: xs[1] = xs[0] + 0.5 * (xs[2] - xs[0])
+                am_ = s.get("ind_aimpt") if ARCLAUNCH_ON and ind_ else None; yf_ = None
+                if am_ is not None and abs(math.hypot(am_[0] - am_[5][0], am_[2] - am_[5][2]) - d) < 1.0: yf_ = mortarfix.arc_fn(self.ctx, ind_.get("name"), v, el, am_[4])   # s8t508 ARCLAUNCH
+                if yf_ is not None: self.ctx.inc("gun_arc_launch"); pts = [(ox + math.sin(yw) * x, oy + yf_(x), oz + math.cos(yw) * x) for x in xs]
+                else: pts = [(ox + math.sin(yw) * x, oy + x * te - g * x * x / (2.0 * v * v * ce * ce), oz + math.cos(yw) * x) for x in xs]
+                rq = {}; seg = []
+                for n_ in range(seg_n):
+                    a, b2 = pts[n_], pts[n_ + 1]; vec = (b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]); L3 = math.sqrt(sum(q * q for q in vec)) or 1.0
+                    rq["a%d" % n_] = (i, a, vec); seg.append((xs[n_], (xs[n_ + 1] - xs[n_]) / L3))
+                s["arc_job"] = dict(gm=self.ctx.ray_submit(rq), t=now, k=k, d=d, seg=seg, el=math.degrees(el), m=max(GUNARC_TGT_M, 0.5 * ind_["radius"]) if ind_.get("how") else GUNARC_TGT_M); self.ctx.inc("gun_arc_ray")
+            if len(ac) > 40:
+                for k_ in [q for q, v_ in ac.items() if now - v_[0] > GUNARC_KEEP_S]: ac.pop(k_, None)
+        return bool(c is not None and now - c[0] <= GUNARC_KEEP_S and c[1])
+    def _mk_radius(self, i):
+        """s8t449 MORTKNOWN (rules at MORTKNOWN_ON): the splash radius of this seat's Fire weapon when it is a slow splash gun (mortar class), else 0"""
+        s = self.st.get(i) or {}
+        if "mkr" in s: return s["mkr"]
+        w = self.seat_weapon(i, s) if s else None
+        if not w: return 0.0
+        try: r_ = float(w.get("radius") or 0.0); v_ = float(w.get("velocity") or 0.0)
+        except (TypeError, ValueError): r_ = v_ = 0.0
+        s["mkr"] = r_ if (r_ >= MK_R_MIN and 0.0 < v_ < MK_V) else 0.0
+        return s["mkr"]
+    def _mk_point(self, i, ti, e, ox, oz, now, r):
+        """s8t449 MORTKNOWN: the point the team last reported enemy e at (fresh, in range, no own man near it) as a target object, or None"""
+        m = (self.perc.mem.get(ti) or {}).get(e)
+        if m is None or now - m[3] > MK_FRESH_S: return None
+        x, y, z = m[0], m[1], m[2]; dg = math.hypot(x - ox, z - oz)
+        if dg < max(MK_MIN_M, 2.5 * r) or dg > MK_MAX_M: return None
+        fr = max(MK_FRIEND_M, 1.5 * r)
+        for j, bj in self.ctx.bots.items():
+            if j == i or bj.get("kind") != 2 or bj.get("x") is None or bj.get("dying") not in (0, None): continue
+            if self.hits.team.get(j) == ti and math.hypot(bj["x"] - x, bj["z"] - z) < fr: self.ctx.inc("gun_mk_friend_hold"); return None
+        if self.perc._team("H") == ti:
+            oh_ = self.perc._obj("H")
+            if oh_ and math.hypot(oh_["x"] - x, oh_["z"] - z) < fr: self.ctx.inc("gun_mk_friend_hold"); return None
+        return dict(x=x, y=y, z=z, kind=2)
+    def _sus_point(self, i, ti, e, ox, oy, oz, now):
+        """s8t449 VEGFIRE (rules at perception.VEGFIRE_ON): the team's fresh report of e at a spot foliage hides from this gun, no own man near
+        it -> a target object there, or None"""
+        from . import perception as _pm
+        m = (self.perc.mem.get(ti) or {}).get(e); vg = self.perc.__dict__.get("veg")
+        if m is None or vg is None or now - m[3] > _pm.SUS_S: return None
+        if not (_pm.VEG_NEAR_M < math.hypot(m[0] - ox, m[2] - oz) <= _pm.SUS_MAX_M): return None
+        try: h = vg.hidden(ox, oy, oz, m[0], m[1] + 0.5, m[2], _pm.VEG_BLOCK_M)
+        except Exception: self.ctx.inc("gun_sus_exc"); return None
+        if h < _pm.VEG_BLOCK_M: return None   # the reported spot is open: he would be seen there
+        for j, bj in self.ctx.bots.items():
+            if j == i or bj.get("kind") != 2 or bj.get("x") is None or bj.get("dying") not in (0, None): continue
+            if self.hits.team.get(j) == ti and math.hypot(bj["x"] - m[0], bj["z"] - m[2]) < _pm.SUS_FRIEND_M: self.ctx.inc("gun_sus_friend_hold"); return None
+        if self.perc._team("H") == ti:
+            oh_ = self.perc._obj("H")
+            if oh_ and math.hypot(oh_["x"] - m[0], oh_["z"] - m[2]) < _pm.SUS_FRIEND_M: self.ctx.inc("gun_sus_friend_hold"); return None
+        return dict(x=m[0], y=m[1], z=m[2], kind=2)
     def _agl(self, v):
         """s8t424 EMPTYAIR: height of vehicle row v over the ground under it (the air module's ground), or None"""
         try:
@@ -923,7 +1201,7 @@ class Gunner:
         if veh is None or cr_ is None or ti is None: return None
         w = (self.st.get(i) or {}).get("w") or {}; vel = (self._gun_vel(i) if GUNROF_ON else (w.get("velocity") or self.aa_vel(i))) or 800.0
         gm = w.get("gravityModifier"); g = rocket_g(self.ctx) * (1.0 if gm is None else gm); best = None
-        for v in veh.seen_by(i, ti, now, 1.0):
+        for v, fresh_ in self._seen_vehs(veh, i, ti, now, cur):
             if veh.vteam(v) == ti or not veh.alive(v) or not occupied(v) or v.get("vtype") in PLANE_VT: continue
             try: rl_ = cr_.role(v)
             except Exception: rl_ = None
@@ -934,8 +1212,28 @@ class Gunner:
             el = ballistic_el(dxz, v["y"] + aim_up(v) - oy, vel, g); yt = wrap(math.degrees(math.atan2(dx, dz)) - h0); pt = -el
             if not ((full or lim[0] + ARC_PAD <= yt <= lim[1] - ARC_PAD) and lim[2] <= pt <= lim[3]): continue
             e = ("v", v["root"]); k_ = dxz - (KEEP_M if e == cur else 0.0)
-            if best is None or k_ < best[0]: best = (k_, (e, yt, pt, dxz, True))
+            if best is None or k_ < best[0]: best = (k_, (e, yt, pt, dxz, fresh_))
         return best[1] if best else None
+    def _veh_fogged(self, v, d, cur):
+        """s8t486 FOGCREW (rules at perception.FOGCREW_ON): a land vehicle deeper in the fog than a soldier sees is no target; the held one gets VEH_FOG_KEEP_M"""
+        from . import perception as _pm
+        lim = _pm.VEH_FOG_M if _pm.FOGCREW_ON else None
+        if not lim or v.get("vtype") in PLANE_VT or v.get("vtype") in SHIP_VTS486: return False
+        if d <= lim + (VEH_FOG_KEEP_M if isinstance(cur, tuple) and len(cur) == 2 and cur[1] == v.get("root") else 0.0): return False
+        self.ctx.inc("gun_vfog_skip"); return True
+    def _seen_vehs(self, veh, i, ti, now, cur):
+        """s8t479 GUNVHOLD (soak 2026-12-20, FH Alpenfestung). FACTS [V round logs]: gun targets flickered - 1937 of 2745 target changes in
+        round 1 within 2 s of the previous, 1599 of them with a VEHICLE on one side; bot31 (Mg34V) went ('v', 0x04B861A0) SEEN 243 m <-> '59 known
+        198 m' five times in 10:02:59, the gun slewing 40 deg each way, fire 0. Cause [V code]: the vehicle pickers (_light_target, _target_at)
+        took only vehicles this bot saw within 1.0 s (veh.seen_by), with no held-target sight memory - a soldier target has it (GUN_HELD_SEEN_S,
+        _target HELD SIGHT) - so between two sight checks the held vehicle vanished and the known soldier took the gun.
+        RULE [D] (switch gunvhold): the HELD vehicle (cur) stays a candidate while seen within GUN_HELD_SEEN_S; it comes back NOT fresh (seen flag
+        False): the gun keeps aiming at it but fires only on a fresh sight (want = seen ...) - no omniscience. -> [(vehicle, fresh)]. 0 = as before."""
+        vs_ = veh.seen_by(i, ti, now, 1.0); out = [(v, True) for v in vs_]
+        if GUNVHOLD_ON and isinstance(cur, tuple) and len(cur) == 2 and cur[0] == "v" and not any(v.get("root") == cur[1] for v in vs_):
+            h_ = [v for v in veh.seen_by(i, ti, now, GUN_HELD_SEEN_S) if v.get("root") == cur[1]]
+            if h_: out.append((h_[0], False)); self.ctx.inc("gun_vhold")
+        return out
     def _at_group(self, i, soldier, now):
         """v59z227 (rules at AT_INF_V): a slow-shell AT gun's soldier target - among the SEEN in-arc candidates of _target within AT_INF_MAX_M (the
         fire-able ones first) the one whose splash catches the most team-known enemies (at_group_pick); None when every candidate is out of range.
@@ -1117,6 +1415,10 @@ class Gunner:
         if W is None: return None
         vel = self.aa_vel(i)
         nv = getattr(self.ctx, "naval", None); c = self.crew
+        if SHIPCANNON_ON and nv is not None and nv.role(W) in ("destroyer", "battleship"):   # s8t458 SHIPCANNON (rule at SHIPCANNON_ON): the ship test first, by the seat's own guns
+            ws_ = (st or {}).get("weapons") or []; pco_ = ((st or {}).get("pco") or "").lower()
+            aa_ = "aa" in pco_ or (bool(ws_) and max((w.get("rof") or 0.0) for w in ws_) >= CANNON_ROF and max((w.get("radius") or 0.0) for w in ws_) < SHIP_SHELL_R)
+            self.ctx.inc("gun_kind_ship_aa" if aa_ else "gun_kind_ship_cannon"); return None if aa_ else "ship"
         if vel >= CANNON_V:
             # v59z139 (FH Fall Weiss FACT [V vehicles_FH.json]: Wz36 37 mm AT gun 415 m/s, 0.425 rounds/s, up to 25 deg - by speed alone an MG / AA
             # seat, planes first): a stationary one-seat gun whose weapons all fire slower than CANNON_ROF /s and cannot elevate to AA_UP_MIN is a
@@ -1132,6 +1434,168 @@ class Gunner:
         d = c.data(W); seats = d.get("seats") or []
         if d.get("drive") is None and _one_gun_seat(d) and W.get("vtype") not in PLANE_VT and (nv is None or nv.role(W) is None): return "coast"
         return None
+    def _empl_target(self, i, ox, oy, oz, h0, lim, now, cur=None, full=False):
+        """s8t461 SHIPSEC (rules at SHIPSEC_ON) -> ((('v', root), yaw_t, pitch_t, dist, True), manned) for the nearest hostile gun emplacement this
+        ship seat can reach (manned first), or None"""
+        nv = getattr(self.ctx, "naval", None); veh = getattr(self, "veh", None); ti = self.perc._team(i)
+        if nv is None or veh is None or ti not in (1, 2) or not hasattr(nv, "emplacements"): return None
+        W0, _ = self.seat_of(i)
+        if W0 is None or not nv.is_ship(W0): return None
+        R = nv.fs_range_empl(W0)
+        if not R: return None
+        from .vehicles import ballistic_el, rocket_g, aim_up
+        w = (self.st.get(i) or {}).get("w") or {}; vel = (self._gun_vel(i) if GUNROF_ON else (w.get("velocity") or self.aa_vel(i))) or 0.0
+        if vel <= 0.0 or vel >= 600.0: return None
+        gm = w.get("gravityModifier"); g = rocket_g(self.ctx) * (1.0 if gm is None else gm)
+        own = [(b["x"], b["z"]) for j, b in self.ctx.bots.items() if b.get("kind") == 2 and b.get("dying") in (0, None) and self.perc._team(j) == ti and b.get("x") is not None]
+        best = None; curv = None
+        for e_ in nv.emplacements(ti, now):
+            W = e_["W"]; dxz = math.hypot(W["x"] - ox, W["z"] - oz)
+            if not SHIPSEC_MIN_M <= dxz <= R: continue
+            if any(abs(x - W["x"]) <= SHIPSEC_OWN_M and abs(z - W["z"]) <= SHIPSEC_OWN_M and math.hypot(x - W["x"], z - W["z"]) <= SHIPSEC_OWN_M for x, z in own):
+                self.ctx.inc("gun_shipsec_own_near"); continue
+            el = ballistic_el(dxz, W["y"] + aim_up(W) - oy, vel, g); yt = wrap(math.degrees(math.atan2(W["x"] - ox, W["z"] - oz)) - h0); pt = -el
+            if not ((full or lim[0] + ARC_PAD <= yt <= lim[1] - ARC_PAD) and lim[2] <= pt <= lim[3]): self.ctx.inc("gun_shipsec_arc"); continue
+            k = ("v", W.get("root") or e_["key"]); key = (0 if e_["manned"] else 1, dxz); r = (key, (k, yt, pt, dxz, True), W.get("name"))
+            if k == cur: curv = r
+            if best is None or key < best[0]: best = r
+        if best and curv and curv[0][0] <= best[0][0]: best = curv   # keep the one it is on while nothing better in class
+        if best is None: return None
+        self.ctx.inc("gun_shipsec_target")
+        s_ = self.st.get(i) or {}
+        if s_.get("secl") != best[1][0] and self.ctx.stats.get("gun_shipsec_log", 0) < 40:
+            s_["secl"] = best[1][0]; self.ctx.inc("gun_shipsec_log")
+            self.ctx.log(f"SHIPSEC bot{i} {W0.get('name')} gun seat -> {best[2]} {best[1][0][1]} at {best[1][3]:.0f} m ({'manned' if best[0][0] == 0 else 'empty'}) yaw {best[1][1]:+.0f} pitch {best[1][2]:+.1f}")
+        return best[1], best[0][0] == 0
+    def _heli_gun(self, i):
+        """s8t446 HELIDOOR (rules at HELIDOOR_ON): bot i sits at a gun of a helicopter (vehicle data phys.heli) - EoD files helicopters under plane vtypes"""
+        if not HELIDOOR_ON: return False
+        W = self._plane_of(i)
+        if W is None: return False
+        h_ = bool((self.crew.data(W).get("phys") or {}).get("heli"))
+        if h_: self.ctx.inc("gun_heli_ground")
+        return h_
+    def alt_of(self, i, s):
+        """s8t446 GUNALT -> (Fire weapon, AltFire weapon) of bot i's seat when the AltFire one is a real, different weapon, else None (kept per mount)"""
+        if "alt" in s: return s["alt"]
+        if not GUNALT_ON: return None
+        try: W, st = self.seat_of(i)
+        except Exception: return None
+        if W is None or st is None: return None   # not kept: the seat is not known yet
+        ws = st.get("weapons") or []; p = next((w for w in ws if w.get("fire_slot") == 8), None); a = next((w for w in ws if w.get("fire_slot") == 23), None)
+        ok = (a is not None and p is not None and a.get("name") != p.get("name") and (a.get("velocity") or 0.0) >= 20.0 and (a.get("mag") or 0.0) >= 2.0
+              and max(a.get("att_direct") or -1, a.get("att_splash") or -1) > 0)
+        s["alt"] = (p, a) if ok else None
+        if ok:
+            self.ctx.inc("gun_alt_mount")
+            if self.ctx.rn("gun_alt_mount") <= 30: self.ctx.log(f"GUNALT bot{i} {W.get('name')}: Fire {p.get('name')} ({p.get('velocity') or 0:.0f} m/s), AltFire {a.get('name')} ({a.get('velocity') or 0:.0f} m/s, splash {a.get('radius') or 0:.0f} m, {a.get('mag') or 0:.0f} rounds)")
+        return s["alt"]
+    def alt_pick(self, i, s, e, d, seen, gv_, air_, ox, oy, oz, lim, now, h0=0.0):
+        """s8t446 GUNALT -> the pitch (down-positive) for the AltFire weapon at target e, or None (the Fire weapon)"""
+        pa = self.alt_of(i, s)
+        if pa is None or air_: return None
+        p, a = pa; c = self.crew; from .vehicles import ballistic_el, rocket_g, aim_up
+        if gv_:
+            v = self.veh.v.get(e[1]) if getattr(self, "veh", None) is not None else None
+            if v is None: return None
+            m = c.data(v).get("material", 50)
+            def hurt(w): return max(c.dmg(w.get("att_direct"), m), c.dmg(w.get("att_splash"), m)) * float(w.get("rof") or 1.0)
+            if hurt(a) <= hurt(p): self.ctx.inc("gun_alt_veh_weaker"); return None
+            tx, ty, tz = v["x"], v["y"] + aim_up(v), v["z"]
+        elif isinstance(e, tuple): return None
+        elif float(a.get("rof") or 0.0) >= 5.0 and float(a.get("radius") or 0.0) < 1.0 and float(p.get("rof") or 0.0) < 2.0:   # a coax MG on AltFire beside a slow cannon: the MG for men (crew.py's tank rule)
+            o = self.perc._obj(e)
+            if not seen or not o: return None
+            self.ctx.inc("gun_alt_coax"); tx, ty, tz = o["x"], o["y"] + GUN_AIM_DY + (self.perc.poses.gun_dy(e) if getattr(self.perc, "poses", None) else 0.0), o["z"]
+        else:
+            r_ = float(a.get("radius") or 0.0)
+            if not seen or r_ < GUN_ALT_SPLASH_M or d < max(GUN_ALT_MIN_M, 2.5 * r_): return None
+            o = self.perc._obj(e)
+            if not o: return None
+            tv = self.tvel(i, e, o, now); still = tv is None or math.hypot(tv[0], tv[1]) < GUN_ALT_STILL_MPS
+            ps_ = (getattr(self.perc, "poses", None) and self.perc.poses.pose.get(e)) or None; low = ps_ is not None and ps_[0] in (1, 2)
+            ti = self.perc._team(i); grp = friend = False
+            for j, bj in self.ctx.bots.items():
+                if j == i or bj.get("kind") != 2 or bj.get("x") is None or bj.get("dying") not in (0, None): continue
+                dj = math.hypot(bj["x"] - o["x"], bj["z"] - o["z"])
+                if self.hits.team.get(j) == ti:
+                    if dj < GUN_ALT_FRIEND_K * r_: friend = True; break
+                elif j != e and dj < r_: grp = True
+            if not friend and e != "H" and self.perc._team("H") == ti:   # the player on this side counts as an own man too
+                oh_ = self.perc._obj("H")
+                if oh_ and math.hypot(oh_["x"] - o["x"], oh_["z"] - o["z"]) < GUN_ALT_FRIEND_K * r_: friend = True
+            if friend: self.ctx.inc("gun_alt_friend_hold"); return None
+            if not (low or still or grp): return None
+            tx, ty, tz = o["x"], o["y"] + GUN_AIM_DY + (self.perc.poses.gun_dy(e) if getattr(self.perc, "poses", None) else 0.0), o["z"]
+        dxz = math.hypot(tx - ox, tz - oz); gm = a.get("gravity_mod"); gm = 1.0 if gm is None else float(gm)
+        el = ballistic_el(dxz, ty - oy, float(a.get("velocity") or 0.0), rocket_g(self.ctx) * gm)
+        if el >= 44.9: self.ctx.inc("gun_alt_far"); return None
+        _yt, pt = self.aim_angles(i, tx - ox, dxz * math.tan(math.radians(el)), tz - oz, h0, self.craft_frame(i, now)[0])   # the world arc in the mount's frame (a helicopter's gun too)
+        if not lim[2] <= pt <= lim[3]: return None
+        return pt
+    def _mz_key(self, i, b):
+        c = getattr(self, "crew", None); W = c.vehicle_of_bot(i) if c is not None else None
+        return None if W is None else (W.get("name"), tuple(b.get("glim") or ()))
+    def on_round(self, r, proj):
+        """s8t446 GUNMUZZLE (rules at GUNMUZZLE_ON): a round launched by a gunner bot -> the launch point's vertical offset from the gun pivot,
+        perpendicular to the shot (the pivot and the seat limits as the gunner tick last saw them)"""
+        if not GUNMUZZLE_ON: return
+        i = r.get("bot"); s = self.st.get(i) if i is not None else None
+        if not s or s.get("gpos3") is None or s.get("mzk") is None or r.get("pos") is None or r.get("vel") is None: return
+        if __import__("time").time() - s.get("gpos3_t", 0.0) > 0.5: return   # the pivot is not fresh (the gun may have moved on)
+        if self._plane_of(i) is not None: return   # plane gunners: own_airframe's pivot / muzzle model
+        O = s["gpos3"]; L = [r["pos"][j] - O[j] for j in range(3)]; v = r["vel"]; vl = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        if vl < 50.0: return   # slow shells / grenades fly arcs - a straight line from the pivot says nothing
+        D = [x / vl for x in v]
+        if abs(math.degrees(math.asin(max(-1.0, min(1.0, D[1]))))) > GUN_MZ_ELEV: return   # steep shots: the offset turns sideways
+        a = sum(L[j] * D[j] for j in range(3)); up = L[1] - a * D[1]
+        if abs(up) > GUN_MZ_MAX_M or abs(a) > 8.0: self.ctx.inc("gun_mz_far"); return
+        M = self.__dict__.setdefault("_mz", {}).setdefault(s["mzk"], []); M.append(up); del M[:-GUN_MZ_N]; self.ctx.inc("gun_mz_sample")
+        if len(M) == GUN_MZ_MIN and self.ctx.rn("gun_mz_log") < 30:
+            self.ctx.inc("gun_mz_log"); self.ctx.log(f"GUNMUZZLE {s['mzk'][0]} seat {s['mzk'][1]}: rounds start {sorted(M)[len(M) // 2]:+.2f} m over the gun pivot (square to the barrel) - aimed from there")
+    def mz_up(self, s):
+        """s8t446 GUNMUZZLE: the learned vertical launch offset for this gunner's gun, 0 until GUN_MZ_MIN rounds"""
+        M = (self.__dict__.get("_mz") or {}).get(s.get("mzk"))
+        return sorted(M)[len(M) // 2] if (GUNMUZZLE_ON and M and len(M) >= GUN_MZ_MIN) else 0.0
+    def _flip_note(self, i, s, tgt, now, ox, oy, oz, h0, lim, full, shk):
+        """s8t498 GUNFLIP: the gun goes back to the target it left less than 3 s ago -> one log line (60 a round) with what spoke for and against the one it leaves now. Notes only."""
+        q = s.setdefault("tg_hist", []); old = s["tgt"]; q.append((now, tgt[0])); del q[:-3]
+        if len(q) < 3 or q[0][1] != tgt[0] or old is None or q[1][1] != old or now - q[0][0] > 3.0: return
+        self.ctx.inc("gun_flipback")
+        if self.ctx.rn("gun_flipback") > 60: return
+        def say(e):
+            veh = isinstance(e, tuple); t = (getattr(self.veh, "own_seen", None) or {}).get((i, e[1])) if veh else (self.perc.seen_all.get(i) or {}).get(e)
+            o = (self.veh.v.get(e[1]) if veh else self.perc._obj(e)) or {}; m = (self.perc.mem.get(self.perc._team(i)) or {}).get(e); w = (s.get("wallblk") or {}).get(e, 0.0) - now
+            a = ""
+            if o: dx, dz = o["x"] - ox, o["z"] - oz; d = math.hypot(dx, dz); a = f" {d:.0f} m yaw {wrap(math.degrees(math.atan2(dx, dz)) - h0):+.0f} pitch {-math.degrees(math.atan2(o['y'] - oy, max(d, 1.0))):+.1f}"
+            return f"{e if not veh else (o.get('name') or e[1])}{a} seen {'-' if not isinstance(t, (int, float)) else '%.1f s ago' % (now - t)} reported {'-' if m is None else '%.1f s ago' % (now - m[3])}" + (" SHOOTER" if e == shk else "") + (f" walled {w:.1f} s more" if w > 0 else "")
+        try: self.ctx.log(f"GUNFLIP bot{i} back to {say(tgt[0])} | leaves {say(old)} | arc {'full' if full else '%.0f..%.0f' % (lim[0], lim[1])} pitch {lim[2]:.1f}..{lim[3]:.1f}")
+        except Exception as e_:
+            self.ctx.inc("gun_flip_exc")
+            if self.ctx.rn("gun_flip_exc") <= 2: self.ctx.log(f"GUNFLIP exception bot{i} {e_!r}")
+    def shooter(self, i, now):
+        """s8t445 GUNSHOOTER (rules at GUNSHOOT_ON): the enemy key that hit gunner i within GUN_SHOOTER_S (hits.last_hit), else None"""
+        if not GUNSHOOT_ON: return None
+        lh_ = (getattr(self.hits, "last_hit", None) or {}).get(i)
+        if not (lh_ and len(lh_) > 3 and lh_[3] is not None and __import__("time").time() - lh_[0] < GUN_SHOOTER_S): return None   # hits.last_hit: (wall time, side, kind, shooter = bot index / 'H')
+        e = lh_[3]
+        if isinstance(e, tuple) or self.perc._team(e) == self.perc._team(i): return None
+        return e
+    def mg_post(self, i, s):
+        """s8t445 MGPOST (rules at MGPOST_ON): bot i sits in a fixed gun (no drive, no plane, no ship) whose seat has exactly one weapon and it fires
+        bullets (no splash) - a map MG nest whatever its vtype (EoD Tripod_DSHK is VTAAGun); cached per mount"""
+        if "mgpost" in s: return s["mgpost"]
+        if not MGPOST_ON: return False
+        try:
+            W, st = self.seat_of(i)
+            if W is None or st is None: return False
+            c = self.crew; nv = getattr(self.ctx, "naval", None); ws_ = st.get("weapons") or []
+            r = (c.data(W).get("drive") is None and W.get("vtype") not in PLANE_VT and (nv is None or nv.role(W) is None) and len(ws_) == 1
+                 and (ws_[0].get("att_splash") is None or ws_[0].get("att_splash") < 0) and (ws_[0].get("velocity") or 0.0) >= CANNON_V)
+        except Exception: self.ctx.inc("gun_mgpost_exc"); return False
+        s["mgpost"] = r
+        if r: self.ctx.inc("gun_mgpost_mount"); (self.ctx.log(f"MGPOST bot{i} {W.get('name')}: one bullet gun ({ws_[0].get('name')}) - an MG nest, ground targets first") if self.ctx.rn("gun_mgpost_mount") <= 12 else None)
+        return r
     def land_mg(self, i, s):
         """v59z48: bot i sits in a gun seat of a LAND vehicle that drives (tank / APC / jeep MG) - not a plane, boat, ship or a fixed gun.
         Cached per mount (s['lmg']). Data: crew.data(W)['drive'], vtype, naval role [D]"""
@@ -1144,6 +1608,16 @@ class Gunner:
                 r = c.data(W).get("drive") is not None and c.role(W) is not None
         except Exception: r = False
         s["lmg"] = r; return r
+    def seat_cannon(self, i, s):
+        """s8t498 SEATCANNON (rule at SEATCAN_ROF): the fire weapon of the cannon seat bot i sits in, or None; kept per mount once the seat's vehicle is known"""
+        if "scan" in s: return s["scan"]
+        try: W, st = self.seat_of(i)
+        except Exception: return None
+        w = self.seat_weapon(i, s)
+        if W is None: return None
+        ok = bool(w) and self.land_mg(i, s) and W.get("vtype") not in SEATCAN_NOT and 0.0 < (w.get("rof") or 0.0) <= SEATCAN_ROF and (w.get("radius") or 0.0) >= SEATCAN_R and (w.get("velocity") or 0.0) > 0.0 \
+            and not (w.get("prox") or 0.0) and self.dual_of(W, st) is None
+        s["scan"] = w if ok else None; return s["scan"]
     def craft_mg(self, i, s):
         """s8t361 CRAFTMG (rules at CRAFTMG_ON): bot i sits in a fast non-flak gun of a landing craft / boat (CRAFTMG_VTS) -> True (kept per mount once the
         seat's vehicle is known)"""
@@ -1219,6 +1693,16 @@ class Gunner:
             if nm in AA_SHELL_TTL: return AA_SHELL_TTL[nm] + (r_,)
             if r_ >= AA_SPLASH_R and 0.0 < float(w.get("velocity") or 0.0) <= 400.0: return (None, None, r_)
         return None
+    def _plane_gate(self, i, v, p, ox, oy, oz, h0, U_, lim, full, craft_, rng, maxup):
+        """s8t490 AAHOLD: may this gun take the aircraft at the led point p (no aim error in it)? The limits of _plane_target: range, height for a tank MG, the horizon, a hill in between, the gun's arc"""
+        dx, dy, dz = p[0] - ox, p[1] - oy, p[2] - oz; dxz = math.hypot(dx, dz)
+        if dxz < 1.0 or math.sqrt(dxz * dxz + dy * dy) > rng or (maxup is not None and v["y"] - oy > maxup): return False
+        el = math.degrees(math.atan2(dy, dxz))
+        if not craft_ and el < AA_MIN_UP_DEG: return False
+        vn_ = getattr(getattr(self, "crew", None), "vn", None)
+        if el < AA_SKY_DEG and not craft_ and vn_ is not None and not vn_.terrain_los((ox, oz), oy, (p[0], p[2]), p[1]): self.ctx.inc("gun_aa_hidden"); return False
+        yt, pt = self.aim_angles(i, dx, dy, dz, h0, U_)
+        return bool((full or lim[0] + ARC_PAD <= yt <= lim[1] - ARC_PAD) and lim[2] <= pt <= lim[3])
     def _plane_target(self, i, ox, oy, oz, h0, lim, now, cur=None, full=False, maxd=None, maxup=None):
         """v59j (USER s8t11: AA guns do not engage enemy planes flying overhead - the gunner only targeted soldiers): the nearest enemy
         airborne plane within the vehicle view distance and above the gun's horizon, led by its 3D velocity (successive positions) over the
@@ -1242,9 +1726,9 @@ class Gunner:
         elif AA_ERR2 and PLANEGUNERR_ON:   # s8t390 PLANEGUNERR (rules at PLANEGUNERR_ON): a gunner in a plane - the flak's error
             e2a_ = AA_ANG_DEG; self.ctx.inc("gun_aa_err_planegun")
         if AA_ERR2 and AA_ERR3 and e2a_ is not None: e2a_ *= AA_ERR3_K   # s8t386 AA ERROR 3 (rules at AA_ERR3)
-        for v in veh.v.values():
-            if v.get("vtype") not in PLANE_VT or v.get("y") is None or not veh.alive(v): continue
-            vt = veh.vteam(v)
+        sq_ = getattr(self.ctx, "s_seq", None); pr_ = self.__dict__.get("_pr_c")   # s8t442 SAMEWORK: the aircraft once per state packet (was: every gun over all vehicles)
+        if pr_ is None or sq_ is None or pr_[0] != sq_ or pr_[1] is not veh.v: pr_ = self._pr_c = (sq_, veh.v, [(v, veh.vteam(v)) for v in veh.v.values() if v.get("vtype") in PLANE_VT and v.get("y") is not None and veh.alive(v)])
+        for v, vt in pr_[2]:
             if vt not in (1, 2): vt = (getattr(self.ctx, "naval", None).plane_team.get(v["root"]) if getattr(self.ctx, "naval", None) is not None else None)   # v59j: the carrier it took off from
             if vt not in (1, 2) or vt == ti: continue   # team unknown -> never shot
             r = v["root"]
@@ -1259,12 +1743,23 @@ class Gunner:
             for _ in range(3):
                 tof = math.dist((tx, ty, tz), (ox, oy, oz)) / vel; tx, ty, tz = P_[0] + (vv[0] - vs_[0]) * tof, P_[1] + (vv[1] - vs_[1]) * tof, P_[2] + (vv[2] - vs_[2]) * tof   # s8t55: relative lead (addRootSpeed [V static]; sim: rear-gun deflection misses 20-25 m -> 0)
             if sh_ is not None and sh_[1] is not None and tof > sh_[1]: self.ctx.inc("gun_aa_out_of_reach"); continue   # v59z186: the shell bursts before it gets there
+            gp_ = (tx, ty, tz)   # s8t490 AAHOLD: the led point before the aim errors
             if e2a_ is not None:   # v59z226: lead + angle error, walked in (aa_err2_offset)
                 o2_ = aa_err2_offset(s_, ("v", r), now, (ox, oy, oz), (tx, ty, tz), (tx - P_[0], ty - P_[1], tz - P_[2]), e2a_); tx, ty, tz = tx + o2_[0], ty + o2_[1], tz + o2_[2]; self.ctx.inc("gun_aa_err2")
             tx, ty, tz = tx + err_[0], ty + err_[1], tz + err_[2]
             if AA_ERR3 and e2a_ is not None:   # s8t386: per-shot jitter
                 sj_ = math.dist((tx, ty, tz), (ox, oy, oz)) * math.tan(math.radians(AA_SHOT_DEG)); tx, ty, tz = tx + random.gauss(0.0, sj_), ty + random.gauss(0.0, sj_), tz + random.gauss(0.0, sj_); self.ctx.inc("gun_aa_err3")
             dx, dy, dz = tx - ox, ty - oy, tz - oz; dxz = math.hypot(dx, dz); d3 = math.sqrt(dxz * dxz + dy * dy)
+            if AAHOLD_ON:   # s8t490 AAHOLD
+                if dxz < 1.0: continue
+                e = ("v", r); fresh_ = self._plane_gate(i, v, gp_, ox, oy, oz, h0, U_, lim, full, craft_, rng if maxd is None else min(rng, maxd), maxup); ah_ = s_.setdefault("aah", {})
+                if fresh_: ah_[r] = now
+                elif e != cur or now - ah_.get(r, -1e9) > AAHOLD_S: continue
+                else: self.ctx.inc("gun_aa_hold")
+                yt, pt = self.aim_angles(i, dx, dy, dz, h0, U_); cand = (d3, (e, yt, pt, d3, fresh_))
+                if e == cur: curv = cand
+                if best is None or d3 < best[0]: best = cand
+                continue
             if d3 > (rng if maxd is None else min(rng, maxd)) or dxz < 1.0: continue
             if maxup is not None and v["y"] - oy > maxup: continue   # v59z48: tank MG - low planes only
             el = math.degrees(math.atan2(dy, dxz))
@@ -1292,15 +1787,33 @@ class Gunner:
                 if w and float(w.get("radius") or 0.0) > 0.0:
                     r = dict(v=float(w["velocity"]), gm=float(w.get("gravity_mod") or 1.0), radius=float(w["radius"]), rof=float(w.get("rof") or 0.2),
                              name=w.get("name"), el_min=-glim[3], el_max=-glim[2])
+                    if self._arc_seat(i, s) is not None: r["how"] = True   # s8t502 HOWITZER: FH's mortars too (area fire, rays along the arc)
+            elif _how.HOWITZER_ON and glim and self._arc_seat(i, s) is not None: r = dict(self._arc_seat(i, s), how=True); r.update(el_min=r["lo"], el_max=r["hi"])
+            elif _how.HOWITZER_ON and glim and s.get("arcseat_wait"): return None
             elif GUNVW_ON and s.get("ind_wait"): return None   # s8t361 GUNVEHWAIT: _ind_tilt could not decide yet (vehicle unknown) - 'not indirect' is not kept
         except Exception: r = None
         s["ind"] = r
         if r:
             from .vehicles import rocket_g
-            g_ = rocket_g(self.ctx) * r["gm"]; self.ctx.inc("gun_ind_mount")
+            g_ = mortarfix.arc_g(r["gm"], rocket_g(self.ctx)); self.ctx.inc("gun_ind_mount")
             self.ctx.log(f"GUNNER bot{i} INDIRECT {r['name']}: {r['v']:.0f} m/s, gravity x{r['gm']:.1f} (g {g_:.1f}), splash {r['radius']:.0f} m, elevation {r['el_min']:.0f}..{r['el_max']:.0f} deg, "
                          f"reach ~{r['v'] ** 2 / g_:.0f} m, one shell per {1.0 / max(r['rof'], 0.05):.1f} s")
         return r
+    def _arc_seat(self, i, s):
+        """s8t502 HOWITZER (rule at brainlib/howitzer.py): the arc-gun data of this seat (a vehicle that does not drive, the barrel standing as its data say), else
+        None; kept per mount once the vehicle is known"""
+        if "arcseat" in s: return s["arcseat"]
+        if not _how.HOWITZER_ON: return None
+        s.pop("arcseat_wait", None); c_ = getattr(self, "crew", None); W, st = self.seat_of(i)
+        if W is None:
+            n_ = s["arcseat_n"] = s.get("arcseat_n", 0) + 1
+            if n_ < 40: s["arcseat_wait"] = True   # the vehicle list lags the mount
+            else: s["arcseat"] = None
+            return None
+        h = _how.arc_gun(st, W.get("vtype")) if (st and c_ is not None and (c_.data(W) or {}).get("drive") is None) else None
+        if h is not None and abs(s.get("tilt_now", 0.0) - _how.offset(st)) > _how.HOW_TILT_TOL:
+            self.ctx.inc("gun_arc_tilt_off"); self.ctx.log(f"ARCGUN bot{i} {W.get('name')}: the barrel stands {-s.get('tilt_now', 0.0):+.0f} deg over its mount, the data say {-_how.offset(st):+.0f} - handled as before"); h = None
+        s["arcseat"] = h; return h
     def _cradle(self, i, s):
         """s8t431: the seat's gun is a light flak of a half-track with the Vierling's cradle (SdKfz7: up-positive pitch data, fast shells) - kept per mount"""
         if "cradle" in s: return s["cradle"]
@@ -1323,18 +1836,34 @@ class Gunner:
                 if GUNVW_ON and W_ is None and "ind" not in s: s["ind_wait"] = True; return False   # s8t361 GUNVEHWAIT: not kept - the vehicle is not known yet
                 s.pop("ind_wait", None)
                 mob_ = W_ is not None and c_ is not None and (c_.data(W_) or {}).get("drive") is not None
-                if not mob_ and "ind" not in s and glim and len(glim) >= 4 and -glim[3] < IND_MIN_EL and -(glim[3] + tilt) >= IND_MIN_EL:
+                if not mob_ and "ind" not in s and glim and len(glim) >= 4 and -glim[3] < IND_MIN_EL and (-(glim[3] + tilt) >= IND_MIN_EL or self._arc_seat(i, s) is not None):
                     r = self.indirect(i, s, (glim[0], glim[1], glim[2] + tilt, glim[3] + tilt)) is not None
                     if r: self.ctx.log(f"GUNNER bot{i} mortar on a tilted mount: world minus bundle pitch {tilt:.1f} deg, bundle limits {glim[2]:.0f}..{glim[3]:.0f} -> indirect fire")
             except Exception: r = False
             s["indtilt"] = r
         return s["indtilt"]
-    def _indirect_target(self, i, ox, oy, oz, h0, lim, now, s, ind, full=False):
+    def _how_area(self, ti, now):
+        """s8t502 HOWITZER: nothing known in reach - where enemies were in the last HOW_OLD_S (as remembered), the flags the team attacks"""
+        out = [(("o", e), v[0], v[1], v[2], 0.0, 0.0, False) for e, v in (self.perc.mem.get(ti) or {}).items() if not isinstance(e, tuple) and IND_MEM_S <= now - v[3] < _how.HOW_OLD_S and v[0] is not None]
+        f_ = getattr(self, "arc_flags", None)
+        for c, x, y, z in (f_(ti, now) if f_ is not None else ()): out.append((("f", c), x, y, z, 0.0, 0.0, 0))
+        return out
+    def _how_men(self, i, ti):
+        """s8t502: own men on foot (x, y, z, who) for the first metres of a low arc"""
+        L = [(bj["x"], bj.get("y") or 0.0, bj["z"], f"bot{j}") for j, bj in self.ctx.bots.items() if j != i and bj.get("x") is not None and bj.get("veh") in (None, "0x00000000", "0") and self.perc._team(j) == ti]
+        hm = getattr(self.perc, "hum", None)
+        if hm is not None and hm.team == ti and hm.pos: L.append((hm.pos[0], hm.pos[1], hm.pos[2], "the player"))
+        return L
+    def _indirect_target(self, i, ox, oy, oz, h0, lim, now, s, ind, full=False, area=None):
         """v59z199: the best aim point for an indirect-fire seat -> (key, yaw_t, pitch_t, dist, True) or None (rules at IND_MIN_EL)"""
         from .vehicles import ballistic_el_high, ballistic_el, ballistic_reach, rocket_g
+        kp_ = s.get("ind_keep")
+        if kp_ is not None and mortarfix.MORTARFIX_ON and not full and 0.0 <= now - s.get("last_fire", -1e9) < mortarfix.HOLD_S: self.ctx.inc("gun_ind_hold"); return kp_   # s8t500: the shell leaves up to 1.25 s after the trigger
         pc = self.perc; ti = pc._team(i)
         if ti not in (1, 2): return None
-        g = rocket_g(self.ctx) * ind["gm"]; v = ind["v"]; R = ind["radius"]; cur = s.get("tgt")
+        g = mortarfix.arc_g(ind["gm"], rocket_g(self.ctx)); v = ind["v"]; R = ind["radius"]; cur = s.get("tgt")   # s8t502: one gravity for arcs (facts at mortarfix.G_WORLD_ARC)
+        if GUNWG_ON:   # s8t447 GUNWG
+            from .vehicles import weapon_g as _wg; g = _wg(self.ctx, "gun " + str((s.get("w") or {}).get("weapon") or s.get("wname") or "?"), g)
         pts = []   # (key, x, y, z, vx, vz, is_vehicle)
         seen_keys = set()
         sa_ = pc.seen_all.get(i) or {}
@@ -1344,27 +1873,48 @@ class Gunner:
             if not o or o.get("x") is None: continue
             if getattr(self, "crew", None) is not None and self.crew.plane_crew(e): continue
             tv = self.tvel(i, e, o, now) or (0.0, 0.0)
+            m_ = (pc.mem.get(ti) or {}).get(e) if _ar.ARTYSEEN_ON and now - max(t, sa_.get(e, -1e9)) > _ar.ARTY_SEEN_S else None
+            if m_ is not None and now - m_[3] > _ar.ARTY_SEEN_S: pts.append((e, m_[0], m_[1] if m_[1] is not None else oy, m_[2], 0.0, 0.0, False)); self.ctx.inc("gun_ind_lastseen"); continue   # s8t507 ARTYSEEN (rules at artyrule.py)
             pts.append((e, o["x"], o.get("y") or oy, o["z"], tv[0], tv[1], False))
         veh = getattr(self, "veh", None)
         if veh is not None:
-            for vv in veh.known_for(ti, now) + veh.seen_by(i, ti, now, 1.0):
+            pr_ = getattr(getattr(getattr(self, "crew", None), "tpos", None), "prep", None); bar_ = pr_.targets(ti, now) if pr_ is not None and not full and area is None else ()   # s8t509 ARTYPREP: a tank waits for these guns to fall silent
+            for vv in veh.known_for(ti, now) + veh.seen_by(i, ti, now, 1.0) + [veh.v[r_] for r_ in bar_ if r_ in veh.v]:
                 if not occupied(vv) or vv.get("vtype") in PLANE_VT or veh.vteam(vv) in (None, ti) or vv.get("x") is None: continue
                 k_ = ("v", vv["root"])
                 if k_ in seen_keys: continue
                 cr_ = list(vv.get("crew") or []) + list(vv.get("pcrew") or []); seen_keys.add(k_)
-                pts.append((k_, vv["x"], vv.get("y") or oy, vv["z"], vv.get("vx", 0.0), vv.get("vz", 0.0), IND_VEH_SCORE + (len(cr_) if isinstance(cr_, (list, tuple, set, dict)) else 1)))
-        if not pts: return None
+                kv_ = (veh.known.get(ti) or {}).get(vv["root"]) if _ar.ARTYSEEN_ON and not veh.sees(i, vv["root"], now, _ar.ARTY_SEEN_S) else None
+                if kv_ is not None and now - kv_[0] > _ar.ARTY_SEEN_S: vv = dict(vv, x=kv_[1], y=kv_[2], z=kv_[3], vx=0.0, vz=0.0); self.ctx.inc("gun_ind_lastseen")   # s8t507 ARTYSEEN
+                pts.append((k_, vv["x"], vv.get("y") or oy, vv["z"], vv.get("vx", 0.0), vv.get("vz", 0.0), IND_VEH_SCORE + (len(cr_) if isinstance(cr_, (list, tuple, set, dict)) else 1) + (4 if vv["root"] in bar_ else 0)))   # 4 = artyprep.PREP_SCORE
+        how = bool(ind.get("how")) and not full; wb_ = (s.get("wallblk") or {}) if how else {}; men_ = None   # s8t502 HOWITZER
+        if area is not None: pts = [(p[0], p[1], p[2] if p[2] is not None else oy) + tuple(p[3:]) for p in area]
+        if not pts and not how: return None
+        fb_ = []
+        if how:   # the rules of the crews' artillery (crew.arty_gunner): not the men spawning in a base nobody can take, but where the player / a squad asked for fire
+            f_ = getattr(getattr(self, "crew", None), "foe_bases", None); fb_ = f_(ti, now) if f_ is not None else []; rq_ = (self.ctx.__dict__.get("arty_req") or {}).get(ti)
+            if rq_ and now - rq_[2] < _how.HOW_REQ_S:
+                fb_ = [h for h in fb_ if math.hypot(h[0] - rq_[0], h[1] - rq_[1]) >= h[2] + 60.0]; hf_ = getattr(self, "arc_h", None); y_ = hf_(rq_[0], rq_[1]) if hf_ is not None else None
+                if area is None: pts.append((("r", round(rq_[2])), rq_[0], oy if y_ is None else y_, rq_[1], 0.0, 0.0, _how.HOW_REQ_SCORE))
+        el_a, el_b = (-lim[3], -lim[2]) if how else (ind["el_min"], ind["el_max"])   # how: the barrel's limits as it stands now (the ground's slope in them)
         fr = [(bj["x"], bj["z"]) for j, bj in self.ctx.bots.items() if j != i and bj.get("x") is not None and pc._team(j) == ti]
         hm = getattr(pc, "hum", None)
         if hm is not None and hm.team == ti and hm.pos: fr.append((hm.pos[0], hm.pos[2]))
-        foes = [(p[1], p[3]) for p in pts if not p[6]]
+        foes = [(p[1], p[3]) for p in pts if p[6] is False]
+        sg_ = s.get("ind_stay") if IND_STAY_ON and area is None and not full else None; more_ = IND_SWITCH   # s8t509 STAYGUN
+        if sg_ is not None and (now > sg_[1] or sg_[2] >= IND_STAY_N): sg_ = None
+        if sg_ is not None: cur = sg_[0]; more_ = IND_STAY_MORE
         best = None; curv = None; yo_ = None   # yo_: s8t333 the best aim point outside the yaw arc only (the driver may turn the hull for it)
         zr_, zl_ = s.setdefault("ind_z", (random.gauss(0.0, 1.0), random.gauss(0.0, 1.0)))   # v59z207: this shell's error draw (new after each shell)
-        il_ = s.get("ind_last"); aims = {}
+        il_ = s.get("ind_last"); aims = {}; mk_, my_ = mortarfix.fix(self.ctx, ind.get("name")); eo_, up_, on_ = mortarfix.launch_fix(self.ctx, ind.get("name")); org_ = (ox, oy, oz); oy += up_   # s8t500 MORTARFIX, s8t502 the launch angle and the muzzle's place
         for e, tx, ty, tz, tvx, tvz, isv in pts:
             d0 = math.hypot(tx - ox, tz - oz)
             if d0 < IND_MIN_M or not ballistic_reach(d0, ty - oy, v, g * 0.9): continue
-            el0 = ballistic_el_high(d0, ty - oy, v, g) or 60.0; tof = 2.0 * v * math.sin(math.radians(el0)) / g
+            if wb_.get(e, 0.0) > now: self.ctx.inc("gun_arc_skip"); continue   # s8t502: something stands in this arc
+            if fb_ and any(math.hypot(tx - h[0], tz - h[1]) < h[2] for h in fb_): self.ctx.inc("gun_arc_base_skip"); continue
+            el0 = ballistic_el_high(d0, ty - oy, v, g) or 60.0
+            if how and el0 > el_b: el0 = max(0.5, ballistic_el(d0, ty - oy, v, g))   # the low arc: a shorter flight
+            tof = 2.0 * v * math.sin(math.radians(el0)) / g
             cap = IND_LEAD_MAX_VEH if isv else IND_LEAD_MAX_SOLDIER
             lx_, lz_ = tvx * tof, tvz * tof; ln_ = math.hypot(lx_, lz_)
             if IND_LEAD_SKIP and not isv and ln_ > cap + 0.5 * R and sum(1 for fx, fz in foes if math.hypot(fx - tx, fz - tz) < R * IND_CLUSTER_F) < 2:
@@ -1378,23 +1928,36 @@ class Gunner:
             sx_, sz_ = ax + ux_ * er_ + uz_ * el_, az + uz_ * er_ - ux_ * el_   # el_ > 0 = right of the line of fire (+x is right when facing +z)
             dx, dz = sx_ - ox, sz_ - oz; d = math.hypot(dx, dz)
             if d < IND_MIN_M: continue
-            el = None
-            for cand in (ballistic_el_high(d, ty - oy, v, g), ballistic_el(d, ty - oy, v, g) if ballistic_reach(d, ty - oy, v, g) else None):
-                if cand is not None and ind["el_min"] + 0.5 <= cand <= ind["el_max"] - 0.5: el = cand; break
+            el = None; dm_ = max(1.0, d - on_) / mk_   # s8t500 MORTARFIX: solved for the distance that lands at d
+            for cand in (ballistic_el_high(dm_, ty - oy, v, g), ballistic_el(dm_, ty - oy, v, g) if ballistic_reach(dm_, ty - oy, v, g) else None):
+                if cand is not None and el_a + 0.5 <= cand <= el_b - 0.5: el = cand; break
             if el is None: self.ctx.inc("gun_ind_out_of_arc"); continue
-            yt = wrap(math.degrees(math.atan2(dx, dz)) - h0); pt = -el
+            yt = wrap(math.degrees(math.atan2(dx, dz)) - h0 - my_); pt = eo_ - el   # el = how the shell is to leave
             if not ((full or lim[0] + ARC_PAD <= yt <= lim[1] - ARC_PAD) and lim[2] <= pt <= lim[3]):
                 if MORT_ON and not full and lim[2] <= pt <= lim[3]:   # s8t333: outside the yaw arc only
                     k0_ = (-(sum(1 for fx, fz in foes if math.hypot(fx - ax, fz - az) < R * IND_CLUSTER_F) + (isv or 0)), d_t)
                     if yo_ is None or k0_ < yo_[0]: yo_ = (k0_, wrap(yt - 0.5 * (lim[0] + lim[1])), d_t)
                 continue
-            if any(math.hypot(fx - ax, fz - az) < R + IND_FRIEND_M or math.hypot(fx - sx_, fz - sz_) < R + IND_FRIEND_M for fx, fz in fr): self.ctx.inc("gun_ind_friend_near"); continue
+            pad_ = R + IND_FRIEND_M + (min(10.0, 1.5 * tof) if how else 0.0)   # s8t502: his own men walk on while it flies
+            if any(math.hypot(fx - ax, fz - az) < pad_ or math.hypot(fx - sx_, fz - sz_) < pad_ for fx, fz in fr): self.ctx.inc("gun_ind_friend_near"); continue
+            if how and el < 40.0:
+                if men_ is None: men_ = self._how_men(i, ti)
+                who_ = _how.lane_block(ox, oy, oz, h0 + yt, el, v, g, men_)
+                if who_ is not None: self.ctx.inc("gun_arc_lane_hold"); continue
             sc = sum(1 for fx, fz in foes if math.hypot(fx - ax, fz - az) < R * IND_CLUSTER_F) + (isv or 0)   # a vehicle: IND_VEH_SCORE + the men in it
-            cand_ = ((-sc, d_t), (e, yt, pt, d, True)); aims[e] = (ax, az, kc_, er_, el_)
+            cand_ = ((-sc, d_t), (e, yt, pt, d, True)); aims[e] = (ax, az, kc_, er_, el_, (sx_, ty, sz_, dm_, g, org_))
             if e == cur: curv = cand_
             if best is None or cand_[0] < best[0]: best = cand_
-        if best and curv and best[1][0] != cur and -best[0][0] < -curv[0][0] + IND_SWITCH: best = curv   # keep the current aim point unless clearly better
-        if best: self.ctx.inc("gun_ind_target"); s["ind_score"] = -best[0][0]; s["ind_aimsel"] = aims.get(best[1][0])
+        if best is None and how and area is None:   # s8t502: nobody known in reach
+            a_ = self._how_area(ti, now)
+            if a_:
+                t_ = self._indirect_target(i, *org_, h0, lim, now, s, ind, full, area=a_)
+                if t_ is not None: self.ctx.inc("gun_arc_area")
+                return t_
+        if sg_ is not None and best and best[1][0] != cur: self.ctx.inc("gun_stay_kept" if curv and -best[0][0] < -curv[0][0] + more_ else "gun_stay_better" if curv else "gun_stay_blocked" if any(p[0] == cur for p in pts) else "gun_stay_gone")
+        if best and curv and best[1][0] != cur and -best[0][0] < -curv[0][0] + more_: best = curv   # keep the current aim point unless clearly better
+        if best: self.ctx.inc("gun_ind_target"); s["ind_score"] = -best[0][0]; s["ind_aimsel"] = a5_ = aims.get(best[1][0]); s["ind_aimpt"] = a5_[5] if a5_ else None
+        s["ind_keep"] = best[1] if best else None
         s["ind_yaw_out"] = (yo_[1], now, yo_[2]) if (yo_ is not None and not best) else None
         return best[1] if best else None
     def _mort_pub(self, i, s, h0, lim, tgt, now):
@@ -1414,6 +1977,12 @@ class Gunner:
         yo = s.get("ind_yaw_out")
         if tgt is None and yo is not None and now - yo[1] < 0.5:
             stv["gun_want_hd"] = wrap(hull + yo[0]); stv["gun_want_t"] = now; stv["ind_want_t"] = now; self.ctx.inc("gun_ind_hull_turn")
+    def _ind_stay(self, s, e, now):
+        """s8t509 STAYGUN: a shell left for target e - a standing gun / vehicle stays the target while its crew serves it"""
+        if not (IND_STAY_ON and isinstance(e, tuple) and len(e) == 2 and e[0] == "v"): s.pop("ind_stay", None); return
+        v = (getattr(getattr(self, "veh", None), "v", None) or {}).get(e[1]) or {}; o = s.get("ind_stay")
+        if (v.get("speed") or 0.0) > IND_STAY_V: s.pop("ind_stay", None); return
+        s["ind_stay"] = (e, now + IND_STAY_S, o[2] + 1 if o is not None and o[0] == e and now <= o[1] else 1); self.ctx.inc("gun_stay_shot")
     def _ind_fired(self, s, now):
         """v59z207: a shell left - its aim point / error scale become the 'last shell' for walking in; the next shell gets a new error draw"""
         a_ = s.get("ind_aimsel")
@@ -1475,6 +2044,15 @@ class Gunner:
         if own_ and not s.get("loff_logged"):
             s["loff_logged"] = True; self.ctx.inc("gun_loff_own")
             self.ctx.log(f"GUNLOFF {wn_} @{s['gkey']}: this gun's rounds leave {v:+.2f} deg vs the gun (median of {len(ps)}; weapon median {sorted(a for a, _ in (LO.get(wn_) or [(0.0, 0)]))[len(LO.get(wn_) or [0]) // 2]:+.2f})")
+        bk_ = s.get("bigloff_v")   # s8t447 LOFFKEEP: a large offset once agreed stays while the median holds within GUN_LOFF_KEEP_DEG of it
+        if LOFFKEEP_ON and bk_ is not None and GUN_LOFF_MAX_DEG < abs(v) <= GUN_LOFF_BIG_MAX_DEG and abs(v - bk_) <= GUN_LOFF_KEEP_DEG:
+            self.ctx.inc("gun_loff_kept"); return v
+        if BIGLOFF_ON and GUN_LOFF_MAX_DEG < abs(v) <= GUN_LOFF_BIG_MAX_DEG and len(ps) >= GUN_LOFF_MIN_N and ps[(3 * len(ps)) // 4] - ps[len(ps) // 4] <= GUN_LOFF_TIGHT_DEG:   # s8t443 BIGLOFF
+            s["bigloff_v"] = v
+            if not s.get("bigloff_logged"):
+                s["bigloff_logged"] = True; self.ctx.inc("gun_loff_big")
+                self.ctx.log(f"GUNLOFF {wn_} @{s.get('gkey')}: a large launch offset {v:+.2f} deg that all {len(ps)} samples agree on (middle half {ps[len(ps) // 4]:+.2f}..{ps[(3 * len(ps)) // 4]:+.2f}) - aimed out")
+            return v
         return v if abs(v) <= GUN_LOFF_MAX_DEG else 0.0
     def launch_yaw(self, s):
         """v59z134: degrees the weapon's rounds leave to the RIGHT (+) of the gun's world yaw - this gun's own median after GUN_LOFF_INST_N
@@ -1532,6 +2110,17 @@ class Gunner:
             if s["pup"]: sg = -1
         full = abs(lim[1] - lim[0]) < 0.5 or lim[1] - lim[0] >= 359.0   # v51a (pt2 tank MG holder: min = max = 0, yaw -180..180) -> 360 deg
         if sg < 0: gp = -gp; lim = (lim[0], lim[1], -lim[3], -lim[2])   # v51a: tank MG42 sits reversed (setRotation 180) on its console: console +45 = gun UP
+        if GUNMOUNT_ON and sg > 0 and not pf_:   # s8t468 GUNMOUNT (rules at tools/vehcrew.fire_mount): the barrel's own turn on the mount
+            mt_ = s.get("mount")
+            if mt_ is None:
+                try:
+                    _w, st_m = self.seat_of(i); mt_ = float(((st_m or {}).get("pitch") or {}).get("mount") or 0.0)
+                    if mt_ and max([float(w.get("velocity") or 0.0) for w in ((st_m or {}).get("weapons") or []) if isinstance(w, dict)] or [0.0]) < GUNMOUNT_V_MIN:
+                        mt_ = 0.0; self.ctx.inc("gun_mount_data_slow")   # mortars / rocket rails keep the s8t340 tilt + s8t447 launch-offset rules (verified there)
+                except Exception: mt_ = 0.0; self.ctx.inc("gun_mount_data_exc")
+                s["mount"] = mt_
+                if mt_: self.ctx.inc("gun_mount_data"); self.ctx.log(f"GUNMOUNT bot{i} {((self.crew.vehicle_of_bot(i) or {}).get('name')) if getattr(self, 'crew', None) else '?'}: the barrel sits {abs(mt_):.1f} deg {'UP' if mt_ < 0 else 'DOWN'} on its mount (data) - barrel pitch = mount reading {mt_:+.1f}, limits {lim[2] + mt_:.0f}..{lim[3] + mt_:.0f}")
+            if mt_: gp = gp + mt_; lim = (lim[0], lim[1], lim[2] + mt_, lim[3] + mt_)
         arc_ = self._safe_arc(i)
         if arc_ is not None: lim = (-arc_, arc_, lim[2], lim[3]); full = False   # v59z185: a plane gun with a safe arc takes targets inside it only (facts at PLANE_GUN_ARC)
         try: bx, by_, bz = (float(v) for v in b["bpos"])
@@ -1552,7 +2141,7 @@ class Gunner:
         # gun's world elevation; the bundle's pitch limits move by the same tilt. Planes (mount frame, U given) keep the s8t55 rule [D]
         gpc_ = gp
         if not pf_ and self.craft_frame(i, now)[0] is None:
-            tilt_ = -math.degrees(math.asin(max(-1.0, min(1.0, g[1])))) - gp
+            tilt_ = -math.degrees(math.asin(max(-1.0, min(1.0, g[1])))) - gp; s["tilt_now"] = tilt_
             if abs(tilt_) <= (DUAL_TILT_DEG if (dual_ or self._cradle(i, s)) else TILT_MAX_DEG):   # s8t431: barrels set 24 deg up in their cradle
                 gpc_ = gp + tilt_; lim = (lim[0], lim[1], lim[2] + tilt_, lim[3] + tilt_)
                 if abs(tilt_) > 3.0: self.ctx.inc("gun_tilt_fix")
@@ -1563,6 +2152,11 @@ class Gunner:
         self.ctx.bots[i]["hd"] = math.degrees(math.atan2(g[0], g[2]))   # perception looks along the gun
         ox, oy, oz = bx, by_ + EYE_UP, bz
         if b.get("gpos"): ox, oy, oz = b["gpos"]   # v53r (USER 2026-11-01: MGs aim too high, miss stationary targets): the gun's own position (DLL v102q), not seat + EYE_UP
+        if GUNMUZZLE_ON:   # s8t446 GUNMUZZLE: the pivot for the round hook, then aim from where the rounds start
+            s["gpos3"] = (ox, oy, oz); s["gpos3_t"] = __import__("time").time()
+            if s.get("mzk") is None: s["mzk"] = self._mz_key(i, b)
+            mz_ = self.mz_up(s)
+            if mz_: oy += mz_; self.ctx.inc("gun_mz_aim")
         self.__dict__["_now"] = now; s["gpos"] = (ox, oz)   # s8t361 GUNSELFBLOCK: the clock / gun position on_impact (_sb_learn) uses
         kind = s.get("kind", "?")
         if kind == "?":
@@ -1573,6 +2167,10 @@ class Gunner:
         ind_ = self.indirect(i, s, b.get("glim"))   # v59z199: a mortar-like seat (IND_MIN_EL) - indirect fire, one shell per reload
         if ind_ and not s.get("ind_set"):
             s["ind_set"] = True; s["at"] = True; s["w"] = dict(s["w"] or {}); s["w"]["roundOfFire"] = ind_["rof"]
+            if ind_.get("how"): s["w"].update(velocity=ind_["v"], gravityModifier=ind_["gm"])   # s8t502: _arc_mask's arc
+        if SEATCANNON_ON and not ind_ and kind is None and not s.get("at") and self.seat_cannon(i, s) is not None:   # s8t498 SEATCANNON
+            w_ = s["scan"]; s["at"] = True; s["w"] = dict(s["w"] or {}, roundOfFire=w_["rof"], velocity=w_["velocity"], gravityModifier=w_.get("gravity_mod")); self.ctx.inc("gun_seat_cannon")
+            if self.ctx.rn("gun_seat_cannon") <= 20: self.ctx.log(f"SEATCANNON bot{i} {w_.get('name')}: a cannon seat ({w_['velocity']:.0f} m/s, {w_['rof']:.2f} shells/s, splash {w_['radius']:.0f} m) - aimed with its shell's arc, enemy vehicles first")
         shipgun = kind is not None and not ind_   # v59z16 (cannons only; the deck MGs, 1000 m/s, stay AA + soldiers) USER s8t45: destroyer / battleship guns - enemy ships first, then land targets, never planes
         flank = None
         cmg_ = bool(CRAFTMG_ON and not shipgun and not s.get("at") and not ind_ and self.craft_mg(i, s))   # s8t361 CRAFTMG (rules at CRAFTMG_ON)
@@ -1592,7 +2190,8 @@ class Gunner:
         # on planes does not see the infantry; the 'everything else: planes first' rule covered the map MG nests (guns_<mod>.json kind 'mg')):
         # a map MG nest takes a SEEN soldier in its arc, else a known soldier within NEST_KNOWN_M (the gun turns there, its gunner may see him),
         # else a plane, else a farther known soldier; the AA guns (vehicle seats: AA_Allies, flak38) keep planes first [D]
-        nest_ = not shipgun and not lmg and not s.get("at") and not s.get("craft") and (s.get("w") or {}).get("kind") == "mg"
+        nest_ = not shipgun and not lmg and not s.get("at") and not s.get("craft") and ((s.get("w") or {}).get("kind") == "mg" or (not ind_ and not dual_ and self.mg_post(i, s)))   # s8t445 MGPOST
+        shk_ = self.shooter(i, now) if not (ind_ or shipgun) else None   # s8t445 GUNSHOOTER
         if ind_:
             tgt = self._indirect_target(i, ox, oy, oz, h0, lim, now, s, ind_, full)
             if MORT_ON:
@@ -1605,8 +2204,11 @@ class Gunner:
         elif nest_:
             tgt, flank = self._target(i, b, ox, oy, oz, h0, lim, now, s["tgt"], full)
             lv_ = self._light_target(i, ox, oy, oz, h0, lim, now, s["tgt"], full) if MGLIGHT_ON else None   # s8t423 MGLIGHT: a seen light vehicle nearer than the soldier
-            if lv_ is not None and (tgt is None or not tgt[4] or lv_[3] < tgt[3]): tgt = lv_; flank = None; self.ctx.inc("gun_nest_light")
-            if tgt is not None and (tgt[4] or tgt[3] <= NEST_KNOWN_M): self.ctx.inc("gun_nest_soldier" if tgt[4] else "gun_nest_known_near")
+            if lv_ is not None and light_first(s, tgt, lv_, now): tgt = lv_; flank = None; self.ctx.inc("gun_nest_light")   # s8t479 GUNVHOLD: a held unseen vehicle never beats a SEEN soldier
+            # s8t445 MGPOST: a tripod AA-type MG (no kind 'mg') holding only an unseen soldier takes an aircraft it can reach first (it cannot fire at the unseen man)
+            p_ = self._plane_target(i, ox, oy, oz, h0, lim, now, s["tgt"], full) if (s.get("mgpost") and tgt is not None and not tgt[4] and tgt[0] != shk_) else None
+            if p_ is not None: tgt = p_; flank = None; self.ctx.inc("gun_mgpost_plane")
+            elif tgt is not None and (tgt[4] or tgt[3] <= NEST_KNOWN_M or tgt[0] == shk_): self.ctx.inc("gun_nest_soldier" if tgt[4] else ("gun_nest_shooter" if tgt[0] == shk_ else "gun_nest_known_near"))
             else:
                 p_ = self._plane_target(i, ox, oy, oz, h0, lim, now, s["tgt"], full)
                 if p_ is not None: tgt = p_; self.ctx.inc("gun_nest_plane")
@@ -1616,17 +2218,22 @@ class Gunner:
             # and the plane is within TANKMG_AA_M and at most TANKMG_AA_UP_M above the gun (a low strafing / bombing run) [D]
             tgt, flank = self._target(i, b, ox, oy, oz, h0, lim, now, s["tgt"], full)
             lv_ = self._light_target(i, ox, oy, oz, h0, lim, now, s["tgt"], full) if MGLIGHT_ON else None   # s8t423 MGLIGHT
-            if lv_ is not None and (tgt is None or not tgt[4] or lv_[3] < tgt[3]): tgt = lv_; flank = None; self.ctx.inc("gun_lmg_light")
-            if tgt is not None and tgt[4]: self.ctx.inc("gun_lmg_soldier")
+            if lv_ is not None and light_first(s, tgt, lv_, now): tgt = lv_; flank = None; self.ctx.inc("gun_lmg_light")   # s8t479 GUNVHOLD
+            if tgt is not None and (tgt[4] or tgt[0] == shk_): self.ctx.inc("gun_lmg_soldier")   # s8t445: or the man shooting at it
             else:
                 p_ = self._plane_target(i, ox, oy, oz, h0, lim, now, s["tgt"], full, maxd=TANKMG_AA_M, maxup=TANKMG_AA_UP_M)
                 if p_ is not None: tgt = p_; self.ctx.inc("gun_lmg_plane"); (self.ctx.inc("gun_craftmg_plane") if cmg_ else None)
         else: tgt = None if s.get("at") else self._plane_target(i, ox, oy, oz, h0, lim, now, s["tgt"], full)   # v59j: enemy planes first (AA)
-        gv_ = tgt is not None and isinstance(tgt[0], tuple) and len(tgt[0]) > 1 and getattr(self, "veh", None) is not None and (self.veh.v.get(tgt[0][1]) or {}).get("vtype") not in PLANE_VT   # s8t423 MGLIGHT: a land vehicle target
-        air_ = tgt is not None and not shipgun and not lmg and (not (nest_ or dual_) or isinstance(tgt[0], tuple)) and not gv_   # v59z114: an aircraft target (GUN_KNOWN_KEEP_M)
+        if shk_ is not None and not nest_ and not lmg and (tgt is None or tgt[0] != shk_) and not (dual_ and tgt is not None and not isinstance(tgt[0], tuple)):   # s8t445 GUNSHOOTER: before planes
+            t2_, f2_ = self._target(i, b, ox, oy, oz, h0, lim, now, s["tgt"], full)
+            if t2_ is not None and t2_[0] == shk_:
+                if dual_: m2_ = self._dual_soldier(i, dual_, t2_, ox, oy, oz, lim); t2_ = (m2_[0] if m2_ is not None else None); (s.update(dsh=m2_[1], dhold=m2_[2]) if m2_ is not None else None)
+                if t2_ is not None: tgt, flank = t2_, f2_; self.ctx.inc("gun_shooter_first")
+        gv_ =tgt is not None and isinstance(tgt[0], tuple) and len(tgt[0]) > 1 and getattr(self, "veh", None) is not None and (self.veh.v.get(tgt[0][1]) or {}).get("vtype") not in PLANE_VT   # s8t423 MGLIGHT: a land vehicle target
+        air_ = tgt is not None and not shipgun and not lmg and (not (nest_ or dual_) or isinstance(tgt[0], tuple)) and not gv_ and not (shk_ is not None and tgt[0] == shk_)   # v59z114: an aircraft target (GUN_KNOWN_KEEP_M); s8t445 not the shooter
         if lmg or nest_ or ind_ or (dual_ and not shipgun): pass
         elif tgt is None and (s.get("at") or shipgun): tgt, flank = self._target_at(i, b, ox, oy, oz, h0, lim, now, s["tgt"], full)   # v57: AT gun (Pak 40 / AT25)
-        elif tgt is None and self._plane_of(i) is not None:
+        elif tgt is None and self._plane_of(i) is not None and not self._heli_gun(i):   # s8t446 HELIDOOR: a helicopter's gun seats fight the ground too
             # v59z184 A PLANE'S GUN SEAT TAKES AIRCRAFT ONLY (USER 2026-11-24 12:55: 'this Bot MG damaged nearly the entirety of our C47'; USER s8t259:
             # the C47 MG should jump with the passengers 'unless there is an immediate air threat that he is actively engaging'). FACTS [V 12 brain
             # logs, see on_impact]: every sampled C47 gunner round (25) was fired at a soldier on the ground, 218-523 m away, the gun turned
@@ -1634,6 +2241,12 @@ class Gunner:
             # (v59z164-v59z170) - and an MG round from a moving transport at 200-500 m rarely hits a soldier anyway [D]
             self.ctx.inc("gun_plane_skip_ground")
         elif tgt is None: tgt, flank = self._target(i, b, ox, oy, oz, h0, lim, now, s["tgt"], full)
+        if SHIPSEC_ON and shipgun and kind == "ship" and not (tgt is not None and isinstance(tgt[0], tuple) and tgt[4]):   # s8t461 SHIPSEC (rules at SHIPSEC_ON): no ship / seen vehicle -> a known gun emplacement
+            try: es_ = self._empl_target(i, ox, oy, oz, h0, lim, now, s["tgt"], full)
+            except Exception as e_:
+                es_ = None; self.ctx.inc("gun_shipsec_exc")
+                if self.ctx.rn("gun_shipsec_exc") <= 3: self.ctx.log(f"SHIPSEC bot{i} exception {e_!r}")
+            if es_ is not None and (tgt is None or not tgt[4] or es_[1]): tgt, flank = es_[0], None   # a manned gun before a seen soldier, an empty one only before nothing seen
         w = s["w"]; add, cool, rof, delay = (w.get("heatAddWhenFire") or 0.0), (w.get("coolDownPerSec") or 0.0), (self._rof(i, s, 10.0) if GUNROF_ON else (w.get("roundOfFire") or 10.0)), (w.get("timeDelayOnOverHeat") or 2.0)   # s8t361 GUNROF: + the seat's Fire weapon rof
         if add <= 0.0 and GUNROF_ON:   # s8t428 COAXHEAT (rules at crew.COAXHEAT_ON): a vehicle gun seat's heat comes with its seat weapon
             hw_ = self.seat_weapon(i, s) or {}
@@ -1641,7 +2254,17 @@ class Gunner:
         if GUNREL_ON and tgt and isinstance(tgt[0], tuple): s["vtgt_t"] = now   # s8t361 GUNRELEASE: a vehicle / plane target (live-target exemption)
         lx = ly = 0.0; fire = 0
         if tgt:
-            e, yt, pt, d, seen = tgt; s["tgt_d"] = d   # v59z184: _self_learn (a short impact near the target is not a self-hit)
+            e, yt, pt, d, seen = tgt
+            if not isinstance(e, tuple): self.ctx.__dict__.setdefault("look_tgt", {})[i] = (e, now)   # s8t490 LOOKFAIR (perception.py): this man is looked at first
+            s["tgt_d"] = d   # v59z184: _self_learn (a short impact near the target is not a self-hit)
+            alt_ = None
+            if GUNALT_ON and not ind_ and not shipgun and not s.get("at") and not dual_:   # s8t446 GUNALT: the seat's AltFire weapon for this target
+                try: alt_ = self.alt_pick(i, s, e, d, seen, gv_, air_, ox, oy, oz, lim, now, h0)
+                except Exception as e_:
+                    self.ctx.inc("gun_alt_exc")
+                    if self.ctx.rn("gun_alt_exc") <= 3: self.ctx.log(f"GUNALT exception bot{i} {e_!r}")
+                if alt_ is not None: pt = alt_; self.ctx.inc("gun_alt_aim")
+            s["alt_use"] = alt_ is not None
             # v59z114 A GUN WITH NO WORK IS LEFT (USER 2026-11-16, FH round 2: 'axis bots sitting in emplacements (mainly the AT guns at the first
             # polish cap point) despite said gun not being strategically important (the combat had moved past the point, there were no enemy tanks
             # approaching, etc)'. FACTS [V log]: bot3 sat in the Wz36 at (790,573) from 02:03:33 to the end of the round (7.4 min), bot14 in the one
@@ -1677,6 +2300,10 @@ class Gunner:
             else:
                 s["iy"] = max(-GUN_I_MAX_DEG, min(GUN_I_MAX_DEG, s.get("iy", 0.0) + ey * dt / GUN_TI_S))
             lx = max(-8.0, min(8.0, ((ey + s["iy"]) / TAU + ff_y) / s["rx"])); ly = max(-8.0, min(8.0, (ep / TAU + ff_p) / s["ry"]))
+            if _ga.GUNACCEL_ON:   # s8t498 GUNACCEL (rule at brainlib/gunacc.py): FH's anti-aircraft guns, deck guns: 0.3-0.7 s to start and stop
+                gx_, gz_ = _ga.pair(self.seat_of(i)[1], s, ey + s["iy"], ep, gy, gp, ff_y, ff_p, now)
+                if gx_ is not None: lx = gx_; self.ctx.inc("gun_acc_x")
+                if gz_ is not None: ly = gz_
             tol = math.degrees(math.atan2(0.35, d)) + (0.5 if d < BURST_M else 0.25)   # [D] half the body width + 0.5 deg (v53q: 0.25 beyond BURST_M)
             if isinstance(e, tuple) and not s.get("at"): tol = math.degrees(math.atan2(AA_TOL_M, max(d, 1.0))) + 0.3   # v59j: a plane
             if s.get("at"):   # v57: one shell per reload; a vehicle is a bigger target (crew.py turret tolerance rule) [D]
@@ -1692,7 +2319,7 @@ class Gunner:
                     s["dkey"] = q_["key"]; s["dlog"] = gv_ + 2 * air_; self.ctx.inc("gun_dual_log")
                     if self.ctx.rn("gun_dual_log") <= 80: self.ctx.log(f"DUALGUN bot{i}: {q_['name']} (throttle {q_['key']:+d}) for {'a plane' if air_ else 'a vehicle' if gv_ else 'a soldier'} {e} {d:.0f} m")
                 if s.get("dhold") or now < s["over"]: want = False
-            if ind_ and abs(ep) >= IND_PITCH_TOL: want = False   # ~6 m of range per degree on the high arc
+            if ind_ and abs(ep) >= (_how.HOW_PITCH_TOL if ind_.get("how") and pt > -30.0 else IND_PITCH_TOL): want = False   # ~6 m of range per degree on the high arc; s8t502: 40 m on a howitzer's low one
             if (want or s.get("at")) and not ind_:   # v59z199: an indirect shell does not fly the line - friends near the aim point were tested
                 ffb_ = self.ff_block(i, b, ox, oy, oz, e, d, now)   # v59z162: a friend in the line of fire -> hold (v59z165: now -> the plane's FLY frame)
                 if ffb_:
@@ -1707,12 +2334,21 @@ class Gunner:
                 except Exception as e_:
                     self.ctx.inc("gun_wall_exc")
                     if self.ctx.rn("gun_wall_exc") <= 3: self.ctx.log(f"GUNWALL exception bot{i} {e_!r}")
+            if want and GUNARC_ON and (not ind_ or ind_.get("how")) and not s.get("alt_use") and tgt and (self._gun_vel(i) or 1000.0) < (GUNARC_V if not ind_ else _how.HOW_V_MAX):
+                try:   # s8t449 GUNARC (rules at GUNARC_ON): game rays along the shell's planned arc first
+                    if self._arc_mask(i, s, ox, oy, oz, h0, tgt, now):
+                        want = False; s["over"] = max(s["over"], now + 0.3); s.setdefault("wallblk", {})[tgt[0]] = now + GUNWALL_SKIP_S; self.ctx.inc("gun_arc_hold")
+                except Exception as e_:
+                    self.ctx.inc("gun_arc_exc")
+                    if self.ctx.rn("gun_arc_exc") <= 3: self.ctx.log(f"GUNARC exception bot{i} {e_!r}")
             # v59z135 diagnostics (USER 2026-11-18: 'LVT gunners were not engaging as aggressively as the emplaced MGs'. FACT [V log 23:00-23:06]:
             # vehicle-seat gunners pulled the trigger in 89 of 2680 samples with a target (3 %), emplacements 98 of 1008 (10 %)): why a gun with a
             # target does not fire, counted apart for vehicle seats ('vg') and map guns ('mg') - gun_nofire_<kind>_<unseen|yaw|pitch|heat>
             if not want:
                 k_ = "vg" if str(s.get("gkey") or "").startswith("veh") else "mg"
                 self.ctx.inc(f"gun_nofire_{k_}_" + ("unseen" if not seen else "yaw" if abs(ey) >= tol else "pitch" if abs(ep) >= tol * 2.0 else "heat"))
+                if not seen and abs(ey) < tol and abs(ep) < tol * 2.0 and not isinstance(e, tuple):   # s8t490 diagnostics: the gun lies on a man it does not see - did it look lately (blocked) or not (nolook: the look schedule)?
+                    tl_ = (getattr(self.perc, "_vt", None) or {}).get((i, e)); self.ctx.inc(f"gun_onunseen_{k_}_" + ("nolook" if tl_ is None or now - tl_ > SEEN_S else "blocked"))
             if s.get("at"):
                 per = max(1.0, 1.0 / ((self._rof(i, s, 0.35) if GUNROF_ON else s["w"].get("roundOfFire")) or 0.35))   # s8t361 GUNROF: + the seat's Fire weapon rof
                 if want and now - s["last_fire"] >= per:
@@ -1722,8 +2358,12 @@ class Gunner:
                         a_ = s.get("ind_aimsel") or (0.0, 0.0, 1.0, 0.0, 0.0); self.ctx.inc("gun_ind_shots"); self.ctx.inc("gun_ind_walkin" if a_[2] < 1.0 else "gun_ind_first")
                         self.ctx.log(f"GUNNER bot{i} MORTAR shot at {e} {d:.0f} m, elevation {-pt:.1f} deg (yaw err {ey:+.1f} pitch err {ep:+.1f}, enemies at the point {s.get('ind_score')}; "
                                      f"aimed {a_[3]:+.0f} m long {a_[4]:+.0f} m right of it, error x{a_[2]:.2f})")
+                        am_ = s.get("ind_aimpt")   # s8t500 MORTARIMP (rounds.py): where this shell was meant to land
+                        if am_ is not None: self.ctx.__dict__.setdefault("mortar_watch", {})[i] = dict(t=now, name=ind_["name"], R=ind_.get("radius"), v=ind_["v"], el=-pt, d=d, x=am_[0], y=am_[1], z=am_[2], dm=am_[3], g=am_[4], org=am_[5])
                         if not isinstance(e, tuple): self._at_fired(i, s, e, ox, oz, h0, lim, now, mortar=True)   # v59z227: the target team's splash threat (brainlib/splash.py)
-                        self._ind_fired(s, now)   # v59z207
+                        kl_ = getattr(getattr(self, "crew", None), "killers", None); W_ = self.crew.vehicle_of_bot(i) if kl_ is not None and am_ is not None else None
+                        if W_ is not None: kl_.shell(W_["root"], self.perc._team(i), am_[0], am_[2], ind_.get("radius") or 12.0, now + d / max(20.0, ind_["v"] * math.cos(math.radians(-pt))), now)   # s8t507 COUNTERBAT
+                        self._ind_stay(s, e, now); self._ind_fired(s, now)   # v59z207, s8t509
                     else:
                         self.ctx.log(f"GUNNER bot{i} AT shot at {e} {d:.0f} m (yaw err {ey:+.1f} pitch err {ep:+.1f})" + (f" group {s['at_score']:.1f}" if (ATINF and not isinstance(e, tuple) and s.get("at_score") is not None) else ""))
                         if not isinstance(e, tuple): self._at_fired(i, s, e, ox, oz, h0, lim, now)   # v59z227: the group memory + the target team's splash threat
@@ -1759,12 +2399,15 @@ class Gunner:
                         self.ctx.__dict__.setdefault("aa_fire", {})[k_] = (now, self.perc._team(i), ox, oz, "flak" if (self.aa_shell(i) or (0.0, 0.0, 0.0))[2] >= AA_SPLASH_R else "mg", i)   # s8t399: + the gunner (air FLAKSUP)
                     except Exception: self.ctx.inc("gun_aa_fire_exc")
             if tgt[0] != s["tgt"] and s.get("mlog"): self._mount_log(i)   # review s8t361 GUNROF: a deferred 'mounted gun' line comes before this mount's first 'target' line (roundreport gun_cur)
-            if tgt[0] != s["tgt"]: s["tgt"] = tgt[0]; s["tgt_t"] = now; self.ctx.inc("gun_target"); self.ctx.log(f"GUNNER bot{i} target {e} {'SEEN' if seen else 'known'} {d:.0f} m yaw {yt:+.0f} pitch {pt:+.0f}")
+            if tgt[0] != s["tgt"]: self._flip_note(i, s, tgt, now, ox, oy, oz, h0, lim, full, shk_)   # s8t498 GUNFLIP
+            if tgt[0] != s["tgt"]: s["tgt"] = tgt[0]; s["tgt_t"] = now; s["tgt_sh"] = s.get("shots") or 0.0; self.ctx.inc("gun_target"); self.ctx.log(f"GUNNER bot{i} target {e} {'SEEN' if seen else 'known'} {d:.0f} m yaw {yt:+.0f} pitch {pt:+.0f}")
         else: s["tgt"] = None
         if fire and add > 0: s["heat"] += add * rof * dt   # [D] worst case: no cooling while firing
         elif dt > 0: s["heat"] = max(0.0, s["heat"] - cool * dt)
         if s["heat"] >= 1.0: s["over"] = now + delay; s["heat"] = 1.0; self.ctx.inc("gun_overheat_model")
-        if fire and not s.get("at"): s["shots"] += rof * dt; self.ctx.inc("gun_fire_ticks")
+        if fire and not s.get("at"):
+            s["shots"] += rof * dt; self.ctx.inc("gun_fire_ticks")
+            if tgt and isinstance(tgt[0], tuple) and tgt[0][0] == "v": s["shots_v"] = s.get("shots_v", 0.0) + rof * dt   # s8t490: rounds at vehicles / aircraft - their hits are in no soldier hit row (report only)
         if fire and dual_ and tgt: self.ctx.inc("gun_dual_fire_" + ("plane" if air_ else "vehicle" if gv_ else "soldier"))
         dd_ = self.disp(i, s)
         if dd_ is not None and dt > 0:   # v59z142: the gun's fire spread term (see GUN_BURST_STOP)
@@ -1791,15 +2434,17 @@ class Gunner:
         # rounds fired, hits on AI soldiers by this bot (hits.by_bot: the game's hit records, the human as a victim is not counted)
         if now - s.get("acc_t", s["t0"]) >= GUNACC_S:
             h_ = self.hits.by_bot.get(i, 0); h0_ = s.get("acc_h", h_); r0_ = s.get("acc_r", 0.0)
-            if s["shots"] - r0_ >= 1.0: self.ctx.log(f"GUNACC bot{i} {(s.get('w') or {}).get('weapon') or s.get('wname') or s.get('kind') or '?'}: {s['shots'] - r0_:.0f} rounds, {h_ - h0_} hits on AI soldiers in {now - s.get('acc_t', s['t0']):.0f} s")
-            s["acc_t"] = now; s["acc_h"] = h_; s["acc_r"] = s["shots"]
+            if s["shots"] - r0_ >= 1.0: self.ctx.log(f"GUNACC bot{i} {(s.get('w') or {}).get('weapon') or s.get('wname') or s.get('kind') or '?'}: {s['shots'] - r0_:.0f} rounds, {h_ - h0_} hits on AI soldiers in {now - s.get('acc_t', s['t0']):.0f} s, {s.get('shots_v', 0.0) - s.get('acc_v', 0.0):.0f} at vehicles")
+            s["acc_t"] = now; s["acc_h"] = h_; s["acc_r"] = s["shots"]; s["acc_v"] = s.get("shots_v", 0.0)
         s["prev"] = (gy, gp, now, lx, ly)
         if now - s["tl"] > (0.5 if (tgt or fire or not GUNLOGQUIET_ON) else GUNLOG_IDLE_S): s["tl"] = now; self.ctx.log(f"GUNNER bot{i} yaw {gy:.1f} pitch {gp:.1f} (raw {gpr:.1f} sign {sg}) gunY {g[1]:+.2f} vhp {b.get('vhp')} ammo {b.get('gammo')} lx {lx:.2f} ly {ly:.2f} fire {fire} heat {s['heat']:.2f} rx {s['rx']:.0f} ry {s['ry']:.0f} tgt {tgt[0] if tgt else '-'}")
-        self.ctx.send(f"ctl {i} {s['dkey'] if (dual_ and tgt and s.get('dkey')) else 0} {lx:.3f} 400 {fire} {ly:.3f}")   # s8t431: throttle = the dual gun's shell
+        au_ = 1 if (GUNALT_ON and tgt and s.get("alt_use") and fire) else 0   # s8t446 GUNALT: the AltFire button instead of Fire
+        if au_ != s.get("alt_sent", 0): s["alt_sent"] = au_; self.ctx.send(f"ctlx {i} 23 {au_}"); (self.ctx.inc("gun_alt_fire") if au_ else None)
+        self.ctx.send(f"ctl {i} {s['dkey'] if (dual_ and tgt and s.get('dkey')) else 0} {lx:.3f} 400 {0 if au_ else fire} {ly:.3f}")   # s8t431: throttle = the dual gun's shell
         fixed_ = not lmg and not s.get("craft") and kind != "ship"   # v59z56: only a fixed gun's crew gets out at FLANK_M
         if flank and not (tgt and tgt[4]) and (fixed_ or flank[1] <= FLANK_M_VEH): return f"flanked by {flank[0]} at {flank[1]:.0f} m outside the arc"
         lh = self.hits.last_hit.get(i)
-        if lh and now - lh[0] < HIT_S and not (tgt and tgt[4]): return "hit with nothing seen inside the arc"
+        if lh and now - lh[0] < HIT_S and lh[0] >= (s["t0"] if GUNFLANK_ON else -1e9) and not (tgt and tgt[4]): return "hit with nothing seen inside the arc"   # s8t506: not the hits of the walk
         if now - s["active"] > IDLE_S:
             wf_ = self.__dict__.get("watch_fn")   # v59z80: a gun on the approach the team expects stays manned while that holds (gunuse.expected)
             if wf_ is not None and now - s.get("watch_t", -1e9) > 5.0:
@@ -1814,6 +2459,9 @@ class Gunner:
             try: self._mount_log(i)
             except Exception: self.ctx.inc("gun_rof_mlog_exc")
         s = self.st.pop(i, None)
+        if s and s.get("alt_sent"): self.ctx.send(f"ctlx {i} 23 0")   # s8t446 GUNALT: the AltFire button is let go with the seat
+        if s: self.ctx.__dict__.setdefault("seat_left", {})[i] = now   # s8t490 WEDGESOON (move.py)
+        if s and getattr(self, "trap", None) is not None: self.trap.left(i, s, now)   # s8t498 GUNTRAP
         if s: self.ctx.inc("gun_leave"); self.ctx.log(f"GUNNER bot{i} leaves after {now - s['t0']:.0f} s - {why}; modelled rounds fired {s['shots']:.0f}")
     def _rel_scope(self, W):
         """s8t361 GUNRELEASE: True for a gun seat the crew code never runs and whose exit orders nobody else serves - a ship (naval role) or a stationary gun

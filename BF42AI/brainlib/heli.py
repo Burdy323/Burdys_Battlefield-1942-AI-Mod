@@ -21,7 +21,7 @@ Signs live in crew.cal under '<tpl>|hroll' / '|hpitch' / '|hyaw' - NOT the plane
 helicopter's rotor-rack signs, and a helicopter must not start on the planes' shared signs (it tests its own in the hover).
 All values [D], untested in a game: watch 'HELI' lines in bf42brain.log and 'FLY ... heli' lines in BF42AI.log."""
 import math
-from . import switches as _sw
+from . import helisign, switches as _sw
 
 HELI_ON = _sw.flag("heli", True)   # switch heli: 0 = helicopters are flown as planes again (they are refused at the runway check)
 # s8t420 HUMAN TEMPLATE (USER 2026-12-11: 'I did a quick run with the huey to give a template on how its done - flying, fighting, and landing').
@@ -35,6 +35,32 @@ HELI_ATK_SPD = 25.0       # [D] gun-run speed (s8t420: was 18 to a hover 120 m o
 HELI_BREAK_M = 40.0       # [D] target closer than this -> egress (s8t420: was 80; the DLL fires inside 200 m and pulls up inside 40 m)
 HELI_EGRESS_M, HELI_EGRESS_S = 220.0, 8.0
 HELI_TILT = 30.0          # [D] most body tilt the DLL commands (s8t420: was 20; the human cruised at nose -15..-25 and flared to +30)
+# s8t444 HELIFLOW (USER 2026-12-14: 'Helicopters can be made to fly quicker, nimbler, and more efficiently. I notice they sometimes rock back and forth,
+# and stop plus stall at waypoints. Further more, they should generally try and fly low to the ground and land as fast as possible (within reason - they
+# shouldn't be blowing themselves up trying to land or skirt the tree tops/mountain sides)'). FACTS [V replay 20261214-205457 + BF42AI.log + bf42brain.log
+# HELIMODE]: 392 pitch swings > 12 deg (half-periods 2-3 s), most while the speed changed (DLL speed law, bf42ai.c v106o); the FLANKLZ waypoints round a
+# held point went out as LANDINGS (p2 1) - braking toward each; cruise 23-25 m over the ground at 24-28 m/s (median). RULES [D] (switch heliflow):
+# every fly command carries p2 & 64 (DLL v106o: ramped wanted speed, damped pitch, quicker landings - an older DLL ignores it); points on the way
+# (FLANKLZ waypoints, egress, the run to a support call) go out with p2 & 32 THRU - no braking - and within HELI_THRU_M of a waypoint the aim point
+# slides on along the next leg (the turn starts early); transit HELI_SPD_FLOW m/s at HELI_CRUISE_H_FLOW m over the ground (the obstacle rule keeps
+# HELI_OB_CLR over trees and roofs as before).
+HELIFLOW_ON = _sw.flag("heliflow", True)
+HELI_THRU_M, HELI_SPD_FLOW, HELI_CRUISE_H_FLOW = 140.0, 36.0, 22.0
+# s8t445 HELIGLIDE (USER 2026-12-14: 'I took a huey and flew it around showing low level flight for a transport heli and landing quickly. The AI heli's
+# could be better'). FACTS [V replay 20261214-225052, scratchpad t445 heliuser.py]: the human's Huey cruised at p10 10 m / p50 21 m over the ground at
+# 27-28 m/s (bots p10 16 / p50 24 m, 19 m/s); his last 25 m of height took 4-10 s while sinking up to 5-12 m/s with the nose up +10..+16, the bots 13-18 s
+# (brake, hover over the spot, sink 1-3 m/s); last 20 m/s to touchdown 1-8 s over 9-70 m (bots 6-13 s over 50-65 m). RULE [D]: (switch heliglide) every
+# smooth-mode command also carries p2 & 128 - DLL v106p comes down a glide path (height over the ground 0.22 x distance, at least 3 m) from 120 m out
+# while braking harder (3.0 / 3.3 m/s2), sinks up to 6 m/s on it, starts the last descent within 20 m below 6 m/s and sinks 4.0 / 2.5 / 1.2 m/s;
+# transport cruise HELI_CRUISE_H_GLIDE (the obstacle rule keeps it over trees and roofs); an older DLL ignores 128
+# s8t446 HURRY2 (DLL v106q, rides on heliglide; USER 2026-12-15: 'Helicopters, especially under fire, can still land quicker'). FACTS [V replay
+# 20261215-000016, scratchpad t446 togo.py / landtimes.py + DLL log]: every under-fire landing took 13-16 s from the 'land fast' order 240-320 m out
+# (bots from 300 m 11-16 s, the player 13-15.5 s; from 60 m ~4 s both) - the flight in matches; the last part did not: the hurry descent sank
+# 4.5 / 2.8 / 1.4 m/s (h > 8 / > 3.5 / below) from below 6 m/s, the player sinks 7-10 m/s and touches down rolling. NOW under fire with the glide:
+# glide sink up to 8 m/s (HELI_GLIDE_SINK_H), last descent from below 8 m/s at 6.0 / 4.0 / 2.0 m/s, landed at |vy| < 1.0 m/s after 300 ms
+HELIGLIDE_ON = HELIFLOW_ON and _sw.flag("heliglide", True)
+HELI_CRUISE_H_GLIDE = 18.0
+if HELIFLOW_ON: HELI_SPD, HELI_CRUISE_H = HELI_SPD_FLOW, (HELI_CRUISE_H_GLIDE if HELIGLIDE_ON else HELI_CRUISE_H_FLOW)
 HELI_WAIT_S, HELI_IDLE_S = 30.0, 8.0
 HELI_EMPTY_S, HELI_EMPTY_REFUSE_S = 60.0, 120.0
 HELI_UNLOAD_S = 12.0
@@ -152,6 +178,36 @@ HELI_HURRY_S, HELI_HURRY_H = 8.0, 10.0
 # magazine: circle the target meanwhile. Nobody known within GR_PICK_M: as before (the far target / patrol).
 GUNRUN_ON = _sw.flag("gunrun", True)
 GR_PICK_M, GR_NEAR_M, GR_BREAK_M, GR_RUN_S, GR_PAST_M, GR_PAST_S, GR_SPD, GR_FRIEND_M, GR_RELOAD_S = 450.0, 70.0, 42.0, 14.0, 60.0, 5.0, 22.0, 25.0, 18.0
+# s8t436 HELIGROUP + HELISUP (USER 2026-12-13, Op Hastings: 'Helicopters were still taking off when I had people following me, before they could get in. Transport
+# Helicopters were also taking off routinely without more than 1 passenger. Make sure the AI knows how to use the Requesting a Pickup and Requesting Helicopter
+# Support radio calls. Ideally, infantry (and also ideally, infantry groups of 2-3+) should be requesting helicopter transport (in mods with helicopters, of
+# course) to get them to their objectives'). FACTS [V replay + bf42brain.log of that round]: 23:47 the player got into a Huey that had just set down (state
+# 'mission', not 'waiting') and it flew off within 1 s, his men 40-60 m behind; a waiting pilot was himself taken as a follower; his PICKUP call was refused
+# with a Huey waiting empty at a pick-up; every bot trip carried one man: a man who boarded after a long wait on the pad met a wait limit that had long run
+# out, and 12 of 23 pick-ups found nobody (landing spots up to 108 m above the men, men who walked on). RULES [D]:
+#  (switch heligroup) (1) a person who gets into a helicopter standing on the ground in any state is waited for as on the pad; his followers within
+#  HELI_FOLLOW_M count as coming (HELI_FOLLOW_MAX_S at most); his GO radio from inside = off at once. (2) one man aboard: HELI_ONE_WAIT_S from HIS boarding for
+#  a second, HELI_ONE_MAX_S while somebody is on the way; men up to HELI_ORDER2_M off are ordered aboard. (3) a pick-up spot lies within HELI_DY_M of the
+#  men's height, 25 m or more from them, and they are told to meet it there (a field order) instead of walking on. (4) bots call in groups: two or more
+#  within HELI_GROUP_R of each other with an objective HELI_CALL_BOT_M or more away; one man alone only from HELI_SOLO_M. (5) the player's PICKUP also takes a
+#  helicopter waiting empty at a pick-up or one still on a drop (it comes after that); a repeated call moves the spot. (6) men just set down are not
+#  fetched again for HELI_OUT_S. (7) every mod with helicopters (was: EoD / DC only).
+#  (switch helisup) radio 14, 'Requesting helicopter support' in a mod whose text file says so: the nearest own gunship with a bot pilot flies to the caller
+#  and hunts the known enemies round him for HELI_SUP_S; squads in trouble call it too (cmdsupport._support).
+HELIGROUP_ON = _sw.flag("heligroup", True); HELISUP_ON = _sw.flag("helisup", True)
+# s8t443 HELISPAWN (USER Hastings 2026-12-14: 'Bots could still utilize transport helicopters a bit more to get around the map, they're very valuable').
+# FACTS [V bf42brain.log 18:48-19:09]: of 14 transport flights with men (Huey slick / Mi4T) 11 carried 1-2 ('lifts off after 21 s (nobody else coming):
+# ... passengers 1'); a dead man's spawn choice offered a transport helicopter only empty, as its pilot ('SPAWNSEL bot28 t1 dead -> plane Mi4T as driver
+# (planes are filled first; land 954 m)'), never a passenger seat in one waiting on its pad - the rest of the team respawned for walks of up to 954 m - and
+# the waiting pilot counted nobody who was about to spawn for it. RULE [D] (switch helispawn): a dead bot whose objective lies HELI_RIDE_MIN_M+ from an
+# own unarmed transport helicopter that waits on the ground for men (its bot pilot in phase 'board') beside an own spawn group gets a passenger job in it
+# (spawnsel._heli_opts, cost = flight metres x HELI_SPAWN_K + HELI_SPAWN_OVER_M against his walk from the best land spawn; jobs hold its seats); after the
+# spawn he boards it (crew._spawn_job_pick); the pilot counts such pending spawns as men coming and waits for them up to HELI_RIDERS_WAIT_S
+# (HELI_RIDERS_H_S with the player aboard). 0 = as before
+HELISPAWN_ON = _sw.flag("helispawn", True); HELI_SPAWN_K, HELI_SPAWN_OVER_M, HELI_SPAWN_FRESH_S = 0.2, 150.0, 5.0
+HELI_FOLLOW_M, HELI_FOLLOW_MAX_S, HELI_ONE_WAIT_S, HELI_ONE_MAX_S, HELI_ORDER2_M, HELI_DY_M = 130.0, 45.0, 35.0, 60.0, 220.0, 8.0
+HELI_STEP_M = 30.0
+HELI_GROUP_R, HELI_SOLO_M, HELI_OUT_S, HELI_MEET_M, HELI_SUP_S, HELI_SUP_R = 60.0, 500.0, 90.0, 18.0, 90.0, 250.0
 HELIHURRY_SEEN = True   # [D] a landing zone in enemy sight counts as under fire too
 
 def hurry(A, i, b, W, st, now, lz, d, what):
@@ -183,6 +239,154 @@ def under_fire(A, i, b, W, st, now, lz=None):
         if zs_[3] > 0: return "zone seen"
     return None
 
+# s8t447 PADTHREAT (USER 2026-12-15 Camp Carroll: "I noticed US bots idling with their helicopters as NVA tanks sat beside them aiming at them. In
+# instances like that, they should take off as they're easy targets just sitting idle on the ground"). FACTS [V replay 20261215-014615, t447
+# helitank.py]: on the US pad (940-981, 1085-1114) Hueys / CH-47s / Loaches stood still with a T-54 / T-34-85 / PT-76 2-60 m away for 50-233 s
+# at a time (waits for men up to 60 s, then the next pilot boarded); the wait looked only at men coming. RULES [D] (switch padthreat): a
+# helicopter standing on its pad (board / pickup wait) lifts off at once when it was hit / shot at (under_fire) or crewed enemy armour - any
+# land vehicle with a real gun - is within HELI_PAD_THREAT_M with a terrain line of sight (always within HELI_PAD_NEAR_M); an empty transport
+# does not get out there; its next home is not a threatened pad (the own control point nearest to it with no such threat)
+PADTHREAT_ON = _sw.flag("padthreat", True)
+HELI_PAD_THREAT_M, HELI_PAD_NEAR_M = 200.0, 60.0
+_AIR_VT = ("VTFighter", "VTDiveBomber", "VTBomber", "VTLevelBomber", "VTTorpedoBomber")
+
+def armour_near(A, t, x, z):
+    """s8t447 PADTHREAT -> (vehicle, distance) of the nearest crewed enemy land vehicle with a real gun that threatens spot (x, z) of team t, or None"""
+    vn = getattr(A.crew, "vn", None); g = None; best = None
+    for v in A.veh.v.values():
+        if v.get("x") is None or not v.get("crew") or v.get("vtype") in _AIR_VT or A.is_heli(v): continue
+        tv = A.crew.own_team(v)
+        if tv is None or tv == t or not A.veh.alive(v): continue
+        d = math.hypot(v["x"] - x, v["z"] - z)
+        if d > HELI_PAD_THREAT_M or (best is not None and d >= best[1]): continue
+        if not any((w.get("velocity") or 0.0) >= HELI_REAL_V for q in (A.crew.seats(v) or []) for w in (q.get("weapons") or [])): continue
+        if d > HELI_PAD_NEAR_M and vn is not None:
+            g = A.ground_h(x, z) if g is None else g
+            if not vn.terrain_los((v["x"], v["z"]), A.ground_h(v["x"], v["z"]) + 2.5, (x, z), g + 2.0): continue
+        best = (v, d)
+    return best
+
+def pad_threat(A, i, W, st, now):
+    """s8t447 PADTHREAT -> why helicopter W of pilot i, waiting on the ground, must lift off now, or None (checked once a second)"""
+    if not PADTHREAT_ON: return None
+    if now - st.get("pt_t", -1e9) < 1.0: return st.get("pt_why")
+    st["pt_t"] = now; why = None
+    try:
+        uf = under_fire(A, i, A.ctx.bots.get(i) or {}, W, st, now)
+        if uf in ("hit", "shot at"): why = uf
+        else:
+            an = armour_near(A, st["team"], W["x"], W["z"])
+            if an is not None: why = f"enemy {an[0].get('name')} {an[1]:.0f} m away"
+    except Exception as e_:
+        A.ctx.inc("heli_pad_threat_exc")
+        if A.ctx.rn("heli_pad_threat_exc") <= 3: A.ctx.log(f"HELI pad threat exception {e_!r}")
+    st["pt_why"] = why
+    if why: A.ctx.inc("heli_pad_threat")
+    return why
+
+def safe_home(A, i, W, st, now):
+    """s8t447 PADTHREAT: home pad of pilot i under an armour threat -> the own control point nearest to it with none (st home moved), else None"""
+    if not PADTHREAT_ON or now - st.get("sh_t", -1e9) < 5.0: return None
+    st["sh_t"] = now; hx, hz = st["home"]
+    if armour_near(A, st["team"], hx, hz) is None: return None
+    cps = A.crew.cp_list() or {}; own = A.crew.cps.owner if getattr(A.crew, "cps", None) is not None else {}; best = None
+    for n, p in cps.items():
+        if own.get(n) != st["team"]: continue
+        d = math.hypot(p[0] - hx, p[1] - hz)
+        if d < HELI_PAD_THREAT_M or (best is not None and d >= best[0]) or armour_near(A, st["team"], p[0], p[1]) is not None: continue
+        best = (d, n, p[0], p[1])
+    if best is None: return None
+    st["home"] = (best[2], best[3]); A.ctx.inc("heli_safe_home")
+    A.ctx.log(f"HELI bot{i} {W['name']}: home pad under an armour threat - new home {best[1]} ({best[2]:.0f},{best[3]:.0f}), {best[0]:.0f} m away")
+    return best
+
+def go_now(A, W, now):
+    """s8t436: the player said GO from inside helicopter W (cmdsupport) in the last 20 s"""
+    return HELIGROUP_ON and now - (A.__dict__.get("_hgo") or {}).get(W["root"], -1e9) < 20.0
+
+def fresh_out(A, j, now):
+    """s8t436: man j was set down by a helicopter a moment ago"""
+    return HELIGROUP_ON and now - (A.__dict__.get("_hout") or {}).get(j, -1e9) < HELI_OUT_S
+
+def players_man(A, j, now):
+    """man j is under one of the player's own orders (field orders of the mod do not count)"""
+    cmd = getattr(A.ctx, "cmd", None)
+    if cmd is None or not hasattr(cmd, "ordered") or not cmd.ordered(j, now): return False
+    return not (HELIGROUP_ON and ((cmd.__dict__.get("porder") or {}).get(j) or {}).get("bot"))
+
+def goal_cp(A, j, now):
+    """the point man j really wants: his plan's, or (under a 'meets the helicopter' field order, whose plan names the nearest point) the one he had before"""
+    p = A.ctx.plan.get(j) or {}; cmd = getattr(A.ctx, "cmd", None)
+    o = (cmd.__dict__.get("porder") or {}).get(j) if (HELIGROUP_ON and cmd is not None) else None
+    if o is not None and o.get("kind") == "heli" and now <= o.get("until", 0.0): return (A.__dict__.get("_hgoal") or {}).get(j) or p.get("cp")
+    return p.get("cp")
+
+def followers_near(A, W, now):
+    """s8t436 HELIGROUP (1): the player's followers on foot within HELI_FOLLOW_M of helicopter W he sits in"""
+    cmd = getattr(A.ctx, "cmd", None); n = 0
+    if not HELIGROUP_ON or cmd is None or not hasattr(cmd, "following") or "H" not in (W.get("crew") or []): return 0
+    for j in list(cmd.__dict__.get("porder") or {}):
+        b = A.ctx.bots.get(j)
+        if b is None or not cmd.following(j, now) or b.get("veh") not in (None, "0x00000000", "0") or b.get("x") is None: continue
+        if math.hypot(b["x"] - W["x"], b["z"] - W["z"]) <= HELI_FOLLOW_M: n += 1
+    return n
+
+def one_hold(A, i, W, st, px, coming, now):
+    """s8t436 HELIGROUP (2) -> True while a transport with a bot or two aboard waits for more"""
+    if not HELIGROUP_ON: return False
+    if not px: st.pop("one_t", None); return False
+    w = now - st.setdefault("one_t", now)
+    if person_in(A, W) or go_now(A, W, now): return False
+    if coming and w < HELI_ONE_MAX_S + 10.0:   # a man a few steps from the door
+        for j, p in A.ctx.plan.items():
+            if j != i and p and p.get("state") == "BOARD" and p.get("root") == W["root"]:
+                bj = A.ctx.bots.get(j)
+                if bj and bj.get("x") is not None and bj.get("veh") in (None, "0x00000000", "0") and math.hypot(bj["x"] - W["x"], bj["z"] - W["z"]) < HELI_STEP_M: return True
+    if len(px) == 1: return w < (HELI_ONE_MAX_S if coming else HELI_ONE_WAIT_S)
+    return coming > 0 and w < HELI_ONE_MAX_S - 20.0
+
+def gather(A, i, W, st, men, px, pz, now):
+    """s8t436 HELIGROUP (3): the men of a pick-up walk to its landing spot and wait beside it (a field order, not the player's)"""
+    cmd = getattr(A.ctx, "cmd", None)
+    if not HELIGROUP_ON or cmd is None or not hasattr(cmd, "give_order"): return
+    men = [j for j in men if j in A.ctx.bots and not players_man(A, j, now)]
+    if not men: return
+    for j in men: A.__dict__.setdefault("_hgoal", {})[j] = goal_cp(A, j, now)
+    gather_end(A, st, None)
+    cx, cz = sum(A.ctx.bots[j]["x"] for j in men) / len(men), sum(A.ctx.bots[j]["z"] for j in men) / len(men); d = math.hypot(cx - px, cz - pz)
+    ux, uz = ((cx - px) / d, (cz - pz) / d) if d > 1.0 else (1.0, 0.0); eta = math.hypot(W["x"] - px, W["z"] - pz) / 22.0 + 14.0
+    try:
+        st["gather"] = cmd.give_order(men, now, kind="heli", until=now + min(130.0, eta + 40.0), team=st["team"], x=px + ux * HELI_MEET_M, z=pz + uz * HELI_MEET_M, brg=math.degrees(math.atan2(-ux, -uz)), why="meets the helicopter", bot=True)
+        A.ctx.inc("heli_gather"); A.ctx.log(f"HELI bot{i} {W['name']}: men {sorted(men)} go to the landing spot ({px:.0f},{pz:.0f}), {d:.0f} m, {eta:.0f} s before it is there")
+    except Exception as e_: A.ctx.inc("heli_gather_exc"); A.ctx.log(f"HELI gather exception {e_!r}")
+
+def gather_end(A, st, why):
+    o = st.pop("gather", None); cmd = getattr(A.ctx, "cmd", None)
+    if o is None or cmd is None or not o.get("men"): return
+    try:
+        if why is None:
+            for m in list(o["men"]): cmd.drop_man(m)
+        else: cmd.end_order(o, why)
+    except Exception: A.ctx.inc("heli_gather_exc")
+
+def gunships(A, t):
+    """s8t436 HELISUP: [(pilot, state, helicopter)] own helicopters with a bot pilot who has a weapon"""
+    out = []
+    for j, st in A.st.items():
+        if not st.get("heli") or st.get("team") != t or st.get("phase") not in ("board", "lift", "mission"): continue
+        W = A.veh.v.get(st["root"])
+        if W is not None and A.veh.alive(W) and not A.crew.burning(W) and A.crew.driver_of(W) == j and A.has_guns(W): out.append((j, st, W))
+    return out
+
+def support_call(A, t, x, z, who, now, why):
+    """s8t436 HELISUP: the nearest own gunship takes a helicopter support call at (x, z) -> (pilot, m) or None"""
+    if not (HELI_ON and HELISUP_ON): return None
+    c = [(math.hypot(W["x"] - x, W["z"] - z), j, st, W) for j, st, W in gunships(A, t) if who == "H" or st.get("sup") is None]
+    if not c: return None
+    d, j, st, W = min(c, key=lambda q: q[0]); st["sup"] = (x, z, now, who); st["atk"] = None; st["egress_until"] = 0.0
+    A.ctx.inc("heli_sup_" + ("player" if who == "H" else "bot")); A.ctx.log(f"HELISUP bot{j} {W['name']} takes the helicopter support call of {_who(who)} at ({x:.0f},{z:.0f}), {d:.0f} m away ({why})")
+    return j, d
+
 def ride_gun(A, W):
     """s8t424 HELIGUN: True when the door-gun men of helicopter W are riders (its pilot seat has no weapon)"""
     return HELIGUN_ON and W is not None and not A.has_guns(W)
@@ -193,11 +397,7 @@ def is_heli(A, W):
     if n not in c: c[n] = bool((A.crew.data(W).get("phys") or {}).get("heli"))
     return c[n]
 
-def hsigns(A, tpl):
-    out = []
-    for ax in ("hroll", "hpitch", "hyaw"):
-        c = A.crew.cal.get((tpl, ax)); out.append(int(c[0]) if c and c[1] >= 1 else 0)
-    return out
+def hsigns(A, tpl): return helisign.signs(A.crew.cal, tpl)   # s8t498 HELISIGN (rules at brainlib/helisign.py; was: the type's own flights only)
 
 def hlearn(A, tpl, sg):
     """the signs a finished lift-off flew -> crew.cal '<tpl>|h*'; a stored sign flips after 2 disagreeing flights"""
@@ -215,7 +415,8 @@ def world_m(A):
     return float(sd_ * ce_) if (sd_ and ce_) else float(getattr(A.nv, "world", 0.0) or 0.0)
 
 def clamp_map(A, x, z, m=60.0):
-    w = world_m(A)
+    w = world_m(A); b_ = getattr(A, "bnd", None)
+    if b_ is not None and b_.dist(x, z) < 0.0: return b_.pull(x, z, 20.0)   # s8t440 REALBORDER: a goal on out-of-bounds ground (bounds.py) -> just inside
     if w <= 0.0: return x, z
     return min(max(x, m), w - m), min(max(z, m), w - m)
 
@@ -237,8 +438,46 @@ def ob_ahead(A, x, z, y, gx, gz, skip_end=0.0):
         s += HELI_OB_STEP
     return (best[0], best[1]) if best else None
 
-def send(A, i, st, tgt, spd, p1, p2, p3=HELI_TILT, root="0", now=0.0):
+# s8t446 HELIALT (USER 2026-12-15: 'Make sure the map generator/mod analyses vehicles secondary attacks/bots and players in other seats and knows how to
+# utilize their weapons'). FACTS [V replay 20261215-000016 + vehicles_EoD.json]: bot Cobra pilots fired EoD_CobraHERocketRack (Fire) 15 times and the
+# EoD_CobraHEDPRocketRack (AltFire, slot 23, 14 rockets, radius 2) never; DLL heliStep pressed Fire only (planes press slot 23 since v106l FWDWPN).
+# Mi4A / Mi8A pilots carry a second rocket rack on slot 23 too. RULE [D] (switch helialt): in attacks and gun runs the pilot's forward slot 23 weapon
+# (air.fwd_weapon: >= FWD_MIN_V m/s, >= 2 rounds) goes off with the guns (DLL v106q 'fly' av) at a vehicle it hurts at least as much as the Fire
+# weapon (crew.dmg by the vehicle's material), at soldiers only when it has a blast of HELI_ALT_SPLASH_M or more
+HELIALT_ON = _sw.flag("helialt", True)
+HELI_ALT_SPLASH_M = 3.0
+
+def heli_alt(A, W, kind, key):
+    """s8t446 HELIALT -> (alt weapon velocity, its range) for this target, or None"""
+    if not HELIALT_ON: return None
+    fw = getattr(A, "fwd_weapon", None); a = fw(W) if fw is not None else None
+    if a is None: return None
+    ws = (A.crew.seats(W) or [{}])[0].get("weapons") or []; p = next((w for w in ws if w.get("fire_slot") == 8), None)
+    if kind == "vehicle":
+        v = A.veh.v.get(key) if getattr(A, "veh", None) is not None else None; m = A.crew.data(v).get("material", 50) if v is not None else 50
+        def hurt(w): return max(A.crew.dmg(w.get("att_direct"), m), A.crew.dmg(w.get("att_splash"), m)) if w else 0.0
+        if p is not None and hurt(a) < hurt(p): A.ctx.inc("heli_alt_weaker"); return None
+    elif (a.get("radius") or 0.0) < HELI_ALT_SPLASH_M: return None
+    A.ctx.inc("heli_alt_on"); return (float(a.get("velocity") or 0.0), 0.0)
+
+def send(A, i, st, tgt, spd, p1, p2, p3=HELI_TILT, root="0", now=0.0, thru=None, alt=None):
+    """thru (s8t444 HELIFLOW): tgt is a point on the way - 'line' (straight on) or the next point (x, z): sent with p2 & 32, and within HELI_THRU_M
+    the aim slides on along the next leg"""
+    if HELIFLOW_ON:
+        p2 = int(p2) | 64 | (128 if HELIGLIDE_ON else 0)   # s8t445 HELIGLIDE: DLL v106p glide landing
+        if thru is not None and not int(p2) & 7:
+            p2 |= 32; A.ctx.inc("heli_thru")
+            if thru != "line" and st.get("pos") is not None:
+                px_, pz_ = st["pos"][0], st["pos"][2]; dw_ = math.hypot(tgt[0] - px_, tgt[2] - pz_); L_ = math.hypot(thru[0] - tgt[0], thru[1] - tgt[2])
+                if dw_ < HELI_THRU_M and L_ > 1.0:
+                    e_ = min(HELI_THRU_M - dw_, L_); tgt = (tgt[0] + (thru[0] - tgt[0]) / L_ * e_, tgt[1], tgt[2] + (thru[1] - tgt[2]) / L_ * e_)
     x_, z_ = clamp_map(A, tgt[0], tgt[2]); tgt = (x_, tgt[1], z_)
+    bn_ = getattr(A, "bnd", None)
+    if bn_ is not None and getattr(A, "bordervia", False) and st.get("pos") is not None and not int(p2) & 1:   # s8t441 BORDERVIA: round the out-of-bounds ground, not across it (10 s there kill the crew)
+        vc_ = st.get("via_c")
+        if vc_ is None or now - vc_[0] > 0.5 or vc_[1] != (round(x_), round(z_)): vc_ = st["via_c"] = (now, (round(x_), round(z_)), bn_.via(st["pos"][0], st["pos"][2], x_, z_, now))
+        if vc_[2] is not None and vc_[2] != (x_, z_):
+            if not int(p2) & 2 and not int(p2) & 4: tgt = (vc_[2][0], tgt[1], vc_[2][1]); A.ctx.inc("heli_border_via")
     ob_ = None
     if HELI3_ON and st.get("pos") is not None:   # s8t421 HELI3 OBSTACLES (cached HELI_OB_KEEP_S per helicopter)
         oc_ = st.get("ob_c")
@@ -250,17 +489,82 @@ def send(A, i, st, tgt, spd, p1, p2, p3=HELI_TILT, root="0", now=0.0):
     if last and last[0] == key and now - last[1] < FLY_EVERY_S: return
     A.sent[i] = (key, now); fl = A.nv.water if A.nv.ok else -9999.0
     obs_ = f" {ob_[0]:.1f} 1 {int(ob_[1])}" if ob_ is not None else " 0 0 0"   # DLL v106h: tgy = obstacle top, gg = 1 (valid), stk = its distance
-    A.ctx.send(f"fly {i} 6 {FLY_MS} {tgt[0]:.1f} {tgt[1]:.1f} {tgt[2]:.1f} {spd:.1f} {p1:.1f} {int(p2)} {p3:.1f} {root} {sg[0]} {sg[1]} {sg[2]} {fl:.1f}{obs_}")
-    mk_ = {0: "fly", 1: "land", 2: "hold", 4: "attack", 9: "land fast", 20: "gun run"}.get(int(p2) & 31, str(p2))   # s8t424: 9 = land | 8 HURRY (DLL v106j)
+    alt_ = f" 0 0 0 0 0 {alt[0]:.0f} 0 0 {alt[1]:.0f} 0 0" if alt else ""   # s8t446 HELIALT: sal sfo mv5 mg ay AV ag agate ARNG amode dog (DLL v106q)
+    A.ctx.send(f"fly {i} 6 {FLY_MS} {tgt[0]:.1f} {tgt[1]:.1f} {tgt[2]:.1f} {spd:.1f} {p1:.1f} {int(p2)} {p3:.1f} {root} {sg[0]} {sg[1]} {sg[2]} {fl:.1f}{obs_}{alt_}")
+    mk_ = {0: "fly", 1: "land", 2: "hold", 4: "attack", 9: "land fast", 20: "gun run"}.get(int(p2) & 31, str(p2)) + (" through" if int(p2) & 32 else "")   # s8t424: 9 = land | 8 HURRY (DLL v106j)
     if (mk_, st.get("why")) != st.get("mode_sent"):
         st["mode_sent"] = (mk_, st.get("why")); A.ctx.log(f"HELIMODE bot{i} {st['tpl']} -> {mk_} ({tgt[0]:.0f},{tgt[1]:.0f},{tgt[2]:.0f}) ({st.get('why', '')})")
+
+# s8t446 GUNSHIP SEATS (USER 2026-12-15: 'Apache's/other attack heli's shouldn't normally be landing so their co-pilot gunner gets out. This is different
+# than Huey's/similar heli's that only have side door guns, seats that don't have firing capabilities, and exist primarily to transport soldiers' +
+# 'I used the Apache secondary gunner to show how effective it is' + the seats / secondary weapons request). FACTS [V bf42brain.log 00:08:10-00:08:39 +
+# replay 20261215-000016]: the player boarded bot10's EoD_Cobra gunner seat -> 'crew [10, 'H']' -> '1 men aboard -> landing zone (1321,882) 140 m from
+# East_Village, 892 m away' -> 'land fast' under fire (pax_of counts 'H' in any seat); he fired the minigun 91 and the 40 mm launcher 118 times from that
+# seat; no bot ever sat in a Cobra gunner seat (Cobras 'lift off after 35 s (armed, nobody coming): crew [19]') - order_riders orders men to
+# PASSENGER seats only. [V vehicles_EoD.json]: EoD_Cobra / Mi4A / Mi8A = pilot weapons + every other seat a gun seat; transports' 'gunner' seats
+# may carry fake weapons (HueyTMusicShooter / RescueRaft / binoculars: 0-1 m/s). RULES [D] (switch gunship): (1) a gun seat = a non-driver seat with
+# a weapon of HELI_REAL_V m/s or more; (2) a gunship (armed pilot seat) whose other seats are all gun seats keeps a person aboard as its gunner - he is
+# no passenger to set down; in other gunships he is a gunner once he fired from it within HELI_H_GUN_S; (3) a gunship standing with a free gun seat
+# orders the nearest man on foot within HELI_GUNNER_M to it (any objective - the gunner flies with it)
+GUNSHIP_ON = _sw.flag("gunship", True)
+HELI_REAL_V, HELI_H_GUN_S, HELI_GUNNER_M = 20.0, 20.0, 60.0
+# s8t447 GUNSPAWN + GUNWAIT (USER 2026-12-15: "Secondary Gunners on the apache seem to still not use their weaponry effectively"). FACTS [V
+# bf42brain 01:32 round]: Cobras lifted off "after 8 s (armed, nobody coming): crew [38]" 4 times; the order to the gun seat found a free man
+# within 60 m once (heli_order_gunner 1) - the men at the base were boarding hueys (BOARD = RIDE_BUSY) or further off; no Cobra flew with a bot
+# gunner. RULES [D]: (spawn, switch gunspawn) a dead bot near an own spawn group respawns for a waiting gunship's free gun seat (spawnsel job
+# "heli" seat "gunner", cost HELI_GUNSPAWN_COST: before any land spawn); (wait, switch gunwait) an armed helicopter with a free gun seat waits
+# up to HELI_GUN_WAIT_S on its pad (not HELI_IDLE_S) and calls men within HELI_GUNNER_M2 who are on their way to a transport too
+GUNSPAWN_ON = GUNSHIP_ON and _sw.flag("gunspawn", True)
+GUNWAIT_ON = GUNSHIP_ON and _sw.flag("gunwait", True)
+HELI_GUNSPAWN_COST, HELI_GUN_WAIT_S, HELI_GUNNER_M2 = -1.0, 20.0, 100.0
+
+def gun_seats(A, W):
+    """s8t446: indices of W's non-driver seats with a real weapon"""
+    c = A.__dict__.setdefault("_gseats", {}); n = W.get("name")
+    if n not in c: c[n] = [k for k, q in enumerate(A.crew.seats(W) or []) if k > 0 and any((w.get("velocity") or 0.0) >= HELI_REAL_V for w in (q.get("weapons") or []))]
+    return c[n]
+
+def h_gunner(A, W, now=None):
+    """s8t446 GUNSHIP: the person aboard gunship W rides as its gunner, not as a passenger"""
+    if not GUNSHIP_ON or "H" not in (W.get("crew") or []) or not A.has_guns(W): return False
+    ns_ = len(A.crew.seats(W) or []) - 1
+    if ns_ > 0 and len(gun_seats(A, W)) == ns_: return True
+    pc_ = getattr(A.ctx, "perc", None); ls_ = (getattr(pc_, "last_shot", None) or {}).get("H")
+    return ls_ is not None and __import__("time").time() - ls_ < HELI_H_GUN_S
+
+def order_gunners(A, i, W, st, now):
+    """s8t446 GUNSHIP (3): a gunship standing with a free gun seat orders the nearest man on foot to it"""
+    if not GUNSHIP_ON or not A.has_guns(W) or now - st.get("ordg_t", -1e9) < 3.0: return
+    st["ordg_t"] = now; gs_ = gun_seats(A, W)
+    if not gs_: return
+    taken = len([j for j in (W.get("crew") or []) if j != i and (j != "H" or h_gunner(A, W, now))])
+    claims = sum(1 for p in A.ctx.plan.values() if p and p.get("state") == "BOARD" and p.get("root") == W["root"])
+    if len(gs_) - taken - claims <= 0: return
+    best = None
+    for j, bj in A.ctx.bots.items():
+        if j == i or bj.get("kind") != 2 or A.crew.team(j) != st["team"] or bj.get("veh") not in (None, "0x00000000", "0") or fresh_out(A, j, now): continue
+        d = math.hypot(bj["x"] - W["x"], bj["z"] - W["z"])
+        if d > (HELI_GUNNER_M2 if GUNWAIT_ON else HELI_GUNNER_M) or abs((bj.get("y") or W["y"]) - W["y"]) > 6.0: continue
+        pl = A.ctx.plan.get(j) or {}
+        tr_ = GUNWAIT_ON and pl.get("state") == "BOARD" and pl.get("seat") == "passenger" and pl.get("root") != W["root"]   # s8t447: a man on his way to a transport
+        if (pl.get("state") in RIDE_BUSY and not tr_) or players_man(A, j, now) or now - st.setdefault("ordg", {}).get(j, -1e9) < 25.0: continue
+        if best is None or d < best[0]: best = (d, j)
+    if best is None: return
+    from . import crew as _cm
+    d, j = best; st["ordg"][j] = now; cmd = getattr(A.ctx, "cmd", None)
+    try:
+        if cmd is not None and A.ctx.plan.get(j): cmd.release(j)
+        A.ctx.plan[j] = dict(state="BOARD", root=W["root"], seat="gunner", t0=now, tries=0, tu=0.0, path=None, goal=None, vpos=(W["x"], W["z"]), back=_cm.BOARD_REAR_M, tu_wall=1e18, why="gunship gunner")
+        A.ctx.inc("heli_order_gunner"); A.ctx.log(f"HELI bot{i} {W['name']}: bot{j} ({d:.0f} m) ordered to the gun seat")
+    except Exception as e_: A.ctx.inc("heli_order_exc"); A.ctx.log(f"HELI order exception {e_!r}")
 
 def pax_of(A, i, W):
     """the men aboard to be set down at a landing zone. s8t420 (FACT [V bf42brain.log 13:37:53-13:38:52 + replay]: the human sat in seat 3 of
     the bot's EoD_Huey_slick - 'lifts off (nobody else coming): crew [.., 'H'], passengers 0' -> 'home for men' -> landed -> lifted again, 4
     hops to ~10 m in 60 s): the human counts as a passenger until he stays aboard through one unload of this sortie (then he rides as crew)"""
     st_ = A.st.get(i) or {}; rg_ = ride_gun(A, W)   # s8t424 HELIGUN: + the door-gun men of a transport
-    return [j for j in (W.get("crew") or []) if j != i and ((j == "H" and not st_.get("h_stays")) or (j != "H" and ((A.ctx.bots.get(j) or {}).get("gun") is None or rg_) and (A.ctx.bots.get(j) or {}).get("veh") != W["root"]))]
+    hg_ = h_gunner(A, W)   # s8t446 GUNSHIP: the person at a gunship's gun is crew
+    return [j for j in (W.get("crew") or []) if j != i and ((j == "H" and not st_.get("h_stays") and not hg_) or (j != "H" and ((A.ctx.bots.get(j) or {}).get("gun") is None or rg_) and (A.ctx.bots.get(j) or {}).get("veh") != W["root"]))]
 
 def gunners_of(A, i, W):
     if ride_gun(A, W): return []   # s8t424 HELIGUN: a transport's door-gun men are riders (pax_of)
@@ -270,6 +574,11 @@ def dry(A, x, z):
     if not getattr(A.nv, "ok", False) or getattr(A.nv, "sea", None) is None: return True
     try: return A.nv.depth(x, z) <= 0.0
     except Exception: return True
+
+def nowhere(A, x, z):
+    """s8t441 WAYOUT: men set down there find no way on (behind a closed fence, walled in)"""
+    wo_ = getattr(A.ctx, "wayout", None)
+    return wo_ is not None and wo_.bad_landing(x, z)
 
 def flat(A, x, z):
     hs = [A.ground_h(x + dx, z + dz) for dx, dz in ((0, 0), (HELI_LZ_PROBE_M, 0), (-HELI_LZ_PROBE_M, 0), (0, HELI_LZ_PROBE_M), (0, -HELI_LZ_PROBE_M))]
@@ -338,23 +647,99 @@ def lz_off(ax, cx, cz, px, pz):
     if ax is None or r < 1.0: return None
     return math.degrees(math.acos(max(-1.0, min(1.0, ((px - cx) * ax[0] + (pz - cz) * ax[1]) / r))))
 
-def lz_pick3(A, t, cx, cz, fx, fz, now, rings, ax=None, ecp=None):
+# s8t444 LZSEP (USER 2026-12-14 Charlie Don't Surf: 'some hueys crash into each other trying to land ontop of each other in the same space. Make sure
+# they don't try to land in the same exact spots and on top of eachother'). FACTS [V round 20:54 log]: 'HELI bot3 HueyT: 2 men aboard -> landing zone
+# (1044,901)' at 20:56:19 and 'HELI bot1 EoD_Huey_slick_m134: 4 men aboard -> landing zone (1044,901)' at 20:56:25 - the same zone (lz_pick3 is a pure
+# function of the point, the terrain and the enemies, so two helicopters for one point got one spot); at 20:56:53 bot3's sortie ended 'pilot gone
+# (dead)' and bot1's 'left the seat' in the same second (h 7-10 m). RULE [D] (switch lzsep): a landing spot (zone, pick-up, emergency, home pad) is
+# never within HELI_LZ_SEP_M of a spot another helicopter is landing on / waiting at, or of another helicopter standing or hovering low
+# (< HELI_LZ_LOW_H over the ground), or within HELI_LZ_VEH_M of any other vehicle standing there; a helicopter whose spot is taken on its way in
+# picks another one (counters heli_lzsep_skip / heli_lzsep_move).
+LZSEP_ON = _sw.flag("lzsep", True)
+# s8t506 UNLOADMOVE. FACT [V server round Hastings h534, 04:57:27-05:03:42]: two of five men got no exit out of the Mi4T at (1831,1261) (671 'use', none left); the pilot gave up after 12 s, took the same landing zone 15 m away (nearer than 40 m =
+# 'landed') and began again: 30 times, to the end of the round. RULE [D] (switch unloadmove): where men could not get out, this helicopter does not land again within UNL_BAD_M: it takes off and lands elsewhere; the log names the game's replies
+UNLOADMOVE_ON, UNL_BAD_M = _sw.flag("unloadmove", True), 45.0
+HELI_LZ_SEP_M, HELI_LZ_LOW_H, HELI_LZ_VEH_M = 30.0, 12.0, 14.0   # [D] a Huey rotor is ~15 m across: two rotors + a gap
+def lz_others(A, me):
+    """s8t444 LZSEP -> [(x, z, radius, what)] spots helicopter pilot `me` must keep off: other helicopters' landing / waiting spots and other
+    helicopters low over the ground (radius HELI_LZ_SEP_M), other vehicles standing (HELI_LZ_VEH_M)"""
+    if not (HELI_ON and LZSEP_ON) or me is None: return []
+    out = [(p[0], p[1], UNL_BAD_M, "the men could not get out there") for p in (A.st.get(me) or {}).get("bad_lz") or ()]; myroot = (A.st.get(me) or {}).get("root")
+    for j, s in A.st.items():
+        if j == me or not s.get("heli") or s.get("phase") in ("failed", "out", "bail") or s.get("root") == myroot: continue
+        bj = A.ctx.bots.get(j)
+        if bj is None or bj.get("veh") in (None, "0x00000000", "0"): continue
+        ph_ = s.get("phase")
+        for k in ("lz", "pick", "emerg"):
+            p = s.get(k)
+            if p is not None and (k != "emerg" or ph_ == "emerg"): out.append((p[0], p[1], HELI_LZ_SEP_M, f"bot{j}'s {k}"))
+    for v in A.veh.v.values():
+        if v.get("root") == myroot or v.get("x") is None or v.get("z") is None or not A.veh.alive(v): continue
+        h_ = (v.get("y") or 0.0) - A.ground_h(v["x"], v["z"])
+        if is_heli(A, v):
+            if h_ < HELI_LZ_LOW_H: out.append((v["x"], v["z"], HELI_LZ_SEP_M, v.get("name") or "helicopter"))
+        elif h_ < 4.0 and (v.get("speed") or 0.0) < 3.0 and not A.nv.is_ship(v): out.append((v["x"], v["z"], HELI_LZ_VEH_M, v.get("name") or "vehicle"))
+    return out
+
+def lz_taken(others, x, z):
+    """s8t444 LZSEP -> the (x, z, radius, what) of lz_others that spot (x, z) is too near, or None"""
+    for o in others:
+        if math.hypot(o[0] - x, o[1] - z) < o[2]: return o
+    return None
+
+HELI_LZ_PAD_M = 10.0   # [D] s8t444 LZSEP: the home pad counts as taken only with another helicopter / vehicle ON it (map makers space the pads)
+def pad_taken(A, i, x, z):
+    """s8t444 LZSEP -> the name of another helicopter low over / vehicle standing within HELI_LZ_PAD_M of pad (x, z), or None"""
+    for o in lz_others(A, i):
+        if not o[3].startswith("bot") and math.hypot(o[0] - x, o[1] - z) < HELI_LZ_PAD_M: return o[3]
+    return None
+
+def lz_free(A, i, t, x, z, fx, fz, now, why):
+    """s8t444 LZSEP -> (x, z) a free spot near (x, z) (itself when nothing is near it), else (x, z)"""
+    o_ = lz_others(A, i); tk_ = lz_taken(o_, x, z)
+    if tk_ is None: return (x, z)
+    p_ = lz_pick3(A, t, x, z, fx, fz, now, (25.0, 40.0, 55.0, 70.0, 90.0), me=i) or lz_pick(A, x, z, fx, fz, rings=(30.0, 45.0, 60.0, 80.0), me=i)
+    A.ctx.inc("heli_lzsep_move")
+    if p_ is None: return (x, z)
+    A.ctx.log(f"LZSEP bot{i}: {why} ({x:.0f},{z:.0f}) is {math.hypot(tk_[0] - x, tk_[1] - z):.0f} m from {tk_[3]} - lands at ({p_[0]:.0f},{p_[1]:.0f}) instead")
+    return (p_[0], p_[1])
+
+# s8t498 LZROAD. FACT [V Irving server round 12-22 03:10-03:22]: pick-ups at (1178,712)-(1203,751), on the only road out of the US base, in both rounds; one helicopter waiting there for its men held three tanks
+# for 50 s. RULE [D] (switch lzroad): a landing spot whose rotor ring (LZROAD_R) touches a mapped road counts LZROAD_W metres worse. 0 = as before
+try: LZROAD_ON = _sw.flag("lzroad", True)
+except Exception: LZROAD_ON = True
+LZROAD_R, LZROAD_W = 8.0, 60.0   # [D]
+
+
+def lz_road(A, x, z):
+    """s8t498 LZROAD -> True: a helicopter on the ground at (x, z) stands in a road"""
+    vn = getattr(A.crew, "vn", None)
+    if not LZROAD_ON or vn is None or getattr(vn, "road", None) is None: return False
+    return any(vn.on_road(x + dx * LZROAD_R, z + dz * LZROAD_R) for dx, dz in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (0.7, -0.7), (-0.7, 0.7), (-0.7, -0.7)))
+
+
+def lz_pick3(A, t, cx, cz, fx, fz, now, rings, ax=None, ecp=None, yref=None, ysoft=None, me=None):
     """s8t421 HELI3 LANDING -> (x, z, spread) the best dry, flat, clear spot round (cx, cz): near the point, out of enemy sight, on the side the
     helicopter (fx, fz) comes from; None when no spot is dry, flat and clear. s8t423 FLANKLZ: ax (lz_axis) - an attack prefers the flanks / the
-    far side of the point, a reinforcement the side away from the enemies; ecp - enemy-held points (no drop within HELI_FLANK_ECP_M)"""
-    best = None
+    far side of the point, a reinforcement the side away from the enemies; ecp - enemy-held points (no drop within HELI_FLANK_ECP_M).
+    s8t444 LZSEP: me (the pilot) - no spot near another helicopter's (lz_others)"""
+    best = None; oth_ = lz_others(A, me)
     for rr in rings:
         for k in range(1 if rr <= 0.0 else 12):
             a = math.radians(30.0 * k); px, pz = clamp_map(A, cx + rr * math.sin(a), cz + rr * math.cos(a))
-            if not dry(A, px, pz): continue
+            if not dry(A, px, pz) or nowhere(A, px, pz): continue
+            if oth_ and lz_taken(oth_, px, pz) is not None: A.ctx.inc("heli_lzsep_skip"); continue
             sp = flat(A, px, pz)
             if sp > HELI_LZ_FLAT_M * 1.5 or not lz_clear(A, px, pz): continue
+            dy_ = abs(A.ground_h(px, pz) - (yref if yref is not None else ysoft)) if HELIGROUP_ON and (yref is not None or ysoft is not None) else 0.0   # s8t436 (3)
+            if yref is not None and dy_ > HELI_DY_M: A.ctx.inc("heli_lz_high"); continue
             ns_, dm_ = lz_seen(A, t, px, pz, now)
-            sc = rr + math.hypot(px - fx, pz - fz) * 0.15 + 20.0 * sp + HELI_LZ_SEEN_W * ns_ + (200.0 if dm_ < HELI_LZ_NEAR_M else 0.0)
+            sc = (8.0 * max(0.0, dy_ - 1.5) if yref is not None else 2.0 * max(0.0, dy_ - 4.0)) + rr + math.hypot(px - fx, pz - fz) * 0.15 + 20.0 * sp + HELI_LZ_SEEN_W * ns_ + (200.0 if dm_ < HELI_LZ_NEAR_M else 0.0)
             if ax is not None and rr > 0.0:   # s8t423 FLANKLZ
                 c_ = math.cos(math.radians(lz_off(ax, cx, cz, px, pz) or 0.0))
                 sc += HELI_FLANK_W * (min(1.0, max(0.0, c_ / 0.866)) if ax[2] == "attack" else max(0.0, -c_))
                 if ax[2] == "attack" and ecp and any(math.hypot(px - ex, pz - ez) < HELI_FLANK_ECP_M for ex, ez in ecp): sc += 200.0
+            if (best is None or sc < best[0]) and lz_road(A, px, pz): sc += LZROAD_W; A.ctx.inc("heli_lzroad")   # s8t498
             if best is None or sc < best[0]: best = (sc, px, pz, sp, ns_)
     if best is not None: A.ctx.inc("heli_lz_seen_%d" % min(best[4], 3))
     return best[1:4] if best else None
@@ -368,29 +753,90 @@ def lz_rings(A, t, nm, cx, cz, now):
     if not any(math.hypot(e[0] - cx, e[1] - cz) < HELI_LZ_HOT_M for e in ke or []): return HELI_LZ_RINGS_COLD
     return HELI_LZ_RING + (180.0,)
 
-def lz_pick(A, cx, cz, fx, fz, rings=HELI_LZ_RING):
-    """-> (x, z, spread) a dry, flat spot round (cx, cz), nearest the helicopter (fx, fz) side; None if no ring spot is dry"""
-    best = None
+def lz_pick(A, cx, cz, fx, fz, rings=HELI_LZ_RING, me=None):
+    """-> (x, z, spread) a dry, flat spot round (cx, cz), nearest the helicopter (fx, fz) side; None if no ring spot is dry
+    (s8t444 LZSEP: me - a spot near another helicopter's scores 500 worse)"""
+    best = None; oth_ = lz_others(A, me)
     for rr in rings:
         for k in range(12):
             a = math.radians(30.0 * k); px, pz = clamp_map(A, cx + rr * math.sin(a), cz + rr * math.cos(a))
-            if not dry(A, px, pz): continue
+            if not dry(A, px, pz) or nowhere(A, px, pz): continue
             sp = flat(A, px, pz)
-            sc = math.hypot(px - fx, pz - fz) * 0.3 + rr + (0.0 if sp <= HELI_LZ_FLAT_M else 40.0 * sp)
-            if best is None or sc < best[0]: best = (sc, px, pz, sp)
-        if best is not None and best[3] <= HELI_LZ_FLAT_M: break
-    return best[1:] if best else None
+            tk_ = bool(oth_) and lz_taken(oth_, px, pz) is not None
+            sc = math.hypot(px - fx, pz - fz) * 0.3 + rr + (0.0 if sp <= HELI_LZ_FLAT_M else 40.0 * sp) + (500.0 if tk_ else 0.0)
+            if best is None or sc < best[0]: best = (sc, px, pz, sp, tk_)
+        if best is not None and best[3] <= HELI_LZ_FLAT_M and not best[4]: break
+    return best[1:4] if best else None
+
+# s8t498 PICKCLAIM / LIFTSEP. FACTS [V Irving server rounds 12-22 03:10-03:22 and 03:47-03:59]: 03:49:17 the Huey of bot35 lifted off for men [44, 46] at (1188,715), 03:49:20 the CH-47 of bot36 on the pad 26 m beside it
+# for the same two men, 03:49:26 both were in one another at (849,567), 16 m up: both pilots dead in the same second; 03:49:37 a third one set out for them. Man 7 was fetched twice (03:11:00, 03:11:45), 38 and 54 twice
+# (03:16:38, 03:17:08), man 19 by three at once (03:57:20-26). RULES [D]: (1) men on their way to another helicopter's landing spot are not counted by a pilot looking for riders (switch pickclaim); (2) a helicopter ready
+# to leave its pad stays on it while another one with a crew lifts off or flies lower than LIFTSEP_H within LIFTSEP_M, LIFTSEP_S at most (switch liftsep). 0 = as before
+try: PICKCLAIM_ON, LIFTSEP_ON = _sw.flag("pickclaim", True), _sw.flag("liftsep", True)
+except Exception: PICKCLAIM_ON = LIFTSEP_ON = True
+LIFTSEP_M, LIFTSEP_H, LIFTSEP_S = 60.0, 30.0, 10.0   # [D]
+
+
+def fetched(A, me):
+    """s8t498 PICKCLAIM -> the men other helicopters are on their way to"""
+    out = set()
+    if not PICKCLAIM_ON: return out
+    for j, s in A.st.items():
+        if j == me or not s.get("heli") or s.get("pick") is None or s.get("phase") not in ("lift", "mission", "pickup"): continue
+        if (A.ctx.bots.get(j) or {}).get("veh") in (None, "0x00000000", "0"): continue
+        o = s.get("gather"); out.update((o.get("men") or ()) if o is not None else ())
+    return out
+
+
+def lift_traffic(A, i, W, st, now):
+    """s8t498 LIFTSEP -> the name of the helicopter this one waits for on its pad, or None"""
+    if not LIFTSEP_ON or now - st.get("ls_t0", now) >= LIFTSEP_S: return None
+    up = {s.get("root") for j, s in A.st.items() if j != i and s.get("heli") and s.get("phase") == "lift"}
+    for v in A.veh.v.values():
+        if v.get("root") == W["root"] or v.get("x") is None or not v.get("crew") or not is_heli(A, v) or not A.veh.alive(v): continue
+        if math.hypot(v["x"] - W["x"], v["z"] - W["z"]) >= LIFTSEP_M: continue
+        h = (v.get("y") or 0.0) - W["y"]
+        if v.get("root") in up or (h < LIFTSEP_H and (v.get("y") or 0.0) - A.ground_h(v["x"], v["z"]) > 3.0): return v.get("name") or "helicopter"
+    return None
+
+
+# s8t506 HELIDRY. FACTS [V Operation Irving 03:54:06-03:59:31]: three helicopters ordered bots 14, 16, 19 aboard about 35 times across deep water; the swim rule sent each man back to land (he 'waits for a ride'); one Huey stood
+# 170 s, a CH-47 51 s, nobody got in: men were chosen by straight distance alone. RULE [D] (switch helidry): a man is ordered aboard / fetched only when the walk to the helicopter / its landing spot has no deep water
+# (looked at only when water lies on the straight line; no walk found within DRY_EXP steps = not called). 0 = as before
+try: HELIDRY_ON = _sw.flag("helidry", True)
+except Exception: HELIDRY_ON = True
+DRY_EXP, DRY_KEEP_S, DRY_STEP_M = 4000, 10.0, 2.0
+def dry_way(A, j, x, z, now):
+    """HELIDRY: False when man j can come to (x, z) only through deep water"""
+    nv = getattr(A.crew, "nav", None); b = A.ctx.bots.get(j); wt = getattr(nv, "water", None)
+    if not HELIDRY_ON or nv is None or b is None or wt is None: return True
+    C = A.__dict__.setdefault("_hdry", {}); c = C.get(j)
+    if c is not None and now - c[0] < DRY_KEEP_S and math.hypot(c[1] - x, c[2] - z) < 10.0: return c[3]
+    ok = True; bx, bz = b["x"], b["z"]; n = max(1, int(math.hypot(x - bx, z - bz) / DRY_STEP_M))
+    wet = lambda px, pz: (lambda k: k is not None and bool(wt[k]))(nv._k(px, pz))
+    if any(wet(bx + (x - bx) * q / n, bz + (z - bz) * q / n) for q in range(n + 1)):   # only when water lies between them
+        p = nv.astar_xz(bx, bz, x, z, max_exp=DRY_EXP); q0 = (bx, bz); ok = bool(p)
+        for q in p or ():
+            m = max(1, int(math.hypot(q[0] - q0[0], q[1] - q0[1]) / DRY_STEP_M))
+            if any(wet(q0[0] + (q[0] - q0[0]) * s / m, q0[1] + (q[1] - q0[1]) * s / m) for s in range(1, m + 1)): ok = False; break
+            q0 = q
+    C[j] = (now, x, z, ok)
+    if not ok: A.ctx.inc("heli_man_wet")
+    return ok
+
 
 def pick_spot(A, i, t, x, z, st, now, nmin=None):
     """s8t421 HELI3 PICK-UP -> (x, z, label, key) a clear landing spot by HELI_PICK_MIN or more own men on foot (within HELI_PICK_R of each other)
     whose objective is HELI_PICK_FAR_M or more away, not by the helicopter's own pad (250 m: it waits there anyway), or None"""
-    cps = A.crew.cp_list() or {}; men = []; obj_ = {}
+    cps = A.crew.cp_list() or {}; men = []; obj_ = {}; row_ = {}; tk_ = fetched(A, i)   # s8t498 PICKCLAIM
     for j, bj in A.ctx.bots.items():
         if j == i or bj.get("kind") != 2 or A.crew.team(j) != t or bj.get("veh") not in (None, "0x00000000", "0"): continue
         pl = A.ctx.plan.get(j) or {}; c = cps.get(pl.get("cp")) if pl.get("cp") else None
-        if c is None or math.hypot(c[0] - bj["x"], c[1] - bj["z"]) < HELI_PICK_FAR_M: continue
+        if c is None or math.hypot(c[0] - bj["x"], c[1] - bj["z"]) < (HELI_SOLO_M if HELIGROUP_ON and nmin == 1 else HELI_PICK_FAR_M): continue   # s8t436: one man alone only for a long way
         if HELIWAIT_ON and pl.get("state") in RIDE_BUSY: continue   # s8t429
-        men.append((bj["x"], bj["z"])); obj_[(bj["x"], bj["z"])] = c
+        if fresh_out(A, j, now) or (HELIGROUP_ON and players_man(A, j, now)): continue   # s8t436
+        if j in tk_: A.ctx.inc("heli_pick_claimed"); continue
+        men.append((bj["x"], bj["z"])); obj_[(bj["x"], bj["z"])] = c; row_[(bj["x"], bj["z"])] = j
     best = None; hx, hz = st["home"]; sk_ = st.get("pick_skip") or {}
     for mx, mz in men:
         grp = [(a, b) for a, b in men if math.hypot(a - mx, b - mz) < HELI_PICK_R]
@@ -402,10 +848,18 @@ def pick_spot(A, i, t, x, z, st, now, nmin=None):
         sc = -100.0 * len(grp) + 0.2 * math.hypot(cx - x, cz - z)
         if best is None or sc < best[0]:
             best = (sc, cx, cz, len(grp), key)
-            if HELIWAIT_ON: lx_, lz_ = lead_pos([(a, b, obj_[(a, b)]) for a, b in grp], math.hypot(cx - x, cz - z)); best = (sc, lx_, lz_, len(grp), key)   # s8t429: ahead of them
+            if HELIGROUP_ON: g0_ = [row_[q] for q in grp]   # s8t436 (3): they wait there - no lead
+            elif HELIWAIT_ON: lx_, lz_ = lead_pos([(a, b, obj_[(a, b)]) for a, b in grp], math.hypot(cx - x, cz - z)); best = (sc, lx_, lz_, len(grp), key)   # s8t429: ahead of them
     if best is None: return None
-    p_ = lz_pick3(A, t, best[1], best[2], x, z, now, (0.0, 25.0, 45.0, 70.0))
+    if HELIGROUP_ON:
+        ys_ = [A.ctx.bots[j].get("y") for j in g0_ if j in A.ctx.bots and A.ctx.bots[j].get("y") is not None]
+        p_ = lz_pick3(A, t, best[1], best[2], x, z, now, (25.0, 45.0, 70.0, 95.0), yref=sum(ys_) / len(ys_) if ys_ else None, me=i); st["pick_men"] = g0_
+    else: p_ = lz_pick3(A, t, best[1], best[2], x, z, now, (0.0, 25.0, 45.0, 70.0), me=i)
     if p_ is None: st.setdefault("pick_skip", {})[best[4]] = now; A.ctx.inc("heli_pick_noclear"); return None
+    if HELIDRY_ON and HELIGROUP_ON:   # s8t506: enough of them must be able to walk there
+        d_ = [j for j in g0_ if dry_way(A, j, p_[0], p_[1], now)]
+        if len(d_) < (nmin or HELI_PICK_MIN): st.setdefault("pick_skip", {})[best[4]] = now; A.ctx.inc("heli_pick_wet"); return None
+        st["pick_men"] = d_; return (p_[0], p_[1], f"{len(d_)} men", best[4])
     return (p_[0], p_[1], f"{best[3]} men", best[4])
 
 RIDE_BUSY = ("FIGHT", "UNDERFIRE", "BOARD", "REPAIR", "HEALGO", "MINE", "DISARM", "VEXP", "BREACH")   # s8t429: men who are not fetched / ordered aboard
@@ -421,6 +875,7 @@ def pick_steer(A, i, W, st, t, x, z, now):
     if not HELIWAIT_ON or pk[3] == "call" or now - st.get("pks_t", -1e9) < 5.0: return
     st["pks_t"] = now; d = math.hypot(pk[0] - x, pk[1] - z)
     if d < 110.0: return   # on final
+    if HELIGROUP_ON and st.get("gather") is not None and len([j for j in st["gather"].get("men") or () if j in A.ctx.bots]) >= 1: return   # s8t436: they go to the spot
     cps = A.crew.cp_list() or {}; men = []
     for j, bj in A.ctx.bots.items():
         if j == i or bj.get("kind") != 2 or A.crew.team(j) != t or bj.get("veh") not in (None, "0x00000000", "0") or math.hypot(bj["x"] - pk[0], bj["z"] - pk[1]) > 170.0: continue
@@ -431,7 +886,7 @@ def pick_steer(A, i, W, st, t, x, z, now):
         st.setdefault("pick_skip", {})[pk[3]] = now; st["pick"] = None; st["pick_t"] = -1e9; A.ctx.inc("heli_pick_gone"); return
     lx, lz = lead_pos(men, d)
     if math.hypot(lx - pk[0], lz - pk[1]) < 50.0: return
-    p_ = lz_pick3(A, t, lx, lz, x, z, now, (0.0, 25.0, 45.0, 70.0))
+    p_ = lz_pick3(A, t, lx, lz, x, z, now, (0.0, 25.0, 45.0, 70.0), me=i)
     if p_ is not None and math.hypot(p_[0] - pk[0], p_[1] - pk[1]) > 25.0: st["pick"] = (p_[0], p_[1], f"{len(men)} men", pk[3]); A.ctx.inc("heli_pick_steer")
 
 def order_riders(A, i, W, st, now):
@@ -443,19 +898,26 @@ def order_riders(A, i, W, st, now):
     free = len(A.crew.seats(W)) - len(W.get("crew") or []) - len(W.get("pcrew") or []) - claims
     if free <= 0: return
     cps = A.crew.cp_list() or {}; out = []; od_ = st.setdefault("ord", {}); cmd = getattr(A.ctx, "cmd", None)
+    rm_ = HELI_ORDER_M if not HELIGROUP_ON else (HELI_ORDER2_M if len(pax_of(A, i, W)) + claims < 2 else HELI_RIDERS_M); dy_ = 6.0 if not HELIGROUP_ON or W["y"] - A.ground_h(W["x"], W["z"]) > 4.0 else 12.0   # s8t436 (2)
     for j, bj in A.ctx.bots.items():
-        if j == i or bj.get("kind") != 2 or A.crew.team(j) != st["team"] or bj.get("veh") not in (None, "0x00000000", "0") or now - od_.get(j, -1e9) < 25.0: continue
+        if j == i or bj.get("kind") != 2 or A.crew.team(j) != st["team"] or bj.get("veh") not in (None, "0x00000000", "0") or now - od_.get(j, -1e9) < (6.0 if HELIGROUP_ON and (A.ctx.plan.get(j) or {}).get("root") != W["root"] and st.setdefault("ordn", {}).get(j, 0) < 2 else 25.0): continue   # s8t436: one quick second try
         d = math.hypot(bj["x"] - W["x"], bj["z"] - W["z"])
-        if d > HELI_ORDER_M or abs((bj.get("y") or W["y"]) - W["y"]) > 6.0: continue   # (a rooftop pad: nobody from the street)
-        pl = A.ctx.plan.get(j) or {}; c = cps.get(pl.get("cp")) if pl.get("cp") else None
+        if d > rm_ or abs((bj.get("y") or W["y"]) - W["y"]) > dy_ or fresh_out(A, j, now): continue   # (a rooftop pad: nobody from the street)
+        pl = A.ctx.plan.get(j) or {}; gc_ = goal_cp(A, j, now); c = cps.get(gc_) if gc_ else None
         if pl.get("state") in RIDE_BUSY or c is None or math.hypot(c[0] - bj["x"], c[1] - bj["z"]) < HELI_RIDE_MIN_M: continue
-        if cmd is not None and hasattr(cmd, "ordered") and cmd.ordered(j, now): continue   # the player's men come with the player
-        out.append((d, j, pl.get("cp")))
+        if players_man(A, j, now): continue   # the player's men come with the player
+        out.append((d, j, gc_))
     if not out: return
     from . import crew as _cm
     out.sort(); got = []
+    if HELIDRY_ON:   # s8t506: nobody is called across deep water
+        o_ = []
+        for q_ in out[:free + 4]:
+            if len(o_) < free and dry_way(A, q_[1], W["x"], W["z"], now): o_.append(q_)
+        out = o_
+        if not out: return
     for d, j, cp_ in out[:free]:
-        od_[j] = now
+        st["ordn"][j] = st.setdefault("ordn", {}).get(j, 0) + 1 if now - od_.get(j, -1e9) < 60.0 else 1; od_[j] = now
         try:
             if cmd is not None and A.ctx.plan.get(j): cmd.release(j)
             A.ctx.plan[j] = dict(state="BOARD", root=W["root"], seat="passenger", t0=now, tries=0, tu=0.0, path=None, goal=None, vpos=(W["x"], W["z"]), back=_cm.BOARD_REAR_M, tu_wall=1e18, why="helicopter takes men")
@@ -473,7 +935,10 @@ def h_wait(A, i, W, st, coming, full, now):
     if not person_in(A, W): st.pop("h_in", None); return False
     if st.get("h_in") is None: st["h_in"] = now; st["gw_last"] = now; A.ctx.inc("heli_h_in"); A.ctx.log(f"HELI bot{i} {W['name']}: a person got in - waits {HELI_H_HOLD_S:.0f} s for his men (crew {W.get('crew')})")
     w_ = now - st["h_in"]
+    if go_now(A, W, now): return False   # s8t436: the player says GO
     if full or st.get("h_stays"): return False
+    fn_ = followers_near(A, W, now)   # s8t436 (1)
+    if fn_ and w_ < HELI_FOLLOW_MAX_S: A.ctx.inc("heli_h_followers"); _log_every(A, st, "hf_log", f"HELI bot{i} {W['name']}: {fn_} of the player's men on their way - waits ({w_:.0f} s)", now); return True
     return w_ < HELI_H_HOLD_S or (coming > 0 and w_ < HELI_H_MAX_S)
 
 def station_spot(A, i, W, t, x, z, st, now):
@@ -488,13 +953,13 @@ def target_cp(A, t, x, z, now):
     if not cand: return None
     _, nm, c = min(cand, key=lambda q: q[0]); return nm, c[0], c[1]
 
-def riders_near(A, i, W, t):
+def riders_near(A, i, W, t, now_=None):
     """s8t423 HELIRIDE: own bots on foot within HELI_RIDERS_M of helicopter W whose objective is HELI_RIDE_MIN_M or more away"""
     cps = A.crew.cp_list() or {}; n = 0
     for j, bj in A.ctx.bots.items():
         if j == i or bj.get("kind") != 2 or A.crew.team(j) != t or bj.get("veh") not in (None, "0x00000000", "0"): continue
-        if math.hypot(bj["x"] - W["x"], bj["z"] - W["z"]) > HELI_RIDERS_M: continue
-        pl = A.ctx.plan.get(j) or {}; c = cps.get(pl.get("cp")) if pl.get("cp") else None
+        if math.hypot(bj["x"] - W["x"], bj["z"] - W["z"]) > HELI_RIDERS_M or (HELIGROUP_ON and (now_ is not None and (fresh_out(A, j, now_) or players_man(A, j, now_)) or abs((bj.get("y") or W["y"]) - W["y"]) > 12.0)): continue
+        gc_ = goal_cp(A, j, now_ if now_ is not None else 0.0); c = cps.get(gc_) if gc_ else None
         if c is None or math.hypot(c[0] - bj["x"], c[1] - bj["z"]) < HELI_RIDE_MIN_M: continue
         n += 1
     return n
@@ -503,7 +968,8 @@ def riders_hold(A, i, W, st, crew, waited, now):
     """s8t423 HELIRIDE -> True while men aboard should wait for more (riders near, under the wait cap)"""
     if not (HELIRIDE_ON and crew): return False
     if waited >= (HELI_RIDERS_H_S if "H" in crew else HELI_RIDERS_WAIT_S): return False
-    n = riders_near(A, i, W, st["team"])
+    if go_now(A, W, now): return False   # s8t436
+    n = riders_near(A, i, W, st["team"], now)
     if n: A.ctx.inc("heli_riders_wait"); _log_every(A, st, "rw_log", f"HELI bot{i} {W['name']} waits for more men: {len(crew)} aboard, {n} on foot within {HELI_RIDERS_M:.0f} m, waited {waited:.0f} s", now)
     return n > 0
 
@@ -522,6 +988,7 @@ def dest_cp(A, i, W, t, x, z, now):
 
 def call_mod(A):
     """s8t423 HELICALL: Eve of Destruction / Desert Combat only (USER)"""
+    if HELIGROUP_ON: return True   # s8t436 (7): wherever helicopters fly
     m = str((A.__dict__.get("_cmod") if "_cmod" in A.__dict__ else getattr(A.ctx, "modname", "")) or "").lower()
     return m.startswith("eod") or m == "dc" or m.startswith("dc_") or m.startswith("desertcombat") or m.startswith("desert_combat")
 
@@ -543,28 +1010,52 @@ def call(A, t, x, z, who, now, why, bot=False):
     if not (HELI_ON and HELI3_ON and HELICALL_ON) or not call_mod(A): return None
     best = None; veh = A.veh
     for j, st in A.st.items():
-        if not st.get("heli") or st.get("team") != t or st.get("call") is not None: continue
-        if any(s_.get("call_who") == who for s_ in A.st.values() if s_.get("heli") and s_.get("call") is not None): return None   # already called
+        if not st.get("heli") or st.get("team") != t or (st.get("call") is not None and not (HELIGROUP_ON and who == "H")): continue
+        cq_ = next((j_ for j_, s_ in A.st.items() if s_.get("heli") and s_.get("call") is not None and s_.get("call_who") == who), None)
+        if cq_ is not None:   # already called
+            if HELIGROUP_ON and who == "H":   # s8t436 (5): once more = come here
+                c_ = A.st[cq_]["call"]; mv_ = math.hypot(c_["x"] - x, c_["z"] - z) > 40.0; c_.update(x=x, z=z, t0=now); Wq = veh.v.get(A.st[cq_]["root"]) or {}
+                if mv_ and A.st[cq_].get("phase") == "mission": A.st[cq_]["pick"] = None
+                return cq_, math.hypot(Wq.get("x", x) - x, Wq.get("z", z) - z)
+            return None
         W = veh.v.get(st["root"])
         if W is None or not veh.alive(W) or A.crew.burning(W) or A.crew.driver_of(W) != j: continue
-        if A.has_guns(W) or gunners_of(A, j, W) or pax_of(A, j, W): continue
+        busy_ = bool(pax_of(A, j, W))
+        if A.has_guns(W) or (gunners_of(A, j, W) and not (HELIGROUP_ON and who == "H")) or (busy_ and not (HELIGROUP_ON and who == "H" and st.get("phase") in ("mission", "unload"))): continue
         if not any(q.get("role") == "passenger" for q in (A.crew.seats(W) or [])[1:]): continue
         ph = st.get("phase")
         if ph == "board":
             if bot and now - st.get("gw_t0", now) < HELI_CALL_IDLE_S: continue
+        elif HELIGROUP_ON and who == "H" and ph in ("pickup", "unload"): pass   # s8t436 (5): waiting empty at a pick-up / on a drop
         elif ph != "mission" or (bot and st.get("pick") is not None): continue
-        d = math.hypot(W["x"] - x, W["z"] - z)
+        d = math.hypot(W["x"] - x, W["z"] - z) + (600.0 if busy_ else 0.0)
         if d > HELI_CALL_M: continue
         if best is None or d < best[0]: best = (d, j, st, W)
     if best is None: return None
-    d, j, st, W = best
-    st["call"] = dict(x=x, z=z, who=who, t0=now, why=why); st["call_who"] = who; st["pick"] = None; st.pop("call_lz_t", None)
+    d, j, st, W = best; gather_end(A, st, None)
+    if HELIGROUP_ON and st.get("phase") == "pickup":   # s8t436 (5)
+        if d <= 60.0: st["gw_t0"] = now
+        else: st["phase"] = "mission"
+    near_ = HELIGROUP_ON and st.get("phase") == "pickup"; pk0_ = st.get("pick")
+    st["call"] = dict(x=x, z=z, who=who, t0=now, why=why); st["call_who"] = who; st["pick"] = (pk0_[0], pk0_[1], f"radio call of {_who(who)}", "call") if near_ and pk0_ else None; st.pop("call_lz_t", None)
     A.ctx.inc("heli_call"); A.ctx.inc("heli_call_" + ("player" if who == "H" else "bot"))
     A.ctx.log(f"HELICALL bot{j} {W['name']} takes the pickup call of {_who(who)} at ({x:.0f},{z:.0f}), {d:.0f} m away ({why})")
     return j, d
 
+# s8t498 PICKCAP. FACTS [V Operation Irving 12-22 03:54:25-03:57:15]: a Huey stood 170 s for bot14, who swam below a bank he could not climb 86-116 m off; each new boarding order (every 6 s) counted as 'on the way' and began the
+# 8 s of nobody coming anew. RULE [D] (switch pickcap): after HELI_PICK_CAP_S with nobody aboard it leaves unless a man on the way is within HELI_PICK_NEAR_M; HELI_PICK_CAP2_S ends it in any case. 0 = as before.
+try: PICKCAP_ON = _sw.flag("pickcap", True)
+except Exception: PICKCAP_ON = True
+HELI_PICK_CAP_S, HELI_PICK_CAP2_S, HELI_PICK_NEAR_M = 60.0, 85.0, 35.0
+def pick_over(A, i, W, waited):
+    """nobody is aboard: the helicopter has waited long enough for the men on the way"""
+    if not PICKCAP_ON or waited < HELI_PICK_CAP_S: return False
+    near = any(j != i and p and p.get("state") == "BOARD" and p.get("root") == W["root"] and A.ctx.bots.get(j) and math.hypot(A.ctx.bots[j]["x"] - W["x"], A.ctx.bots[j]["z"] - W["z"]) < HELI_PICK_NEAR_M for j, p in list(A.ctx.plan.items()))
+    if near and waited < HELI_PICK_CAP2_S: return False
+    A.ctx.inc("heli_pick_cap"); return True
+
 def call_drop(A, i, W, st, why, now):
-    cl = st.get("call") or {}; st["call"] = None; st["call_who"] = None
+    cl = st.get("call") or {}; st["call"] = None; st["call_who"] = None; gather_end(A, st, "no pick-up")
     if st.get("pick") and st["pick"][3] == "call": st["pick"] = None
     A.ctx.inc("heli_call_drop"); A.ctx.log(f"HELICALL bot{i} {W['name']}: the call of {_who(cl.get('who'))} dropped - {why}")
 
@@ -581,7 +1072,12 @@ def call_steer(A, i, W, st, t, x, z, now):
         if HELIWAIT_ON and cl["who"] != "H":   # s8t429 PICK_LEAD: a bot caller walks on toward his objective
             c_ = (A.crew.cp_list() or {}).get((A.ctx.plan.get(cl["who"]) or {}).get("cp")); dc_ = math.hypot(p[0] - x, p[1] - z)
             if c_ is not None and dc_ > 120.0: p = lead_pos([(p[0], p[1], c_)], dc_)
-        q = lz_pick3(A, t, p[0], p[1], x, z, now, (0.0, 25.0, 45.0, 70.0)) or lz_pick(A, p0_[0], p0_[1], x, z, rings=(0.0, 25.0, 50.0, 80.0))
+        if HELIGROUP_ON:   # s8t436 (3)
+            hp_ = getattr(A.ctx, "human_pos", None) if cl["who"] == "H" else None; yc_ = hp_[1] if hp_ else (A.ctx.bots.get(cl["who"]) or {}).get("y")
+            q = lz_pick3(A, t, p0_[0], p0_[1], x, z, now, (25.0, 45.0, 70.0, 95.0), yref=yc_, me=i) or lz_pick3(A, t, p0_[0], p0_[1], x, z, now, (25.0, 45.0, 70.0, 95.0, 120.0), ysoft=yc_, me=i)
+            if q is not None and cl["who"] != "H": gather(A, i, W, st, cl.get("men") or [cl["who"]], q[0], q[1], now)
+        else: q = None
+        q = q or lz_pick3(A, t, p[0], p[1], x, z, now, (0.0, 25.0, 45.0, 70.0), me=i) or lz_pick(A, p0_[0], p0_[1], x, z, rings=(0.0, 25.0, 50.0, 80.0), me=i)
         p = p0_
         if q is None: return call_drop(A, i, W, st, "no clear landing spot by him", now)
         st["pick"] = (q[0], q[1], f"radio call of {_who(cl['who'])}", "call")
@@ -594,11 +1090,11 @@ def call_order(A, i, W, st, now):
     b = A.ctx.bots.get(j); p = A.ctx.plan.get(j) or {}
     if not b or b.get("veh") not in (None, "0x00000000", "0") or (p.get("state") == "BOARD" and p.get("root") == W["root"]): return
     if math.hypot(b["x"] - W["x"], b["z"] - W["z"]) > HELI_RIDERS_M + 40.0: return
-    st["call_ord_t"] = now
+    st["call_ord_t"] = now; gc_ = goal_cp(A, j, now)
     try:
         from . import crew as _cm
         A.ctx.plan[j] = dict(state="BOARD", root=W["root"], seat="passenger", t0=now, tries=0, tu=0.0, path=None, goal=None, vpos=(W["x"], W["z"]), back=_cm.BOARD_REAR_M, tu_wall=1e18, why="helicopter pickup call")
-        if p.get("cp"): A.__dict__.setdefault("_hdest", {})[j] = p.get("cp")
+        if gc_: A.__dict__.setdefault("_hdest", {})[j] = gc_
         A.ctx.inc("heli_call_order"); A.ctx.log(f"HELICALL bot{i} {W['name']}: bot{j} (the caller) ordered aboard, {math.hypot(b['x'] - W['x'], b['z'] - W['z']):.0f} m")
     except Exception as e_: A.ctx.inc("heli_call_order_exc"); A.ctx.log(f"HELICALL order exception {e_!r}")
 
@@ -633,21 +1129,35 @@ def calls_tick(A, now):
             if W is None or A.has_guns(W) or pax_of(A, j, W) or gunners_of(A, j, W): continue
             if (s_.get("phase") == "board" and now - s_.get("gw_t0", now) >= HELI_CALL_IDLE_S) or (s_.get("phase") == "mission" and s_.get("pick") is None): free_.append(W)
         if not free_: continue
-        best = None
+        best = None; far_ = []
         for j, bj in A.ctx.bots.items():
-            if bj.get("kind") != 2 or A.crew.team(j) != t or bj.get("veh") not in (None, "0x00000000", "0"): continue
+            if bj.get("kind") != 2 or A.crew.team(j) != t or bj.get("veh") not in (None, "0x00000000", "0") or fresh_out(A, j, now) or (HELIGROUP_ON and players_man(A, j, now)): continue
             pl = A.ctx.plan.get(j) or {}
             if pl.get("state") in ("FIGHT", "UNDERFIRE", "BOARD", "REPAIR", "HEALGO", "MINE", "DISARM"): continue
             c = cps.get(pl.get("cp")) if pl.get("cp") else None
             if c is None: continue
             dc = math.hypot(c[0] - bj["x"], c[1] - bj["z"])
             if dc < HELI_CALL_BOT_M or min(math.hypot(W["x"] - bj["x"], W["z"] - bj["z"]) for W in free_) < HELI_CALL_GAP_M: continue
-            if best is None or dc > best[0]: best = (dc, j, bj)
+            far_.append((dc, j, bj))
+            if (best is None or dc > best[0]) and (not HELIGROUP_ON or dc >= HELI_SOLO_M): best = (dc, j, bj)
+        men_ = None
+        if HELIGROUP_ON:   # s8t436 (4): the largest group first
+            g_ = None
+            for dc, j, bj in far_:
+                q_ = [(k, bk) for _, k, bk in far_ if math.hypot(bk["x"] - bj["x"], bk["z"] - bj["z"]) <= HELI_GROUP_R and abs((bk.get("y") or 0.0) - (bj.get("y") or 0.0)) <= 10.0]
+                if len(q_) >= 2 and (g_ is None or min(len(q_), 6) * 150.0 + 0.3 * dc > g_[0]): g_ = (min(len(q_), 6) * 150.0 + 0.3 * dc, dc, j, bj, [k for k, _ in q_])
+            if g_ is not None: best = g_[1:4]; men_ = g_[4]; A.ctx.inc("heli_group_call")
         if best is None: continue
         dc, j, bj = best
-        if call(A, t, bj["x"], bj["z"], j, now, f"bot call, objective {dc:.0f} m away", bot=True) is not None:
+        cr_ = call(A, t, bj["x"], bj["z"], j, now, f"bot call, objective {dc:.0f} m away" + (f", {len(men_)} men together" if men_ else ""), bot=True)
+        if cr_ is not None:
+            if men_ and A.st[cr_[0]].get("call"): A.st[cr_[0]]["call"]["men"] = men_
             hs_[j] = now
             if rd_ is not None: rd_.say(j, "pickup", now, why="helicopter pickup", urgent=True)
+
+def spawn_coming(A, W, now):
+    """s8t443 HELISPAWN: dead bots whose spawn job (spawnsel, refreshed every second while dead) is a passenger seat in W"""
+    return sum(1 for jb in (A.ctx.__dict__.get("spawn_job") or {}).values() if jb[0] == W["root"] and jb[2] == "heli" and now - jb[3] < HELI_SPAWN_FRESH_S)
 
 def wait_done(A, i, W, st, now):
     crew = [c for c in (W.get("crew") or []) if c != i]
@@ -655,29 +1165,42 @@ def wait_done(A, i, W, st, now):
     if HELICALL_ON and st.get("call") is not None and not crew: return "radio call"   # s8t423 HELICALL
     coming = sum(1 for j, p in A.ctx.plan.items() if j != i and p and p.get("state") == "BOARD" and p.get("root") == W["root"]
                  and now - max(p.get("t0", 0.0), p.get("mv_t", 0.0) or 0.0) < 20.0)
+    sj_ = spawn_coming(A, W, now) if HELISPAWN_ON else 0   # s8t443 HELISPAWN: men about to spawn for a seat here
+    if sj_:
+        coming += sj_; A.ctx.inc("heli_spawn_wait")
+        _log_every(A, st, "sj_log", f"HELI bot{i} {W['name']} waits for {sj_} men who spawn for a seat in it, waited {now - st['gw_t0']:.0f} s", now)
     if coming: st["gw_last"] = now
     waited = now - st["gw_t0"]; idle = now - st.get("gw_last", st["gw_t0"]); ns_ = max(0, len(A.crew.seats(W)) - 1)
     armed = A.has_guns(W)
+    pt_ = pad_threat(A, i, W, st, now)   # s8t447 PADTHREAT: no waiting under a gun
+    if pt_ is not None: return pt_
+    gfree_ = GUNWAIT_ON and armed and len(gun_seats(A, W)) > len(crew)   # s8t447 GUNWAIT: a gun seat still free
     if HELIWAIT_ON:   # s8t429 HELIWAIT
         if h_wait(A, i, W, st, coming, len(crew) + len(W.get("pcrew") or []) >= ns_, now): return None
         order_riders(A, i, W, st, now)
+        if armed: order_gunners(A, i, W, st, now)   # s8t446 GUNSHIP
         if st.get("h_in") is not None: waited = now - st["h_in"]
     if crew and len(crew) >= ns_: return "full"
+    if crew and go_now(A, W, now): return "the player says go"   # s8t436
+    if HELISUP_ON and armed and st.get("sup") is not None: return "support call"   # s8t436
+    if not armed and one_hold(A, i, W, st, crew, coming, now): return None   # s8t436 (2)
+    if HELIGROUP_ON and crew and not armed and st.get("one_t") is not None: waited = min(waited, now - st["one_t"])
     if riders_hold(A, i, W, st, crew, waited, now): return None   # s8t423 HELIRIDE: more men near
+    if sj_ and crew and waited < (HELI_RIDERS_H_S if "H" in crew else HELI_RIDERS_WAIT_S): return None   # s8t443 HELISPAWN: they spawn beside it
     if crew and idle > HELI_IDLE_S: return "nobody else coming"
     if crew and waited > HELI_WAIT_S: return f"{HELI_WAIT_S:.0f} s limit"
-    if not crew and armed and idle > HELI_IDLE_S: return "armed, nobody coming"
+    if not crew and armed and idle > (HELI_GUN_WAIT_S if gfree_ else HELI_IDLE_S): return "armed, nobody coming"
     if HELIWAIT_ON and not crew and not armed:
         if waited > HELI_STATION_S and not coming and now - st.get("pick_t", -1e9) > HELI_PICK_EVERY_S:
             st["pick_t"] = now; pk = station_spot(A, i, W, st["team"], W["x"], W["z"], st, now)
             if pk is not None:
-                st["pick"] = pk; A.ctx.inc("heli_station"); A.ctx.log(f"HELI bot{i} {W['name']}: nobody here - flies to {pk[2]} who need a ride at ({pk[0]:.0f},{pk[1]:.0f}), {math.hypot(pk[0] - W['x'], pk[1] - W['z']):.0f} m away")
+                st["pick"] = pk; gather(A, i, W, st, st.get("pick_men") or [], pk[0], pk[1], now); A.ctx.inc("heli_station"); A.ctx.log(f"HELI bot{i} {W['name']}: nobody here - flies to {pk[2]} who need a ride at ({pk[0]:.0f},{pk[1]:.0f}), {math.hypot(pk[0] - W['x'], pk[1] - W['z']):.0f} m away")
                 return "men need a ride elsewhere"
         return "empty" if waited > HELI_EMPTY2_S else None
     if not crew and not armed and waited > HELI_EMPTY_S: return "empty"
     return None
 
-def gun_target(A, t, x, y, z, hd, now):
+def gun_target(A, t, x, y, z, hd, now, sup=None):
     """s8t429 GUNRUN -> dict(name, key, kind, pt, t0) of the cheapest known enemy for the next pass, or None"""
     from . import air as _air
     own = [(bj["x"], bj["z"]) for j, bj in A.ctx.bots.items() if bj.get("x") is not None and A.crew.team(j) == t]; hp_ = getattr(A.ctx, "human_pos", None)
@@ -691,6 +1214,7 @@ def gun_target(A, t, x, y, z, hd, now):
             if at or v.get("vtype") in _air.PLANE_TYPES or not A.veh.alive(v) or not (v.get("crew") or v.get("pcrew")): continue   # no tanks, no empty ones
         turn = abs((math.degrees(math.atan2(ex - x, ez - z)) - hd + 180.0) % 360.0 - 180.0)
         c = max(0.0, GR_NEAR_M - d) * 1.2 + max(0.0, d - 110.0) * 0.5 + turn * 0.6
+        if sup is not None and math.hypot(ex - sup[0], ez - sup[1]) < HELI_SUP_R: c -= 150.0   # s8t436 HELISUP: the caller's enemies first
         if best is not None and c >= best[0]: continue
         if any(math.hypot(ex - px, ez - pz) < GR_FRIEND_M for px, pz in own): A.ctx.inc("heli_gr_friend"); continue
         pt = A.strafe_xyz(t, key, kind)
@@ -717,7 +1241,7 @@ def gun_run(A, i, b, W, st, t, x, y, z, hd, now):
     else: gr.pop("dry", None)
     dry_ = "dry" in gr and now - gr["dry"] < GR_RELOAD_S
     if sf is None:
-        nx = gun_target(A, t, x, y, z, hd, now)
+        nx = gun_target(A, t, x, y, z, hd, now, st.get("sup"))
         if nx is None: gr["past"] = None; return None
         if dry_ or (gr["past"] is not None and nx["d0"] < GR_PAST_M and now - gr["past"] < GR_PAST_S):
             if dry_:   # the magazine is empty: round the target until it is reloaded
@@ -728,7 +1252,7 @@ def gun_run(A, i, b, W, st, t, x, y, z, hd, now):
         A.ctx.log(f"HELI bot{i} {W['name']} gun run {gr['n']} on {sf['name']} ({sf['kind']}) at ({pt[0]:.0f},{pt[2]:.0f}), {sf['d0']:.0f} m, turn {sf['turn']:.0f} deg")
     ws = (A.crew.seats(W) or [{}])[0].get("weapons") or []; mv = next((w.get("velocity") for w in ws if w.get("fire_slot") not in (None, 23) and w.get("velocity")), None) or 200.0
     st["why"] = f"gun run on {sf['name']}"
-    send(A, i, st, pt, GR_SPD, HELI_ATK_H, 4 | 16 | (int(min(2550.0, mv) / 10.0) << 8), HELI_TILT, sf["key"] if sf["kind"] == "vehicle" else "0", now); return True
+    send(A, i, st, pt, GR_SPD, HELI_ATK_H, 4 | 16 | (int(min(2550.0, mv) / 10.0) << 8), HELI_TILT, sf["key"] if sf["kind"] == "vehicle" else "0", now, alt=heli_alt(A, W, sf["kind"], sf["key"])); return True
 
 def _log_every(A, st, key, s, now, every=10.0):
     if now - st.get(key, -1e9) >= every: st[key] = now; A.ctx.log(s)
@@ -760,7 +1284,7 @@ def pilot(A, i, b, W, now):
         ks_ = getattr(A.ctx, "kitsel", None)
         if h > HELI_BAIL_H and ks_ is not None and ks_.can_chute(i) is not False:
             A.ctx.inc("heli_bail"); return A._bail(i, b, W, st, h, x, z, f"helicopter burning hp {fr:.2f} <= {cr:.2f} at h {h:.0f} m", now)
-        lz = lz_pick(A, x, z, x, z, rings=(0.0, 25.0, 50.0)) or (x, z, 0.0)
+        lz = lz_pick(A, x, z, x, z, rings=(0.0, 25.0, 50.0), me=i) or (x, z, 0.0)
         st["phase"] = ph = "emerg"; st["emerg"] = (lz[0], lz[1]); st["why"] = "burning: land now"; A.ctx.inc("heli_emerg")
         A.ctx.log(f"HELI bot{i} {W['name']}: burning hp {fr:.2f} <= {cr:.2f} at h {h:.0f} m - lands at ({lz[0]:.0f},{lz[1]:.0f}), everyone out")
     if ph == "emerg":
@@ -784,6 +1308,11 @@ def pilot(A, i, b, W, now):
         if go is None:
             _log_every(A, st, "gw_log", f"HELI bot{i} {W['name']} waits for men: crew {W.get('crew')} of {len(A.crew.seats(W))} seats, waited {now - st['gw_t0']:.0f} s", now)
             A.nv.hold_ctl(i, now); return True
+        lt_ = lift_traffic(A, i, W, st, now)   # s8t498 LIFTSEP
+        if lt_ is not None:
+            if "ls_t0" not in st: st["ls_t0"] = now; A.ctx.inc("heli_liftsep"); A.ctx.log(f"HELI bot{i} {W['name']}: ready ({go}) - waits on the pad for {lt_} close by")
+            A.nv.hold_ctl(i, now); return True
+        st.pop("ls_t0", None)
         st["phase"] = ph = "lift"; st["lift_t"] = now; st["why"] = "lift-off"; A.ctx.inc("heli_go_" + go.split()[0])
         A.ctx.log(f"HELI bot{i} {W['name']} lifts off after {now - st['gw_t0']:.0f} s ({go}): crew {W.get('crew')}, passengers {len(pax_of(A, i, W))}, gunners {len(gunners_of(A, i, W))}")
     # ---- lift: hover over the pad until the DLL is ready (signs known)
@@ -809,6 +1338,9 @@ def pilot(A, i, b, W, now):
             if "H" in px_: st["h_stays"] = True; A.ctx.log(f"HELI bot{i} {W['name']}: the human stayed aboard at {st['lz'][2]} - he rides along as crew this sortie")
             A.ctx.inc("heli_unload_done" if not px_ else "heli_unload_timeout"); st["legs"] += 1
             A.ctx.log(f"HELI bot{i} {W['name']} unload at {st['lz'][2]} done after {now - st['unl_t']:.0f} s ({st.get('unl_n', 0) - len(px_)} of {st.get('unl_n', 0)} out)")
+            if UNLOADMOVE_ON and px_ and "H" not in px_ and h < 4.0:   # s8t506 UNLOADMOVE (rule above)
+                st["bad_lz"] = ((st.get("bad_lz") or []) + [(W["x"], W["z"])])[-4:]; A.ctx.inc("heli_unload_move"); ur_ = getattr(A.crew, "use_rep", None) or {}
+                if A.ctx.rn("heli_unload_move") <= 12: A.ctx.log(f"HELI bot{i} {W['name']}: no way out for {px_} at ({W['x']:.0f},{W['z']:.0f}) (replies: {'; '.join(str((ur_.get(j_) or ('none',))[0])[:60] for j_ in px_)}) - lands elsewhere")
             st["phase"] = "mission"; st["lz"] = None; st["lz_wps"] = []
         return True
     # ---- s8t421 HELI3 PICK-UP: landed by men on foot, waiting for them
@@ -822,22 +1354,30 @@ def pilot(A, i, b, W, now):
         if cl_ is not None: call_order(A, i, W, st, now)
         cin_ = cl_ is not None and cl_.get("who") in (W.get("crew") or [])
         pw_ = HELI_CALL_WAIT_S if (cl_ is not None and not cin_) else (HELI_STATION_WAIT_S if HELIWAIT_ON else HELI_PICK_WAIT_S)
+        if st.get("gather") is not None and st["gather"].get("men"): st["gather"]["until"] = max(st["gather"]["until"], now + 5.0)   # s8t436: it lasts while the helicopter stands here
         if HELIWAIT_ON:   # s8t429 HELIWAIT
             if h_wait(A, i, W, st, coming, full_, now): return True
             order_riders(A, i, W, st, now)
+        if not full_ and one_hold(A, i, W, st, px_, coming, now): _log_every(A, st, "one_log", f"HELI bot{i} {W['name']}: {len(px_)} aboard, {coming} on the way - waits for more ({now - st['one_t']:.0f} s)", now); return True   # s8t436 (2)
         if px_ and not full_ and riders_hold(A, i, W, st, px_, waited, now): return True
-        elif px_ and (full_ or idle > HELI_IDLE_S or waited > pw_ or (cin_ and idle > 4.0)):
+        elif px_ and (full_ or go_now(A, W, now) or idle > HELI_IDLE_S or waited > pw_ or (cin_ and idle > 4.0)):
             if cl_ is not None: A.ctx.inc("heli_call_done"); A.ctx.log(f"HELICALL bot{i} {W['name']}: {_who(cl_.get('who'))} " + ("aboard" if cin_ else "not aboard") + f" - {len(px_)} men"); st["call"] = None; st["call_who"] = None
-            st["phase"] = ph = "mission"; st["pick"] = None; st["lz"] = None; A.ctx.inc("heli_pick_go")
+            st["phase"] = ph = "mission"; st["pick"] = None; st["lz"] = None; A.ctx.inc("heli_pick_go"); gather_end(A, st, "picked up"); st.pop("one_t", None); A.ctx.inc("heli_pick_go_%d" % min(4, len(px_)))
             A.ctx.log(f"HELI bot{i} {W['name']} picked up {len(px_)} men at ({pk[0]:.0f},{pk[1]:.0f}) after {waited:.0f} s - flies them to their objective")
-        elif not px_ and waited > pw_ and idle > HELI_IDLE_S:
+        elif not px_ and waited > pw_ and (idle > HELI_IDLE_S or pick_over(A, i, W, waited)):
             if cl_ is not None: call_drop(A, i, W, st, f"he did not board in {waited:.0f} s", now)
-            st.setdefault("pick_skip", {})[pk[3]] = now; st["phase"] = ph = "mission"; st["pick"] = None; A.ctx.inc("heli_pick_none")
+            st.setdefault("pick_skip", {})[pk[3]] = now; st["phase"] = ph = "mission"; st["pick"] = None; A.ctx.inc("heli_pick_none"); gather_end(A, st, "nobody boarded")
             A.ctx.log(f"HELI bot{i} {W['name']}: nobody boarded at ({pk[0]:.0f},{pk[1]:.0f}) in {waited:.0f} s - spot skipped {HELI_PICK_SKIP_S:.0f} s")
         else:
             _log_every(A, st, "pk_log", f"HELI bot{i} {W['name']} waits at the pick-up ({pk[0]:.0f},{pk[1]:.0f}): aboard {len(px_)}, coming {coming}, waited {waited:.0f} s", now)
             return True
     # ---- mission
+    if HELIGROUP_ON and person_in(A, W) and st.get("h_in") is None:   # s8t436 (1): a person has just got in, whatever it was doing
+        if h < 3.0 and (W.get("speed") or 0.0) < 2.5:
+            st["phase"] = "pickup"; st["pick"] = (x, z, "the person aboard", "person"); gather_end(A, st, "a person took it"); st["gw_t0"] = now; st.pop("gw_last", None); st.pop("one_t", None); A.ctx.inc("heli_h_ground")
+            A.ctx.log(f"HELI bot{i} {W['name']}: a person got in at ({x:.0f},{z:.0f}) - stays on the ground for his men"); h_wait(A, i, W, st, 0, False, now); return True
+        if h > 10.0: st["h_in"] = now - 1e3
+    elif st.get("h_in") is not None and not person_in(A, W): st.pop("h_in", None)
     px_ = pax_of(A, i, W)
     if px_:
         lz = st.get("lz")
@@ -847,9 +1387,9 @@ def pilot(A, i, b, W, now):
             if tc_ is not None:
                 if HELI3_ON:
                     ax_ = lz_axis(A, t, tc_[0], tc_[1], tc_[2], now, st.get("home")); ecp_ = enemy_cps(A, t, tc_[0]) if ax_ is not None else None   # s8t423 FLANKLZ
-                    p_ = lz_pick3(A, t, tc_[1], tc_[2], x, z, now, lz_rings(A, t, tc_[0], tc_[1], tc_[2], now), ax_, ecp_) or lz_pick3(A, t, tc_[1], tc_[2], x, z, now, (140.0, 180.0, 220.0, 260.0), ax_, ecp_)
-                    if p_ is None: A.ctx.inc("heli_lz_noclear"); p_ = lz_pick(A, tc_[1], tc_[2], x, z)
-                else: p_ = lz_pick(A, tc_[1], tc_[2], x, z); ax_ = None
+                    p_ = lz_pick3(A, t, tc_[1], tc_[2], x, z, now, lz_rings(A, t, tc_[0], tc_[1], tc_[2], now), ax_, ecp_, ysoft=A.ground_h(tc_[1], tc_[2]), me=i) or lz_pick3(A, t, tc_[1], tc_[2], x, z, now, (140.0, 180.0, 220.0, 260.0), ax_, ecp_, me=i)
+                    if p_ is None: A.ctx.inc("heli_lz_noclear"); p_ = lz_pick(A, tc_[1], tc_[2], x, z, me=i)
+                else: p_ = lz_pick(A, tc_[1], tc_[2], x, z, me=i); ax_ = None
                 if p_ is not None and (lz is None or lz[2] != tc_[0] or math.hypot(p_[0] - lz[0], p_[1] - lz[1]) > 30.0):
                     st["lz"] = lz = (p_[0], p_[1], tc_[0]); A.ctx.inc("heli_lz")
                     st["lz_wps"] = lz_wps(A, x, z, tc_[1], tc_[2], p_[0], p_[1]) if (ax_ is not None and ax_[2] == "attack") else []   # s8t423 FLANKLZ
@@ -864,8 +1404,12 @@ def pilot(A, i, b, W, now):
                 wps_.pop(0); A.ctx.inc("heli_flank_wp")
             if wps_:
                 st["why"] = f"men to {lz[2]} (round the point)"
-                send(A, i, st, (wps_[0][0], A.ground_h(wps_[0][0], wps_[0][1]) + HELI_CRUISE_H, wps_[0][1]), HELI_SPD, HELI_CRUISE_H, 1, now=now); return True
+                nx_ = wps_[1] if len(wps_) > 1 else (lz[0], lz[1])   # s8t444 HELIFLOW: a point on the way, not a landing
+                send(A, i, st, (wps_[0][0], A.ground_h(wps_[0][0], wps_[0][1]) + HELI_CRUISE_H, wps_[0][1]), HELI_SPD, HELI_CRUISE_H, 0 if HELIFLOW_ON else 1, now=now, thru=nx_); return True
             d = math.hypot(lz[0] - x, lz[1] - z); st["why"] = f"men to {lz[2]}"
+            if LZSEP_ON and d < 250.0 and now - st.get("lzs_t", -1e9) > 1.0:   # s8t444 LZSEP: taken on the way in -> another spot
+                st["lzs_t"] = now; nx_ = lz_free(A, i, t, lz[0], lz[1], x, z, now, f"landing zone for {lz[2]}")
+                if nx_ != (lz[0], lz[1]): st["lz"] = lz = (nx_[0], nx_[1], lz[2]); d = math.hypot(lz[0] - x, lz[1] - z)
             hu_ = hurry(A, i, b, W, st, now, lz, d, f"the landing zone for {lz[2]}")   # s8t424 HELIHURRY
             send(A, i, st, (lz[0], A.ground_h(lz[0], lz[1]) + (HELI_HURRY_H if (hu_ and d < 150.0) else HELI_CRUISE_H), lz[1]), HELI_SPD,
                  HELI_CRUISE_H if d > 250.0 else (HELI_HURRY_H if hu_ else 15.0), 9 if hu_ else 1, now=now)
@@ -873,17 +1417,27 @@ def pilot(A, i, b, W, now):
                 st["phase"] = "unload"; st["unl_t"] = now; st["unl_n"] = len(px_); A.ctx.inc("heli_landed_lz")
                 A.ctx.log(f"HELI bot{i} {W['name']} landed at the landing zone for {lz[2]} - {len(px_)} men get out")
             return True
-    armed = A.has_guns(W) or bool(gunners_of(A, i, W))
+    armed = A.has_guns(W) or (bool(gunners_of(A, i, W)) and not (HELIGROUP_ON and (st.get("call") or {}).get("who") == "H"))   # s8t436: door gunners aboard are no reason to leave the player standing
+    sp_ = st.get("sup")
+    if sp_ is not None and now - sp_[2] > HELI_SUP_S: st["sup"] = sp_ = None; A.ctx.inc("heli_sup_done"); A.ctx.log(f"HELISUP bot{i} {W['name']}: support over after {HELI_SUP_S:.0f} s")
+    if sp_ is not None and sp_[3] == "H" and getattr(A.ctx, "human_pos", None): sp_ = st["sup"] = (A.ctx.human_pos[0], A.ctx.human_pos[2]) + tuple(sp_[2:])   # he moves on
+    if sp_ is not None and math.hypot(sp_[0] - x, sp_[1] - z) > 350.0:   # s8t436 HELISUP: there first
+        st["why"] = f"helicopter support for {_who(sp_[3])}"; st["gr"] = dict(tgt=None, past=None, n=(st.get("gr") or {}).get("n", 0))
+        if math.hypot(sp_[0] - x, sp_[1] - z) / 22.0 + sp_[2] + 30.0 > sp_[2] + HELI_SUP_S: st["sup"] = (sp_[0], sp_[1], now - 30.0, sp_[3])   # a long way: the time starts when it is near
+        send(A, i, st, (sp_[0], A.ground_h(sp_[0], sp_[1]) + HELI_CRUISE_H, sp_[1]), HELI_SPD, HELI_CRUISE_H, 0, now=now, thru="line"); return True
     if armed and GUNRUN_ON and A.has_guns(W):   # s8t429 GUNRUN
         try:
             if gun_run(A, i, b, W, st, t, x, y, z, (r or {}).get("hd", W.get("hd") or 0.0), now): return True
         except Exception as e_:
             A.ctx.inc("heli_gr_exc")
             if A.ctx.stats.get("heli_gr_exc", 0) <= 3: A.ctx.log(f"HELI gun run failed {e_!r}")
+    if sp_ is not None and A.has_guns(W):   # nobody known near the caller yet: round him
+        a_ = math.atan2(x - sp_[0], z - sp_[1]) + 0.9; st["why"] = f"helicopter support: circles {_who(sp_[3])}"; g_ = (sp_[0] + math.sin(a_) * 130.0, sp_[1] + math.cos(a_) * 130.0)
+        send(A, i, st, (g_[0], A.ground_h(g_[0], g_[1]) + HELI_CRUISE_H, g_[1]), 16.0, HELI_ATK_H, 0, now=now); return True
     if armed:
         if now < st.get("egress_until", 0.0):
             eg = st["egress"]; st["why"] = "egress"
-            send(A, i, st, (eg[0], A.ground_h(eg[0], eg[1]) + HELI_CRUISE_H, eg[1]), HELI_SPD, HELI_CRUISE_H, 0, now=now); return True
+            send(A, i, st, (eg[0], A.ground_h(eg[0], eg[1]) + HELI_CRUISE_H, eg[1]), HELI_SPD, HELI_CRUISE_H, 0, now=now, thru="line"); return True
         sf = st.get("atk")
         if sf is None or now - sf["t0"] > HELI_TGT_S:
             s_ = A.strafe_target(t, x, z, now)
@@ -897,7 +1451,7 @@ def pilot(A, i, b, W, now):
                 A.ctx.inc("heli_egress"); A.ctx.log(f"HELI bot{i} {W['name']}: {sf['name']} {d:.0f} m off - egress"); return True
             st["why"] = f"attack {sf['name']}"
             root_ = sf["key"] if sf["kind"] == "vehicle" else "0"
-            send(A, i, st, (pt[0], pt[1], pt[2]), HELI_ATK_SPD, HELI_ATK_H, 4, HELI_TILT, root_, now); return True
+            send(A, i, st, (pt[0], pt[1], pt[2]), HELI_ATK_SPD, HELI_ATK_H, 4, HELI_TILT, root_, now, alt=heli_alt(A, W, sf["kind"], sf["key"])); return True
         tc_ = target_cp(A, t, x, z, now)
         if tc_ is not None:   # nothing known to hit: hover short of the top attack point, on the home side
             hx, hz = st["home"]; ux, uz = hx - tc_[1], hz - tc_[2]; n_ = math.hypot(ux, uz) or 1.0
@@ -911,22 +1465,34 @@ def pilot(A, i, b, W, now):
         if pk is None and now - st.get("pick_t", -1e9) > HELI_PICK_EVERY_S:
             st["pick_t"] = now; pk = station_spot(A, i, W, t, x, z, st, now) if HELIWAIT_ON else pick_spot(A, i, t, x, z, st, now)
             if pk is not None:
-                st["pick"] = pk; A.ctx.inc("heli_pick")
+                st["pick"] = pk; gather(A, i, W, st, st.get("pick_men") or [], pk[0], pk[1], now); A.ctx.inc("heli_pick")
                 A.ctx.log(f"HELI bot{i} {W['name']}: pick-up for {pk[2]} at ({pk[0]:.0f},{pk[1]:.0f}), {math.hypot(pk[0] - x, pk[1] - z):.0f} m away")
         if pk is not None:
             d = math.hypot(pk[0] - x, pk[1] - z); st["why"] = f"pick-up {pk[2]}"
+            if LZSEP_ON and d < 250.0 and pk[3] != "person" and now - st.get("lzs_t", -1e9) > 1.0:   # s8t444 LZSEP
+                st["lzs_t"] = now; nx_ = lz_free(A, i, t, pk[0], pk[1], x, z, now, "pick-up")
+                if nx_ != (pk[0], pk[1]): st["pick"] = pk = (nx_[0], nx_[1]) + tuple(pk[2:]); d = math.hypot(pk[0] - x, pk[1] - z)
             hu_ = hurry(A, i, b, W, st, now, pk, d, "the pick-up")   # s8t424 HELIHURRY
             send(A, i, st, (pk[0], A.ground_h(pk[0], pk[1]) + (HELI_HURRY_H if (hu_ and d < 150.0) else HELI_CRUISE_H), pk[1]), HELI_SPD,
                  HELI_CRUISE_H if d > 250.0 else (HELI_HURRY_H if hu_ else 15.0), 9 if hu_ else 1, now=now)
             if (landed or (HELIRIDE_ON and h < 3.0 and (W.get("speed") or 0.0) < 2.0)) and d < 40.0:
-                st["phase"] = "pickup"; st["gw_t0"] = now; st.pop("gw_last", None); A.ctx.inc("heli_pick_landed")
+                st["phase"] = "pickup"; st["gw_t0"] = now; st.pop("gw_last", None); st.pop("one_t", None); A.ctx.inc("heli_pick_landed")
                 A.ctx.log(f"HELI bot{i} {W['name']} landed for the pick-up at ({pk[0]:.0f},{pk[1]:.0f}) - waits up to {HELI_STATION_WAIT_S if HELIWAIT_ON else HELI_PICK_WAIT_S:.0f} s")
             return True
     # unarmed and empty (or nothing to do): home, land, board again
+    safe_home(A, i, W, st, now)   # s8t447 PADTHREAT
     hx, hz = st["home"]; d = math.hypot(hx - x, hz - z); st["why"] = "home for men"
+    if LZSEP_ON and d < 250.0 and now - st.get("lzs_t", -1e9) > 1.0:   # s8t444 LZSEP: another helicopter / vehicle on the pad -> a free spot by it
+        st["lzs_t"] = now; on_ = pad_taken(A, i, hx, hz)
+        if on_ is not None and st.get("home_alt") is None:
+            q_ = lz_pick3(A, t, hx, hz, x, z, now, (25.0, 40.0, 55.0, 70.0), me=i) or lz_pick(A, hx, hz, x, z, rings=(30.0, 45.0, 60.0), me=i)
+            if q_ is not None: st["home_alt"] = (q_[0], q_[1]); A.ctx.inc("heli_lzsep_pad"); A.ctx.log(f"LZSEP bot{i} {W['name']}: {on_} stands on its pad ({hx:.0f},{hz:.0f}) - lands at ({q_[0]:.0f},{q_[1]:.0f}) instead")
+        elif on_ is None and st.get("home_alt") is not None and d > 60.0: st.pop("home_alt", None)
+    if st.get("home_alt") is not None: hx, hz = st["home_alt"]; d = math.hypot(hx - x, hz - z)
     send(A, i, st, (hx, A.ground_h(hx, hz) + HELI_CRUISE_H, hz), HELI_SPD, HELI_CRUISE_H if d > 250.0 else 15.0, 1, now=now)
     if landed and d < 40.0:
-        st["phase"] = "board"; st.pop("gw_t0", None); st.pop("gw_last", None); st.pop("h_stays", None); A.ctx.inc("heli_home")
+        if st.get("home_alt") is not None: st["home"] = st.pop("home_alt")   # s8t444: its pad from now on
+        st["phase"] = "board"; st.pop("gw_t0", None); st.pop("gw_last", None); st.pop("one_t", None); st.pop("h_stays", None); A.ctx.inc("heli_home")
         A.ctx.log(f"HELI bot{i} {W['name']} back on its pad after {st['legs']} leg(s) - waits for men")
     return True
 
@@ -960,4 +1526,5 @@ def _pax_out(A, i, W, now):
         hu = A.__dict__.setdefault("_hpu", {})
         if now - hu.get(i, -1e9) > 1.1:
             hu[i] = now; A.ctx.send(f"use {i}"); A.ctx.inc("heli_pax_out")
+            if now - fl_.get(k_, -1e9) < 400.0: A.__dict__.setdefault("_hout", {})[i] = now   # s8t436 (6)
     return out

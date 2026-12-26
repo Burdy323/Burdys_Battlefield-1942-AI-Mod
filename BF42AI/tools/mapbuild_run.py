@@ -8,6 +8,7 @@ so the map never got its building map, vclear, geo_walls or traps.json. This wra
 flags gets a NEW console window of its own - mapbuild.py did, and closing that window (or the end of its console) killed the build [U which of the two].
 NOW: the children are started with CREATE_NO_WINDOW (a console without a window, as mapbuild.py starts its steps) - the build goes on in the background."""
 import sys, os, time, subprocess
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"): os.environ.setdefault(_k, "1")   # s8t498 ONEBLAS (facts at the top of bf42brain.py): every step inherits it
 TOOLS = os.path.dirname(os.path.abspath(__file__)); HERE = os.path.dirname(TOOLS); PYLIB = os.path.join(HERE, "pylib")
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # s8t340
 BEAT_MAX_S = 16 * 3600   # [D] s8t340 buildbeat: the lock is renewed this long at most (a slow build may wait up to 8 h for an earlier worldnav, then run its own)
@@ -31,6 +32,8 @@ try:
                            capture_output=True, text=True, creationflags=NOWIN)
         log(f"pip rc {r.returncode} in {time.time() - t0:.0f} s: {(r.stdout + r.stderr).strip()[-600:]}")
         ok, info = deps_ok()
+    if not ok and os.path.normcase(os.path.dirname(os.path.abspath(sys.executable))) == os.path.normcase(os.path.join(HERE, "python")):   # s8t448: the bundled Python has no pip
+        log("BF42AI\\python (the Python that comes with BF42AI) has no pip, and pylib should already fit it: files of BF42AI\\pylib are missing or damaged - copy the BF42AI folder from the download again")
     if not ok: log(f"numpy / scipy still missing ({info}) - map data cannot be built; the bots keep the game's own AI on this map"); sys.exit(2)
     log(f"numpy / scipy ready ({info})")
     # s8t340 LOCK HEARTBEAT (FACT [V Broodseinde worldnav.log]: worldnav alone takes ~3.5 h on that map, the lock was written once and counts as a dead

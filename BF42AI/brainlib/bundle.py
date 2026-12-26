@@ -11,7 +11,9 @@ the stop (a daemon thread dies with the brain); it is written as .tmp and rename
 import os, time, zipfile, glob, threading
 
 BUNDLE_GAP_S, KEEP, LOG_TAIL_MB, FILE_MAX_MB = 1800.0, 5, 6.0, 8.0   # [D]
-FILES = ("audit_report.txt", "stuck_audit.json", "fail_audit.json", "vehlearn.json", "veh_profile.json", "breaker.json", "sw_trial.json", "traps.json", "build.json", "map.json")
+DLL_NEW_B = 100000
+STUB_S = 120.0   # s8t509: a brain that ran less (the seconds after a server restart) writes no bundle - 3 of the 5 kept ones were such stubs
+FILES = ("vehaudit.json", "audit_report.txt", "stuck_audit.json", "fail_audit.json", "vehlearn.json", "veh_profile.json", "breaker.json", "sw_trial.json", "traps.json", "build.json", "map.json")
 
 
 def _tail(path, mb):
@@ -23,23 +25,23 @@ def _tail(path, mb):
 
 class Bundle:
     def __init__(self, ctx, here, lvl, key, log=None):
-        self.ctx, self.here, self.lvl, self.key = ctx, here, lvl, key or "unknown"; self.log = log or ctx.log; self.t = -1e9; self.sources = []; self.last = None
+        self.ctx, self.here, self.lvl, self.key = ctx, here, lvl, key or "unknown"; self.log = log or ctx.log; self.t = -1e9; self.sources = []; self.info = []; self.last = None; self.t0 = time.time()
         self.th = None
 
-    def add(self, name, fn):
-        """fn() -> list of unresolved lines"""
-        self.sources.append((name, fn))
+    def add(self, name, fn, info=False):
+        """fn() -> list of unresolved lines; info = the auditor's own decisions: listed, but no reason for a bundle"""
+        (self.info if info else self.sources).append((name, fn))
 
-    def collect(self):
+    def collect(self, src=None):
         out = []
-        for n, fn in self.sources:
+        for n, fn in self.sources if src is None else src:
             try: L = list(fn() or [])
             except Exception as e: L = [f"(could not read: {e!r})"]
             out += [f"[{n}] {l}" for l in L]
         return out
 
     def maybe(self, now, why="round"):
-        if now - self.t < BUNDLE_GAP_S: return None
+        if now - self.t < BUNDLE_GAP_S or time.time() - self.t0 < STUB_S: return None
         U = self.collect()
         if not U: return None
         sig = "\n".join(sorted(U))
@@ -68,7 +70,7 @@ class Bundle:
         d = os.path.join(self.here, "reports"); os.makedirs(d, exist_ok=True)
         fin = os.path.join(d, f"bundle_{self.key}_{time.strftime('%Y%m%d_%H%M%S')}.zip"); tmp = fin + ".tmp"
         R = ["BF42AI report bundle - problems the AI could not fix by itself", f"map {self.key}, written {time.strftime('%Y-%m-%d %H:%M:%S')} at the {why} end", "",
-             "Unresolved:"] + [f"  {u}" for u in U] + ["", "What is inside: the map's audit_report.txt (all ledgers), the ledger files, the end of the brain log of this round and the end of the DLL log.",
+             "Unresolved:"] + [f"  {u}" for u in U] + (["", "Decided by the AI itself:"] + [f"  {u}" for u in self.collect(self.info)] if self.info else []) + ["", "What is inside: the map's audit_report.txt (all ledgers), the ledger files, the end of the brain log of this round and the end of the DLL log.",
              "Send this zip to the mod's developer if you want these looked at. Nothing is sent by itself. The newest %d bundles are kept in BF42AI/reports." % KEEP]
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("README.txt", "\n".join(R) + "\n")
@@ -78,9 +80,19 @@ class Bundle:
                     if fp and os.path.isfile(fp) and os.path.getsize(fp) < FILE_MAX_MB * 1048576: z.write(fp, f"map/{f}")
                 except OSError: pass
             if tail: z.writestr("bf42brain_tail.log", tail)
-            for q in sorted(glob.glob(os.path.join(self.here, "BF42AI*.log")), key=os.path.getmtime)[-1:]:
-                b = _tail(q, LOG_TAIL_MB)   # the DLL log's end only (DRVPROBE / census rows reach tens of MB)
-                if b: z.writestr(os.path.basename(q), b)
+            from .roundsum import dll_log   # s8t509: the log that is being written - a server round's lies in server\, the bundles held the game's old one
+            q, pre = dll_log(self.here); b = _tail(q, LOG_TAIL_MB) if os.path.isfile(q) else None   # the DLL log's end only (DRVPROBE / census rows reach tens of MB)
+            if b: z.writestr(os.path.basename(q), b)
+            if len(b or b"") < DLL_NEW_B:   # s8t509 FACT [V w551's bundle]: at the round's end the server had begun a new log (75 lines); the round's own lies packed in logs
+                A = [p for p in glob.glob(os.path.join(self.here, "logs", pre + "*.log.gz")) if os.path.getmtime(p) >= self.t0]
+                if A:
+                    import gzip; from collections import deque
+                    p = max(A, key=os.path.getmtime); D = deque(maxlen=int(LOG_TAIL_MB * 16))   # 64 kB pieces
+                    try:
+                        with gzip.open(p, "rb") as fh:
+                            for c in iter(lambda: fh.read(65536), b""): D.append(c)
+                    except (OSError, EOFError): pass
+                    if D: z.writestr(os.path.basename(p)[:-3], b"".join(D))
         os.replace(tmp, fin)
         fs = sorted(glob.glob(os.path.join(d, "bundle_*.zip")), key=os.path.getmtime)
         for f in fs[:-KEEP]:

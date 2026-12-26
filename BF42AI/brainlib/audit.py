@@ -23,6 +23,13 @@ STUCK = {"GREN": 5.0, "HOLD": 10.0, "MOVE": 25.0, "HEAL": 30.0}
 # [nothr]: a FMOVE / MOVE / OBJ plan that moved < 0.3 m in 3 s with nobody driving / no throttle) books two stuck events (= its 3 s) at his spot in the
 # ledger (ctx.stuckaudit), not for a man on a ship deck (no fixed spot) - counter selfaudit_nodrive. 0 = as before.
 NODRIVE_STUCK_ON = _sw.flag("nodrivestuck", True)
+# s8t500 RIDEWAIT. FACTS [V FH_Crete server round 04:22, crete1.log]: the ledger booked 37.2 % of the time on foot as stuck, 2292 events, of which 32 were men who pushed without moving; 1130 windows were men who waited for a Ju-52
+# (crew.wet_hold: 21 of them in minute 1, 2 in minute 10; 49 landed by parachute). Their places took every trial of the self-audit (cells to avoid round the airfield), the map's real jams got none. RULE [D]: a man whom
+# wet_hold held within the window (ctx.waiting) waits on purpose - no B3, no stuck event; the ledger drops what it had set where men wait (Ledger.waited). Counter selfaudit_ridewait. Switch ridewait
+RIDEWAIT_ON = _sw.flag("ridewait", True)
+# s8t509 AUDITTRUE. FACTS [V 10 Amiens server rounds, 45-50 logged cases per code]: A2 452 in all, 39 of 50 of them men waiting beside the road they had just cleared for a vehicle (yield_); A1 33 of 41 with a known weapon were rifles that take 7-10 s to load
+# (limit 6 s for all); B1 23 of 45 had no sight of the target for 4 s, or were loading. RULE (switch audittrue): the limit of A1 is the weapon's own loading time + RELOAD_ADD_S; a man who made way needs no order; B1 counts from the moment he sees the target
+AUDITTRUE_ON = _sw.flag("audittrue", True); RELOAD_ADD_S = 1.5
 
 class Audit:
     def __init__(self, ctx, items, weapons, health, hits):
@@ -36,6 +43,9 @@ class Audit:
         if self.n[code] <= LOG_N: self.ctx.log(f"AUDIT {code} {msg} (for {now - t0:.1f} s)")
     def _ok(self, code, key):
         k = (code, key); self.first.pop(k, None); self.first.pop((k, "done"), None)
+    def _reload(self, i):
+        try: return float((self.weapons.stats(i) or {}).get("reload") or 0.0)
+        except Exception: return 0.0
     def tick(self, now):
         ctx = self.ctx
         if self.last_tick is not None and now - self.last_tick > LOOP_MAX_S:
@@ -47,7 +57,7 @@ class Audit:
         self.tick_b(now)
         xs = getattr(ctx, "xs", {}); ctl_t = getattr(ctx, "ctl_t", {})
         for i, slots in xs.items():
-            if str(slots.get(24, "0")) not in ("0", "0.0"): self._hit("A1", i, f"bot{i} Reload held", now, RELOAD_MAX_S)
+            if str(slots.get(24, "0")) not in ("0", "0.0"): self._hit("A1", i, f"bot{i} Reload held", now, max(RELOAD_MAX_S, self._reload(i) + RELOAD_ADD_S) if AUDITTRUE_ON else RELOAD_MAX_S)
             else: self._ok("A1", i)
             posed = any(str(slots.get(s, "0")) not in ("0", "0.0") for s in (28, 29))
             if posed and i not in ctx.plan and i not in getattr(ctx, "pending", {}): self._hit("A8", i, f"bot{i} Crouch/Lie override left on after hand-back", now, 2.0)
@@ -57,7 +67,7 @@ class Audit:
             last = ctl_t.get(i)
             ref = last[0] if last else pl.get("t0", now)   # v40h (a3: 'no ctl for 0.0 s' = a new plan before its first ctl in the same tick)
             if last and pl.get("t0") and pl["t0"] > ref: ref = pl["t0"]
-            if b is not None and st in ("FIGHT", "FMOVE", "MOVE", "GREN", "HEAL", "OBJ", "OBJHOLD") and now - ref > CTL_LAPSE_S:
+            if b is not None and st in ("FIGHT", "FMOVE", "MOVE", "GREN", "HEAL", "OBJ", "OBJHOLD") and now - ref > CTL_LAPSE_S and not (AUDITTRUE_ON and pl.get("yield_")):
                 self._hit("A2", i, f"bot{i} {st}: no ctl for {now - ref:.1f} s ({'never' if not last else 'since last'})", now)
             else: self._ok("A2", i)
             age = now - pl.get("t0", now) if pl.get("t0") else 0.0
@@ -83,7 +93,10 @@ class Audit:
             st = pl.get("state"); b = ctx.bots.get(i)
             if b is None: continue
             busy = ctx.rl_until.get(i, 0) > now or pl.get("ducked") or i in self.items.want
-            if st == "FIGHT" and pl.get("vis") and not busy and now - pl.get("t0", now) > 4.0:
+            vs_ = self.__dict__.setdefault("vis0", {})   # s8t509: since when he sees him without a break
+            if st == "FIGHT" and pl.get("vis") and pl.get("nofire") != "novis" and not busy: vs_.setdefault(i, now)
+            else: vs_.pop(i, None)
+            if st == "FIGHT" and pl.get("vis") and not busy and now - (max(pl.get("t0", now), vs_.get(i, now)) if AUDITTRUE_ON else pl.get("t0", now)) > 4.0:
                 if now - pl.get("fire_t", pl.get("t0", now)) > 4.0: self._hit("B1", i, f"bot{i} sees target {b.get('tb')} but no trigger press (err {pl.get('err', 0):+.0f}, item {self.weapons.template_of(i)}, last no-fire reason {pl.get('nofire')}, reasons since last press {pl.get('nfc')})", now)
                 else: self._ok("B1", i)
             else: self._ok("B1", i)
@@ -105,9 +118,13 @@ class Audit:
                                f"pose {b.get('pose')} tgt {'-' if not tg else '%.1f,%.1f' % tg} unstick {bool(pl.get('unstick'))}")
                         dthr = pl.get("nthr", 0) - (h[3] if len(h) > 3 else 0)
                         kind = "nodrive" if not ld or now - ld[0] > 1.0 else ("nothr" if dthr <= 0 else "push")
+                        if RIDEWAIT_ON and kind != "push" and now - (getattr(self.ctx, "waiting", None) or {}).get(i, -1e9) <= 3.0: kind = "ridewait"
                         self.ctx.inc(f"b3kind_{st}_{kind}")
-                        self._hit("B3", (i, pl.get("t0")), f"bot{i} {st} moved < 0.3 m in 3 s ({pl.get('why', '')}) [{kind}] {why}", now)
                         sa_ = getattr(self.ctx, "stuckaudit", None)
+                        if kind != "ridewait": self._hit("B3", (i, pl.get("t0")), f"bot{i} {st} moved < 0.3 m in 3 s ({pl.get('why', '')}) [{kind}] {why}", now)
+                        else:
+                            self.ctx.inc("selfaudit_ridewait")
+                            if sa_ is not None and b.get("x") is not None and hasattr(sa_, "waited"): sa_.waited(b)
                         if NODRIVE_STUCK_ON and kind in ("nodrive", "nothr") and sa_ is not None and b.get("x") is not None and b.get("veh") in (None, "0x00000000", "0"):   # s8t369 NODRIVESTUCK
                             nv_ = getattr(getattr(self.ctx, "naval", None), "on_ship", None)
                             if not (nv_ is not None and nv_(b) is not None):

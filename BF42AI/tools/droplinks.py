@@ -5,9 +5,10 @@ with the remaining links (same model as bldlinks/buildnav2: 10/14 per step, +20/
 Travel then never climbs stairs; stairs are climbed only by window walks (fights, defensive / early windows, holders' window spots).
 usage: python3 droplinks.py nav_stalingrad.bin out.bin"""
 import sys, json, struct, heapq, array
+import navio   # s8t501: walking maps, packed or not
 def main():
     inp, outp = sys.argv[1:3]
-    data = open(inp, 'rb').read(); n = struct.unpack_from('<I', data, 0)[0]; meta = json.loads(data[4:4 + n]); p = 4 + n
+    data = navio.read(inp); n = struct.unpack_from('<I', data, 0)[0]; meta = json.loads(data[4:4 + n]); p = 4 + n
     w, h, x0, z0 = meta['w'], meta['h'], meta['x0'], meta['z0']; sz = w * h
     grid = data[p:p + sz]; p += sz; order = meta['order']; p += 2 * sz * len(order); metric = data[p:p + 2 * sz * len(meta.get('dist_order', []))]
     old = meta.get('links', []); links = [l for l in old if not l[5]]
@@ -44,7 +45,7 @@ def main():
         out.append(array.array('H', [65535 if v == 0xFFFFFFFF else min(v, 65534) for v in d]).tobytes())
     meta['links'] = links; meta['src'] = meta.get('src', '') + f'; v49o droplinks: {len(old) - len(links)} upstairs links removed, {len(links)} kept'
     hdr = json.dumps(meta).encode()
-    with open(outp, 'wb') as f:
+    with navio.create(outp) as f:
         f.write(struct.pack('<I', len(hdr))); f.write(hdr); f.write(grid)
         for o in out: f.write(o)
         f.write(metric)

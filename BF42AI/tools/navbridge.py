@@ -1,46 +1,22 @@
-# Groove bridges [D]: link two nodes 2 grid cells apart (straight or diagonal) when the cell between them only has nodes LOWER than
+# Groove bridges [D]: link two nodes 2 grid cells apart when the cell between them only has nodes LOWER than
 # both ends by > 0.15 m (a seam / groove narrower than the soldier, e.g. ramp end -> landing slab on Stalingrad1_m1, 44.21 -> 43.90
 # -> 44.27), the ends pass the normal slope rule and the +0.4/+0.9/+1.4 m clearance segments are clear. Rewrites the CSR links;
-# run tools\navstep.py AFTER this (it appends the STEP section).
-import sys, os, math, time, struct, zlib, pickle, collections
+# run tools\navstep.py AFTER this (it appends the STEP section). s8t441: array code, same links.
+import sys, os, time, struct, zlib, pickle
 import numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import worldnav, navgraph
-objfile, store, hm, binf = sys.argv[1:5]
-objs, tris, owner, zones, T = worldnav.build(objfile, pickle.load(open(store, 'rb')), open(hm, 'rb').read())
-A, B, C = tris[:, 0], tris[:, 1], tris[:, 2]; lo = tris.min(1); hi = tris.max(1); bk = collections.defaultdict(list)
-for k in range(len(tris)):
-    for i in range(int(math.floor(lo[k, 0])), int(math.floor(hi[k, 0])) + 1):
-        for j in range(int(math.floor(lo[k, 2])), int(math.floor(hi[k, 2])) + 1): bk[(i, j)].append(k)
-bk = {k: np.array(v) for k, v in bk.items()}
-def blocked(p, q):
-    ks = set()
-    for i in range(int(math.floor(min(p[0], q[0]))), int(math.floor(max(p[0], q[0]))) + 1):
-        for j in range(int(math.floor(min(p[2], q[2]))), int(math.floor(max(p[2], q[2]))) + 1): ks.update(bk.get((i, j), ()))
-    if not ks: return False
-    ks = np.fromiter(ks, int); a, b, c = A[ks], B[ks], C[ks]; d = q - p; e1 = b - a; e2 = c - a; h = np.cross(d, e2); det = (e1 * h).sum(1)
-    ok = np.abs(det) > 1e-9; f = np.where(ok, 1 / np.where(ok, det, 1), 0); s = p - a; u = f * (s * h).sum(1); qq = np.cross(s, e1)
-    v = f * (qq * d).sum(1); t = f * (e2 * qq).sum(1)
-    return bool(np.any(ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-4) & (t < 1 - 1e-4)))
-G = navgraph.NavGraph(binf); g = G.g; adj = [set(G.nbrs(k)) for k in range(G.n)]; add = 0; t0 = time.time()
-for a in range(G.n):
-    x, y, z = G.p(a); i0, j0 = round(x / g), round(z / g)
-    for di, dj in ((2, 0), (0, 2)):   # v48j: square-on only (pre9a: a diagonal 'bridge' over the ramp edge led bots into the 0.31 m landing lip)
-        mid = G.cell.get((i0 + di // 2, j0 + dj // 2), ())
-        for b in G.cell.get((i0 + di, j0 + dj), ()):
-            if b in adj[a]: continue
-            x2, y2, z2 = G.p(b); L = math.hypot(x2 - x, z2 - z)
-            if abs(y2 - y) > 0.10 + 1.19 * L: continue
-            near = [G.p(m)[1] for m in mid if abs(G.p(m)[1] - (y + y2) / 2) < 0.8]
-            if not near or not all(h < min(y, y2) - 0.15 for h in near): continue
-            mh = max(near); pi_, pj_ = (0, 1) if di else (1, 0)   # v48j: a SEAM is flat along its length - a neighbour of the middle cell along
-            mi, mj = i0 + di // 2, j0 + dj // 2                    # the seam must be at the middle's height (+-0.05); a sloping ramp edge is not
-            if not any(abs(G.p(m)[1] - mh) < 0.05 for d in (1, -1) for m in G.cell.get((mi + pi_ * d, mj + pj_ * d), ())): continue
-            if any(blocked(np.array([x, y + hh, z]), np.array([x2, y2 + hh, z2])) for hh in (0.4, 0.9, 1.4)): continue
-            adj[a].add(b); adj[b].add(a); add += 1
-print('bridge links added', add, '%.0f s' % (time.time() - t0))
-raw = zlib.decompress(open(binf, 'rb').read()); n = G.n; o = 17 + 12 * n + n
-ptr = [0]; ind = []
-for k in range(n): ind += sorted(adj[k]); ptr.append(len(ind))
-import array
-out = raw[:5] + struct.pack('<ifI', n, g, len(ind)) + raw[17:o] + array.array('i', ptr).tobytes() + array.array('i', ind).tobytes()
-open(binf, 'wb').write(zlib.compress(out, 6))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import worldnav, navgraph, fastgeo
+objfile, store, hm, binf = sys.argv[1:5]; t0 = time.time()
+objs, tris, owner, zones, T = worldnav.build(objfile, pickle.load(open(store, 'rb')), open(hm, 'rb').read()); B = fastgeo.Tris(np.asarray(tris, float))
+G = navgraph.NavGraph(binf); g, n = G.g, G.n; X = np.array(G.xyz, float).reshape(n, 3); ptr, ind = np.array(G.ptr, np.int64), np.array(G.ind, np.int64); I, J = np.rint(X[:, 0] / g).astype(np.int64), np.rint(X[:, 2] / g).astype(np.int64)
+src = np.repeat(np.arange(n), np.diff(ptr)); have = fastgeo.uniq(src * n + ind); col = fastgeo.Columns(I, J); Y = X[:, 1]; A_, B_ = [], []
+for di, dj in ((2, 0), (0, 2)):   # v48j: square-on only (pre9a: a diagonal 'bridge' over the ramp edge led bots into the 0.31 m landing lip)
+    a, b = col.find(I + di, J + dj); m = ~fastgeo.among(a * n + b, have); a, b = a[m], b[m]; m = np.abs(Y[b] - Y[a]) <= 0.10 + 1.19 * np.hypot(X[b, 0] - X[a, 0], X[b, 2] - X[a, 2]); a, b = a[m], b[m]
+    mi, mj = I[a] + di // 2, J[a] + dj // 2; q, k = col.find(mi, mj); m = np.abs(Y[k] - (Y[a[q]] + Y[b[q]]) / 2) < 0.8; q, h = q[m], Y[k[m]]; low = np.minimum(Y[a], Y[b]) - 0.15
+    ok = np.bincount(q, minlength=len(a)) > 0; ok &= np.bincount(q, weights=~(h < low[q]), minlength=len(a)) == 0; mh = np.full(len(a), -np.inf); np.maximum.at(mh, q, h); flat = np.zeros(len(a), bool)
+    for s in (1, -1):   # v48j: a SEAM is flat along its length - a neighbour of the middle cell along the seam must be at the middle's height (+-0.05); a sloping ramp edge is not
+        q, k = col.find(mi + (0 if di else s), mj + (s if di else 0)); flat[q[np.abs(Y[k] - mh[q]) < 0.05]] = True
+    a, b = a[ok & flat], b[ok & flat]; m = ~B.blocked(X[a], X[b], (0.4, 0.9, 1.4)); A_.append(a[m]); B_.append(b[m])
+a, b = np.concatenate(A_), np.concatenate(B_); print('bridge links added', len(a), '%.0f s' % (time.time() - t0))
+e = fastgeo.uniq(np.concatenate([have, a * n + b, b * n + a])); ptr = np.r_[0, np.cumsum(np.bincount(e // n, minlength=n))] if n else np.zeros(1, int)
+raw = zlib.decompress(open(binf, 'rb').read()); o = 17 + 12 * n + n
+fastgeo.passing(binf).write(zlib.compress(raw[:5] + struct.pack('<ifI', n, g, len(e)) + raw[17:o] + ptr.astype('<i4').tobytes() + (e % max(n, 1)).astype('<i4').tobytes(), 1))

@@ -7,6 +7,7 @@ usage: python navslope_auto.py <level data dir> <level archive> [<patch archive>
 import sys, os, glob, time
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 import navslope
+import navio   # s8t501: walking maps, packed or not
 lvl, arcs = sys.argv[1], sys.argv[2:]
 lock = os.path.join(lvl, "navslope_auto.lock"); logp = os.path.join(lvl, "navslope_auto.log")
 OTHER = ("navwater_auto.lock", "navlearn_auto.lock"); WAIT_MAX_S = 900; FRESH_S = 1800
@@ -26,7 +27,7 @@ try:
     import json as _j, struct as _s   # v59y: the slope layer needs the deep-water layer (wet cells stay closed) - else the next brain start retries
     _main = [f for f in glob.glob(os.path.join(lvl, "nav_*.bin")) if os.path.basename(f).lower() != "nav_bld.bin"]
     for f in _main:
-        with open(f, "rb") as fh: n_ = _s.unpack("<I", fh.read(4))[0]; m_ = _j.loads(fh.read(n_))
+        with navio.opened(f) as fh: n_ = _s.unpack("<I", fh.read(4))[0]; m_ = _j.loads(fh.read(n_))
         if (m_.get("water_ver") or 0) < 2: log(f"{os.path.basename(f)} has no deep-water layer yet - skipped (next brain start retries)"); sys.exit(0)
     lw = sl = None
     for f in sorted(glob.glob(os.path.join(lvl, "nav_*.bin"))):

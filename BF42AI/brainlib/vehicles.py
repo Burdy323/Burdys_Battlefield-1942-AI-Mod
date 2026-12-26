@@ -10,9 +10,15 @@ DESIGN [D] (numbers chosen, not game facts): POLL_S, sight rules (FOV / view dis
 'Distance Volume' Ramp 80..160 layer, same reading of the 2nd param as perception.py), engage / cover distances, aim height."""
 import json, math, os, time
 from .core import occupied   # s8t347 (DLL v105s pcrew)
-from .core import CTL_MS, aim_hd
+from . import legsight   # s8t493
+from . import vehalert as _va   # s8t494
+from .core import CTL_MS, aim_hd, VDict
 POLL_S = 0.5                 # [D] vehicle list refresh
-FAKE_PROJ = ("invisible", "music", "rescue_raft")   # [V vehicles_EoD.json] s8t423 FAKE GUNS: seat 'weapons' that are no guns (dropped at load)
+from . import switches as _sw507
+HORNGUN_ON = _sw507.flag("horngun", True)
+# s8t507 HORNGUN. FACT [V vehicles_bf1918.json + 5 Amiens rounds]: 13 cars and trucks of BF1918 (Latil, Latil_MG, FordT_Med, Mercedes, Rapier, Garford_Putilov ...) carry a horn whose data name a projectile ('changeammo_fakeprojectile', 0 m/s),
+# so the horn rule (v59z110) let it pass: 'CREWTGT bot52 Latil_MG -> Ger77er armour 260 m weapon LatilHorn'. The truck full of men stopped and turned its hull on the slope to aim it: 12-30 truck samples a round 'halt shot'. RULE: dropped too
+FAKE_PROJ = ("invisible", "music", "rescue_raft") + (("changeammo_fake", "whistledummy") if HORNGUN_ON else ())   # [V vehicles_EoD.json] s8t423 FAKE GUNS: seat 'weapons' that are no guns (dropped at load)
 VT_PER_POLL = 8              # [D] s8t339: tile requests per poll once the vehicle list is tiled (brainlib/tilequery.py)
 MEM_S = 6.0                  # [D] team memory of a vehicle sighting
 ENGINE_HEAR_M = 160.0        # [D] PanzerIV engine .ssc 'Distance Volume' Ramp 80..160 (2nd param read as fade-out, like perception.py)
@@ -49,8 +55,57 @@ except Exception: HULLAIM_ON = True
 def gun_aim_y(v):
     a = AIM_Y.get((v.get("name") or "").lower()) if HULLAIM_ON else None
     return AIM_UP_M if a is None else a
+def veg_top(v):
+    """s8t449 VEGVEH: height of a vehicle's top over its position point (the data's hull_y), else 2 x AIM_UP_M"""
+    h = HULL_Y.get((v.get("name") or "").lower())
+    try: return float(h[1]) if h and float(h[1]) > 0.3 else 2.0 * AIM_UP_M
+    except (TypeError, ValueError, IndexError): return 2.0 * AIM_UP_M
+# s8t498 NESTMAN. FACTS [V vehicles_EoD.json; log Broken Arrow server round 12-22 03:21-03:34]: Eve of Destruction files its tripod machine guns (Stationary_Browning / _DSHK / _M60, Tripod_Browning / _DSHK, 45 hp) as VTAAGun, so the rules
+# for machine-gun nests (vtype VTStationaryMG: COAXNEST - a tank aims at the man, not at the gun -, the aim height) never knew them; 349 rifle fights with such guns aimed one metre over the gun's foot: 132 ended with the gun empty, 99 with the
+# rifleman dead. RULE [D] (switch nestman): an anti-aircraft gun with NEST_HP_MAX or less is a machine-gun nest (a real flak gun has 100); a rifleman who fights a manned nest aims at the man behind it. 0 = as before.
+try:
+    from . import switches as _sw98n; NESTMAN_ON = _sw98n.flag("nestman", True)
+except Exception: NESTMAN_ON = True
+NEST_HP_MAX, NEST_SEAT_M = 60.0, 3.0
+# s8t498 TOOLGUN. FACTS [V server round 12-22 FH Tarawa + vehicles_FH.json]: the driver's seat of the LVT4 carries 'LVTSupportGun' (30calsupportprojectile, 1 m/s, material 230 = no damage to any material, no
+# blast); the brain took it for a cannon: 39 targets, tanks at 260 m, 224 aiming lines at 45 deg of elevation, no shot. Hanomag, M3A1, SdKfz251 and Ho-Ki carry the same thing. RULE [D] (switch toolgun): a
+# seat weapon of a land or sea vehicle that leaves at TOOL_V or less, without a blast, and does no damage to anything (or, with no material known, leaves at 2 m/s or less and is no mine, bomb or torpedo)
+# is no gun: out of the seat's weapons at load, kept as seat['tools']. Planes keep theirs (jump lights: air.py). 0 = as before
+try: TOOLGUN_ON = _sw98n.flag("toolgun", True)
+except Exception: TOOLGUN_ON = True
+TOOL_V = 12.0
+def drop_tools(data, log=None):
+    n = []; dm = data.get("damage") or {}
+    if not TOOLGUN_ON or not dm: return n
+    def harm(m): return max((float(x) for x in (dm.get(str(int(m))) or {}).values()), default=0.0) if m is not None and int(m) >= 0 else None
+    for k, d in (data.get("vehicles") or {}).items():
+        if not isinstance(d, dict) or d.get("category") not in ("VCLand", "VCSea"): continue
+        for s in d.get("seats") or []:
+            t = []
+            for w in s.get("weapons") or []:
+                vel, p, a = w.get("velocity") or 0.0, str(w.get("projectile") or "").lower(), harm(w.get("att_direct"))
+                if not p or not 0.0 < vel <= TOOL_V or (w.get("radius") or 0.0) > 0.0 or any(q in p for q in ("mine", "bomb", "torp", "charge")): continue
+                if (a == 0.0 and not harm(w.get("att_splash"))) or (a is None and vel <= 2.0): t.append(w)
+            if t: s["tools"] = t; s["weapons"] = [w for w in s["weapons"] if w not in t]; n.append(k)
+    if n and log: log(f"TOOLGUN seat weapons without any damage, no guns: {sorted(set(n))}")
+    return n
+def mg_nest(v):
+    """v is a machine gun on a tripod / behind sandbags with an open gunner"""
+    vt = v.get("vtype")
+    return vt == "VTStationaryMG" or (NESTMAN_ON and vt in ("VTAAGun", "AAGun") and 0.0 < (v.get("hpmax") or 0.0) <= NEST_HP_MAX)
+def nest_man(ctx, perc, v):
+    """-> v with its aim point moved onto the man who mans nest v (his place, his height), v itself when he is not known"""
+    if not NESTMAN_ON or perc is None or not mg_nest(v): return v
+    for c in list(v.get("crew") or []) + list(v.get("pcrew") or []):
+        if c != "H" and c not in ctx.bots: continue
+        o = perc._obj(c)
+        if o is None or o.get("x") is None or o.get("y") is None or math.hypot(o["x"] - v["x"], o["z"] - v["z"]) > NEST_SEAT_M: continue
+        try: dy = perc.poses.gun_dy(c) if getattr(perc, "poses", None) is not None else 0.0
+        except Exception: dy = 0.0
+        ctx.inc("vfight_nest_man"); return dict(v, x=o["x"], z=o["z"], y=o["y"] + dy - aim_up(v))
+    return v
 def aim_up(v):
-    if v.get("vtype") == "VTStationaryMG":
+    if mg_nest(v):
         h = HULL_Y.get((v.get("name") or "").lower())
         return h[0] + STAT_AIM_FRAC * (h[1] - h[0]) if h else AIM_UP_M
     if HULLAIM_ON and v.get("vtype") in HUNT_TYPES and (v.get("name") or "").lower() in AIM_Y: return AIM_Y[(v.get("name") or "").lower()]   # s8t434
@@ -102,6 +157,81 @@ try:
     from . import switches as _sw32v
     VFSTEADY_ON = _sw32v.flag("vfsteady", True)
 except Exception: VFSTEADY_ON = True
+# s8t477 HULLHD (USER 2026-12-19 22:54 FH Alpenfestung: 'this vehicle was stuck between geometry for the entire round' - bot45's M19 at the Allied base).
+# FACTS [V bf42brain.log VDRV 'B-hd' (the driver's own row, which crew.drive steered by) against 'vehs-hd' (the vehicle row); replay 225433 pid 209]: for the
+# M19 and the SdKfz222 (one seat; the driver turns the turret) the driver row's heading is the TURRET's: 160-180 deg off the hull for the whole drive
+# (parked: B-hd 52..113 while the hull stood at -104); 26 of 29 moving M19 lines and 17 of 39 SdKfz222 lines > 45 deg off (same in the 21:26 / 21:56
+# rounds - the s8t476 'pic 2' SdKfz222 shunting at the bunker), the replay's travel = the vehicle row's heading. 22:58:15-23 the M19 believed it faced
+# 112 with its point (1176,340) dead ahead, gave full throttle, no steer - and drove 33 m WEST (its real heading) into a 2-3 m slit between a building
+# and a block at (1143,342), then 7 min of VLOOP / VSTUCK / 'man B' there. Every other vehicle: within 2 deg in 79 %, 10 deg in 97 % (row lag in turns);
+# Sherman105mm parked at 90-105 (its driver turns the howitzer). RULE [D]: a vehicle type whose driver row splits from the vehicle row by more than
+# HULLHD_SPLIT_DEG where the row's 0.5 s lag cannot explain it (slow, or past HULLHD_MOVE_DEG while moving) is a turret-heading type: its hull heading is
+# the vehicle row's, carried on by the row's yaw rate; any other type keeps the driver row as before.
+try: ROCKETAIM_ON = _sw32v.flag("rocketaim", True)
+except Exception: ROCKETAIM_ON = True
+try: HULLHD_ON = _sw32v.flag("hullhd", True)
+except Exception: HULLHD_ON = True
+HULLHD_SPLIT_DEG, HULLHD_MOVE_DEG, HULLHD_SLOW_V, HULLHD_RATE_MAX, HULLHD_AHEAD_S = 60.0, 120.0, 1.0, 90.0, 0.6
+HULLHD_TPL = set()   # vehicle names (lower case) whose driver row heading is not the hull's
+# s8t509 HULLHDKEEP. FACTS [V 90 rounds' logs, w558 15:02:05 'ASSUME heading FT17 ... 94 deg off its travel']: this was found out anew in every round, 3-8 min after its start (FT17 26, FT17_Beute 34 times), until then the FT17
+# could steer by its turret; 17 other types 1-5 times (a shell's push). RULE [D] (switch hullhdkeep): learned_calib.json keeps [rounds with the split, rounds driven] per type; KEEP_N rounds and half of the driven ones = known from the
+# first second. The proof goes on in every round, so a wrong one falls out again.
+HULLHDKEEP_ON = _sw32v.flag("hullhdkeep", True); HULLHD_KEEP_N = 3
+_HHD_BASE, _HHD_SEEN, _HHD_PROOF = {}, set(), set()
+def hhd_load(d):
+    """the stored counts -> the types known from the start"""
+    _HHD_BASE.clear(); _HHD_SEEN.clear(); _HHD_PROOF.clear()
+    if not HULLHDKEEP_ON: return []
+    for k, c in (d or {}).items():
+        try: _HHD_BASE[k] = [int(c[0]), int(c[1])]
+        except (TypeError, ValueError, IndexError): continue
+    q = sorted(k for k, c in _HHD_BASE.items() if c[0] >= HULLHD_KEEP_N and 2 * c[0] >= c[1]); HULLHD_TPL.update(q); return q
+def hhd_save():
+    """the stored counts with this round (may be asked several times)"""
+    return {k: [_HHD_BASE.get(k, (0, 0))[0] + (k in _HHD_PROOF), _HHD_BASE.get(k, (0, 0))[1] + (k in _HHD_SEEN or k in _HHD_PROOF)] for k in sorted(set(_HHD_BASE) | _HHD_PROOF | {k for k in _HHD_SEEN if k in _HHD_BASE})}
+# s8t498 HULLHDSEA. FACTS [V Operation Irving server rounds 12-22 03:08 / 03:47]: the driver of EoD's Cammo_Raft looks 90 deg off its hull ('hd 174' while it runs due east; 57 of 57 logged legs, Daihatsu / LCVP 1 of 585) and
+# ferry.py / naval.py steered by his row: the raft kept its route point abeam, ran 24 m beside its way and onto the bank at (1057,718) in all 8 US trips - no crew ever reached the far side.
+# The Patton was known as a turret-heading type only 47 s after 'steering heading 81 deg off its travel' (the rule above wants 120 deg on the move). RULE [D] (switch hullhdsea): the boats, the ships and a vehicle that
+# climbs out of deep water steer by hull_hd too; a split past HULLHD_SPLIT_DEG on HULLHD_STRAIGHT_N vehicle rows running without a turn (HULLHD_STRAIGHT_RATE) marks the type on the move as well. 0 = as before.
+try: HULLHDSEA_ON = _sw32v.flag("hullhdsea", True)
+except Exception: HULLHDSEA_ON = True
+HULLHD_STRAIGHT_N, HULLHD_STRAIGHT_RATE = 3, 10.0
+_HHD_STR = {}        # root -> [rows in a row, time of the last]
+def sea_hd(b, v, now=None, ctx=None):
+    """the hull heading for the boat / ship code (HULLHDSEA)"""
+    return hull_hd(b, v, now, ctx) if HULLHDSEA_ON else (b.get("hd") if b is not None else None)
+_HHD_ROWS = {}       # root -> (vehicle row heading, row time, yaw rate deg/s)
+def hull_hd(b, v, now=None, ctx=None):
+    """s8t477 HULLHD: the hull heading (deg) of vehicle v driven by bot row b (rule at HULLHD_ON); b['hd'] unless v's type is a turret-heading type"""
+    bh = b.get("hd") if b is not None else None
+    if not HULLHD_ON or v is None or v.get("fx") is None or v.get("fz") is None or (v["fx"] == 0.0 and v["fz"] == 0.0): return bh
+    vh = math.degrees(math.atan2(v["fx"], v["fz"])); r, t = v.get("root"), v.get("t"); rate = 0.0
+    if r is not None and t is not None:
+        p = _HHD_ROWS.get(r)
+        if p is None or t != p[1]:
+            if p is not None and 0.05 < t - p[1] < 2.0: rate = max(-HULLHD_RATE_MAX, min(HULLHD_RATE_MAX, ((vh - p[0] + 180.0) % 360.0 - 180.0) / (t - p[1])))
+            _HHD_ROWS[r] = p = (vh, t, rate)
+        rate = p[2]
+        if now is not None: vh = (vh + rate * min(HULLHD_AHEAD_S, max(0.0, now - t)) + 180.0) % 360.0 - 180.0
+    if bh is None: return vh
+    nm = (v.get("name") or "").lower()
+    known_ = nm in HULLHD_TPL
+    if known_ and not HULLHDKEEP_ON: return vh
+    if (v.get("speed") or 0.0) > HULLHD_SLOW_V: _HHD_SEEN.add(nm)
+    dd = abs((bh - vh + 180.0) % 360.0 - 180.0); pco_ = b.get("veh"); r_ = v.get("root")
+    # (B 25 = the object the driver controls; for a normal driver it IS the vehicle root - crew.vehicle_of_bot - a turret part is another object)
+    child_ = pco_ not in (None, "", "0", "-", "0x00000000") and r_ is not None and pco_ != r_   # (called for a vehicle's own driver row only)
+    str_ = False
+    if HULLHDSEA_ON and r is not None and t is not None:
+        q_ = _HHD_STR.setdefault(r, [0, None])
+        if q_[1] != t: q_[0] = q_[0] + 1 if (dd > HULLHD_SPLIT_DEG and abs(rate) < HULLHD_STRAIGHT_RATE) else 0; q_[1] = t
+        str_ = q_[0] >= HULLHD_STRAIGHT_N
+    if child_ or str_ or dd > HULLHD_MOVE_DEG or (dd > HULLHD_SPLIT_DEG and (v.get("speed") or 0.0) < HULLHD_SLOW_V and abs(rate) < 10.0):
+        HULLHD_TPL.add(nm); _HHD_PROOF.add(nm)
+        if ctx is not None and not known_:
+            ctx.inc("hullhd_tpl"); ctx.log(f"HULLHD {v.get('name')}: " + (f"the driver controls {pco_}, not the root {r_}" if child_ else f"the driver row heading {bh:.0f} is {dd:.0f} deg off the hull {vh:.0f} (speed {v.get('speed') or 0.0:.1f} m/s)") + " - this type's driver looks along its turret: hull from the vehicle row")
+        return vh
+    return vh if known_ else bh
 def vf_half(v):
     """s8t332: a target's half-size (m) for the steady-shot gate: half the hull_y span (0.4..2.0), else VF_HALF by type"""
     h = HULL_Y.get((v.get("name") or "").lower())
@@ -174,6 +304,26 @@ def weapon_g(ctx, wname, default):
             with open(sv["path"], "w") as f_: json.dump(sv["all"], f_, indent=1, sort_keys=True)
         except Exception as e_: ctx.inc("weapon_g_save_exc"); ctx.log(f"WEAPONG save failed {e_!r}")
     return med
+# s8t490 ROCKETAIM. FACTS [V ROCKETLAUNCH / ROCKET lines of 17 FH rounds 12-21, scratch rkt.py / rkh.py]: 21 of 39 Bazooka rockets landed behind their target (54 launches), at 60-70 m most of them over the tank. (1) the rocket leaves the
+# launcher above the commanded pitch: median +0.34 deg (Bazooka, n 54), +0.33 (Piat); rifles in the same loop 0.00. (2) it hardly drops at first: over 102-169 m the drop is that of world g after a LAG of 0.12-0.16 s (Bazooka 160 m/s), over
+# 37-61 m -0.17..+0.4 m where the model (g 14.2 from the muzzle on) aims 0.4-1.1 m up. Together about 1.1 m over the aim point at 70 m. RULE [D]: both are learned per weapon and mod (medians of the last RA_KEEP samples, kept in WG_FILE under
+# 'rocket <weapon>', from RA_MIN_N samples on; RA_SEED before) and taken off; a steady shot's own error (rocket_perr) goes before the learned one. Switch rocketaim; counters rocket_off_sample, rocket_lag_sample
+RA_MIN_N, RA_KEEP, RA_OFF_MAX, RA_LAG = 5, 40, 3.0, (90.0, 180.0, -0.05, 0.35)
+RA_SEED = {"fh": {"bazooka": (0.33, 0.13), "piat": (0.33, 0.11), "panzershreck": (0.33, 0.13)}}   # Panzershreck [U]: same data as the Bazooka, no launch seen yet
+def rocket_sample(ctx, wname, kind, x):
+    """kind 'off' (deg, launch - command) or 'lag' (s): one more measurement of a hand launcher"""
+    if not ROCKETAIM_ON: return
+    import json
+    sv = _wg_store(ctx); q = sv["all"].setdefault(sv["mod"], {}).setdefault("rocket " + str(wname), {}); L = q.setdefault(kind, []); L.append(round(x, 3)); del L[:-RA_KEEP]; ctx.inc("rocket_%s_sample" % kind)
+    try:
+        with open(sv["path"], "w") as f_: json.dump(sv["all"], f_, indent=1, sort_keys=True)
+    except Exception: ctx.inc("weapon_g_save_exc")
+def rocket_fix(ctx, wname):
+    """-> (deg the rocket leaves above the command, s it flies without dropping)"""
+    if not ROCKETAIM_ON: return 0.0, 0.0
+    sv = _wg_store(ctx); q = (sv["all"].get(sv["mod"]) or {}).get("rocket " + str(wname)) or {}; s = (RA_SEED.get(sv["mod"]) or {}).get(str(wname).lower(), (0.0, 0.0)); out = []
+    for k, kind in enumerate(("off", "lag")): L = sorted(q.get(kind) or ()); out.append(L[len(L) // 2] if len(L) >= RA_MIN_N else s[k])
+    return out[0], max(0.0, out[1])
 POSE_CHECK_S, POSE_MOVE_M, POSE_WAIT_S, CONFIRM_ROCKET_S = 1.5, 3.0, 2.5, 1.2   # [D] v52j low-pose probe period / re-probe when the vehicle moved /
 # max wait for the game pose before firing anyway / a VFIGHT shot is confirmed when the round recorder matched it within this
 POSES_LOW = (("prone", 2), ("crouch", 1), ("stand", 0))   # name, B field 20 value (bodyPose 0x4F6CA0: 0 stand, 1 crouch, 2 prone)
@@ -206,6 +356,80 @@ GFLANK_OUT_DEG, GFLANK_OUT_R_F, GFLANK_OUT_MIN_M = 50.0, 0.8, 40.0
 # GFLANK_SPREAD_M further to the side; an out point A* cannot reach is dropped (gflank_out_nopath) instead of ending the flank 'no path'.
 GFLANK_OUT_STEP_DEG, GFLANK_SPREAD_M = 12.0, 8.0
 from . import switches as _sw27
+# s8t506 HUNTSEE. FACTS [V 14 server rounds, audit]: 218 of 873 tank hunts vanished without an end line and began again within 6 s (57 bouts, 654 s, 13 dead: Bocage bot34 with his Panzerschreck 11 starts in 22 s, no shot):
+# 'he sees it, it is in range -> fire' asked for ANY enemy vehicle in sight (an AA gun 395 m off), and the vehicle fight then refused that one. RULE [D] (switch huntsee): the hunted vehicle itself must be in sight
+HUNTSEE_ON = _sw27.flag("huntsee", True)
+# s8t457 part 2 ROWXZ (USER 2026-12-17 19:40 round, LCT5). FACTS [V bf42brain.log + replay_20261217-194055 / -175120]: a driver's B row x / z (core 'ox' / 'oz') is HIS place, not the
+# vehicle's: the LCT's ferry lines read 'transit pos (1107,1325) ... spd 0.0' while its root stood at (1109.9,1311.8) heading 166 = ship-local (-0.4, -13.5), the wheel (driver entry
+# (0, 4.0, -13.75)); moving, the median was -15.8 m. A Fletcher's driver row sits at its root (median -0.4 m). Its effects: the LCT's row in the vehicle table jumped 13.5 m astern
+# whenever its driver's row stood in for it - at 19:43:48 bot49 took the LCT's wheel at its spawn and the next tick the Sherman on its deck no longer stood 'on' it (LCTCREW hold
+# gone): bot22 drove it at 8.5 m/s into the raised ramp ('VCRASH Sherman ... from 7 m/s', 100 -> 18 hp); the ferry measured depth, bow and beach 13.5 m astern of the craft; the
+# deck walk placed men on a moving LCT 13.5 m off ('LCTWALK ... no deck node of his piece ... craft speed 4.8', 12 lines in a second). RULE [D] (switch rowxz): when a vehicle is
+# listed while a brain bot drives it slower than ROWXZ_V, his row's offset from the root in the vehicle's frame is kept (per bot); a row that follows its driver (keep-driven,
+# ferry, ship drive, craft_live) takes his place minus that offset; none known yet -> a sea craft / ship at rest keeps its listed place. 0 = as before
+# s8t479 HELIMOBILE (soak 2026-12-20 09:41-09:51, FH Alpenfestung: the Flettner sat 316 s at the Axis base, 6 pilots in 10 min). FACTS [V soak
+# round log]: every pilot 'SEATED Flettner ... game gave driver', then 'GUNNER botN mounted gun ... leaves after 25 s - idle 25 s', no HELI /
+# AIR line all round; modwork/FH/vehicles.json flettner: ai_max_speed null (FH gives it no AI template) -> row mobile False -> crew.handles and
+# crew.native_seat both False -> the main loop ran the pilot as a FIXED MG gunner, never naval.craft_tick -> air.pilot -> heli.pilot.
+# RULE [D] (switch helimobile): a vehicle with helicopter physics (phys.heli, tools/vehphys.py) is mobile whatever its AI max speed. Only the
+# helicopter test, not 'has drive data': that would change 4-28 rows per mod (bomb objects, trains, rafts). 0 = as before.
+HELIMOBILE_ON = _sw27.flag("helimobile", True)
+
+
+def is_mobile(d):
+    """vehicle data d (vehicles_<mod>.json entry) -> the row's 'mobile': moves under its own power (not a fixed gun)"""
+    if d.get("vtype") == "VTStationaryMG": return False
+    if d.get("ai_max_speed") or d.get("vtype") in ("VTCarrier", "VTDestroyer", "VTBattleship", "VTSubmarine"): return True   # v59z60: subs sail too
+    return bool(HELIMOBILE_ON and (d.get("phys") or {}).get("heli"))
+
+
+ROWXZ_ON = _sw27.flag("rowxz", True); ROWXZ_V, ROWXZ_MAX_M = 1.5, 40.0   # [D]
+ROWY_ON = _sw27.flag("rowy", True); ROWY_MAX_M = 15.0; ROWY_SEA = ("VTLcvp", "VTCarrier", "VTDestroyer", "VTBattleship", "VTSubmarine")   # s8t454 ROWY (rules in _keep_driven)
+# s8t447 SMALLVEH (USER 2026-12-15: "Small arms should be used against vehicles that can take damage from them, such as jeeps"). FACTS [V code + EoD
+# data]: rifles / MGs hurt jeeps (M16 / AK47 0.6, M14 / M60 0.8 vs Gaz69 / Willy; 0.5 vs M113 / BTR60), but decide() started a small-arms fight at a
+# vehicle only while the man saw NO enemy soldier - VFIGHT small arms 4-12 per round (Dak Pek 12, Men of Valor 4). RULE [D] (switch smallveh): a
+# crewed vehicle his firearm hurts by SMALLVEH_MIN_DM or more within SMALLVEH_M is fired at even while he sees a soldier, unless that soldier
+# is SMALLVEH_NEAR_M nearer than the vehicle (a soldier riding in it counts for the vehicle)
+VEGGUN_V = _sw27.flag("vegsight", True) and _sw27.flag("veggun", True)   # s8t449 VEGGUN (rules at perception.VEGGUN_ON): stationary weapons behind foliage
+VEGVEH_V = VEGGUN_V and _sw27.flag("vegveh", True)   # s8t449 VEGVEH (rules at perception.VEGVEH_ON): mobile vehicles behind foliage too
+VEGFIRE_V = VEGGUN_V and _sw27.flag("vegfire", True); SUS_V_S = 5.0   # s8t449 VEGFIRE (rules at perception.VEGFIRE_ON): hidden vehicles at their last seen spot
+SMALLVEH_ON = _sw27.flag("smallveh", True)
+# s8t472 OWNVEH (USER 2026-12-19 20:14 FH Alpenfestung: 'Allied Shermans are targeting allied Sherman 105's and killing friendlies - It happened to me
+# when I got in a Sherman 105' + 'Bots should only target vehicles that are being manned by the opposing side'). FACTS [V bf42brain.log 20:15:03 /
+# 20:19:12 + replay_20261219-201410]: the moment bot22 (team 2) and later the player (team 2) sat in a Sherman105mm, 5 / 3 Allied tanks logged CREWTGT
+# '-> Sherman105mm armour SEEN'; M10 pid215 killed the player's Sherman105mm (1506) with one M10Cannon round (t 308.1). The DLL V row has no team
+# (always -1; vteam takes it from the crew - correct, 2); the tank target list (crew.targets_for) takes seen_by / known_for and checks only 'crewed',
+# and those lists held it because the brain had called the empty tank the enemy's (SIDESPAWN below). RULE [D]: seen_by / known_for never hold a vehicle
+# manned by the viewer's own team, and a tank gun's vehicle target is manned by the other team. Switch ownveh.
+OWNVEH_ON = _sw27.flag("ownveh", True)
+# s8t475 VEHREUSE (USER 2026-12-19 21:26 FH Alpenfestung round). FACTS [V bf42brain.log + replay_20261219-212640]: the Axis Puma 0x1DD3B890 (bot0, pid 254)
+# died at (1163,664) ('VEHS ... Puma t-1 (1163,664) hp 0.0/100.0'); the next row with that root was 'M10 t-1 (1204,336) hp 120.0/120.0 crew -' in the US
+# base - the game put a new M10 on the dead Puma's object (as it reuses dead soldiers' objects, s8t464). The brain kept the root's facts: the Allies'
+# known Puma (seen 21:32:52), its last crew's team (Axis), crew state -> 'ARTYFIRE ... -> vehicle 0x1DD3B890 (1204,336)' by two Sherman105mm at their own
+# base, a half-track 'under fire' 40 m from it unloaded there, a Sherman105mm fled from it. RULE: a root whose row comes back under another template,
+# or alive after a wreck's row, is a new vehicle - what the teams knew of it, its last crew's team, its speed track and the crew state (rgen) start
+# again. Switch vehreuse.
+VEHREUSE_ON = _sw27.flag("vehreuse", True)
+# s8t490 REUSEGAP. FACTS [V soak 12-21 04:41:20, FH Alpenfestung]: 'STEAL bot4 -> M10 (abandoned, last crew team 1)' and '-> M4A1Sherman (abandoned, last crew team 1)' for a factory-new M10 and Sherman at the Allied spawners -
+# two Allied men pushed at their own tanks for 45 s each, crew.own_team called them Axis vehicles (nobody of their own side boards them), abandoned() makes them targets. [V code]: VEHREUSE sees a new vehicle on an old object only
+# when it follows the old row from one list to the next; a root that was not listed in between kept last_team. RULE: a root that comes back is the same vehicle only when it has the same name, was alive, was gone for less than
+# GAP_S and is no farther off than it can have driven; else its facts start again. Switch reusegap
+REUSEGAP_ON = _sw27.flag("reusegap", True)
+GAP_S, GAP_MPS, GAP_M = 6.0, 30.0, 8.0   # [D]
+def same_vehicle(old, new, gap):
+    """is the row of a root that was not listed for 'gap' s still the vehicle it was?"""
+    if old.get("name") != new.get("name") or gap > GAP_S or (old.get("hp") is not None and old["hp"] <= 0.0): return False
+    return math.hypot(old["x"] - new["x"], old["z"] - new["z"]) <= GAP_M + GAP_MPS * gap
+# s8t472 SIDESPAWN (same round + USER: 'Bots don't seem to take half tracks in this mission'). FACTS [V Conquest/ObjectSpawns.con +
+# ObjectSpawnTemplates.con + replay cp rows]: 'sidespawneralliedapc' (M3A1) and 'sidespawneralliedtankheavy' (Sherman105mm) stand in the US base
+# (1231,315) / (1193,323) but are tied (setOSId 1 / 7 / 8) to Axis_Airfield / Church / Checkpoint, flags the Axis hold at the start, with the
+# template only for team 1 - the mapper's reinforcements for the attacking Allies while the Axis hold those flags. spawn_team / own_team read
+# 'template for team 1 only' as an Axis vehicle: the Allies treated them as enemy armour to STEAL (rear-point walks stuck 2+ min at (1233,314.6)),
+# no bot ever drove an M3A1 (0 'driver of M3A1'), and tanks kept them in sight as enemies. RULE [D]: a one-team spawner more than SIDESPAWN_FAR_M
+# from the flag it is tied to, with another flag within SIDESPAWN_NEAR_M of it, serves the team holding that near flag. Switch sidespawn.
+SIDESPAWN_ON = _sw27.flag("sidespawn", True)
+SIDESPAWN_FAR_M, SIDESPAWN_NEAR_M = 150.0, 120.0   # [D]
+SMALLVEH_M, SMALLVEH_MIN_DM, SMALLVEH_NEAR_M = 80.0, 0.5, 10.0
 GFLANK_ARC = _sw27.flag("gflankarc", True)
 def gflank_out_point(vx, vz, fx, fz, side, d, deg=GFLANK_OUT_DEG):
     """v59z227: the point deg (GFLANK_OUT_DEG) off the barrel (unit fx, fz) on the side 'side' (+1 / -1 as VehFight._gun_frame), GFLANK_OUT_R_F x d from the gun (vx, vz)"""
@@ -237,7 +461,7 @@ except Exception: ATITEM_ON = True
 class Vehicles:
     def __init__(self, ctx, hits, human, perc, here, level):
         self.ctx, self.hits, self.human, self.perc = ctx, hits, human, perc
-        self.v = {}; self.prev = {}; self.last_team = {}; self.t = 0.0; self.known = {1: {}, 2: {}}; self._vt = {}; self.vis_pend = None; self.last_ray = {}; self.own_seen = {}; self.own_by = {}
+        self.v = {}; self.prev = {}; self.last_team = {}; self.t = 0.0; self.known = {1: VDict(), 2: VDict()}; self._vt = {}; self.vis_pend = None; self.last_ray = {}; self.own_seen = {}; self.own_by = {}
         try:
             from .level import data_path as _dp; _vp = _dp(here, "vehicles")   # v56: the running mod's file (tools/modgen.py) or the base game's
         except Exception: _vp = os.path.join(here, "vehicles_bf1942.json")
@@ -269,6 +493,14 @@ class Vehicles:
                          and not any(h_ in str(w_.get("projectile") or "").lower() for h_ in FAKE_PROJ)]
                 if len(keep_) != len(ws_): nh_ += [w_.get("name") for w_ in ws_ if w_ not in keep_]; se_["weapons"] = keep_
         if nh_: ctx.log(f"VEH seat weapons without a projectile dropped (horns): {sorted(set(nh_))}")
+        try:
+            from . import ammotruck as _at496; _at496.strip(self.data, ctx.log)   # s8t496 AMMOTRUCK (rule 1 there): a crate thrower is no gun
+        except Exception as e_: ctx.log(f"AMMOTRUCK seats not read {e_!r}")
+        try: drop_tools(self.data, ctx.log)   # s8t498 TOOLGUN
+        except Exception as e_: ctx.log(f"TOOLGUN seats not read {e_!r}")
+        try:
+            from . import gunacc as _ga498; _ga498.start(here, _vp, self.data, ctx.log)   # s8t498 GUNACCEL
+        except Exception as e_: ctx.log(f"GUNACC not read {e_!r}")
         AIM_Y.clear(); AIM_Y.update({k.lower(): float(x["aim_y"]) for k, x in (self.data.get("vehicles") or {}).items() if x.get("aim_y") is not None and (x.get("aim_p") or 0.0) >= AIM_P_MIN})   # s8t434 HULLAIM
         ctx.log(f"HULLAIM aim heights of {len(AIM_Y)} vehicle types read" if (HULLAIM_ON and AIM_Y) else "HULLAIM off / no aim heights in the vehicle data")
         HULL_Y.clear(); HULL_Y.update({k.lower(): tuple(x["hull_y"]) for k, x in (self.data.get("vehicles") or {}).items() if x.get("hull_y")})   # v59z28
@@ -376,18 +608,31 @@ class Vehicles:
         try: bots = self.ctx.bots
         except Exception: return nv
         out = dict(nv); tq_ = self.tq
-        for b in bots.values():
+        for bi_, b in bots.items():
             r = b.get("veh")
             if r in (None, "0x00000000", "0") or r in listed: continue
             o = out.get(r) or self.v.get(r)
             if o is None: continue
             x, z = b.get("ox", b.get("x")), b.get("oz", b.get("z"))
             if x is None or z is None: out[r] = o; continue
+            if ROWXZ_ON:   # s8t457 part 2 ROWXZ (rules at ROWXZ_ON): his row less his offset from the root
+                q_ = self._dob_fix(bi_, b, o, x, z)
+                if q_ is None and o.get("vtype") in ROWY_SEA and (o.get("speed") or 0.0) < ROWXZ_V: x, z = o["x"], o["z"]; self.ctx.inc("tq_keep_oldxz")
+                elif q_ is not None: x, z = q_; self.ctx.inc("tq_dob_fix")
             row = dict(o); pt = o.get("bt", o.get("t", now)); px, pz = o.get("bx", o["x"]), o.get("bz", o["z"])
             if now - pt >= 0.4:
                 row["vx"], row["vz"] = (x - px) / (now - pt), (z - pz) / (now - pt); row["speed"] = math.hypot(row["vx"], row["vz"]); row["bt"] = now; row["bx"], row["bz"] = x, z
             row["x"], row["z"] = x, z; row["t"] = now
-            if b.get("y") is not None: row["y"] = b["y"]
+            if b.get("y") is not None:
+                # s8t454 ROWY (USER 2026-12-17 FH Tarawa: the LCT 'drove a little further', 'the tank fired a round into it's own ship'). FACTS [V bf42brain.log]:
+                # B 6 is the SOLDIER's height; an LCT's driver sits 4.0 m over its root (seat entry local y 4.0) - this line lifted the row from y 61.0 to
+                # 65.0 -> 'DETACH FAIL: not afloat after 10 s (y 65.0)' in 30 m of water, and the Sherman on its deck (y 62.8) read as standing on no craft
+                # (crew.craft_under), left its hold and fired at 10 m range into the hull. tq_keep_driven 20383 times in that round. RULE: the row keeps
+                # the height difference row - driver of the last reply that listed it; none known yet -> a craft / ship keeps its old height (the sea is
+                # level), anything else takes the driver's (a climbing plane must not stay at its old height). Switch rowy (0 = as before)
+                if ROWY_ON and o.get("dyb") is not None: row["y"] = b["y"] + o["dyb"]
+                elif ROWY_ON and o.get("vtype") in ROWY_SEA: self.ctx.inc("tq_keep_oldy")
+                else: row["y"] = b["y"]
             out[r] = row; self.ctx.inc("tq_keep_driven")
             try: tq_.seen[r] = now; tq_.rpos[r] = (x, z)
             except Exception: pass
@@ -435,9 +680,16 @@ class Vehicles:
             if pv and now - pv[0] < 0.4: o_ = self.v.get(root) or {}; sp, vx, vz, vy = o_.get("speed", 0.0), o_.get("vx", 0.0), o_.get("vz", 0.0), o_.get("vy", 0.0)
             nv[root] = dict(root=root, name=p[2], x=x, y=y, z=z, fx=fx, fy=fy, fz=fz, team=team, hp=hp, hpmax=hpm, crew=crew, pcrew=pc_, speed=sp, vx=vx, vz=vz, vy=vy, t=now, ua=ua_,
                             material=d.get("material"), vtype=d.get("vtype"), str_type=d.get("str_type"),
-                            mobile=(bool(d.get("ai_max_speed")) or d.get("vtype") in ("VTCarrier", "VTDestroyer", "VTBattleship", "VTSubmarine")) and d.get("vtype") != "VTStationaryMG")   # v59z60: subs sail too (AI maxSpeed none in the data [V vehicles json])   # v59: carriers have AI maxSpeed 0 in the data, yet sail (s8t1 CAL: Enterprise 9.3 m/s)   # v52g: can drive (AI maxSpeed in the data, not a stationary gun)
+                            mobile=is_mobile(d))   # v59z60: subs sail too (AI maxSpeed none in the data [V vehicles json])   # v59: carriers have AI maxSpeed 0 in the data, yet sail (s8t1 CAL: Enterprise 9.3 m/s)   # v52g: can drive (AI maxSpeed in the data, not a stationary gun)
         if rep is not None:   # s8t339: a tile / incomplete reply is merged into the table (a NEW dict: crew._crew_ix caches by identity); review: a complete
             listed = set(nv)
+            if ROWY_ON:   # s8t454 ROWY: the height of a listed vehicle over its driver (driver's seat = the root)
+                try:
+                    for b_ in self.ctx.bots.values():
+                        r_ = nv.get(b_.get("veh"))
+                        if r_ is not None and b_.get("y") is not None and r_.get("y") is not None and abs(r_["y"] - b_["y"]) < ROWY_MAX_M: r_["dyb"] = r_["y"] - b_["y"]
+                    if ROWXZ_ON: self._dob_learn(nv)   # s8t457 part 2 ROWXZ
+                except Exception: self.ctx.inc("tq_rowy_exc")
             try:              # whole-map reply goes through merge too (it resets the rows' seen times / home tiles)
                 nv = self.tq.merge(self.v, nv, rep, now, lambda r: (r["x"], r["z"]), moving=lambda r: bool(r.get("crew") or r.get("pcrew")) or r.get("speed", 0.0) > 1.0)
                 if self.tq.mode == "tiles": nv = self._keep_driven(nv, now, listed)
@@ -456,6 +708,12 @@ class Vehicles:
                     for k_, r_ in xd_.items(): of_(r_, nv.get(k_))
                 nv = {**{k_: r_ for k_, r_ in nv.items() if not r_.get("objective")}, **xd_}   # review s8t371: no stale target row (key obj:<name> -> root)
             except Exception as e_: self.ctx.inc("veh_extra_exc"); (self.ctx.stats.get("veh_extra_exc", 0) <= 3) and self.ctx.log(f"VEHS objective rows failed {e_!r}")
+        if VEHREUSE_ON and self.v:
+            self._reuse_check(nv, now)   # s8t475 VEHREUSE (rule at VEHREUSE_ON)
+            if REUSEGAP_ON:   # s8t490: the last row of every root that is no longer listed
+                g_ = self.__dict__.setdefault("_gone", {})
+                for r_, o_ in self.v.items():
+                    if r_ not in nv and not o_.get("objective"): g_[r_] = (now, o_)
         self.v = nv
         for v in nv.values():   # v52p: team of the last crew (an empty vehicle keeps it until someone else climbs in)
             if v["crew"] or v.get("pcrew"):   # s8t347: + other human players
@@ -477,8 +735,51 @@ class Vehicles:
         """s8t347 (DLL v105s): anyone in it - a bot, the local player ('H') or another human player (pcrew). crew stays bots + 'H': code that
         takes a driver / gunner / member from crew to command it keeps reading crew; 'is it empty / crewed / manned / seats free' reads this"""
         return occupied(v)
+    def _reuse_check(self, nv, now):
+        """s8t475 VEHREUSE (rule at VEHREUSE_ON): rows of roots that now hold another vehicle start again"""
+        for r_, n_ in nv.items():
+            o_ = self.v.get(r_); gap_ = None
+            if o_ is None and REUSEGAP_ON:
+                g_ = (self.__dict__.get("_gone") or {}).pop(r_, None)
+                if g_ is not None: gap_ = now - g_[0]; o_ = g_[1]
+            if o_ is None or o_ is n_ or n_.get("objective") or o_.get("objective"): continue
+            if gap_ is not None and same_vehicle(o_, n_, gap_): self.ctx.inc("veh_reuse_back"); continue
+            if gap_ is not None or o_.get("name") != n_.get("name") or (o_.get("hp") is not None and o_["hp"] <= 0.0 and (n_.get("hp") or 0.0) > 0.0):
+                for kt_ in self.known.values(): kt_.pop(r_, None)
+                self.last_team.pop(r_, None); (self.__dict__.get("crew_t") or {}).pop(r_, None)
+                self.prev[r_] = (now, n_["x"], n_["z"], n_["y"]); n_["speed"] = n_["vx"] = n_["vz"] = n_["vy"] = 0.0
+                rg_ = self.__dict__.setdefault("rgen", {}); rg_[r_] = rg_.get(r_, 0) + 1; self.ctx.inc("veh_reuse")
+                if gap_ is not None: self.ctx.inc("veh_reuse_gap")
+                for f_ in self.__dict__.get("reuse_hooks") or (): f_(r_, now)   # s8t500 REUSEFREE (crew.forget_root)
+                if self.ctx.rn("veh_reuse_log") < 40: self.ctx.inc("veh_reuse_log"); self.ctx.log(f"VREUSE {r_}: {o_.get('name')} (hp {o_.get('hp')}) at ({o_['x']:.0f},{o_['z']:.0f}) -> {n_.get('name')} (hp {n_.get('hp')}) at ({n_['x']:.0f},{n_['z']:.0f}) - a new vehicle on the old object, its facts start again")
     def frac(self, v): return (v["hp"] / v["hpmax"]) if v.get("hp") is not None and v.get("hpmax") else None
     def alive(self, v): return v.get("hp") is None or v["hp"] > 0
+    def _dob_learn(self, nv):
+        """s8t457 ROWXZ (rules at ROWXZ_ON): for every listed vehicle a brain bot sits in, his row's offset from its root in its own frame (kept per bot while it moves fast)"""
+        for bi_, b_ in self.ctx.bots.items():
+            r_ = nv.get(b_.get("veh"))
+            if r_ is None or b_.get("ox") is None or r_.get("fx") is None or r_.get("x") is None: continue
+            o_ = self.v.get(r_["root"]) or {}; d = dict(o_.get("dob") or {})
+            if (r_.get("speed") or 0.0) < ROWXZ_V:
+                n = math.hypot(r_["fx"], r_["fz"])
+                if n < 1e-6: continue
+                fx, fz = r_["fx"] / n, r_["fz"] / n; dx, dz = b_["ox"] - r_["x"], b_["oz"] - r_["z"]; lx, lz = dx * fz - dz * fx, dx * fx + dz * fz
+                if math.hypot(lx, lz) < ROWXZ_MAX_M: d[bi_] = (round(lx, 2), round(lz, 2)); self.ctx.inc("tq_dob_learn")
+            if d: r_["dob"] = d
+    def _dob_fix(self, i, b, o, x, z):
+        """s8t457 ROWXZ: (x, z) of bot i's row less his kept offset from vehicle o's root -> (x, z) or None (none kept)"""
+        d = (o.get("dob") or {}).get(i)
+        if d is None or b.get("hd") is None: return None
+        h = math.radians(hull_hd(b, o, time.time())); fx, fz = math.sin(h), math.cos(h)   # s8t477 HULLHD
+        return (x - (d[0] * fz + d[1] * fx), z - (-d[0] * fx + d[1] * fz))
+    def drv_xz(self, i, b, W):
+        """s8t457 ROWXZ: the place of vehicle W from its driver bot i's own row (B ox / oz) less his offset; W's row without one at rest; his row as before otherwise"""
+        x, z = b.get("ox", W["x"]), b.get("oz", W["z"])
+        if not ROWXZ_ON: return x, z
+        o = self.v.get(W.get("root")) or W; q = self._dob_fix(i, b, o, x, z)
+        if q is not None: return q
+        if (W.get("speed") or 0.0) < ROWXZ_V and W.get("vtype") in ROWY_SEA: return W["x"], W["z"]
+        return x, z
     def item(self, name): return (self.data.get("items") or {}).get((name or "").lower())
     def dmg(self, name, v):
         """damageMod of item 'name' against vehicle v (max of direct / splash group) or None if unknown."""
@@ -535,6 +836,23 @@ class Vehicles:
         lt = self.last_team.get(v["root"])
         if lt is None: lt = self.spawn_team(v)
         return lt in (1, 2) and lt != team
+    def side_team(self, s, tm, owner=None):
+        """s8t472 SIDESPAWN (rules at SIDESPAWN_ON): the team a one-team spawner s (template team tm) makes its vehicle for"""
+        if not SIDESPAWN_ON or tm not in (1, 2): return tm
+        cps = self.mapd.get("cps") or {}; p = s.get("pos"); cn = str(s.get("cp") or "").lower()
+        if not cps or not p or not cn: return tm
+        lk = next((q for n_, q in cps.items() if n_.lower() == cn), None)
+        if lk is None or math.hypot(lk[0] - p[0], lk[2] - p[2]) <= SIDESPAWN_FAR_M: return tm
+        best = None
+        for n_, q in cps.items():
+            d_ = math.hypot(q[0] - p[0], q[2] - p[2])
+            if d_ <= SIDESPAWN_NEAR_M and (best is None or d_ < best[0]): best = (d_, n_)
+        if best is None or best[1].lower() == cn: return tm
+        ow_ = {str(k_).lower(): t_ for k_, t_ in (owner if owner is not None else (getattr(self, "cp_owner", None) or {})).items()}
+        o_ = ow_.get(best[1].lower())
+        if o_ not in (1, 2): o_ = {str(k_).lower(): t_ for k_, t_ in (self.mapd.get("cp_team") or {}).items()}.get(best[1].lower())
+        if o_ in (1, 2) and o_ != tm: self.ctx.inc("veh_sidespawn")
+        return o_ if o_ in (1, 2) else tm
     def spawn_team(self, v):
         """v59z28 (USER s8t59: 'Bots should steal enemy vehicles that are sitting in spawn'): the team whose vehicle this is by the spawner it
         stands at - Maps/<level>/vehicles.json vehicle_spawns(_conquest): pos within SPAWN_AT_M and 'templates' {team: template} naming this
@@ -547,7 +865,7 @@ class Vehicles:
             p = s.get("pos")
             if not p or math.hypot(p[0] - v["x"], p[2] - v["z"]) > SPAWN_AT_M: continue
             ts = {int(t_) for t_, tp in (s.get("templates") or {}).items() if str(tp).lower() == nm and str(t_) in ("1", "2")}
-            if len(ts) == 1: r_ = ts.pop(); break
+            if len(ts) == 1: r_ = self.side_team(s, ts.pop()); break   # s8t472 SIDESPAWN
         if len(c_) > 4000: c_.clear()
         c_[k_] = r_; return r_
     def lr_txt(self, i, root, now):
@@ -575,17 +893,24 @@ class Vehicles:
             for key, (i, ex, vec, root, L) in reqs0.items():
                 r = res.get(key); self.last_ray[(i, root)] = (now, r, L)   # v53t: last sight ray per (bot, vehicle) for VFWAIT
                 if r is not None and (r[0] == 0 or r[1] >= L - SEEN_TOL_M):
+                    if VEGGUN_V and self._gun_veg(i, ex, vec, L, self.v.get(root)):   # s8t449 VEGGUN
+                        if VEGFIRE_V: self.__dict__.setdefault("veg_hid_at", {})[(i, root)] = now   # s8t449 VEGFIRE: foliage (not a wall) hides it now
+                        continue
                     t = team_of(i); v = self.v.get(root)
                     if t in self.known and v: self.known[t][root] = (now, v["x"], v["y"], v["z"], "vision", i); self.ctx.inc("veh_seen")
                     if _inveh(self.ctx.bots.get(i) or {}): self.ctx.inc("veh_seen_crew")   # v59z82
+                    if VEGFIRE_V and v: self.__dict__.setdefault("own_pos", {})[(i, root)] = (v["x"], v["y"], v["z"])   # s8t449 VEGFIRE: where it was last seen
                     self.own_seen[(i, root)] = now; self.own_by.setdefault(i, {})[root] = now   # v58r: + per-bot index; v53u: per-viewer record - known[t][root] holds only the LAST viewer of the team (s7t15: clear rays credited to a teammate)
         if len(self.own_seen) > 4000:
             self.own_seen = {k: ts for k, ts in self.own_seen.items() if now - ts < 5.0}   # v53u
             self.own_by = {i_: {r_: ts for r_, ts in d_.items() if now - ts < 5.0} for i_, d_ in self.own_by.items()}
+            for k_ in ("veg_hid_at", "own_pos"): self.__dict__.pop(k_, None)   # s8t449 VEGFIRE: rebuilt by the next rays
         for t in (1, 2):
+            own_ = [(b["x"], b["z"]) for j, b in bots.items() if b["kind"] == 2 and team_of(j) == t]   # s8t442 SAMEWORK: once per team (was per enemy vehicle)
             for v in self.enemies(t):
                 if v["speed"] > 0.5 or v["crew"] or v.get("pcrew"):   # engine running when crewed [D]
-                    if any(team_of(j) == t and math.hypot(b["x"] - v["x"], b["z"] - v["z"]) <= ENGINE_HEAR_M for j, b in bots.items() if b["kind"] == 2):
+                    vx_, vz_ = v["x"], v["z"]
+                    if any(-ENGINE_HEAR_M <= ox - vx_ <= ENGINE_HEAR_M and math.hypot(ox - vx_, oz - vz_) <= ENGINE_HEAR_M for ox, oz in own_):
                         k = self.known[t].get(v["root"])
                         if not k or k[4] != "vision" or now - k[0] > 1.0: self.known[t][v["root"]] = (now, v["x"], v["y"], v["z"], "engine", None)
             for r in [r for r, k in self.known[t].items() if now - k[0] > MEM_S or r not in self.v]: self.known[t].pop(r)
@@ -635,14 +960,19 @@ class Vehicles:
                 if L < 1.0: continue
                 f = max(0.0, L - SEEN_SHORT_M) / L
                 self._vt[(i, v["root"])] = now; reqs[f"v{i}_{len(reqs)}"] = (i, ex, (vec[0] * f, vec[1] * f, vec[2] * f), v["root"], L - SEEN_SHORT_M); nthr_ += 1; self.ctx.inc("veh_vis_threat")
+        rows_ = {}; vt_ = self._vt   # s8t442 SAMEWORK: the targets' places once per team
         for i in order:
             b = bots[i]; t = team_of(i)
             if t is None: continue
-            tl_ = list(self.targets(t)); fr_ = (self.ctx.plan.get(i) or {}).get("root") if (self.ctx.plan.get(i) or {}).get("state") in ("VFIGHT", "VHUNT") else None
-            if fr_ is not None: tl_.sort(key=lambda v_: 0 if v_["root"] == fr_ else 1)   # v53t (USER: AT men 14 m from a Sherman never 'saw' it): own fight target first
-            for v in tl_:   # v52p: abandoned enemy armour is looked for too
-                dx, dz = v["x"] - b["x"], v["z"] - b["z"]; d = math.hypot(dx, dz)
-                if d > view_m or d < 1.0 or now - self._vt.get((i, v["root"]), 0) < VIS_EVERY_S: continue
+            tl_ = rows_.get(t)
+            if tl_ is None: tl_ = rows_[t] = [(v, v["root"], v["x"], v["z"]) for v in self.targets(t)]
+            bx_, bz_ = b["x"], b["z"]; fr_ = (self.ctx.plan.get(i) or {}).get("root") if (self.ctx.plan.get(i) or {}).get("state") in ("VFIGHT", "VHUNT") else None
+            if fr_ is not None: tl_ = sorted(tl_, key=lambda q_: 0 if q_[1] == fr_ else 1)   # v53t (USER: AT men 14 m from a Sherman never 'saw' it): own fight target first
+            for v, root_, vx_, vz_ in tl_:   # v52p: abandoned enemy armour is looked for too
+                dx = vx_ - bx_
+                if dx > view_m or dx < -view_m: continue
+                dz = vz_ - bz_; d = math.hypot(dx, dz)
+                if d > view_m or d < 1.0 or now - vt_.get((i, root_), 0) < VIS_EVERY_S: continue
                 # v52s (s6t13: AT VFIGHTs aimed at yaw err 0.0-2.1 but 'seen False' - body hd 44 vs camera ghd -16, -24 vs -83, -108 vs -83:
                 # the view cone used the BODY heading, which lags the camera by up to ~60 deg while 'aim' turns it) -> camera heading
                 # v59z82 (USER Iwo test s8t154: 'the bot tanks ... still not adequate against human controlled tanks'. FACTS [V s8t154 log]: Japanese
@@ -663,6 +993,38 @@ class Vehicles:
             if len(reqs) >= VIS_RAYS: break
         if reqs:
             gm = self.ctx.ray_submit({k: (r[0], r[1], r[2]) for k, r in reqs.items()}); self.vis_pend = (gm, reqs, now); self.ctx.inc("veh_vis_rays", len(reqs))
+    def _gun_veg(self, i, ex, vec, L, v):
+        """s8t449 VEGGUN (rules at perception.VEGGUN_ON): a stationary weapon (mobile False) behind VEG_BLOCK_M of foliage is not seen, unless
+        a man at it fired within VEG_SHOT_S (his muzzle flash, within VEG_SHOT_M)"""
+        pc = self.perc; vg = getattr(pc, "veg", None) if pc is not None else None
+        if vg is None or v is None or (v.get("mobile") and not VEGVEH_V): return False
+        from . import perception as _pm
+        if L <= _pm.VEG_NEAR_M: return False
+        t_ = time.time()
+        for c in (v.get("crew") or []):
+            ls = pc.last_shot.get(c)
+            if ls is not None and t_ - ls < _pm.VEG_SHOT_S and L <= _pm.VEG_SHOT_M: self.ctx.inc("veh_veg_flash"); return False
+        try: h = vg.hidden(ex[0], ex[1], ex[2], ex[0] + vec[0], ex[1] + vec[1], ex[2] + vec[2], _pm.VEG_BLOCK_M)
+        except Exception: self.ctx.inc("veh_veg_exc"); return False
+        if h < _pm.VEG_BLOCK_M: return False
+        if v.get("mobile") or _pm.VEGLINES_ON:   # s8t449 VEGVEH / VEGLINES: a hull or gun taller than the foliage shows - its top line must be hidden too
+            try: h2 = vg.hidden(ex[0], ex[1], ex[2], ex[0] + vec[0], float(v["y"]) + veg_top(v), ex[2] + vec[2], _pm.VEG_BLOCK_M)
+            except Exception: self.ctx.inc("veh_veg_exc"); return False
+            if h2 < _pm.VEG_BLOCK_M: self.ctx.inc("veh_veg_top_shows"); return False
+        if _pm.VEGLINES_ON and not _pm.veg_side_hidden(vg, ex, vec, _pm.VEG_VEH_SIDE_M if v.get("mobile") else _pm.VEG_GUN_SIDE_M):   # AROUND
+            self.ctx.inc("veh_veg_around"); return False
+        self.ctx.inc("veh_veg_hidden_mob" if v.get("mobile") else "veh_veg_hidden"); return True
+    def _seen_sus(self, i, now, max_age):
+        """s8t449 VEGFIRE (rules at perception.VEGFIRE_ON): seen_by + the vehicles bot i saw within SUS_V_S that foliage (not a wall) hides now,
+        as copies at their last seen spot (sus True)"""
+        out_ = []; vh_ = self.__dict__.get("veg_hid_at") or {}; op_ = self.__dict__.get("own_pos") or {}
+        for r, ts in list((self.own_by.get(i) or {}).items()):
+            if r not in self.v or not self.alive(self.v[r]): continue
+            a_ = now - ts
+            if a_ < max_age: out_.append(self.v[r])
+            elif a_ < SUS_V_S and now - vh_.get((i, r), -1e9) < 1.5 and (i, r) in op_:
+                p_ = op_[(i, r)]; out_.append(dict(self.v[r], x=p_[0], y=p_[1], z=p_[2], sus=True)); self.ctx.inc("veh_sus")
+        return out_
     def seen_by(self, i, team, now, max_age=1.0):
         """vehicles bot i itself saw within max_age s (vision source with this bot as the viewer)."""
         # v53u (s7t15 VFWAIT: last ray 'kind 0' = clear 0.3 s before, yet seen False): known[team][root] keeps ONE viewer per vehicle - every other
@@ -672,28 +1034,57 @@ class Vehicles:
         # took rounds in that time (FlakPanzer 12, HD_XA42 13, Schwimmwagen 11, up to +10 s; Sherman main guns, PanzerIV MG42, Stationary_mg42);
         # [V log 00:26:13] 'CREWHIT bot25 ShermanGunBarrel -> FlakPanzer hp 21.7 -> 0.0', then CREWFIRE at it 00:26:14 and CREWMISS 'hp 0.0 -> 0.0':
         # the brain had hp 0 but its sight list (here) and the team list (known_for) did not test alive): a destroyed vehicle is in neither
-        return [self.v[r] for r, ts in list((self.own_by.get(i) or {}).items()) if now - ts < max_age and r in self.v and self.alive(self.v[r])]   # v58r audit (perf): per-bot index - the scan of every (bot, vehicle) pair ran ~60x per tick
+        if VEGFIRE_V and max_age < SUS_V_S: r_ = self._seen_sus(i, now, max_age)   # s8t449 VEGFIRE
+        else: r_ = [self.v[r] for r, ts in list((self.own_by.get(i) or {}).items()) if now - ts < max_age and r in self.v and self.alive(self.v[r])]
+        return [v for v in r_ if not (occupied(v) and self.vteam(v) == team)] if OWNVEH_ON else r_   # s8t472 OWNVEH: not one of ours   # v58r audit (perf): per-bot index - the scan of every (bot, vehicle) pair ran ~60x per tick
     def sees(self, i, root, now, max_age=1.0):
         """v53u: bot i itself had a clear sight ray at vehicle root within max_age s"""
         ts = self.own_seen.get((i, root)); return ts is not None and now - ts < max_age
     def known_for(self, team, now):
-        return [self.v[r] for r, k in self.known.get(team, {}).items() if now - k[0] < MEM_S and r in self.v and self.alive(self.v[r])]   # v59z131: not a wreck
+        return [self.v[r] for r, k in self.known.get(team, {}).items() if now - k[0] < MEM_S and r in self.v and self.alive(self.v[r]) and not (OWNVEH_ON and occupied(self.v[r]) and self.vteam(self.v[r]) == team)]   # v59z131: not a wreck; s8t472 OWNVEH: not one of ours
 
 def _inveh(b):
     """v59z82: bot row b sits in a vehicle (same test as perception.py inveh_)"""
     return b.get("veh") not in (None, "0x00000000", "0")
 
+# s8t506 LEADVEL. FACT [V code]: the lead was the hull's nose x its speed without a sign - a tank that backs off (3 m/s, rocket 50 m/s, 60 m: 3.6 m of way) was led to the wrong side, 7 m from where it is. RULE [D] (switch
+# leadvel): the velocity between its last positions (vx, vz). 0 = as before
+STEALREACH_ON, STEAL_IN_M, STEAL_OUT_M = _sw27.flag("stealreach", True), 0.4, 0.6   # s8t506: rule at _steal_ents
+HUNTABOVE_ON = _sw27.flag("huntabove", True)   # s8t506: rule at _near_known
+LEADVEL_ON = _sw27.flag("leadvel", True)
+# s8t506 VFLEAD. FACTS [V 14 server rounds, scratch vfb.py: 499 fights against vehicles, 3251 s, 1030 shots; waits over 3 s with the vehicle in sight: 120 'aim off', mostly 2.6-5 deg, 0.1-0.6 deg at the shot; V bf42ai.c aimLX]: the
+# DLL's view turns at error / tauY, so it trails a target whose bearing moves at om deg/s by om x tauY; for soldiers the DLL adds that (aimff, v78, 'a strafing target is missed'), for a direction the brain sends ('aim i dx dz':
+# vehicles) it does not - a truck crossing at 8 m/s 20 m away stayed 3-4 deg off, and only 2.5 deg count as aimed. RULE [D] (switch vflead): the direction sent is om x VF_LEAD_S ahead (tauY 0.08 s + the command's age); and as
+# aimed counts what lies within VF_NEAR_M of the aim point (4 m away: 8.5 deg), never less than VF_AIM_TOL. 0 = as before
+VFLEAD_ON, VF_LEAD_S, VF_LEAD_MAX, VF_NEAR_M = _sw27.flag("vflead", True), 0.12, 10.0, 0.6
+def vf_lead(b, v, dx, dz):
+    """the direction to send so that the view stands on (dx, dz) while vehicle v moves past"""
+    if not VFLEAD_ON or v.get("speed", 0) <= 0.5 or v.get("vx") is None or v.get("vz") is None: return dx, dz
+    rx, rz = v["x"] - b["x"], v["z"] - b["z"]; om = math.degrees((v["vx"] * rz - v["vz"] * rx) / max(4.0, rx * rx + rz * rz))
+    a = math.radians(max(-VF_LEAD_MAX, min(VF_LEAD_MAX, om * VF_LEAD_S))); c, s = math.cos(a), math.sin(a)
+    return dx * c + dz * s, dz * c - dx * s
+def vf_tol(d): return max(VF_AIM_TOL, math.degrees(math.atan2(VF_NEAR_M, max(d, 1.0)))) if VFLEAD_ON else VF_AIM_TOL
+# s8t506 VFSIDE. FACT [V same]: 108 of those waits were 'holds fire - own bot in the line of fire' (a tenth of the time), often the same man for 10 s (Kharkov 02:58: bot20, 34, 40 and 59 behind bot60). RULE [D] (switch vfside):
+# after VF_SIDE_AFTER_S he steps aside, to the nearest of 2-4 m left / right from where the line is free and the ground is. 0 = as before
+VFSIDE_ON, VF_SIDE_AFTER_S, VF_SIDE_S = _sw27.flag("vfside", True), 0.8, 1.8
 def lead_aim(b, v, speed_proj, g_eff, eye):
     """aim direction (dx, dz) and elevation (deg) at vehicle v from bot b for a projectile of speed speed_proj under gravity g_eff,
     leading the vehicle's velocity (from successive positions) by the flight time. Flat-fire approximation [D]."""
     tx, ty, tz = v["x"], v["y"] + aim_up(v), v["z"]; d = math.hypot(tx - b["x"], tz - b["z"])
     tof = d / speed_proj if speed_proj else 0.0
-    if v.get("speed", 0) > 0.5 and v.get("fx") is not None:   # heading of the hull = direction of travel [U: may reverse]
+    if LEADVEL_ON and v.get("speed", 0) > 0.5 and v.get("vx") is not None and v.get("vz") is not None:   # s8t506 LEADVEL
+        tx += v["vx"] * tof; tz += v["vz"] * tof; d = math.hypot(tx - b["x"], tz - b["z"])
+    elif v.get("speed", 0) > 0.5 and v.get("fx") is not None:   # heading of the hull = direction of travel [U: may reverse]
         n = math.hypot(v["fx"], v["fz"]) or 1.0; tx += v["fx"] / n * v["speed"] * tof; tz += v["fz"] / n * v["speed"] * tof
         d = math.hypot(tx - b["x"], tz - b["z"])
     dh = ty - (b["y"] + eye); el = ballistic_el(d, dh, speed_proj, g_eff)
     return tx - b["x"], tz - b["z"], el, d
 
+def rocket_aim(ctx, b, v, wname, vel, g_eff, eye):
+    """s8t490 ROCKETAIM: lead_aim with the launcher's own drop -> (dx, dz, el, d, deg to take off the command)"""
+    off, lag = rocket_fix(ctx, wname)
+    if lag > 0.0: t = max(1e-3, math.hypot(v["x"] - b["x"], v["z"] - b["z"]) / max(vel, 1.0)); g_eff *= (max(0.0, t - lag) / t) ** 2
+    return lead_aim(b, v, vel, g_eff, eye) + (off,)
 def ballistic_el(d, dh, v, g):
     """v52e (USER 2026-11-01: rockets missed tanks HIGH - account for the arc): exact LOW-arc launch elevation (deg) for horizontal distance d,
     target height above the launch point dh, launch speed v, gravity g (no drag; Bazooka / Panzershreck data: velocity 50, projectile
@@ -753,8 +1144,34 @@ class VehFight:
                 if math.hypot(m[0] - v["x"], m[2] - v["z"]) < safe_m: return f"enemy soldier {math.hypot(m[0] - v['x'], m[2] - v['z']):.0f} m from it"
         for o in self.veh.enemies(t):
             k = self.veh.known.get(t, {}).get(o["root"])
+            if STEALREACH_ON and o.get("vtype") in PLANE_VTS_INF: continue   # s8t506 (V audit: 4 of 53 steals ended by a plane passing over, the vehicle refused for 120 s)
             if k and now - k[0] < 12.0 and math.hypot(o["x"] - v["x"], o["z"] - v["z"]) < STEAL_VEH_SAFE_M: return f"enemy {o['name']} {math.hypot(o['x'] - v['x'], o['z'] - v['z']):.0f} m from it"
         return None
+    # s8t506 STEALREACH. FACT [V audit, all kept logs]: 53 steals started, 9 entered, all of them light vehicles; none of 10 tries at tanks, half-tracks and trucks: the walk went to a point 2.0 m behind the middle and 'use' was sent only within
+    # 0.8 m of it - inside the hull (Sherman -2.9 m, OpelBlitz -4.4 m): bot39 pushed against the Sherman's rear for 45 s. The point lay out of reach for 14 of 19 stock types, 141 of 188 of FH, 52 of 64 of EoD, 58 of 107 of BF1918.
+    # RULE [D] (switch stealreach): he walks to the place beside the hull nearest to him from which an entry is in reach, and presses E as soon as one is (its own radius in 3D less STEAL_IN_M, less 0.6 m more after each 'noentry')
+    def _steal_ents(self, v):
+        d = ((self.veh.data or {}).get("vehicles") or {}).get((v.get("name") or "").lower()) or {}
+        return d, [(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2]), float(e.get("radius") or 0.0)) for e in d.get("entry_pts") or [] if len(e.get("pos") or ()) >= 3]
+    def steal_near(self, v, b, less=0.0):
+        """an entry of v within the game's reach of soldier b -> bool"""
+        n = math.hypot(v["fx"], v["fz"]) or 1.0; fx, fz = v["fx"] / n, v["fz"] / n
+        for x, y, z, r in self._steal_ents(v)[1]:
+            dy = (v["y"] + y - b["y"]) if v.get("y") is not None and b.get("y") is not None else 0.0
+            if math.dist((v["x"] + fz * x + fx * z, v["z"] - fx * x + fz * z, dy), (b["x"], b["z"], 0.0)) < r - STEAL_IN_M - less: return True
+        return False
+    def steal_side(self, v, b):
+        """-> (x, z) beside the hull, nearest to b, with an entry in reach; None without data (the old rear point)"""
+        d, E = self._steal_ents(v); fp = d.get("footprint")
+        if not STEALREACH_ON or not E or not fp or len(fp) < 4: return None
+        n = math.hypot(v["fx"], v["fz"]) or 1.0; fx, fz = v["fx"] / n, v["fz"] / n; C = []
+        for x, y, z, r in E:
+            for px, pz in ((x, fp[2] - STEAL_OUT_M), (x, fp[3] + STEAL_OUT_M), (fp[0] - STEAL_OUT_M, z), (fp[1] + STEAL_OUT_M, z)):
+                m = min(math.hypot(px - q[0], pz - q[2]) - q[3] for q in E)
+                if m < -STEAL_IN_M: C.append((round(v["x"] + fz * px + fx * pz, 1), round(v["z"] - fx * px + fz * pz, 1), m))
+        C = [c[:2] for c in C if c[2] < -STEAL_IN_M - 0.5] or [c[:2] for c in C]; nv = self.nav   # (room for the height between his body and the entry)
+        if nv is not None and C: C = [c for c in C if (k := nv._k(*c)) is not None and not nv.grid[k]] or C
+        return min(C, key=lambda c: math.hypot(c[0] - b["x"], c[1] - b["z"])) if C else None
     def steal_point(self, v, back):
         n = math.hypot(v["fx"], v["fz"]) or 1.0
         return (round(v["x"] - v["fx"] / n * back, 1), round(v["z"] - v["fz"] / n * back, 1))
@@ -771,7 +1188,7 @@ class VehFight:
             self.ctx.inc("steal_unsafe"); sl = self.__dict__.setdefault("_sul", {})
             if now - sl.get(v["root"], -1e9) > 5.0: sl[v["root"]] = now; self.ctx.log(f"STEALNO bot{i} {v['name']} {d:.0f} m: {why}")   # v52s: why not (every 5 s per vehicle)
             return False
-        g = self.steal_point(v, STEAL_BACK_M)
+        g = self.steal_side(v, b) or self.steal_point(v, STEAL_BACK_M)
         p = self.nav.astar_xz(b["x"], b["z"], g[0], g[1], max_exp=VHUNT_ASTAR_EXP) if self.nav is not None else None
         if p is None: self.ctx.inc("steal_nopath"); self.nosteal[v["root"]] = now; return False
         self.ctx.plan[i] = dict(state="STEAL", root=v["root"], t0=now, path=p, goal=g, vpos=(v["x"], v["z"]), tries=0, tu=0.0, back=STEAL_BACK_M)
@@ -796,10 +1213,11 @@ class VehFight:
             pl["tu_wall"] = 1e18; ctx.log(f"STEAL bot{i} use reply: {rep[0]}"); ctx.inc("steal_reply_" + rep[0].split()[0][:12] if rep[0] else "steal_reply_x")
             if rep[0].startswith("wrongteam"): return end("wrongteam (the game refuses this team)", refuse=True)
             if rep[0].startswith("noentry"):
-                pl["back"] = max(0.0, pl["back"] - 0.8); pl["goal"] = self.steal_point(v, pl["back"]); pl["path"] = None   # [D] closer to the centre
-        if math.hypot(v["x"] - pl["vpos"][0], v["z"] - pl["vpos"][1]) > 2.0: pl["vpos"] = (v["x"], v["z"]); pl["goal"] = self.steal_point(v, pl["back"]); pl["path"] = None
+                pl["less"] = pl.get("less", 0.0) + 0.6   # s8t506 STEALREACH
+                if not STEALREACH_ON or self.steal_side(v, b) is None: pl["back"] = max(0.0, pl["back"] - 0.8); pl["goal"] = self.steal_point(v, pl["back"]); pl["path"] = None   # [D] closer to the centre
+        if math.hypot(v["x"] - pl["vpos"][0], v["z"] - pl["vpos"][1]) > 2.0: pl["vpos"] = (v["x"], v["z"]); pl["goal"] = self.steal_side(v, b) or self.steal_point(v, pl["back"]); pl["path"] = None
         g = pl["goal"]; dg = math.hypot(g[0] - b["x"], g[1] - b["z"])
-        if dg < 0.8:
+        if dg < 0.8 or (STEALREACH_ON and self.steal_near(v, b, pl.get("less", 0.0))):
             ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0")
             if now - pl["tu"] > 1.2:
                 if pl["tries"] >= STEAL_TRIES: return end(f"not entered after {STEAL_TRIES} tries", refuse=True)
@@ -811,8 +1229,9 @@ class VehFight:
             if not p: return end("no path", refuse=True)
             pl["path"] = p
         pth = pl["path"]
-        while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < 0.8: pth.pop(0)
+        legsight.follow(self.nav, i, b, pl, pth, 0.8, now, ctx)   # s8t493 LEGSIGHT
         if not pth: pth.append(g)
+        if _sw27.flag("walkarr", True): pl["arrive_m"] = 0.3   # s8t506 WALKARR (rule in gunuse.step)
         pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; self.mover.step(i, b, pl, now); ctx.inc("steal_ticks")
     def at_index(self, i):
         ix = self.weapons.best_firearm(i, True)
@@ -874,6 +1293,7 @@ class VehFight:
             if self.sol_of.get(i, s_) != s_: self.hide_s.pop(i, None); self.push_until.pop(i, None)
             self.sol_of[i] = s_
         t = self.team(i)
+        if eng is not None: self.eng = eng
         if t is None or now < self.cool.get(i, 0): return False
         st = (pl or {}).get("state")
         if st in ("VFIGHT", "VCOVER", "GREN", "HEAL", "REPAIR", "VEXP", "MINE", "HEALGO", "WIN", "VHUNT", "DISARM", "STEAL", "GFLANK", "DOORGREN", "BREACH"): return False   # v59z198: + BREACH
@@ -916,7 +1336,13 @@ class VehFight:
         # GUN (its hp 45 -> 29.5), not the man behind it; the player had no position while seated (DLL humanMat read P+0x64 = the gun PCO -> S row
         # '- - -', fixed in DLL v105e)): no small-arms fight with a crewed stationary MG - its gunner is shot as a soldier (the v58 AT-gun rule) [D]
         if ix2 is not None and v.get("vtype") == "VTStationaryMG" and (v.get("crew") or v.get("pcrew")): self.ctx.inc("vfight_skip_mgnest_smallarms"); ix2 = None
-        if ix2 is not None and not sees_enemy:
+        sv_ = False
+        if ix2 is not None and sees_enemy and SMALLVEH_ON and d <= SMALLVEH_M and v.get("vtype") not in ("VTStationaryMG", "VTATGun", "VTDefGun"):   # s8t447 SMALLVEH (rule at SMALLVEH_ON)
+            dmx_ = self.veh.dmg(self.items.by_index(i).get(ix2), v) or 0.0; se_ = self.perc.seen.get(i) if self.perc is not None else None
+            so_ = self.perc._obj(se_[0]) if se_ is not None else None
+            if dmx_ >= SMALLVEH_MIN_DM and (so_ is None or so_.get("x") is None or math.hypot(so_["x"] - b["x"], so_["z"] - b["z"]) >= d - SMALLVEH_NEAR_M or se_[0] in (v.get("crew") or [])):
+                sv_ = True; self.ctx.inc("vfight_smallveh_over_inf")
+        if ix2 is not None and (not sees_enemy or sv_):
             nm2 = self.items.by_index(i).get(ix2); dm2 = self.veh.dmg(nm2, v)
             if dm2 and d <= min(self.perc_view(), AT_RANGE_CAP):
                 self.ctx.plan[i] = dict(state="VFIGHT", root=v["root"], t0=now, ix=ix2, wname=nm2, shots=0, rounds=0, aim_ok=None, rl=0.0, hp0=v.get("hp"),
@@ -953,8 +1379,10 @@ class VehFight:
             cm_ = [m_ for m_ in mine if sv_ is not None and (sv_[0] in (m_.get("crew") or []) or sv_[0] in (m_.get("pcrew") or []))]
             if cm_ and all(m_.get("vtype") in EXPOSED_CREW_VTS for m_ in cm_): self.ctx.inc("vcover_crew_exposed")
             elif cm_: sees_enemy = False; self.ctx.inc("vcover_crew_not_inf")
+            elif _va.TANKFIRST_ON and sv_ is not None and d <= _va.TANKFIRST_M and v.get("vtype") in _va.ARMOUR_VTS:   # s8t494 TANKFIRST: armour this close before a soldier farther off
+                so_ = self.perc._obj(sv_[0])
+                if so_ is not None and so_.get("x") is not None and math.hypot(so_["x"] - b["x"], so_["z"] - b["z"]) > _va.INF_NEAR_M: sees_enemy = False; self.ctx.inc("vcover_over_inf")
         if d <= COVER_M and not sees_enemy:   # nothing that hurts it: get out of its sight (an infantry fight in sight keeps priority)
-            b2 = dict(b); b2["t"] = (v["x"], v["y"] + aim_up(v), v["z"])
             ao_ = self.att_obj(i)   # v59z176: attackers hide toward their point (cover.HIDE_ADV_*); v59z177: push on after HIDE_CAP_S hidden from ANY vehicles
             if ao_ is not None:
                 if now < self.push_until.get(i, 0.0): self.ctx.inc("vcover_skip_push"); return False
@@ -962,13 +1390,12 @@ class VehFight:
                 if hs_ and now - hs_[1] < HIDE_CAP_RESET_S and hs_[0] >= HIDE_CAP_S:
                     self.push_until[i] = now + HIDE_PUSH_S; self.hide_s.pop(i, None); self.ctx.inc("vcover_push")
                     self.ctx.log(f"VCOVER push bot{i}: hid {hs_[0]:.0f} s from vehicles (now {v['name']} {d:.0f} m) - pushes on to {ao_[2]} for {HIDE_PUSH_S:.0f} s, hiding from no vehicle"); return False
-                b2["obj"] = (ao_[0], ao_[1])
-            # v59z177: the other crewed enemy vehicles near the bot (team knowledge + its own sightings), nearest HIDE_OTHERS_N within COVER_M
-            oth_ = {o_["root"]: o_ for o_ in list(self.veh.known_for(t, now)) + mine}
-            oth_ = sorted((math.hypot(o_["x"] - b["x"], o_["z"] - b["z"]), o_["root"]) for o_ in oth_.values()
-                          if o_["root"] != v["root"] and (o_["crew"] or o_.get("pcrew")) and self.veh.vteam(o_) != t and o_.get("vtype") not in PLANE_VTS_INF)
-            oth_ = [self.veh.v[r_] for dd_, r_ in oth_[:HIDE_OTHERS_N] if dd_ <= COVER_M and r_ in self.veh.v]
-            if oth_: b2["t2"] = [(o_["x"], o_["y"] + aim_up(o_), o_["z"]) for o_ in oth_]
+            elif _va.REHIDE_ON:   # s8t494: a defender's budget (attackers above)
+                if now < self.push_until.get(i, 0.0): self.ctx.inc("vcover_skip_push"); return False
+                hs_ = self.hide_s.get(i)
+                if hs_ and now - hs_[1] < HIDE_CAP_RESET_S and hs_[0] >= _va.DEF_CAP_S:
+                    self.push_until[i] = now + _va.DEF_PUSH_S; self.hide_s.pop(i, None); self.ctx.inc("vcover_push_def"); return False
+            b2, oth_ = self._hide_b(i, b, v, t, now, mine, ao_)
             # v59z175 (USER: 'Simply going prone without concealment or cover ... is not a great idea ... They should instead prioritize finding concealment
             # or cover to get out of the tanks line of sight' - replaces v59z174's prone-in-place fallback): cover.plan_hide_g - out of the vehicle's line
             # of sight up to 26-30 m away (crouched, else prone behind a low blocker), already hidden -> stay, none -> fall back away from it [D]
@@ -976,22 +1403,109 @@ class VehFight:
             if r is self.PENDING: return False
             if r is None or r[2] is None: self.ctx.inc("vcover_nospot"); self.cool[i] = now + 3.0; return False
             best = r[2]; pose_ = best[3] if len(best) > 3 else "crouch"
-            self.ctx.plan[i] = dict(state="VCOVER", target=(best[1], best[2]), root=v["root"], t0=now, why=f"vehicle {v['name']} {d:.0f} m", hpose=pose_)
+            self.ctx.plan[i] = dict(state="VCOVER", target=(best[1], best[2]), root=v["root"], t0=now, why=f"vehicle {v['name']} {d:.0f} m", hpose=pose_, v0=(v["x"], v["z"]))
+            if pose_ != "here": self._hide_run(i, b, best)   # s8t494 HIDERUN
             if pose_ == "here": self.ctx.plan[i]["arr"] = now; self.ctx.set_pose(i, "crouch"); self.ctx.posed.add(i)
             self.ctx.inc("vcover_start"); self.ctx.inc("vcover_" + pose_)
             g_ = best[4] if len(best) > 4 else 0.0
             if ao_ is not None and g_ >= 6.0: self.ctx.inc("vcover_advance")
             self.ctx.log(f"VCOVER bot{i} from {v['name']} {d:.0f} m -> " + ("already out of its sight, stays" if pose_ == "here" else f"{'falls back' if pose_ == 'retreat' else pose_ + ' out of its sight'} {best[0]:.0f} m ({best[1]:.1f},{best[2]:.1f})")
                          + (f" {g_:.0f} m toward {ao_[2]}" if ao_ is not None and g_ >= 6.0 else "")
-                         + ("" if len(best) <= 5 else f", hidden from all {len(oth_) + 1} vehicles" if best[5] == 0 else f", {best[5]} other vehicle(s) still see it")
+                         + ("" if len(best) <= 5 else f", hidden from all {len(oth_) + 1} vehicles" + (" and its way ahead" if b2.get("pv") else "") if best[5] == 0 else f", {best[5]} other vehicle(s) still see it")
                          + f" [veh {v['root']}]")   # v59z177: which vehicle (two of the same name were indistinguishable)
             if len(best) > 5: self.ctx.inc("vcover_multi_all" if best[5] == 0 else "vcover_multi_partial")
             return True
         return False
+    def _hide_b(self, i, b, v, t, now, mine, ao_):
+        """the row a hiding search from vehicle v gets (cover.plan_hide_g): 't' its eye point, 'obj' the point an attacker goes for, 't2' the other places that must not see him -> (row, others)"""
+        b2 = dict(b); b2["t"] = (v["x"], v["y"] + aim_up(v), v["z"])
+        if ao_ is not None: b2["obj"] = (ao_[0], ao_[1])
+        # v59z177: the other crewed enemy vehicles near the bot (team knowledge + its own sightings), nearest HIDE_OTHERS_N within COVER_M
+        oth_ = {o_["root"]: o_ for o_ in list(self.veh.known_for(t, now)) + list(mine)}
+        oth_ = sorted((math.hypot(o_["x"] - b["x"], o_["z"] - b["z"]), o_["root"]) for o_ in oth_.values()
+                      if o_["root"] != v["root"] and (o_["crew"] or o_.get("pcrew")) and self.veh.vteam(o_) != t and o_.get("vtype") not in PLANE_VTS_INF)
+        oth_ = [self.veh.v[r_] for dd_, r_ in oth_[:HIDE_OTHERS_N] if dd_ <= COVER_M and r_ in self.veh.v]
+        if oth_: b2["t2"] = [(o_["x"], o_["y"] + aim_up(o_), o_["z"]) for o_ in oth_]
+        a_ = _va.ahead(v)   # s8t494 HIDEMOVE: + where it will be
+        if a_ is not None: b2["pv"] = (a_[0], a_[2]); b2["t2"] = [(a_[0], a_[1] + aim_up(v), a_[2])] + b2.get("t2", []); self.ctx.inc("vcover_ahead")
+        return b2, oth_
+    def _hide_run(self, i, b, best):
+        """s8t494 HIDERUN: upright on the way to a hiding spot (the crouch of the fight before was kept: 34 of 117 hides at walking pace or slower)"""
+        if _va.HIDERUN_ON and b.get("pose") in (1, 2) and best[0] >= _va.RUN_MIN_M: self.ctx.set_pose(i, "stand"); self.ctx.posed.add(i); self.ctx.inc("vcover_run_up")
+    def _hid(self, i, pl, now):
+        """v59z176: the seconds this plan spent hidden go to the man's budget (HIDE_CAP_S); v59z177: one sum per bot over all vehicles"""
+        h_ = self.hide_s.get(i)
+        if h_ is None or now - h_[1] > HIDE_CAP_RESET_S: h_ = self.hide_s[i] = [0.0, now]
+        h_[0] += max(0.0, now - pl["arr"]); h_[1] = now
+    def alert(self, i, b, pl, now):
+        """s8t494 TANKALERT: must a man in a state that never looks at vehicles do so now? (crewed enemy armour he sees within COVER_M, nearer than what he reacts to or within ALERT_M)"""
+        if not _va.TANKALERT_ON or now < self.cool.get(i, 0): return False
+        t = self.team(i)
+        if t is None: return False
+        td = _va.threat_d(pl, b)
+        for v in self.veh.seen_by(i, t, now, 1.0):
+            if not occupied(v) or v.get("vtype") not in HUNT_TYPES or not self.veh.alive(v): continue
+            d = math.hypot(v["x"] - b["x"], v["z"] - b["z"])
+            if d <= COVER_M and (d <= _va.ALERT_M or d < td - _va.ALERT_CLOSER_M): return True
+        return False
+    def at_chance(self, i, b, pl, v, now):
+        """s8t494 VCOVFIRE: a hiding man whose AT weapon can be used on vehicle v now -> the fight's plan (True)"""
+        if v is None or not occupied(v) or not self.veh.alive(v) or self.veh.vteam(v) == self.team(i) or v.get("vtype") == "VTATGun" or not self.veh.sees(i, v["root"], now, 1.0): return False
+        d = math.hypot(v["x"] - b["x"], v["z"] - b["z"]); ix = self.at_index(i); np_ = None
+        if ix is not None:
+            nm = self.items.by_index(i).get(ix); dm = self.veh.dmg(nm, v); rng = min(AT_RANGE_CAP, self.perc_view(), (self.veh.item(nm) or {}).get("ai_max") or AT_RANGE_CAP)
+            if (dm is None or dm > 0) and d <= rng: np_ = dict(state="VFIGHT", root=v["root"], t0=now, ix=ix, wname=nm, shots=0, aim_ok=None, rl=0.0, hp0=v.get("hp"), rng=rng); self.ctx.plan[i] = np_
+        gr = getattr(self, "gren", None); en = getattr(self, "eng", None)
+        ok = np_ is not None or (self._atitem_on(gr) and self.want_at_item(i, b, v, d, now, gr)) or (en is not None and en.want_exp(i, b, v, d, now))
+        if not ok: return False
+        if pl.get("arr"): self._hid(i, pl, now)
+        self.ctx.inc("vcover_fire"); self.ctx.log(f"VCOVFIRE bot{i} from cover at {v['name']} {d:.0f} m: {(self.ctx.plan.get(i) or {}).get('state')}"); return True
+    def _rehide(self, i, b, pl, v, now):
+        """s8t494 REHIDE: the vehicle sees his spot again / has moved on while he runs -> the next spot, searched while he goes on"""
+        if not _va.REHIDE_ON or v is None or not occupied(v) or pl.get("rn", 0) >= _va.REHIDE_N or self.veh.vteam(v) == self.team(i): return
+        ar = pl.get("arr"); v0 = pl.get("v0") or (v["x"], v["z"])
+        if ar: due = now - ar > _va.REHIDE_SEEN_S and self.veh.sees(i, v["root"], now, 0.6)
+        else: due = math.hypot(v["x"] - v0[0], v["z"] - v0[1]) > _va.REHIDE_MOVE_M
+        ok = pl.get("hok")   # the search called this very spot hidden (server round 12-21 17:17 bot22: 're-hid' onto his own spot every second - he saw it over the wall, crouched he was out of its sight)
+        if due and ar and ok is not None and math.hypot(v["x"] - ok[0], v["z"] - ok[1]) <= _va.KEEP_VEH_M: return
+        if not due: return
+        t = self.team(i); b2, _ = self._hide_b(i, b, v, t, now, self.veh.seen_by(i, t, now, 1.0), self.att_obj(i)); r = self.cover_jobs.get(i, b2, False, now, hide=True)
+        if r is self.PENDING: return
+        pl["v0"] = (v["x"], v["z"]); pl["rn"] = pl.get("rn", 0) + 1; best = r[2] if r is not None else None
+        if best is None: self.ctx.inc("vcover_rehide_none"); return
+        if ar: self._hid(i, pl, now)
+        ps = best[3] if len(best) > 3 else "crouch"
+        if ar and ps == "here":
+            pl["hok"] = (v["x"], v["z"]); pl["arr"] = now; self.ctx.inc("vcover_rehide_here"); self.ctx.set_pose(i, "crouch"); self.ctx.posed.add(i); return
+        pl.pop("hok", None); self.ctx.inc("vcover_rehide")
+        if self.ctx.rn("vcover_rehide") <= 60: self.ctx.log(f"REHIDE bot{i} from {v['name']} {math.hypot(v['x'] - b['x'], v['z'] - b['z']):.0f} m: {'it sees him in cover' if ar else 'it moved on'} -> {ps} {best[0]:.0f} m ({best[1]:.1f},{best[2]:.1f})")
+        pl["hpose"] = ps; pl["target"] = (best[1], best[2]); pl["arr"] = now if ps == "here" else None
+        if ps == "here": self.ctx.set_pose(i, "crouch"); self.ctx.posed.add(i)
+        else: self._hide_run(i, b, best)
+    def _hold_cool(self, i, b, v, now):
+        """s8t494 REHIDE: seconds until vehicles are looked at again after a hide - at once while this one is still near"""
+        k = self.veh.known.get(self.team(i), {}).get(v["root"]) if v is not None else None
+        near = _va.REHIDE_ON and k is not None and now - k[0] < 3.0 and occupied(v) and math.hypot(v["x"] - b["x"], v["z"] - b["z"]) <= COVER_M
+        return _va.HOLD_COOL_S if near else 2.0
+    def _sees_crew(self, i):
+        """the enemy he saw last sits in a vehicle"""
+        s = self.perc.seen.get(i) if self.perc is not None else None
+        return s is not None and any(s[0] in (v_.get("crew") or ()) or s[0] in (v_.get("pcrew") or ()) for v_ in self.veh.v.values())
+    def faust(self, i, b, v=None):
+        """s8t494 FAUSTHUNT: (item, its reach m) of the farthest AT launcher in the grenade slots bot i has left (against vehicle v: one that hurts its side), else None"""
+        gr = getattr(self, "gren", None)
+        if not _va.FAUSTHUNT_ON or not self._atitem_on(gr): return None
+        from . import itemuse as _iu; c = []
+        for _, ix, n, inf in gr.cands(i):
+            if inf and inf.get("cls") == "at_launcher" and gr.left(i, b.get("sol"), n) > 0 and (v is None or (self.veh.dmg_sector(n, v, "side") or 0.0) >= AT_SECTOR_MIN): c.append((_va.reach(inf, _iu.window(inf)[1], v), n))
+        return max(c)[::-1] if c else None
     def _near_known(self, i, b, now):
         """v58q: perception.near_known (team memory, VHUNT_MEM_S) or None when perception has no team memory"""
         pc = getattr(self, "perc", None)
-        return pc.near_known(i, b, now, VHUNT_MEM_S) if pc is not None and hasattr(pc, "near_known") else None
+        # s8t506 HUNTABOVE. FACT [V audit, k523 02:59:48-03:00:28]: bot51 (Panzerschreck, Katyusha at 35-50 m) ended its hunt for 'enemy soldier known at 20-30 m', PERCABOVE then refused to fight that same man (a storey up, unseen), the
+        # hunt began again: 41 s on one spot; restarts within 15 s of that kind: kharkov 5 + 1, bocage 4, wake 2. RULE [D] (switch huntabove): a man PERCABOVE leaves alone (2.5 m or more above, not seen by the hunter) does not end a hunt
+        if pc is None or not hasattr(pc, "near_known"): return None
+        return pc.near_known(i, b, now, VHUNT_MEM_S, above=2.5) if HUNTABOVE_ON else pc.near_known(i, b, now, VHUNT_MEM_S)
     def hunt(self, i, b, pl, now, near_enemy_m):
         """v52m (USER 2026-11-01: tanks still not targeted; s6t7: 0 AT VFIGHTs with ~15 AT soldiers and crewed enemy tanks on the map - AT
         soldiers only reacted to tanks inside their own view, nothing sent them after tanks their team knew of). -> VHUNT plan or False."""
@@ -1002,38 +1516,55 @@ class VehFight:
         hk[i] = now
         st = (pl or {}).get("state")
         if st not in (None, "HOLD", "OBJ", "OBJHOLD", "WINHOLD", "FIGHT", "FMOVE", "HUNT", "MOVE"): return False
-        if near_enemy_m is not None and near_enemy_m < VHUNT_INF_M: return False
+        if near_enemy_m is not None and near_enemy_m < VHUNT_INF_M and not (_va.FAUSTHUNT_ON and self._sees_crew(i)): return False   # s8t494: not the armour's own crew
         nk_ = self._near_known(i, b, now)   # v58q: an enemy the TEAM knows of this close (not only one this bot saw < 1.5 s ago) -> no hunt
         if nk_ is not None and nk_ < VHUNT_INF_M: self.ctx.inc("vhunt_skip_known"); return False
-        if self.at_index(i) is None: return False
+        fst_ = self.at_index(i) is None   # s8t494 FAUSTHUNT: an AT launcher in the grenade slots hunts too, from nearer
+        if fst_ and self.faust(i, b) is None: return False
         hunters = {}
         for p in self.ctx.plan.values():
             if p and p.get("state") in ("VHUNT", "VFIGHT"): hunters[p.get("root")] = hunters.get(p.get("root"), 0) + 1
-        best = None
+        best = None; kl_ = getattr(self.ctx, "killers", None); ks_ = kl_.roots(t, now) if kl_ is not None else ()   # s8t498 TOPKILLER (killers.py): farther and before a nearer one
         for v in self.veh.known_for(t, now):
             if not (v["crew"] or v.get("pcrew")) or not self.veh.alive(v) or self.veh.vteam(v) in (0, t) or v.get("vtype") not in HUNT_TYPES: continue
-            if hunters.get(v["root"], 0) >= VHUNT_MAX_PER: continue
+            if hunters.get(v["root"], 0) >= VHUNT_MAX_PER + (_va.FHUNT_MAX_PER if fst_ else 0): continue
             d = math.hypot(v["x"] - b["x"], v["z"] - b["z"])
-            if d <= VHUNT_M and (best is None or d < best[0]): best = (d, v)
+            if fst_ and ((v.get("speed") or 0.0) > _va.FHUNT_MAX_V or d > _va.FHUNT_M or self.faust(i, b, v) is None): continue
+            if v["root"] in ks_:
+                if d <= (VHUNT_M if fst_ else kl_.HUNT_M) and (best is None or d - kl_.HUNT_NEAR_M < best[0]): best = (d - kl_.HUNT_NEAR_M, d, v)
+            elif d <= VHUNT_M and (best is None or d < best[0]): best = (d, d, v)
         if not best: return False
-        d, v = best
+        _, d, v = best; self.ctx.inc("killer_hunt", int(v["root"] in ks_)); fa_ = self.faust(i, b, v) if fst_ else None
         self.ctx.plan[i] = dict(state="VHUNT", root=v["root"], t0=now, vpos=None, path=None, goal=None)
-        self.ctx.inc("vhunt_start"); self.ctx.log(f"VHUNT bot{i} ({self.items.by_index(i).get(self.at_index(i))}) -> {v['name']} t{self.veh.vteam(v)} known {d:.0f} m, crew {v['crew']}, hp {v.get('hp')}")
+        if fa_: self.ctx.plan[i].update(fst=fa_[0], rch=fa_[1]); self.ctx.inc("vhunt_faust")
+        self.ctx.inc("vhunt_start"); self.ctx.log(f"VHUNT bot{i} ({fa_[0] if fa_ else self.items.by_index(i).get(self.at_index(i))}) -> {v['name']} t{self.veh.vteam(v)} known {d:.0f} m, crew {v['crew']}, hp {v.get('hp')}")
         return True
     def hunt_step(self, i, b, pl, now, sees_enemy, near_enemy_m, eng=None, gren=None):
         ctx = self.ctx; v = self.veh.v.get(pl["root"]); t = self.team(i)
         def end(why, cool=4.0):
             ctx.log(f"VHUNT end bot{i}: {why} after {now - pl['t0']:.1f} s"); ctx.inc("vhunt_end_" + why.split()[0]); self.cool[i] = now + cool; ctx.plan.pop(i, None)
+            if _va.HUNTNOPATH_ON and why.startswith("no path"): self.__dict__.setdefault("_hk", {})[i] = now + _va.HUNT_NOPATH_S; self.cool[i] = now + 0.3   # he hunts no more for a while, but hides and walks on
         if v is None or not (v["crew"] or v.get("pcrew")) or not self.veh.alive(v): return end("target gone / empty / destroyed")
         if now - pl["t0"] > VHUNT_MAX_S: return end("time limit")
-        if near_enemy_m is not None and near_enemy_m < VHUNT_INF_M: return end(f"enemy soldier at {near_enemy_m:.0f} m")
+        if near_enemy_m is not None and near_enemy_m < VHUNT_INF_M and not (_va.FAUSTHUNT_ON and self._sees_crew(i)): return end(f"enemy soldier at {near_enemy_m:.0f} m")
         nk_ = self._near_known(i, b, now)   # v58q (s7t39: hunts ended for a soldier at 27-30 m restarted 4-5 s later once he was out of own sight)
         if nk_ is not None and nk_ < VHUNT_INF_M: return end(f"enemy soldier known at {nk_:.0f} m")
         k = self.veh.known.get(t, {}).get(v["root"])
         if not k or now - k[0] > 10.0: return end("team lost the vehicle")
         ix_ = self.at_index(i); it_ = self.veh.item(self.items.by_index(i).get(ix_)) or {}
-        rng_ = min(AT_RANGE_CAP, self.perc_view(), it_.get("ai_max") or AT_RANGE_CAP)
-        if self.veh.seen_by(i, t, now, 1.0) and math.hypot(v["x"] - b["x"], v["z"] - b["z"]) <= rng_:   # own sight within range -> the normal vehicle fight
+        rng_ = min(AT_RANGE_CAP, self.perc_view(), it_.get("ai_max") or AT_RANGE_CAP); fst_ = pl.get("fst")
+        if fst_:   # s8t494 FAUSTHUNT
+            fa_ = self.faust(i, b, v)
+            if fa_ is None: return end("launcher spent")
+            rng_ = pl["rch"] = fa_[1]; dv_ = math.hypot(v["x"] - b["x"], v["z"] - b["z"])
+            if (v.get("speed") or 0.0) > _va.FHUNT_MAX_V * 1.5 and dv_ > rng_ + _va.FRUSH_M: return end("target drives off")
+            if dv_ > rng_ and self.veh.sees(i, v["root"], now, 0.6):   # in its sight, too far to fire: hide when the gun points at him (not known = only beyond the last FRUSH_M)
+                go_ = _va.gun_off(ctx, getattr(self.veh, "data", None), v, b["x"], b["z"], now)
+                if (go_ <= _va.GUN_ON_DEG) if go_ is not None else dv_ > rng_ + _va.FRUSH_M:
+                    ctx.plan.pop(i, None); self.cool[i] = 0.0
+                    if self.decide(i, b, None, now, False, eng, gren): ctx.inc("vhunt_faust_hides"); return
+                    ctx.plan[i] = pl
+        if (self.veh.sees(i, v["root"], now, 1.0) if HUNTSEE_ON else self.veh.seen_by(i, t, now, 1.0)) and math.hypot(v["x"] - b["x"], v["z"] - b["z"]) <= rng_:   # own sight within range -> the normal vehicle fight
             ctx.plan.pop(i, None); ctx.inc("vhunt_sighted")
             if self.decide(i, b, None, now, sees_enemy, eng, gren): ctx.inc("vhunt_to_vfight"); return
             self.cool[i] = now + 2.0; return
@@ -1052,7 +1583,7 @@ class VehFight:
             da = (a_rear - a_bot + math.pi) % (2 * math.pi) - math.pi; a0 = a_bot + max(-math.radians(60), min(math.radians(60), da))
             cands = []
             for frac in (1.0, 0.5, 0.0):
-                for r_ in (VHUNT_STAND_M, VHUNT_STAND_M - 10.0, VHUNT_STAND_M + 10.0):
+                for r_ in (VHUNT_STAND_M, VHUNT_STAND_M - 10.0, VHUNT_STAND_M + 10.0) if not fst_ else (rng_ * 0.7, rng_ * 0.5, rng_ * 0.9):
                     a = a_bot + (a0 - a_bot) * frac; cands.append((round(v["x"] + math.sin(a) * r_, 1), round(v["z"] + math.cos(a) * r_, 1)))
             pl["cands"] = [c for c in cands if self.nav is not None and self.nav.open_k(c[0], c[1], 5) is not None][:2]; pl["tried"] = 0
             pl["job"] = "next"
@@ -1077,7 +1608,7 @@ class VehFight:
         g = pl["spot"]
         if math.hypot(g[0] - b["x"], g[1] - b["z"]) < 1.5: ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0"); return   # at the spot, waiting to see it
         pth = pl["path"]
-        while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < 1.5: pth.pop(0)
+        legsight.follow(self.nav, i, b, pl, pth, 1.5, now, ctx)   # s8t493 LEGSIGHT
         if not pth: ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0"); return
         pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; self.mover.step(i, b, pl, now); ctx.inc("vhunt_ticks")
     # ---- v58 towed AT guns (Pak 40 / AT25): get behind the gun, then the normal infantry fight shoots the gunner
@@ -1094,7 +1625,7 @@ class VehFight:
         immediate-danger reason when its distance is <= AT_TASK_DANGER_M (or not given, e.g. a recent hit) -> reason or None"""
         pc = getattr(self, "perc", None)
         if pc is None or not hasattr(pc, "danger"): return None
-        try: r = pc.danger(i, b, now, self.hits)
+        try: r = pc.danger(i, b, now, self.hits, veh=False)   # s8t495: soldiers' fire only (the vehicle he fights shoots back)
         except Exception: return None
         if not r: return None
         import re as _re
@@ -1153,7 +1684,7 @@ class VehFight:
                 return end("no path")
             pl["path"] = p; ctx.inc("gflank_paths")
         pth = pl["path"]
-        while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < 1.5: pth.pop(0)
+        legsight.follow(self.nav, i, b, pl, pth, 1.5, now, ctx)   # s8t493 LEGSIGHT
         if not pth: pl["wps"].pop(0); pl["path"] = None; return
         pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; self.mover.step(i, b, pl, now); ctx.inc("gflank_ticks")
     def diag(self, now, bots, controlled):
@@ -1246,7 +1777,7 @@ class VehFight:
         g = pl["goal"]
         if math.hypot(g[0] - b["x"], g[1] - b["z"]) > DOOR_ARRIVE_M:
             pth = pl["path"]
-            while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < 0.8: pth.pop(0)
+            legsight.follow(self.nav, i, b, pl, pth, 0.8, now, ctx)   # s8t493 LEGSIGHT
             if not pth: pth.append(g)
             pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; self.mover.step(i, b, pl, now); ctx.inc("doorgren_walk"); return
         dp = self.door_point(v)
@@ -1296,6 +1827,23 @@ class VehFight:
         if base is None: return True, ex
         hs = vf_half(v); p0 = vf_p(d, float(base), hs)
         return (p0 <= 0.0 or vf_p(d, float(base) + ex, hs) >= STEADY_FRAC * p0), ex
+    def ff_side(self, i, b, pl, v, dx, dz, now):
+        """s8t506 VFSIDE: an own man in the line of fire -> True while this one steps aside"""
+        q = pl.get("ffs")
+        if q is not None and now < q[2]:
+            if math.hypot(q[0] - b["x"], q[1] - b["z"]) > 0.4: self.ctx.send(f"mv {i} {q[0]:.2f} {q[1]:.2f} 1 {CTL_MS}"); return True
+            pl["ffs"] = None; return False
+        if now - pl.get("ff_l", -1e9) > 1.0: pl["ff_0"] = now
+        pl["ff_l"] = now
+        if now - pl["ff_0"] < VF_SIDE_AFTER_S or now < pl.get("ff_n", 0.0) or self.nav is None: return False
+        pl["ff_n"] = now + 2.0; n = math.hypot(dx, dz) or 1.0
+        for r in (2.0, -2.0, 3.0, -3.0, 4.0, -4.0):
+            x, z = b["x"] - dz / n * r, b["z"] + dx / n * r; k = self.nav._k(x, z)
+            if k is None or self.nav.grid[k] or not self.nav._clear(b["x"], b["z"], x, z): continue
+            ex, ez = b["x"] + dx - x, b["z"] + dz - z
+            if self.vf_team_line(i, dict(b, x=x, z=z), v, math.hypot(ex, ez), ex, ez) is None:
+                pl["ffs"] = (x, z, now + VF_SIDE_S); self.ctx.inc("vfight_side_go"); return True
+        return False
     def vf_team_line(self, i, b, v, d, dx, dz):
         """-> text of an own soldier / vehicle near the line of fire (out to the target + VF_FF_PAST_M), else None"""
         t = self.team(i); n = math.hypot(dx, dz)
@@ -1319,19 +1867,23 @@ class VehFight:
         if pl.get("pw_on"): self.ctx.send(f"aimpw {i} 0 0")   # v52r: back to the body-relative pitch loop
         self.ctx.send(f"aim {i} 0 0 0 0"); self.ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0"); self.ctx.send(f"ctlx {i} -1")
         if (pl["state"] == "VCOVER" and pl.get("arr")) or (pl["state"] == "VFIGHT" and pl.get("pw") not in (None, "stand")): self.ctx.set_pose(i, "stand")   # v52j
-        if pl["state"] == "VCOVER" and pl.get("arr"):   # v59z176: seconds spent hidden (HIDE_CAP_S); v59z177: one sum per bot over all vehicles
-            h_ = self.hide_s.get(i)
-            if h_ is None or now - h_[1] > HIDE_CAP_RESET_S: h_ = self.hide_s[i] = [0.0, now]
-            h_[0] += max(0.0, now - pl["arr"]); h_[1] = now
+        if pl["state"] == "VCOVER" and pl.get("arr"): self._hid(i, pl, now)
         self.ctx.log(f"{pl['state']} end bot{i}: {why} after {now - pl['t0']:.1f} s" + (f" shots {pl.get('shots')}" if pl["state"] == "VFIGHT" else ""))
         self.ctx.inc(f"{pl['state'].lower()}_end"); self.cool[i] = now + cool; self.ctx.plan.pop(i, None)
     def step(self, i, b, pl, now):
         ctx = self.ctx; v = self.veh.v.get(pl["root"])
         if pl["state"] == "DOORGREN": return self.door_step(i, b, pl, now)   # v59z28
         if pl["state"] == "VCOVER":
-            if now - pl["t0"] > COVER_MAX_S: self.end(i, pl, now, "timeout"); return
+            if now - pl["t0"] > COVER_MAX_S: self.end(i, pl, now, "timeout", cool=self._hold_cool(i, b, v, now)); return
+            if _va.VCOVFIRE_ON and now >= pl.get("af", 0.0):   # s8t494 VCOVFIRE
+                pl["af"] = now + _va.FIRE_LOOK_S
+                if self.at_chance(i, b, pl, v, now): return
+            self._rehide(i, b, pl, v, now)
             if pl.get("arr"):
-                if now - pl["arr"] > COVER_HOLD_S: self.end(i, pl, now, "held cover"); return
+                if now - pl["arr"] > _va.AMBUSH_HOLD_S and now >= pl.get("amb", 0.0) and _va.FAUSTHUNT_ON and v is not None:   # s8t494: a man with an AT launcher goes for it from cover once its gun looks elsewhere
+                    pl["amb"] = now + 1.0; go_ = _va.gun_off(ctx, getattr(self.veh, "data", None), v, b["x"], b["z"], now)
+                    if go_ is not None and go_ > _va.GUN_ON_DEG and (self.at_index(i) is not None or self.faust(i, b, v) is not None) and self.hunt(i, b, None, now, None): self._hid(i, pl, now); ctx.set_pose(i, "stand"); ctx.inc("vcover_to_hunt"); return
+                if now - pl["arr"] > COVER_HOLD_S: self.end(i, pl, now, "held cover", cool=self._hold_cool(i, b, v, now)); return
                 ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0"); return
             if self.mover.step(i, b, pl, now):
                 hp_ = pl.get("hpose") or "crouch"
@@ -1375,10 +1927,10 @@ class VehFight:
         if not pl.get("pw_on"): pl["pw_on"] = True; ctx.send(f"aimpw {i} 1 {-self.fm.PITCH_SIGN * self.fm.GUN_PITCH_K}")   # v52r (DLL v102g): pitch loop on the CAMERA's world pitch
         vel = w.get("velocity") or it.get("velocity") or 50.0; gm = w.get("gravityModifier"); g_eff = rocket_g(ctx) * gm if gm is not None else 0.0   # v52o: measured world gravity (median)
         eye = self.fm.POSE_EYE.get({0: "stand", 1: "crouch", 2: "prone"}.get(b.get("pose"), "stand"), 0.65)   # v52e: launch height by the ACTUAL pose (camera heights, game data)
-        dx, dz, el, d = lead_aim(b, v, vel, g_eff, eye)
+        dx, dz, el, d, off_ = rocket_aim(ctx, b, nest_man(ctx, self.perc, v) if "rounds" in pl else v, pl["wname"], vel, g_eff, eye)   # s8t490 ROCKETAIM (was lead_aim alone)
         # v52n (s6t8: bot39 prone launch +0.68 deg vs planned +2.86; 4 other launches within 0.05 deg): the round recorder's launch-pitch error
         # of this bot's last rocket (rounds.py rocket_perr) is subtracted while the pose is the same, the bot moved < 2 m and it is < 30 s old [D]
-        pe = ctx.__dict__.get("rocket_perr", {}).get(i); el_cmd = el
+        pe = ctx.__dict__.get("rocket_perr", {}).get(i); el_cmd = el - off_
         if pe and pe["pose"] == b.get("pose") and now - pe["now"] < 30.0 and math.hypot(b["x"] - pe["x"], b["z"] - pe["z"]) < 2.0:
             if not VFSTEADY_ON: el_cmd = el - max(-5.0, min(5.0, pe["err"]))
             elif pe.get("steady"): el_cmd = el - max(-VF_PERR_MAX, min(VF_PERR_MAX, pe["err"]))   # s8t332: only a steady shot's error, +-1 deg
@@ -1387,16 +1939,16 @@ class VehFight:
             rng_ = pl.get("rng") or min(AT_RANGE_CAP, self.perc_view(), it.get("ai_max") or AT_RANGE_CAP)
             if d > rng_ * VF_RANGE_SLACK: ctx.inc("vfight_end_range"); self.end(i, pl, now, f"out of range ({d:.0f} m > {rng_:.0f})"); return
         raw = -self.fm.PITCH_SIGN * el_cmd / self.fm.GUN_PITCH_K
-        ctx.send(f"aim {i} {dx:.3f} {dz:.3f} {raw:.3f} {CTL_MS}")
+        sx_, sz_ = vf_lead(b, v, dx, dz); ctx.send(f"aim {i} {sx_:.3f} {sz_:.3f} {raw:.3f} {CTL_MS}"); tol_ = vf_tol(d)   # s8t506 VFLEAD
         if self.low_pose(i, b, v, pl, now): pl["aim_ok"] = None; return   # v52j: get as low as the sight line allows before firing (keeps aiming meanwhile)
         hd = b.get("ghd") if b.get("ghd") is not None else b["hd"]
         err = abs(((math.degrees(math.atan2(dx, dz)) - hd) + 180) % 360 - 180)
         seen = self.veh.sees(i, v["root"], now, 1.0)   # v53u: THIS vehicle, by this bot (was: any vehicle seen by anyone last on the team)
-        if err > VF_AIM_TOL or not seen:
+        if err > tol_ or not seen:
             pl["aim_ok"] = None; ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0")
             if now - pl.get("wlog", pl["t0"]) > 3.0:   # v52i (s6t5: bot48 8 s in VFIGHT at 90 m, no shot): why no shot yet
-                pl["wlog"] = now; ctx.inc("vfight_wait_" + ("aim" if err > VF_AIM_TOL else "unseen"))
-                ctx.log(f"VFWAIT bot{i} {pl['wname']} -> {v['name']} {d:.0f} m: yaw err {err:.1f} (tol {VF_AIM_TOL}) seen {seen} ghd {b.get('ghd')} hd {b['hd']:.0f} shots {pl['shots']} after {now - pl['t0']:.1f} s | last ray {self.veh.lr_txt(i, v['root'], now)}")
+                pl["wlog"] = now; ctx.inc("vfight_wait_" + ("aim" if err > tol_ else "unseen"))
+                ctx.log(f"VFWAIT bot{i} {pl['wname']} -> {v['name']} {d:.0f} m: yaw err {err:.1f} (tol {tol_:.1f}) seen {seen} ghd {b.get('ghd')} hd {b['hd']:.0f} shots {pl['shots']} after {now - pl['t0']:.1f} s | last ray {self.veh.lr_txt(i, v['root'], now)}")
             return
         if pl["aim_ok"] is None: pl["aim_ok"] = now
         if now - pl["aim_ok"] < VF_SETTLE_S: ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0"); return
@@ -1412,6 +1964,7 @@ class VehFight:
             ff_ = self.vf_team_line(i, b, v, d, dx, dz)
             if ff_:
                 ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0"); ctx.inc("vfight_ff_hold")
+                if VFSIDE_ON and self.ff_side(i, b, pl, v, dx, dz, now): ctx.inc("vfight_ff_side")
                 if now - pl.get("fflog", 0.0) > 3.0: pl["fflog"] = now; ctx.log(f"VFFF bot{i} {pl['wname']} -> {v['name']} {d:.0f} m: holds fire - {ff_} in the line of fire")
                 return
         ctx.send(f"ctl {i} 0 0 150 1 0"); pl["shots"] += 1; ctx.inc("vfight_shots"); pl["sg_shot"] = 1.0

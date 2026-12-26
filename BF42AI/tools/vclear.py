@@ -62,13 +62,10 @@ def main():
     m5 = np.zeros((fh * 2, fw * 2), bool); over = np.zeros((fh, fw), bool)
     if len(tris):
         lo, hi = tris.min(1), tris.max(1); q = (hi[:, 0] > x0) & (lo[:, 0] < x0 + fw) & (hi[:, 2] > z0) & (lo[:, 2] < z0 + fh)
-        for a, b, c in tris[q]:
-            nv = np.cross(b - a, c - a); flat = abs(nv[1]) > FLAT_NY * (np.linalg.norm(nv) + 1e-12)   # a floor, a deck, a ramp: driven ON (a box's top: its sides are there)
-            L = max(np.linalg.norm(b - a), np.linalg.norm(c - b), np.linalg.norm(a - c)); k = max(1, min(400, int(math.ceil(L / 0.2))))
-            uu, ww = np.meshgrid(np.arange(k + 1), np.arange(k + 1)); mm = uu + ww <= k; t1 = uu[mm] / k; t2 = ww[mm] / k
-            P = (1 - t1 - t2)[:, None] * a + t1[:, None] * b + t2[:, None] * c; h_ = P[:, 1] - ty(P[:, 0], P[:, 2])
-            fx = np.floor((P[:, 0] - x0) * 2).astype(int); fz = np.floor((P[:, 2] - z0) * 2).astype(int); ok = (fx >= 0) & (fx < fw * 2) & (fz >= 0) & (fz < fh * 2)
-            s = ok & (h_ > BAND[0]) & (h_ < BAND[1]) & (not flat); m5[fz[s], fx[s]] = True
+        import fastgeo; Q = tris[q]; nv = np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]); flat = np.abs(nv[:, 1]) > FLAT_NY * (np.linalg.norm(nv, axis=1) + 1e-12)   # a floor, a deck, a ramp: driven ON (a box's top: its sides are there)
+        for idx, P in fastgeo.samples(Q, 0.2, 400):   # s8t441: many triangles at once
+            h_ = P[:, :, 1] - ty(P[:, :, 0], P[:, :, 2]); fx = np.floor((P[:, :, 0] - x0) * 2).astype(int); fz = np.floor((P[:, :, 2] - z0) * 2).astype(int); ok = (fx >= 0) & (fx < fw * 2) & (fz >= 0) & (fz < fh * 2)
+            s = ok & (h_ > BAND[0]) & (h_ < BAND[1]) & ~flat[idx][:, None]; m5[fz[s], fx[s]] = True
             s = ok & (h_ >= BAND[1]); over[fz[s] // 2, fx[s] // 2] = True
     mesh = m5.reshape(fh, 2, fw, 2).any(axis=(1, 3))
     def near5(r):   # cells whose centre lies within r m of a 0.5 m mesh square (square centres at +-0.25 of the cell centre)

@@ -11,12 +11,19 @@ driver seat (E), the DLL taps F1 for the human (game seat 1 = driver), the bot t
 the bot says so in chat. The human already driving, or no bot in the driver seat -> 1 just taps F1. While the human drives, brain men in
 that boat get out the same way as from any boat the brain does not drive (stopped in shallow water - naval.craft_tick), gunner seats too."""
 import math, time
-
+from . import switches as _sw
+# s8t454 SEATKEY (USER 2026-12-17 FH Tarawa: 'the driver got out, got back in, drove towards a distant friendly destroyer ... got out, got back in').
+# FACTS [V bf42brain.log 00:14:22 + 00:15:14, the player's Controls *.con]: F1 / F2 / F3 are c_PIRadio1-3 in all 12 key sets, the number keys 1-6 are
+# c_PIMenuSelect1-6 (seats in a vehicle); 'RADIO HUMAN says ROGER' stands in the same second as 'SEATSWAP key F1 ... leaves the driver seat for the
+# player', both times 'player drives: False' - the player's radio key threw the driver out of a moving LCT, and the F1 tap meant as 'seat 1' pressed
+# the radio a second time. RULE: only '1' asks for the wheel, and '1' is what gets tapped. Switch seatkey (0 = F1 counts and is tapped, as before)
+SEATKEY_ON = _sw.flag("seatkey", True)
 POLL_S, INFO_S = 0.25, 3.0          # hkeys poll period; the human seat info counts this long
 EXIT_EVERY_S, EXIT_TRIES = 1.2, 4   # 'use' (exit) resend gap (game Use cooldown 1 s [V DLL]) and tries
 ENTER_AFTER_S, ENTER_EVERY_S = 1.0, 1.2   # the bot re-enters this long after its exit (the human's seat switch first), then every ...
 JOB_MAX_S = 12.0                    # a swap gives up after this long
-VK_F1, SCAN_F1 = 0x70, 0x3B          # F1 (virtual key, set-1 scan code)
+VK_F1, SCAN_F1 = (0x31, 0x02) if SEATKEY_ON else (0x70, 0x3B)   # the key tapped for the player: '1' (seat 1) / before s8t454 F1 (virtual key, set-1 scan code)
+TAP_NAME = "1" if SEATKEY_ON else "F1"
 
 
 def _hx(s):
@@ -57,6 +64,7 @@ class SeatSwap:
     # ---------- per tick ----------
     def tick(self, now):
         if now - self.t_poll >= POLL_S: self.t_poll = now; self.ctx.send("hkeys")
+        if SEATKEY_ON and self.nF: self.nF = 0; self.ctx.inc("seatswap_radio_key")   # s8t454 SEATKEY: F1 is the radio
         if not (self.n1 or self.nF): return
         k1, kF = self.n1, self.nF; self.n1 = self.nF = 0
         W = self.human_craft()
@@ -67,7 +75,7 @@ class SeatSwap:
         drv = self.crew.driver_of(W)
         if drv is None:   # driver seat free: the game's own F1 moves the human (tap it for a '1')
             if key == "1": self.ctx.send(f"hkeytap {VK_F1} {SCAN_F1}"); self.ctx.inc("seatswap_tap_free")
-            self.ctx.log(f"SEATSWAP key {key} in {W['name']}: driver seat free" + (" - F1 tapped for the player" if key == "1" else " - the game moves the player"))
+            self.ctx.log(f"SEATSWAP key {key} in {W['name']}: driver seat free" + (f" - {TAP_NAME} tapped for the player" if key == "1" else " - the game moves the player"))
             return
         if not isinstance(drv, int) or drv in self.jobs: return
         crew_ = W.get("crew") or []
@@ -99,7 +107,7 @@ class SeatSwap:
                 fe.st.pop(J["root"], None); fe.unload.pop(J["root"], None); fe.exiting.pop(i, None)
             self.ctx.send(f"hkeytap {VK_F1} {SCAN_F1}"); self.ctx.inc("seatswap_tap")
             J["phase"] = "enter"; J["t_exit"] = now; J["t_last"] = -1e9
-            self.ctx.log(f"SEATSWAP bot{i} out of the {J['name']} driver seat after {now - J['t0']:.1f} s at ({b['x']:.1f},{b.get('y', 0):.1f},{b['z']:.1f}) - F1 tapped for the player")
+            self.ctx.log(f"SEATSWAP bot{i} out of the {J['name']} driver seat after {now - J['t0']:.1f} s at ({b['x']:.1f},{b.get('y', 0):.1f},{b['z']:.1f}) - {TAP_NAME} tapped for the player")
         # phase enter: back into a free passenger seat of the same boat
         Wb = self.crew.vehicle_of_bot(i)
         if Wb is not None and Wb.get("root") == J["root"] and b.get("veh") != J["root"]:

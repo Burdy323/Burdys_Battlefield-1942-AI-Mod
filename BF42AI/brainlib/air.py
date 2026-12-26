@@ -22,6 +22,12 @@ from .vehicles import rocket_g   # v59z28: measured world gravity for the bomb d
 from .vehicles import HUNT_TYPES, aim_up as _aim_up   # s8t434
 from .core import person_row   # s8t347
 from . import taxisim   # s8t422 TAXI2
+try: from . import strafefit as _sfit   # s8t498 STRAFEFIT
+except Exception: _sfit = None
+try: from . import speedup as _speedup   # s8t498 SPEEDUP
+except Exception: _speedup = None
+try: from . import runin as _runin   # s8t498 RUNIN
+except Exception: _runin = None
 
 def wrap(a): return (a + 180.0) % 360.0 - 180.0
 def hd_of(dx, dz): return math.degrees(math.atan2(dx, dz))
@@ -216,6 +222,23 @@ except Exception: ESCORT_ON = True
 # run-in (DLL phase 0) at a target >= the margin inside goes on while the edge lies more than EDGEHARD_POST_M beyond the target and the plane heads
 # within 30 deg of it. Switch edgehard.
 EDGEHARD_BANK, EDGEHARD_SPD, EDGEHARD_LAG, EDGEHARD_M, EDGEHARD_POST_M = 60.0, 45.0, 1.0, 60.0, 150.0
+# s8t440 REALBORDER (USER Essen 2026-12-13: 'the C47 flew out of bounds and blew up, despite being able to turn sharper and avoid that'). FACTS [V
+# bf42brain.log + FLY lines, brainlib/bounds.py]: (1) the game's border is not the combat area rectangle but also all ground painted with material 7
+# (Essen 72 % of the map) - three C47 crews died in unhurt planes 14-16 s after crossing it, 130-300 m inside the rectangle the guard knew; (2) C47
+# bot22 was banked 41 deg left toward the factory at (404,1026) when the guard, whose turn model starts wings level, turned it right: 6 s of roll
+# reversal straight at the border (simulated from the real bank: left keeps 142 m, right goes 78 m out for 9 s). RULES [D] with a known border
+# (self.bnd): the guard asks every tick whether a turn begun BND_LOOK_S from now, either way, from the bank the plane has, still keeps BND_M inside;
+# while one does, the mission flies on (late, steep turns - USER 2026-12-10); else it turns the side that stays inside (the side it already banks to
+# costs no reversal) at BND_SPD; a turn that would go out gets the steeper BND_STEEP bank above BND_STEEP_H. Attack runs (modes 4 / 5) and chases
+# may cross the border for BND_OUT_S / BND_OUT_CHASE_S: the game counts 10 s before it hurts anybody. Routes, pass ends, entries and escapes are
+# kept inside the same border. Switch realborder (0 = the rectangle and the old turn model).
+BND_M, BND_PT_M, BND_LOOK_S, BND_STEEP_H, BND_OUT_S, BND_OUT_CHASE_S = 30.0, 120.0, 1.0, 60.0, 5.0, 3.0
+BND_BANK, BND_STEEP, BND_ROLL, BND_SPD = (50.0, 60.0), (62.0, 70.0), (18.0, 40.0), (42.0, 45.0)   # (transport, other): bank / steep bank (deg), roll rate (deg/s; C47 17-23 [V FLY]), speed (C47 held bank 50 at 36 m/s [V FLY])
+try: REALBORDER_ON = _sw.flag("realborder", True)
+except Exception: REALBORDER_ON = True
+# s8t441 BORDERVIA (switch bordervia): a goal behind out-of-bounds ground is flown round it (bounds.via) instead of straight on until the guard turns the plane
+try: BORDERVIA_ON = _sw.flag("bordervia", True)
+except Exception: BORDERVIA_ON = True
 try: EDGEHARD_ON = _sw.flag("edgehard", True)
 except Exception: EDGEHARD_ON = True
 # s8t394 VARYPATH (USER BoB 2026-12-10: 'Axis planes seem to come in on the same predictable path everytime, making them easy targets especially
@@ -286,8 +309,22 @@ BNZ_TYPES = ("bf109",)
 # armed plane makes one paratrooper drop per team and round. Switches strafeaim, fwdwpn, snapshot, parakeep.
 STRAFEAIM_ON = _sw.flag("strafeaim", True); FWDWPN_ON = _sw.flag("fwdwpn", True); SNAPSHOT_ON = _sw.flag("snapshot", True); PARAKEEP_ON = _sw.flag("parakeep", True)
 AIM_UP_AIR, FWD_MIN_V, SNAP_M, SNAP_DEG, SNAP_S, SNAP_PAUSE_S, SNAP_H, SNAP_DIVE_M = 0.9, 60.0, 450.0, 45.0, 8.0, 10.0, 45.0, 550.0
+# s8t436 DOGAIM (USER 2026-12-13, Op Hastings: 'AI Planes still seem to struggle to hit air targets ... I went in a straight line a couple of times and the Mig's on
+# my tail couldn't hit me'). FACTS [V replay of that round, 150 shots of the MiGs behind the player]: the rounds leave exactly along the nose, the nose stayed
+# 0.7-2.6 deg beside the led aim point for 2-3 s at a time; the real C law flown offline behind the recorded track shows the same: in a 50 deg bank the fine
+# aim asked the elevator alone and left 2-3 deg sideways (25 % hits on the track, 14 % behind a gentle turn). RULE (DLL v106m, fly field 'dog', switch
+# dogaim): the bank takes the error above / below the nose too, half the target's acceleration x time^2 goes into the lead, the rudder closes the rest
+# (offline: 43 % and 89 %). 0 = the s8t434 law.
+DOGAIM_ON = _sw.flag("dogaim", True)
 NOSEAIM_ON = _sw.flag("noseaim", True); HELISLASH_ON = _sw.flag("helislash", True)
 HS_SPD, HS_FIRE_M, HS_GATE_M, HS_BREAK_M, HS_HARD_S, HS_OUT_M, HS_OUT_S, HS_RUN_S, HS_UP_M = 70.0, 380.0, 6.0, 140.0, 2.2, 600.0, 9.0, 20.0, 35.0
+# s8t444 HELICLOSE (USER 2026-12-14 Charlie Don't Surf: 'Planes still can't seem to hit helicopters'). FACTS [V replays 20261212-112636, 20261212-233200,
+# 20261214-205457 - session scratchpad hitgeo.py / planelead.py / migdmg.py]: every plane-gun hit on a helicopter that did real damage (15, 107, 50, 30,
+# 13.6 hp) came from 30-134 m; every one from 150-285 m did 0.1-1.9 hp (37 mm proximity bursts beside it); in the 20:54 round 286 MiG rounds passed within
+# 3 m of the led point (mostly 160-300 m) for 3.7 hp in all, while the same planes' rounds at planes hit (~24 hits for 232 such rounds). The HELISLASH run
+# fired from HS_FIRE_M 380 m and broke off at HS_BREAK_M 140 m - all its fire in the band that never hit, none in the band that did. RULE [D] (switch
+# heliclose): fire from 170 m, break at 60 m (climbing over it, as before), in at 55 m/s (longer in the hit band); 0 = the s8t429 numbers.
+if _sw.flag("heliclose", True): HS_SPD, HS_FIRE_M, HS_BREAK_M = 55.0, 170.0, 60.0
 BNZ_ALT, BNZ_CLIMB_DEG, BNZ_MIN_SPD, BNZ_NEAR_M, BNZ_BREAK_M, BNZ_ATTACK_S, BNZ_ZOOM_UP, BNZ_ZOOM_S = 80.0, 15.0, 50.0, 400.0, 80.0, 8.0, 120.0, 6.0
 # s8t398 (r1 14:23:06 'attack from -30 m, 74 m, nose 21 deg off' -> 'passed him' the same second): 'passed' = within BNZ_BREAK_M AND the foe
 # more than 60 deg off the nose (a close attack that is still lined up keeps firing). The air INTRUDER strafe is not for 'bomber' role fighters.
@@ -453,8 +490,23 @@ RUN_MARGIN_TIGHT, RUN_TIGHT_N = 1.08, 3   # [D] v59z162: no RUN_MARGIN line -> t
 # type as '<tpl>|climb2' once flown) [D]
 DEP_CLIMB_DEG, DEP_BANK_DEG, DEP_READY_H, DEP_MIN_H = 15.0, 30.0, 30.0, 45.0
 LINE_START_M, LINE_HD_DEG, LINE_TURN_DEG = 8.0, 15.0, 45.0   # [D] v59z129 proven take-off lines: same start within / same heading within / usable when the plane faces within
+# s8t445 OWNLINE (USER 2026-12-14 Charlie Don't Surf: 'I noticed the F105 attempting to take off by turning right and flying off the runway, despite being
+# perfectly lined up for the take off prior. As a result, he crashed.'). FACTS [V bf42brain.log 22:53:44 / 22:57:28 + replay 20261214-225052 + Maps
+# takeoff_lines.json]: both F105 sorties from (611,1483) took 'proven line heading 118 (6 take-offs, bot19)' over the plane's own heading 91 - the runway,
+# clear for the F105's learned run (sortie 8 took off on it at 22:51:43); the 118 roll turned to 124-130, left the strip and ran down 4 m (y 40.8 -> 37.0)
+# and sortie 34 died 11 s in at h 2 m, 28 m/s. The file had F105 118 (n 7, run 97 m) and 91 (n 2, run 175 m): ground falling away off the strip counted
+# as lift-off, so the off-runway line looked short and got used most. RULES [D] (switch ownline): (1) a proven line more than LINE_OWN_DEG off the plane's
+# own heading is taken only when the own heading is not clear for the run (corridor, parked vehicles, the climb); (2) proven_line() ranks lines within
+# LINE_OWN_DEG of the own heading first; (3) a take-off whose ground drops more than LINE_DROP_M under the start along its run is not learned as a line.
+OWNLINE_ON = _sw.flag("ownline", True)
+LINE_OWN_DEG, LINE_DROP_M = 8.0, 3.0   # [V vnav.bin, scratchpad t445 rwyground.py]: CDS F105 91 line drops 1.9 m at its 175 m end, the 118 line 3.8 m, the F4 line 0.9
+# s8t445 TAXISTART (same round, found in the log): the rear F105 (589,1483) taxied 'to bot32's f4usaf line at (590,1466)' - the F4usaf parked exactly ON
+# that line's start (VEHS: F4usaf (590,1466)); line_vehicle() counted only vehicles AHEAD of a line start (0 < along), the guard braked 13 m short at 8 m/s
+# and the pilot died 1 s later. RULE [D] (switch taxistart): a taxi target line counts a vehicle standing on its start too (along > -(both halves + LINE_VEH_M)).
+TAXISTART_ON = _sw.flag("taxistart", True)
 LIFT_DEF_M, CLIMB_GRAD0, TERR_CLEAR_M, TERR_H_DONE, TERR_STEP_M, TERR_MAX_M, RAMP_NOSE_DEG = 120.0, 0.10, 10.0, 30.0, 4, 900.0, 5.0
 RUNWAY_REFUSE_S = 600.0   # [D] v59z152: a plane with no take-off line from its spot is left alone this long (see the AIRRUNWAY refusal)
+PLANEAHEAD_ON, PLANEAHEAD_M = _sw.flag("planeahead", True), 60.0   # s8t444 PLANEAHEAD (rule at the AIRRUNWAY refusal): a plane / parked vehicle this near on the nose line -> refused 60 s only
 HALF_SPAN_M = 7.0   # [D] v59z33: half wing span for the take-off lane (SBD 12.7 m, Corsair 12.5 m [U per type] + margin)
 RUNIN_OUT = 1.8   # [D] v59z31: dive run-in - fly out to this many dive-start distances before turning in
 DECK_CLEAR_LX, DECK_EMPTY_WAIT_S = 12.0, 25.0   # [D] v59z29 take-off queue on a carrier deck
@@ -557,6 +609,17 @@ RWY_PLANES = _sw.flag("rwyplanes", True)
 LINE_VEH_M = 1.5          # [D] room between the wing tips
 LINE_VEH_WAIT_S = 30.0    # [D] = AIR_VWAIT_MAX_S
 LINE_VEH_EVERY_S = 1.0    # [D] line search repeated this often while waiting
+# s8t502 CROSSROLL. FACTS [V FH_Crete server rounds 2026-12-22, AIRROLL / AIRTEST]: the Ju87B (925,1955) and the BF110 (894,1974) got their pilots within 4 s of each other at every round start; their lines (heading -96 / -112) cross
+# 60-70 m out: 16:42:16-20 both dead on the run, 22:24:35 the Ju87B at 42 % health at 20 m/s, straight and level. Every line check looks at what stands or drives on the line NOW. RULE [D]: a plane that has not been told to roll waits
+# (the take-off clock with it, AIR_VWAIT_MAX_S at most) while another one is on its run and the rest of that run comes nearer to its own than both half spans + LINE_VEH_M. Off the ground = out of the way. Switch crossroll; stat air_crossroll_wait
+CROSSROLL_ON = _sw.flag("crossroll", True)
+# s8t503 RWYMAP. FACTS [V bf1918_amiens, map files + the game's own path maps]: FokkerStreifen (1693,1151) and AlbatrossC3 (1693,1138) were refused in every round ('no clear 220 m run ... longest clear 54 m'). The walking map is cut
+# to the control points + 150 m (tools/buildnav3.py), here at x 1759 with a closed fringe of 18-30 m before it; the German runway goes on beyond it, flat (79.8 m) and empty, open on the vehicle map to x 1990 and more. The end of the
+# walking map counted as a wall. RULE [D]: at most RWYMAP_EDGE_M from its edge and outside it the vehicle map decides (it covers the level), with the water level, the slope and the buildings' tops. Switch rwymap; stat air_rwymap
+FLOATPLANE_ON, FLOAT_DEEP_M = _sw.flag("floatplane", True), 0.8   # s8t504 (rules at crew.FLOATPLANE_ON)
+RWYMAP_ON, RWYMAP_EDGE_M, RWYMAP_SLOPE, RWYMAP_TOP_M = _sw.flag("rwymap", True), 40, 0.35, 0.5
+# the headings tried from the stand: steps of 5 deg, then (s8t503) the ones between them - the Fokker's line passes between two shell holes at 97 deg, 95 and 100 deg each touch one
+RWY_OFFS = [0] + [s_ * k_ for k_ in range(5, 95, 5) for s_ in (1, -1)] + ([s_ * (k_ + 2.5) for k_ in range(0, 90, 5) for s_ in (1, -1)] if RWYMAP_ON else [])
 # s8t420 TAXI (USER 2026-12-11: 'A US bot got in a plane and crashed it into the plane in front of him, instead of maneuvering around it and taking
 # off. I also did a little showcase with an American fighter jet showing how to taxi to the runway and then take off'). FACTS [V bf42brain.log
 # 13:39:xx]: 'AIRWAIT bot49 F4usaf at (1388,99) ... EoD_Skyraider 23-26 m along 7-9 m off, wings need 15.5' for 31 s, then 'AIRRUNWAY ... waited
@@ -568,6 +631,14 @@ LINE_VEH_EVERY_S = 1.0    # [D] line search repeated this often while waiting
 # LINE_VEH_WAIT_S -> gets out, plane refused). s8t422 TAXI2: the route is simulated with the airframes (brainlib/taxisim.py; was: straight
 # vehicle-map segments kept 2 m + wing half-spans clear, which cut corners into the Skyraider)
 TAXI_ON = _sw.flag("taxi", True)   # switch taxi: 0 = the old wait-then-most-room take-off
+# s8t478 FRONTFIRST (USER 2026-12-19 23:44 Alpenfestung: 'I caught a b25 idling at base for way too long'. FACTS [V bf42brain.log 23:45:58-23:46:35,
+# replay pid 229 / 233]: the B26 at (1356,272) stood 25 m behind the EMPTY B26 at (1331,272) on its take-off heading -92; 'AIRTAXI ... no route in 286
+# tries (first failure: rolls into B26)', 30 s 'AIRWAIT ... B26 on the take-off line', then 'getting out (plane refused 600 s)' - its two gunners sat in
+# it from 97 s to 382 s, no pilot came (refused) while the front B26 was flown off at 124 s. The s8t430 rule 'the front plane first' ran only on
+# no-taxi maps). RULE: with no taxi way, an empty plane of its team in the way -> its pilot gets out at once and takes that one (this plane refused 60 s),
+# on every map; a take-off line still blocked by a PLANE after the wait refuses this one 60 s (planes are flown away), not RUNWAY_REFUSE_S [D]
+FRONTFIRST_ON = _sw.flag("frontfirst", True)
+TAXIMEMO_ON = _sw.flag("taximemo", True)   # s8t498 (rule at Air.TAXIMEMO_S)
 TAXI_MODE = 7             # DLL v106g fly mode 7
 RWYEDGE_ON = _sw.flag("rwyedge", True)     # s8t430 (rule at taxisim.EDGE_MIN_M)
 CURVE_ON = _sw.flag("curveline", True)     # s8t430 (rule at taxisim.CURVE_DEG)
@@ -584,7 +655,7 @@ TAXI_ROOM_GO_M = -1.0     # [D] after the wait, a blocked line is still taken wh
 # s8t422 TAXI2 (rules and facts: brainlib/taxisim.py; DLL v106i back-up / leading throttle; switch taxi as before)
 TAXI_STAND_M, TAXI_STAND_DEG = 9.0, 15.0   # [V s8t422: the F4 stands at (1392,101), its spawner point (1388,98) is 4.4 m off - was 4 m, the map route was never used] a stored route (the human's demo / the map build's) belongs to a stand this close (position, heading)
 TAXI_LINES_MAX = 16       # [D] candidate lines handed to taxisim.plan (cheapest-first order of the list above)
-TAXI_BUDGET_S = 0.15      # [V offline EoD: 853 tries / 75 ms from the F4 stand at (1388,98)] live search time per plan
+TAXI_BUDGET_S = 0.2 if taxisim.ROOM2 else 0.15      # [V offline EoD: 853 tries / 75 ms from the F4 stand at (1388,98)] live search time per plan
 TAXI_GUARD_S, TAXI_GUARD_M = 0.3, 14.0   # [D] the guard re-simulates the rest of the route this often, at least this far (2.5 s of roll + 8 m)
 TAXI_REPLAN_N, TAXI_HOLD_S = 2, 20.0     # [D] guard hits re-planned from where it stands; holding longer than this for one in the way -> out
 TAXI_BACK_SPD = 3.0       # [V the human backed his F4 at 2.5-4.6 m/s]
@@ -646,6 +717,18 @@ PRESSON_M = 1000.0
 # attack from above starts only with the nose within BNZ_ATT_OFF of him; once above (dh >= BNZ_ALT - 20) the plane turns onto him at his height +
 # BNZ_ALT + 40 instead of extending away. Switch bnzaim.
 BNZ_ATT_OFF = 60.0
+# s8t506 (audit; 13 server rounds). BNZNEAR. FACTS [V Bocage, Kharkov, Weiss]: BF109 25 sorties, mean life 67 s, 21 shot down burning; 25 attacks: 11 'overshot', 8 'passed him'; 0 fire frames in 131 s of fights (Yak9 336,
+# Mustang 505 without the climb rule): with an enemy 123 m off and 29 m above it he 'climbs for height first', and an attack began up to 60 deg off his nose. RULE [D] (switch bnznear): an enemy within BNZ_DOG_M that he is
+# not clearly above is fought at once (BNZ_DOG_S of normal pursuit); an attack from above starts with the nose within BNZ_ATT_OFF2.
+# PASSROOM. FACT [V 6 rounds]: 73 of 141 dive go-rounds were back in the dive within 4 s and out again (Kharkov bot1 43 in 157 s): the point lies 250 m out, counted as reached 120 m before it, and there the plane was still
+# nearer than a dive needs. RULE [D] (switch passroom): the go-round goes on until the target is PASSROOM_M more than that away (at most PASSROOM_N points, not over the map's edge).
+# GUNPLANE. FACT [V Amiens]: HansaW29 (type VTBomber, one Maxim) flew 9 'bomb runs' and dropped nothing; FH's Ju87G (two cannons) is the same case. RULE [D] (switch gunplane): a bomber type without a bomb for its pilot but
+# with forward guns fights and strafes. 0 = as before.
+BNZ_DOG_M, BNZ_DOG_S, BNZ_ATT_OFF2, PASSROOM_M, PASSROOM_N = 500.0, 8.0, 30.0, 60.0, 4
+# SNAPNEAR. FACT [V Alpen, Amiens, Kharkov]: 18 of 22 snap shots of bombers at planes fired nothing: they began up to 450 m off and 45 deg off the nose and cost 2-8 s of the attack run each. RULE [D] (switch snapnear):
+# only within SNAP_M2 and SNAP_DEG2 of the nose.
+SNAPNEAR_ON, SNAP_M2, SNAP_DEG2 = _sw.flag("snapnear", True), 320.0, 22.0
+BNZNEAR_ON, PASSROOM_ON, GUNPLANE_ON = _sw.flag("bnznear", True), _sw.flag("passroom", True), _sw.flag("gunplane", True)
 try: BNZAIM_ON = _sw.flag("bnzaim", True)
 except Exception: BNZAIM_ON = True
 BNZ_CLIMB_MAX_S, BNZ_DIRECT_S = 20.0, 12.0
@@ -676,6 +759,16 @@ STICKFIT_GAP_S, STICKFIT_SPD_MIN, STICKFIT_MARGIN_M, STICKFIT_QRAD = 0.27, 80.0,
 TGTKEEP_F, TGTKEEP_M = 1.5, 150.0
 try: STICKFIT_ON = _sw.flag("stickfit", True)
 except Exception: STICKFIT_ON = True
+# s8t491 PULLCURVE (DLL v107a, the rule and its facts at bf42ai.c PC_K): the height a pull-out needs = v / rate (1 - cos a) + PC_LAG_S of sink, rate = k v - g cos(a) / v; k = the lift the plane has shown (flyrep 'lk'), PC_K
+# until then. The DLL keeps that height in bomb dives and gun runs; STICKFIT reckons with the same, so a heavy bomber dives flatter instead of dropping its stick early (47 deg from 158 m up: 34 deg with the old
+# formula, a B-26 pulled up 78 m up at -40 deg and needed 90 m [V r18 bot18]). Used only when the DLL reports 'lk'. Switch pullcurve (brain and DLL)
+PC_K, PC_LAG_S, PC_WMIN, PC_SPD_MIN, PC_MARGIN_M = 0.0064, 0.55, 0.10, 60.0, 15.0
+try: PULLCURVE_ON = _sw.flag("pullcurve", True)
+except Exception: PULLCURVE_ON = True
+def pull_need(v, a_deg, k=PC_K):
+    """s8t491 PULLCURVE -> height (m) a plane at speed v on a path a_deg below level loses until it flies level (bf42ai.c pullCurve)"""
+    a = math.radians(min(85.0, max(0.0, a_deg))); v = max(20.0, v); w = max(PC_WMIN, k * v - 9.8 * math.cos(a) / v)
+    return v / w * (1.0 - math.cos(a)) + PC_LAG_S * v * math.sin(a)
 try: SALVOKEEP_ON = _sw.flag("salvokeep", True)
 except Exception: SALVOKEEP_ON = True
 try: TGTKEEP_ON = _sw.flag("tgtkeep", True)
@@ -758,6 +851,127 @@ except Exception: BLDH_ON = True
 # old all-round TREE_H strafe rule is off (the real heights on the run's side replace it). Switch bldtrees (0: no tree rows, the old rule).
 try: BLDTREES_ON = _sw.flag("bldtrees", True)
 except Exception: BLDTREES_ON = True
+# s8t465 STRAFECORR (USER 2026-12-18: 'planes were crashing into trees/the ground/buildings whilst trying to strafe'). FACTS [V replay
+# 20261218-230324 + DLL FLY lines, FH Tarawa]: bot10's Zero broke off its run at 33 m and bottomed out of the pull-out 7 m over the ground in a
+# palm grove 21 m SHORT of its target (soldier at (1214,64,843); pacif_palm_burnt2 top 74 m, burnt3 85 m within 6 m of the wreck); strafe_prof
+# raised the break-off only for what stands BEYOND the target (top_sector on b + pi) - a run breaks off 85-165 m short of the target and its
+# pull-out bottoms out 20-130 m short of it [V 8 pull-outs: 1.1-1.4 s, 55-75 m/s]. RULE [D]: the break-off also clears the highest tree /
+# building within STRAFE_CORR_HALF_M of the run-in line (from the target toward the plane, out to STRAFE_CORR_M) by STRAFE_TERR_UP_M.
+# The DLL (v106t PULLSAFE) adds the pull-out's own loss on top. Switch strafecorr (0: beyond the target only, as s8t417).
+try: STRAFECORR_ON = _sw.flag("strafecorr", True)
+except Exception: STRAFECORR_ON = True
+STRAFE_CORR_M, STRAFE_CORR_HALF_M, STRAFE_CORR_STEP_M = 160.0, 15.0, 8.0
+# s8t467 JUMPLIGHT (USER 2026-12-19 FH Crete quick test: 'Why are axis bots spawning and trying to swim across the body of water? ... unless an allied
+# point is captured, axis bots should only spawn on the JU52 or spawn in sufficient numbers to man the planes on their spawn island'). FACTS [V
+# bf42brain.log 01:36-01:39, vehicles_FH.json, FH Objects.rfa Vehicles/Air/Ju52/Objects.con + Vehicles/Air/Common/Weapons.con]: the FH Ju-52 ('Ju52
+# with spawner': SpawnPoint Ju52_SoldierSpawn01 group 77, setAIEnterOnSpawn 1) and every FH C-47 have 5-6 passenger seats and, on the pilot seat,
+# Jumplight (JumperProjectile: no collision physics, lives 0.01 s, material 500 = no row in the damage table) + SupplyboxGun (AirAmmoboxProjectile = a
+# supply crate on a parachute, explosionDamage 0, material 70 = 0 against every material). is_transport wanted an UNARMED pilot seat, so no FH plane
+# was a transport: 'TRANSPORT spawn groups none', the gated Axis team found 'no transport plane seat' (HOLD while group 77 = the Ju-52 stood
+# ready), wet_hold saw no ride for t1 (0 WETHOLD lines; SCORECARD t1 men avg swim 11.6, ashore 4.6), and both Ju-52 sorties flew as level bombers
+# with an '8-bomb stick' of supply crates. RULE [D, data]: a pilot-seat weapon whose projectile material is known (att_direct >= 0) and does no
+# damage to any material in the mod's damage table, direct or splash, with no blast radius and a launch speed under TOOL_WPN_V, is a tool, not a
+# weapon - has_guns / has_bombs / is_transport skip it (FH: Jumplight, SupplyboxGun; the bf1942 / XPack1 / XPack2 pilot weapons: none; EoD / bf1918
+# bomb racks read att_direct -1 = unknown and stay weapons). AIRTOOL line once per weapon. Switch jumplight (0 = as v59z356).
+from . import rocketplane as _rp   # s8t494 ROCKETPLANE / NOLIFT
+from . import bomblearn as _bomblearn   # s8t508 BOMBLEARN
+try: JUMPLIGHT_ON = _sw.flag("jumplight", True)
+except Exception: JUMPLIGHT_ON = True
+TOOL_WPN_V = 5.0
+# s8t467 LOWTURN (USER 2026-12-19 FH Crete quick test: 'the JU52 was crashing from banking too hard whilst flying too low during its turns'). FACTS [V
+# replay_20261219-013608 + DLL 'FLY 20' / 'FLY 58' lines]: both Ju-52 sorties died the same way 8 s after the departure climb ended: FLYTO (mode 2)
+# toward their dive entry with p3 60 (s8t415 AGGRO (a) for VTLevelBomber legs) at h 41-44 m and 33-43 m/s - bank -32 -> -63 within 2 s, the nose fell
+# from +8 to -16 deg, sink 18-19 m/s, into the sea (water 20) at (200-205,1815) 6 s later; the DLL ground guard (h < 20 or 2.5 s of sink to 10 m)
+# came at h 26 with the wings still at 59 deg. The Ju-52's own trace at 33-36 m/s, pulling: bank 20-50 still climbed 1.7-3.6 m/s, 55-60 held level,
+# 62+ sank. The s8t465 LOWBANK cap (DLL) covers only the gun-aim (NOSE) law. RULE [D]: a FLYTO under LOWTURN_H over the ground / water (the DLL's
+# h) banks at most LOWTURN_HEAVY_DEG for heavy planes (VTBomber / VTLevelBomber / transports) and LOWTURN_SLOW_DEG for other planes slower than
+# LOWTURN_SPD; any plane there sinking faster than LOWTURN_SINK while its target height is not below it banks at most LOWTURN_SINK_DEG (rolls
+# toward level until the wings lift again). Counters air_lowturn_cap / air_lowturn_sink, AIRLOWTURN lines (a plane each LOWTURN_LOG_S, at most
+# LOWTURN_LOG_N a round). Switch lowturn (0 = as v59z356).
+try: LOWTURN_ON = _sw.flag("lowturn", True)
+except Exception: LOWTURN_ON = True
+LOWTURN_H, LOWTURN_HEAVY_DEG, LOWTURN_SLOW_DEG, LOWTURN_SPD, LOWTURN_SINK, LOWTURN_SINK_DEG, LOWTURN_LOG_S, LOWTURN_LOG_N = 120.0, 35.0, 45.0, 45.0, 4.0, 20.0, 20.0, 40
+# s8t469 TURNWELL (USER 2026-12-19 FH Alpenfestung: 'Your bank limits broke the planes again and now they're flying out of bounds and dying again. They
+# don't need strict bank limits - they just need to know how to turn better. I do a quick run with a b25 and showed you how easy it is to turn tightly
+# in planes'). FACTS [V replay_20261219-184625 (scratchpad alpen\flights.py / oob.py) + bf42brain.log AIREDGE / AIRDEPART]: all three bot planes that
+# took off from the Allied field (P47D x2, B26) died the same way: lift-off 58-82 m from the real border on the take-off line (-112..-124), 'AIREDGE
+# ... turns right at 30 deg' at once (keeps -2..-24 m by its own reckoning) - the v59z196 departure rule flies every edge turn of a departure climb at
+# DEP_BANK_DEG 30, and the turn kept that bank to its end: bank +30 for 16-20 s at h 50-90 m, 9-11 deg/s, out to 94-185 m past the border, pilot
+# killed after 15-16 s outside, plane down. LOWTURN (s8t467) fired once all round (the Cub). The user's B-26 on the same field: bank 40-62 (once 94),
+# nose up 10-36 deg while banking - climbing turns, vy +5..+26 - 19-30 deg/s; out at most 26 m / 74 m for 4 s / 8 s. Offline (bounds.turn from the
+# three lift-off states at h ~20 m): bank 30 -> 15-173 m and 5-24 s outside, 50-70 -> inside or 10-14 m for 2-3 s. The DLL FLYTO pulls 0.9 x |sin
+# bank| plus the path term x cos bank, and levels the wings itself under 20 m (ground guard). RULES [D] (switch turnwell): (1) a departure edge turn
+# banks DEP_BANK_DEG only under TW_H0 over the ground, the type's edge bank (BND_BANK) from TW_H1, in between pro rata, and the steep bank when the
+# turn is needed (as other edge turns, from TW_STEEP_H instead of BND_STEEP_H 60) - worked out again every tick while the turn holds, so a turn begun
+# at lift-off steepens as the plane climbs; (2) an edge turn under TW_CLIMB_H at TW_CLIMB_V or faster aims TW_CLIMB_M above the plane (a climbing
+# turn, the user's way: the DLL then pulls full elevator in the bank; its own guards push the nose down under 28 m/s); (3) LOWTURN keeps only real
+# limits: heavy planes LOWTURN_HEAVY_TW (the Ju-52 held level at 55-60 while pulling, s8t467 FLY), no cap for slow light planes, and the sink rule
+# only when the ground is under TW_SINK_T s away at that sink rate. Counters air_tw_*.
+# s8t490 HARDTURN (DLL v106x; facts and law at hardTurn in bf42ai.c): a border turn is flown with full elevator at the bank the plane can carry, measured in flight, and full throttle (the ordered 45-57 m/s cut it: 62 -> 37 m/s in 4 s,
+# and lift falls with the square of the speed). The brain sends 'stk 2' with its border turns when the DLL's flyrep line has the word 'hard'; HARD_BANK is only a ceiling. LOWTURN's sink rule (bank 20 deg) stays out: the DLL
+# watches the ground itself. Switch hardturn (brain and DLL)
+# (2) FACTS [V soak 12-21 05:05, server FLY lines]: the first Go-229 flown that way never came nearer to the border than 21 m, but its turn never ended: 50 s of circles of 150 m radius in the corner (32 deg/s at 88 m/s) until it met the hill - the
+# reckoning still asked whether a 50-deg textbook turn at 90 m/s (radius 690 m) keeps clear, which is true nowhere on a 1500 m map. RULE: the reckoning (when a turn must begin, when it may end) uses the ceiling bank with HARD_SURE of the turn rate
+# the plane has shown in this sortie, or its type this round (hard_note: heading change at 60 deg of bank and more), from HARD_REACH_V m/s and HARD_REACH_H m of height on: border turns begin late and end as soon as the way ahead is clear.
+# s8t490 EDGEWAY. FACTS [V Maps/FH_Alpenfestung-1945 border + the same round]: planes may use only a strip 600 m wide from south to north there; the border guard asked whether a turn of 200 deg to one side stays inside (radius 150-190 m
+# and the roll-in: hardly anywhere), so all planes flew border turns nearly all the time (P47D: 4 in 40 s, 113 s in the air, never at its goal; 5552 edge ticks in 90 s). RULE: the reckoned turn is over as soon as the way ahead is inside for
+# EDGEWAY_S seconds of flight (bounds.turn need) - along the strip a turn of 30-60 deg does; a turn still begins when the last such way out is about to close. Switch edgeway
+try: EDGEWAY_ON = _sw.flag("edgeway", True)
+except Exception: EDGEWAY_ON = True
+EDGEWAY_S = 5.5   # [D] = the clear way that ends a held turn
+# s8t508 EDGELEAVE. FACTS [V Amiens server rounds w541-w548, FLY lines against Maps/bf1918_amiens/bounds.bin]: planes flew one steady circle for 40-308 s at a time, 8-21 % of all flying time (HansaW29 bot13: 75 s from the lift-off, h 26 -> 514 m;
+# Caudron bot11: 126 + 65 + 203 s, its dive 'timeout: DLL phase 0 after 200 s'). A held border turn could end only at a spot 55 m (BND_M + 25) + the margin its type has learned (BorderLearn.extra: up to 60 m more) inside the border, and its aim stays 120 deg round for ever: a slow plane at bank 70-80 turns on a
+# radius of 25-40 m, so its whole circle fits into that strip (62 of 91 ticks under 55 m) or even outside (89 of 99), and nothing ended it; every such circle taught 'went outside' = a wider margin still. RULE: nearer than that to the border (or outside) the turn rolls out towards the inside (Bounds.pull)
+# once that heading is less than EDGEL_DEG away on the turn's side (EDGEL_BACK on the other), and the plane is free as soon as the way ahead is inside for EDGEWAY_S and leads away from the border (EDGEL_T s ahead: EDGEL_GAIN m farther in,
+# at least BND_M). Farther in nothing changes. Switch edgeleave, counters air_edge_leave (turn over), air_edge_home (ticks rolled out)
+try: EDGELEAVE_ON = _sw.flag("edgeleave", True)
+except Exception: EDGELEAVE_ON = True
+EDGEL_DEG, EDGEL_BACK, EDGEL_T, EDGEL_GAIN, EDGEL_IN = 120.0, 75.0, 3.0, 15.0, 90.0   # [D]
+HARD_SPD, HARD_BANK, HARD_BANK_HEAVY = 90.0, 75.0, 65.0   # [D]
+HARD_SURE, HARD_REACH_V, HARD_REACH_H = 0.8, 40.0, 30.0   # [D]
+try: HARDTURN_ON = _sw.flag("hardturn", True)
+except Exception: HARDTURN_ON = True
+try: TURNWELL_ON = _sw.flag("turnwell", True)
+except Exception: TURNWELL_ON = True
+TW_H0, TW_H1, TW_STEEP_H, TW_CLIMB_H, TW_CLIMB_V, TW_CLIMB_M, LOWTURN_HEAVY_TW, TW_SINK_T, TW_FLOOR_M = 20.0, 30.0, 35.0, 250.0, 38.0, 60.0, 55.0, 4.0, 10.0
+# s8t470 TURNLEARN (USER 2026-12-19: 'is there anyway for the AI in the mod to learn as it plays regarding flying habits/movement?' -> 'Build it').
+# brainlib/turnlearn.py learns per mod and plane type, from every bot turn (DLL FLY reports) and the player's turns (tools/turnlearn.py on each round's
+# replay): turn rate and climb / sink per speed and bank band, the lift-off-to-bank delay, and a bank lesson from border turns that still went out.
+# USE RULES [D]: (1) the border turn reckoning (bounds.turn, the 'far' check) runs at the learned turn rate (kf: measured / g tan(bank) / v; the bots
+# turned x 1.3 the textbook rate at 30 deg on Alpenfestung); (2) a departure turn's reckoning waits out the type's learned lift-off delay (the DLL
+# keeps the wings level under 20 m: ~3.5 s); (3) border banks + more(type) (a turn that went outside -> steeper next time, not wider; BORDERLEARN's
+# extra margin waits until the lesson is at its top), steep turns up to the steepest band this type held its height in (hold_top), never over
+# turnlearn.BANK_TOP; (4) the heavy-plane low-turn cap = hold_top when steeper than LOWTURN_HEAVY_TW (learned banks only RAISE a limit: the bots
+# fly 30-40 deg mostly, so their steepest held band says nothing against 55); (5) a plain FLYTO (no bank limit asked) at
+# EXPLORE_H+ banks up to EXPLORE_BANK while that band is still unmeasured. Counters turnlearn_* / air_tl_*.
+try:
+    from . import turnlearn as _tlm
+    TURNLEARN_ON = bool(_tlm.ON)
+except Exception: _tlm = None; TURNLEARN_ON = False
+# s8t468 BOMBAIM + BOMBFALL (USER FH Crete 2026-12-19: 'I don't think a single axis plane hit their targets with their bombs ... a system built so
+# the mod can figure out the ideal dive angles and when to drop their bombs mod to mod'). FACTS [V replay 20261219-101712 (bomb 'f' rows = the DLL's
+# 'ccip release' positions to 0.01 m) + bf42brain.log AIRDIVE targets, scratchpad bombtgt.py]: 34 releases; the Ju87B single bombs fell within 5 m
+# of their aim point by any gravity 9.8-15 (31 deg dives, 35-45 m releases) - the release worked; but at the impact no enemy stood within 20 m of the
+# aim point (nearest 29-52 m) in 8 of 10 squad-request runs: a request's aim = the MEAN of the squad's known foes within 150 m, taken when the
+# squad asked (cmdsupport), kept 60 s and frozen at the dive pick - spread infantry leaves the mean on empty ground, and 20-60 s later they moved;
+# the request height = the lowest own-soldier ground within 60 m (cp_ground): Hill 107 requests at y 23 and y 44 for the same hilltop (flag y 43)
+# -> sticks solved for ground 20 m too low land short. Only 3 releases damaged anything (2 AA guns with their gunners near the aim point, 1 tractor).
+# Bomb fall [V damage times]: 3 clean single hits fit g 10-12.6 (FH 250 / 500 kg bombs: drag 0.08 + Bomb_wing), the CCIP solves with BOMB_G 15
+# (measured on base BoB, s8t382) - the shallow BF110 sticks land ~5-10 m long of their solve.
+# RULES [D]: (BOMBAIM, switch bombaim) a dive on a squad request / an enemy-held point aims at the known enemy (seen within BA_AGE_S, team memory)
+# whose BA_R_F x bomb-radius circle holds the most known enemies (their centre), inside BA_PICK_M of the asked point, none of our men within that
+# radius + BA_OWN_PAD_M; re-picked every BA_EVERY_S until the release (a more crowded circle wins, at most BA_HOLD_S apart; within BA_NEAR_M of the
+# aim or in the dive only inside BA_DIVE_M of it); aim height = the enemies' own (median), else the ground (gfloor) - not cp_ground.
+# (BOMBFALL, switch bombfall) every bot bomb's real fall is measured (rounds.py: the DLL's launch record + impact record): g_eff = the gravity that
+# puts the no-drag fall (the DLL's CCIP model) on the real impact - kept per bomb weapon per mod (vehicles.weapon_g, weapon_g_learned.json) and used
+# by the dive aim and the CCIP solve once WG_MIN_N bombs agree; until then BOMB_G. Each impact is logged (BOMBFALL: g_eff, metres long / right of
+# the aim point).
+try: BOMBAIM_ON = _sw.flag("bombaim", True)
+except Exception: BOMBAIM_ON = True
+RACKSPEED_ON, RACK_MIN_V = _sw.flag("rackspeed", True), 15.0   # s8t509 (rule at Air.rack_speed)
+try: BOMBFALL_ON = _sw.flag("bombfall", True)
+except Exception: BOMBFALL_ON = True
+BA_AGE_S, BA_PICK_M, BA_DIVE_M, BA_NEAR_M, BA_EVERY_S, BA_HOLD_S, BA_OWN_PAD_M, BA_R_F, BA_R_MIN = 12.0, 150.0, 25.0, 450.0, 1.0, 4.0, 10.0, 0.8, 10.0
 try: STRAFECLAIM_ON = _sw.flag("strafeclaim", True)
 except Exception: STRAFECLAIM_ON = True
 try: FACSYNC_ON = _sw.flag("facsync", True)
@@ -999,6 +1213,17 @@ TRANS_AA_TICK_S = 2.0   # [D] review: Air.tick refreshes both teams' aa_map this
 #    only those still aboard once the pilot is in 'burnhome'.
 #  Edge guard, collision avoidance, take-off, the pass / route logic and the drop-point choice are not changed.
 PAX_JUMP = _sw.flag("paxjump", True)   # switch paxjump
+# s8t440 DROPSIDE (USER Essen 2026-12-13: 'Passengers in the C47 were bailing out before the closest axis point, which is fine. However, they were
+# bailing out on their side of the river every time as opposed to the axis side of the river, making their attacks much more difficult'). FACTS [V
+# bf42brain.log, 6 drops]: 4 x 'over essen_front (closest on this pass)' with the landing 99-123 m SHORT of the point on the Allied bank, the plane
+# still flying at it: 'closest' was one tick with a larger landing distance than the tick before - the carry depends on the height over the ground
+# and that jumps at the river bank, and a new vehicle row corrects the extrapolated place; 2 x 'on damage' at hp 0.79-0.86, 5-7 s before the river
+# (that plane still flew 13-60 s). RULES [D]: 'closest' = the point lies abeam of / behind the landing along the track; a landing with more than
+# DROPSIDE_WET_M of water deeper than DROPSIDE_DEPTH on the straight line to the point does not count for that point until the plane has made a whole
+# pass over it (an islet with no dry landing: the old rule then); hit passengers stay in while a landing on the point's side comes up within
+# DROPSIDE_SEEK_S and the plane has hp DROPSIDE_HP_F or the time for it. Switch dropside.
+DROPSIDE_ON = _sw.flag("dropside", True)
+DROPSIDE_WET_M, DROPSIDE_DEPTH, DROPSIDE_SEEK_S, DROPSIDE_HP_F = 12.0, 0.5, 9.0, 0.6
 # s8t361 BAIL WHERE THE FALL LANDS (USER 2026-12-06 Wake test, 'fix them all'; FACT [V bf42brain.log 21:43:11]: 'AIRTEST BAIL bot7 Zero ... land 48 m
 # at h 124 m (1502,978)' - he came down at (1710,882), 241 m from land, and swam 100 s: the plane's speed carries the fall ~230 m along its track,
 # and the burning rule measured land from the plane): a fighter / bomber pilot (not a transport - PAX_JUMP's trans_hold_burn has the same rule)
@@ -1043,7 +1268,7 @@ def aa_reach_h(slant, dh):
 def aa_sig(th):
     """v59z226: a coarse signature of an AA map (50 m places, weights) - a route is re-planned when it changes"""
     return tuple(sorted((round(q[0] / 50.0), round(q[1] / 50.0), round(q[3], 1)) for q in th))
-def trans_cost_grid(box, threats, grid=None, keep=None):
+def trans_cost_grid(box, threats, grid=None, keep=None, bnd=None):
     """v59z226: per-cell cost factor over the edge box: 1 + TRANS_RT_W x the weights of the guns whose horizontal reach covers the cell (TRANS_RT_SOFT x
     within TRANS_RT_PAD_M beyond it); cells nearer than keep to the box edge + TRANS_RT_BAND_ADD (s8t326 review; was x TRANS_RT_BLOCK_F).
     grid / keep None = max(TRANS_GRID_M, box side / TRANS_GRID_N) / TRANS_EDGE_KEEP_M at call time. threats [(x, z, reach_h, weight)] -> (x0, z0, grid, nx, nz, F)"""
@@ -1057,7 +1282,11 @@ def trans_cost_grid(box, threats, grid=None, keep=None):
             d = math.hypot(cx - tx, cz - tz)
             if d <= rh: f += TRANS_RT_W * w
             elif d <= rh + TRANS_RT_PAD_M: f += TRANS_RT_W * w * TRANS_RT_SOFT
-        if min(cx - x0, cz - z0, x1 - cx, z1 - cz) < keep: f += TRANS_RT_BAND_ADD   # s8t326 review: added, not x TRANS_RT_BLOCK_F
+        if bnd is not None:   # s8t440 REALBORDER: the game's own border (bounds.py)
+            q_ = bnd.dist(cx, cz)
+            if q_ < 0.0: f += TRANS_RT_BLOCK_F
+            elif q_ < BND_PT_M: f += TRANS_RT_BAND_ADD
+        elif min(cx - x0, cz - z0, x1 - cx, z1 - cz) < keep: f += TRANS_RT_BAND_ADD   # s8t326 review: added, not x TRANS_RT_BLOCK_F
         F[k] = f
     return (x0, z0, grid, nx, nz, F)
 def trans_seg_cost(G, ax, az, bx, bz):
@@ -1105,6 +1334,17 @@ def trans_plan(G, src, entries):
         out.append(pts[b]); a = b
     return out[1:], best[1], best[0], bestd
 
+
+def seg_dist(a, b, c, d):
+    """the least distance between the segments a-b and c-d in the plane (0 when they cross)"""
+    def side(p, q, r): return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    if side(a, b, c) * side(a, b, d) < 0.0 and side(c, d, a) * side(c, d, b) < 0.0: return 0.0
+    def pt(p, q, r):
+        ux, uz = q[0] - p[0], q[1] - p[1]; n = ux * ux + uz * uz; t = max(0.0, min(1.0, ((r[0] - p[0]) * ux + (r[1] - p[1]) * uz) / n)) if n > 0.0 else 0.0
+        return math.hypot(p[0] + ux * t - r[0], p[1] + uz * t - r[1])
+    return min(pt(a, b, c), pt(a, b, d), pt(c, d, a), pt(c, d, b))
+
+
 class Air:
     def __init__(self, ctx, naval, here, level):
         self.ctx, self.nv, self.crew, self.veh = ctx, naval, naval.crew, naval.veh
@@ -1130,7 +1370,7 @@ class Air:
             try:
                 from . import bldheights as _bh; self.bld = _bh.load(here, level, ctx.log, trees=BLDTREES_ON)
             except Exception as e: ctx.log(f"BLDHEIGHTS load failed {e!r} - planes know no buildings")
-        self._edge_log = {}
+        self._edge_log = {}; self._hardw = {}   # s8t490 HARDTURN (2): plane type -> shown turn rate, deg/s at 55 m/s
         # v59z167 COMBAT AREA (USER 2026-11-22: 'Planes occasionally kill themselves flying out of bounds and not getting back in bounds within the 9
         # second count down'. FACTS [V Maps/*/map.json 'combat_area' from the levels' Init.con game.setActiveCombatArea]: LD_Omaha_Day1 (935,850,800,800),
         # Omaha_Beach (512,512,1024,1024), Market_Garden (256,256,1792,1792), Stalingrad (320,52,416,416), XPack1_cassino (128,128,896,896), XPack1_Anzio,
@@ -1146,6 +1386,27 @@ class Air:
                 if x1_ - x0_ > 100.0 and z1_ - z0_ > 100.0: self.box = (x0_, z0_, x1_, z1_)
         except (OSError, ValueError, TypeError, AttributeError): pass
         ctx.log(f"AIR edge box {tuple(round(q) for q in self.box) if self.box else None} ({'combat area' if self.box and W_ and self.box != (0.0, 0.0, W_, W_) else 'world'}, world {W_:.0f} m)")
+        self.bnd = None   # s8t440 REALBORDER (rules at REALBORDER_ON): the game's own border, painted ground included
+        if REALBORDER_ON:
+            try:
+                from . import bounds as _bd; self.bnd = _bd.load(here, level, ctx.log)
+            except Exception as e: ctx.log(f"BOUNDS load failed {e!r} - the combat area rectangle is used")
+            if self.bnd is not None:
+                b_ = self.bnd.box; self.bnd_pt = min(BND_PT_M, 0.4 * max(self.bnd.D))
+                if b_[2] - b_[0] > 100.0 and b_[3] - b_[1] > 100.0: self.box = b_
+                m_ = self.bnd.meta; ctx.log(f"AIR real border: {m_['out']:.0f} % of the map is out of bounds (painted ground {m_['m7']:.0f} %), the rest lies inside {tuple(round(q) for q in b_)}, points kept {self.bnd_pt:.0f} m inside")
+        ctx.bounds = self.bnd; self.blearn = None
+        if self.bnd is not None:   # s8t441 BORDERLEARN (brainlib/borderlearn.py)
+            try:
+                from . import borderlearn as _bl; self.blearn = _bl.BorderLearn(ctx, self.veh, os.path.join(here, "Maps", level), self.bnd) if _bl.ON else None
+            except Exception as e: ctx.log(f"BORDERLEARN not used: {e!r}")
+        self.tlearn = None
+        if TURNLEARN_ON:   # s8t470 TURNLEARN
+            try:
+                from . import level as _lv_tl; self.tlearn = _tlm.TurnLearn(ctx, here, _lv_tl.CURRENT.get("mod"))
+                if self.blearn is not None: self.blearn.on_loss = lambda tpl, out_s, what: self.tlearn.lesson(tpl, None, out_s, BND_M, f"{what} after {out_s:.0f} s out of bounds")
+            except Exception as e: ctx.log(f"TURNLEARN not used: {e!r}")
+        self.bordervia = BORDERVIA_ON
         self.pops = {}; self.pop_t = {1: -1e9, 2: -1e9}   # v59z58b paratrooper ops per team
         self.steal = {}; self.steal_t = 0.0                 # v59z58c plane-steal jobs per team
         self.notaxi = taxisim.notaxi(level); self.lines_path = os.path.join(here, "Maps", level, "takeoff_lines.json")   # v59z129: proven ground take-off lines (learn_line)
@@ -1190,7 +1451,7 @@ class Air:
             if pv_ is not None and not pv_.get("off") and "fire" in k and int(g("fire")) > int(pv_.get("fire") or 0): self.ctx.inc("air_fire_ticks")
             self.rep[i] = dict(off=False, t=time.time(), m=int(g("m")), ph=int(g("ph")), x=g("pos"), y=g("pos", 1), z=g("pos", 2), vx=g("v"), vy=g("v", 1), vz=g("v", 2),
                                spd=g("spd"), h=g("h"), bank=g("bank"), pitch=g("pitch"), gam=g("gam"), hd=g("hd"), signs=(int(g("signs")), int(g("signs", 1)), int(g("signs", 2))),
-                               fire=int(g("fire")), bombs=int(g("bombs")), noplane=int(g("noplane")), salvo=(int(g("salvo")) if "salvo" in k else 0))
+                               fire=int(g("fire")), bombs=int(g("bombs")), noplane=int(g("noplane")), salvo=(int(g("salvo")) if "salvo" in k else 0), hard="hard" in k, lk=(g("lk") / 1e4 if "lk" in k else None), rk=(g("rk") / 10.0 if "rk" in k else None))
         except (ValueError, IndexError, KeyError): self.ctx.inc("flyrep_bad")
     def signs(self, tpl):
         out = []
@@ -1214,8 +1475,10 @@ class Air:
         Physics.con / Objects.con] the AW-52 and Ho 229 pitch surfaces are the Goblin's copies (RudderBackLeft/Right, c_PIPitch, at z -5.306, same
         rotation and lift), only their engines sit at z +4, y +0.5): an axis with no stored sign starts with the sign that every plane stored at
         SIGN_PRIOR_CONF or more agrees on (at least SIGN_PRIOR_N planes); otherwise 0 (the DLL tests it) [D]"""
-        vals = {int(c[0]) for (tp, a), c in self.crew.cal.items() if a == ax and c and c[1] >= SIGN_PRIOR_CONF and isinstance(tp, str)}
-        n = sum(1 for (tp, a), c in self.crew.cal.items() if a == ax and c and c[1] >= SIGN_PRIOR_CONF and isinstance(tp, str))
+        # s8t463: crew.cal also holds 3-part keys (s8t461 STEERVOTE (name, 'steer+', 'water')) - unpacking them as pairs threw in every plane tick (AIRFIGHT failed 254x)
+        kv_ = [(k_[0], c) for k_, c in self.crew.cal.items() if isinstance(k_, tuple) and len(k_) == 2 and k_[1] == ax and c and c[1] >= SIGN_PRIOR_CONF and isinstance(k_[0], str)]
+        vals = {int(c[0]) for _, c in kv_}
+        n = len(kv_)
         return vals.pop() if (len(vals) == 1 and n >= SIGN_PRIOR_N) else 0
     def prior_failed(self, st):
         """v59z160: a take-off that failed on a prior sign (no stored sign for the template; v59z196: any axis) counts toward SIGN_PRIOR_FAIL_N"""
@@ -1269,6 +1532,29 @@ class Air:
         if near_ and sp_ is not None and h_ is not None and sp_ < self.vrot(st["tpl"]) and h_ < COLL_LOW_H:   # a wrong yaw prior can also run a plane off its line: only with a vehicle at hand
             return f"hit on the ground roll at {sp_:.0f} m/s (vrot {self.vrot(st['tpl']):.0f}), {h_:.1f} m up, {', '.join(sorted({str(n_) for _, n_ in near_.values()}))[:60]} within {COLL_R_M:.0f} m"
         return None
+    def dep_bank(self, h, k):
+        """s8t469 TURNWELL (1): a departure edge turn's bank at h m over the ground - DEP_BANK_DEG under TW_H0, BND_BANK[k] from TW_H1, pro rata between"""
+        if h <= TW_H0: return DEP_BANK_DEG
+        if h >= TW_H1: return BND_BANK[k]
+        return DEP_BANK_DEG + (BND_BANK[k] - DEP_BANK_DEG) * (h - TW_H0) / (TW_H1 - TW_H0)
+    def bnd_spd(self, st, k):
+        """s8t490 EDGEHOLD (rule at turnlearn.EDGEHOLD): the speed a border turn is flown at - BND_SPD[k], or the speed this type holds its height at when that is faster"""
+        hs = self.tlearn.hold_spd(st.get("tpl")) if self.tlearn is not None else None
+        if hs is not None and hs > BND_SPD[k]: self.ctx.inc("air_edgehold_spd"); return hs
+        return BND_SPD[k]
+    def best_bank(self, tpl, v, b, h):
+        """s8t490 EDGEHOLD: turnlearn.best_bank with a counter"""
+        q = self.tlearn.best_bank(tpl, v, b, h) if self.tlearn is not None else b
+        if q < b: self.ctx.inc("air_edgehold_bank")
+        return q
+    def steep_bank(self, k, tpl, v, more, h=None):
+        """s8t469 / s8t470: the bank of a needed steep border turn - BND_STEEP[k]; TURNLEARN: at least the steepest band this type held its height in at
+        about speed v (hold_top), + its border lesson (more), at most turnlearn.BANK_TOP"""
+        tl = self.tlearn
+        if tl is None: return BND_STEEP[k]
+        ht = tl.hold_top(tpl, v); b = max(BND_STEEP[k], ht if ht is not None else 0.0) + more
+        if b > BND_STEEP[k]: self.ctx.inc("air_tl_steeper")
+        return self.best_bank(tpl, v, min(_tlm.BANK_TOP, b), h)   # s8t490 EDGEHOLD
     def learned_bank(self, st, r):
         """s8t372 EDGE TURN: the 75th percentile of |bank| this plane type held above EDGE_LEARN_H (DLL FLY 'bank'), from EDGE_LEARN_N samples on
         (all sorties of the game); clamped to [AIR_EDGE_BANK 30, AIR_EDGE_BANK_DEF 50]; None before that"""
@@ -1287,8 +1573,145 @@ class Air:
         d_ = RUNKEEP_PASS_M if RUNKEEP_ON else PASS_M; px, pz = x + math.sin(hr_) * d_, z + math.cos(hr_) * d_
         bx = getattr(self, "box", None)
         if RUNKEEP_ON and bx:
-            m_ = min(RUNKEEP_PASS_IN, 0.3 * min(bx[2] - bx[0], bx[3] - bx[1])); px, pz = min(bx[2] - m_, max(bx[0] + m_, px)), min(bx[3] - m_, max(bx[1] + m_, pz))
+            m_ = min(RUNKEEP_PASS_IN, 0.3 * min(bx[2] - bx[0], bx[3] - bx[1])); px, pz = self.keep_in(px, pz, m_)
         return (px, pz)
+    def pass_more(self, dv, x, z, tx, tz, dh, dstart):
+        """s8t506 PASSROOM (rule at PASSROOM_ON): the go-round's point is reached, but the plane is still too near for a dive -> a point farther out (x, z), None = turn in now"""
+        need = 0.8 * dstart + PASSROOM_M
+        if dh >= need or dv.get("pass_n", 0) >= PASSROOM_N: dv["pass_n"] = 0; return None
+        ux, uz = (x - tx) / max(1.0, dh), (z - tz) / max(1.0, dh); d_ = need + 125.0; px, pz = tx + ux * d_, tz + uz * d_; bx = getattr(self, "box", None)
+        if bx: px, pz = self.keep_in(px, pz, min(RUNKEEP_PASS_IN, 0.3 * min(bx[2] - bx[0], bx[3] - bx[1])))
+        if math.hypot(px - x, pz - z) < 125.0 or math.hypot(px - tx, pz - tz) < dh + 60.0: dv["pass_n"] = 0; return None   # the map's edge
+        dv["pass_n"] = dv.get("pass_n", 0) + 1; self.ctx.inc("air_pass_more"); return (px, pz)
+    def inb(self, x, z, m):
+        """s8t440: (x, z) at least m metres inside the border (real border: at most self.bnd_pt is asked for)"""
+        if self.bnd is not None: return self.bnd.dist(x, z) >= min(m, self.bnd_pt)
+        bx = getattr(self, "box", None)
+        return (not bx) or (bx[0] + m <= x <= bx[2] - m and bx[1] + m <= z <= bx[3] - m)
+    def keep_in(self, x, z, m):
+        """s8t440: (x, z) moved at least m metres inside the border (real border: at most self.bnd_pt)"""
+        if self.bnd is not None: return self.bnd.pull(x, z, min(m, self.bnd_pt))
+        bx = getattr(self, "box", None)
+        return (min(bx[2] - m, max(bx[0] + m, x)), min(bx[3] - m, max(bx[1] + m, z))) if bx else (x, z)
+    def hard_reckon(self, i, st, r, v, h, dep):
+        """s8t490 HARDTURN (2): (bank, turn rate / textbook rate) the border reckoning uses for a plane whose DLL flies hard turns, from the rate it showed in this sortie or its type this round; None = the old reckoning"""
+        if not HARDTURN_ON or not r.get("hard") or dep or v < HARD_REACH_V or h < HARD_REACH_H: return None
+        w = st.get("hard_w") or self._hardw.get(st.get("tpl"))
+        if w is None: return None
+        b = HARD_BANK_HEAVY if st.get("vt") in ("VTBomber", "VTLevelBomber") else HARD_BANK; self.ctx.inc("air_hardturn_reckon")
+        return b, max(0.3, min(2.0, HARD_SURE * w * v / 55.0 / math.degrees(9.81 * math.tan(math.radians(b)) / v)))
+    def hard_note(self, st, r, now):
+        """s8t490 HARDTURN (2): the heading rate of a hard turn (deg/s at 55 m/s: it grows with the speed), measured between two reports at 60 deg of bank and more"""
+        v = math.hypot(r["vx"], r["vz"]); p = st.get("hard_p"); c = (now, math.degrees(math.atan2(r["vx"], r["vz"])), abs(r.get("bank") or 0.0)); 
+        if v < HARD_REACH_V or c[2] < 60.0: st["hard_p"] = None; return
+        if p is None or now - p[0] > 1.5: st["hard_p"] = c; return
+        if now - p[0] < 0.4: return
+        w = abs(wrap(c[1] - p[1])) / (now - p[0]) / (v / 55.0); st["hard_p"] = c; o = st.get("hard_w"); st["hard_w"] = w if o is None else 0.7 * o + 0.3 * w
+        self._hardw[st.get("tpl")] = st["hard_w"]
+    def edge_cls(self, st):
+        """s8t440: 0 = transport (heavy turn model), 1 = any other plane"""
+        if st.get("edge_vt") is None:
+            W_ = self.veh.v.get(st.get("root")) or {"name": st.get("tpl")}
+            st["edge_vt"] = st.get("vt") if (st.get("vt") in ("VTBomber", "VTLevelBomber") and self.is_transport(W_)) else "light"
+        return 1 if st["edge_vt"] == "light" else 0
+    def edge_leaving(self, x, z, ux, uz, v, d_in, mg):
+        """s8t508 EDGELEAVE (rule at EDGELEAVE_ON): in the strip along the border - does the way ahead (unit vector ux, uz) lead away from it and stay inside?"""
+        if not EDGELEAVE_ON or d_in <= 0.0 or d_in >= mg + 25.0: return False
+        B = self.bnd; d_ = B.dist(x + ux * EDGEL_T * v, z + uz * EDGEL_T * v)
+        return d_ >= max(BND_M, min(mg + 25.0, d_in + EDGEL_GAIN)) and B.ray(x, z, ux, uz, EDGEWAY_S * v) >= EDGEWAY_S * v
+    def edge_home(self, x, z, vx, vz, d_in, mg, side):
+        """s8t508 EDGELEAVE: the heading (rad) towards the inside a held turn rolls out on, None = the turn goes on round"""
+        if not EDGELEAVE_ON or d_in >= mg + 25.0: return None
+        q = self.bnd.pull(x, z, mg + EDGEL_IN); dx, dz = q[0] - x, q[1] - z
+        if math.hypot(dx, dz) < 10.0: return None
+        h_ = math.atan2(dx, dz); a_ = wrap(math.degrees(h_ - math.atan2(vx, vz)))
+        return h_ if abs(a_) <= (EDGEL_DEG if a_ * side >= 0.0 else EDGEL_BACK) else None
+    def edge_guard_b(self, i, st, mode, tgt, now):
+        """s8t440 REALBORDER (rules at REALBORDER_ON): edge_guard against the game's own border -> (mode, target) to fly instead, or None"""
+        B = self.bnd; r = self.rep.get(i)
+        if mode < 2 or r is None or r.get("off") or now is None or time.time() - r.get("t", 0) > 2.0: return None
+        x, z, vx, vz = r["x"], r["z"], r["vx"], r["vz"]; v = math.hypot(vx, vz); d_in = B.dist(x, z); bank = r.get("bank") or 0.0; h = r.get("h") or 0.0
+        dep = st.get("phase") == "takeoff" and st.get("dep_t") is not None; k = self.edge_cls(st)
+        tl = self.tlearn; tp_ = st.get("tpl"); more_ = tl.more(tp_) if tl is not None else 0.0   # s8t470 TURNLEARN (3)
+        hold = st.get("edge_dir") is not None; bl = self.blearn
+        mg = BND_M + (bl.extra(tp_) if bl is not None and not dep and (tl is None or more_ >= _tlm.MORE_MAX) else 0.0)   # s8t441: + what this type's turns need more (s8t470: once steeper turns are used up)
+        er_ = st.get("edge_rec")
+        if er_ is not None: er_[1] = min(er_[1], d_in); er_[2] += max(0.0, min(0.5, now - er_[3])) if d_in < 0.0 else 0.0; er_[3] = now
+        if v > 5.0:
+            bm = (self.dep_bank(h, k) if TURNWELL_ON else DEP_BANK_DEG) if dep else BND_BANK[k]; rr = BND_ROLL[k]; es_ = self.bnd_spd(st, k); vt = v if (dep or v <= es_) else 0.5 * (v + es_); f = vt / v
+            kf_, lag_ = 1.0, 0.0
+            if tl is not None:   # s8t470 TURNLEARN (1)-(3)
+                bm = self.best_bank(tp_, vt, min(_tlm.BANK_TOP, bm + more_), h); kf_ = tl.kf(tp_, vt, bm)   # s8t490 EDGEHOLD
+                lg_ = tl.lag(tp_) if dep else None
+                if lg_ is not None: lag_ = max(0.0, lg_ - (now - st["dep_t"]))
+            hb_ = self.hard_reckon(i, st, r, v, h, dep)   # s8t490 HARDTURN (2)
+            if hb_ is not None: bm, kf_ = hb_; vt = v; f = 1.0; lag_ = 0.0
+            far = 2.0 * vt * vt / (9.81 * math.tan(math.radians(bm))) / kf_ + v * (BND_LOOK_S + 0.5 + 2.0 * bm / rr + lag_) + BND_M
+            if d_in > far: free = True; hold = False
+            else:
+                c = st.get("edge_c")
+                if c is None or now - c[0] > 0.12 or c[2] != (mode in (4, 5), dep):
+                    o = {s: B.turn(x, z, vx * f, vz * f, bank, s, bm, rr, lag=max(BND_LOOK_S, lag_), kf=kf_, need=EDGEWAY_S * v if EDGEWAY_ON else None) for s in (1, -1)}
+                    c = st["edge_c"] = (now, o, (mode in (4, 5), dep))
+                o = c[1]; lim = BND_OUT_S if mode in (4, 5) else (BND_OUT_CHASE_S if mode == 3 and k == 1 else 0.0)
+                if lim > 0.0 and bl is not None: lim = max(0.0, lim - bl.out_cut(st.get("tpl")))   # s8t441
+                st["edge_may"] = lim if er_ is None else max(lim, st.get("edge_may", 0.0))   # s8t509 TURNTEACH
+                def ok(m): return any(q[0] >= m or (lim > 0.0 and q[1] <= lim) for q in o.values())
+                free = ok(mg)
+                if hold:   # the turn goes on until the way ahead is clear again
+                    ray = B.ray(x, z, vx / v, vz / v, 2000.0); tq = None if tgt is None or mode != 2 else (tgt[0], tgt[2]) if B.dist(tgt[0], tgt[2]) > 0.0 else B.pull(tgt[0], tgt[2], 60.0)
+                    if now >= st.get("edge_min", 0.0) and ok(mg + 25.0) and (ray >= 5.5 * v or (tq is not None and ray > min(math.hypot(tq[0] - x, tq[1] - z), 3.0 * v)
+                            and abs(wrap(math.degrees(math.atan2(tq[0] - x, tq[1] - z) - math.atan2(vx, vz)))) < 60.0)): hold = False
+                    else: free = False
+                if (hold or not free) and (not hold or now >= st.get("edge_min", 0.0)) and self.edge_leaving(x, z, vx / v, vz / v, v, d_in, mg):   # s8t508 EDGELEAVE
+                    if hold: self.ctx.inc("air_edge_leave")
+                    free = True; hold = False
+        else: free = d_in > BND_M; bm = min(_tlm.BANK_TOP, BND_BANK[k] + more_) if tl is not None else BND_BANK[k]; hold = hold and not free; kf_, lag_ = 1.0, 0.0; hb_ = None
+        if free and not hold:
+            st["edge_dir"] = None; st["edge_b"] = None
+            if er_ is not None:
+                st["edge_rec"] = None
+                if bl is not None and not er_[4]: bl.note_turn(st.get("tpl"), er_[0], er_[1], er_[2])
+                if tl is not None: tl.lesson(tp_, er_[1], er_[2], mg, f"border turn {'went %.0f m outside' % -er_[1] if er_[1] < 0 else 'kept %.0f m' % er_[1]}{', %.0f s out' % er_[2] if er_[2] > 0 else ''}", st.get("edge_may", 0.0))   # s8t470 TURNLEARN (3)
+            if mode != 2 or dep or tgt is None: return None
+            if B.dist(tgt[0], tgt[2]) >= 40.0:
+                if not BORDERVIA_ON or v <= 5.0: return None
+                vc = st.get("via_c"); kv = (round(tgt[0]), round(tgt[2]))
+                if vc is None or vc[1] != kv or now - vc[0] > 0.4: vc = st["via_c"] = (now, kv, B.via(x, z, tgt[0], tgt[2], now, m=60.0))
+                if vc[2] is None or vc[2] == (tgt[0], tgt[2]): return None
+                self.ctx.inc("air_border_via"); return 2, (vc[2][0], tgt[1], vc[2][1])
+            # a goal beyond the border: straight on when it lies ahead (the turn comes at the last safe moment), else a point inside
+            L = math.hypot(tgt[0] - x, tgt[2] - z)
+            if v > 5.0 and L > 1.0 and abs(wrap(math.degrees(math.atan2(tgt[0] - x, tgt[2] - z) - math.atan2(vx, vz)))) < 25.0:
+                ux, uz = (tgt[0] - x) / L, (tgt[2] - z) / L; L2 = min(L, max(60.0, B.ray(x, z, ux, uz) - 20.0)); return 2, (x + ux * L2, tgt[1], z + uz * L2)
+            q = B.pull(tgt[0], tgt[2], 60.0); return 2, (q[0], tgt[1], q[1])
+        if not hold:
+            if v > 5.0:
+                o = {s: B.turn(x, z, vx * f, vz * f, bank, s, bm, rr, lag=max(0.3, lag_), kf=kf_, need=EDGEWAY_S * v if EDGEWAY_ON else None) for s in (1, -1)}
+                want = 0.0 if tgt is None else wrap(math.degrees(math.atan2(tgt[0] - x, tgt[2] - z) - math.atan2(vx, vz)))
+                s = max((1, -1), key=lambda q: (-o[q][1], min(o[q][0], 5.0), q * want)); mn, to = o[s]   # both stay inside: the goal's side
+                st["edge_b"] = self.steep_bank(k, tp_, vt, more_, h) if (mn < mg and (TURNWELL_ON or not dep) and h >= (TW_STEEP_H if TURNWELL_ON else BND_STEEP_H)) else bm
+                st["edge_need"] = mn < mg   # s8t469 TURNWELL (1): the bank is worked out again each tick
+            else: s, mn, to = 1, d_in, 0.0; st["edge_b"] = bm
+            st["edge_rec"] = [mn, d_in, 0.0, now, dep or v <= 5.0 or st["edge_b"] != bm or hb_ is not None]   # s8t441: reckoned least distance, the real one, seconds outside; a steeper turn than reckoned teaches nothing
+            st["edge_dir"] = float(s); st["edge_min"] = now + 1.5; self.ctx.inc("air_edge_turn_right" if s > 0 else "air_edge_turn_left")
+            if st.get("phase") == "strafe" and st.get("strafe"): st["strafe"]["edges"] = st["strafe"].get("edges", 0) + 1   # s8t498 STRAFEFIT
+            if now - self._edge_log.get(i, -1e9) > 5.0:
+                self._edge_log[i] = now; self.ctx.inc("air_edge_turn")
+                self.ctx.log(f"AIREDGE bot{i} {st['tpl']} at ({x:.0f},{z:.0f}) {d_in:.0f} m from the real border{' (outside)' if d_in < 0 else ''}, {v:.0f} m/s, bank {bank:.0f}: turns {'right' if s > 0 else 'left'} at {st['edge_b']:.0f} deg"
+                             f" (keeps {mn:.0f} m{', %.0f s outside' % to if to else ''}), was {('off', 'TAKEOFF', 'FLYTO', 'PURSUE', 'DIVE', 'STRAFE')[mode] if mode < 6 else mode} ({st.get('why', '')})")
+        st["edge_until"] = now + 0.3; self.ctx.inc("air_edge_ticks")
+        if TURNWELL_ON and hold and st.get("edge_dir") is not None:   # s8t469 TURNWELL (1): a held turn's bank from the height now (a departure turn steepens as it climbs)
+            nb_ = self.steep_bank(k, tp_, v, more_, h) if (st.get("edge_need") and h >= TW_STEEP_H) else bm
+            if nb_ != st.get("edge_b"): st["edge_b"] = nb_; self.ctx.inc("air_tw_rebank")
+        if d_in < 0: self.ctx.inc("air_edge_outside")
+        ha = math.atan2(vx, vz) + st["edge_dir"] * math.radians(120.0) if v > 5.0 else math.atan2(0.5 * (B.box[0] + B.box[2]) - x, 0.5 * (B.box[1] + B.box[3]) - z)
+        hq_ = self.edge_home(x, z, vx, vz, d_in, mg, st["edge_dir"]) if v > 5.0 else None   # s8t508 EDGELEAVE
+        if hq_ is not None: ha = hq_; self.ctx.inc("air_edge_home")
+        gx, gz = x + math.sin(ha) * 400.0, z + math.cos(ha) * 400.0   # a carrot 120 deg round on the chosen side (the DLL turns the short way to it), never reached
+        if TURNWELL_ON and not dep and h < TW_CLIMB_H and v >= TW_CLIMB_V:   # s8t469 TURNWELL (2): a climbing turn
+            self.ctx.inc("air_tw_climb"); return 2, (gx, max(r["y"] + TW_CLIMB_M, self.floor(gx, gz) + MIN_H), gz)
+        return 2, (gx, max(r["y"], self.floor(gx, gz) + MIN_H), gz)
     def edge_guard(self, i, st, mode, tgt, now):
         """v59z116 MAP EDGE (USER quick test 2026-11-16: 'the axis planes flying out of bounds and subsequentially killing themselves'. FACTS [V
         BF42AI.log FLY lines, FH Fall_Weiss-1939, world 1024 m, no combat area in the level files]: 8 of 11 sorties left the map - by 160-230 m
@@ -1297,6 +1720,7 @@ class Air:
         the air that is within AIR_EDGE_M of the world's edge, or will cross it within AIR_EDGE_S at its present velocity, flies to a point
         AIR_EDGE_IN_M inside the map for at least AIR_EDGE_HOLD_S, whatever its mission wanted; FLYTO targets are kept AIR_EDGE_M inside.
         -> (mode, target) to fly instead, or None"""
+        if self.bnd is not None: return self.edge_guard_b(i, st, mode, tgt, now)   # s8t440
         bx = getattr(self, "box", None); r = self.rep.get(i)   # v59z167: the combat area (else the world square) - see __init__
         if not bx or mode < 2 or r is None or r.get("off") or now is None or time.time() - r.get("t", 0) > 2.0: return None
         x0, z0, x1, z1 = bx; cx, cz = (x0 + x1) / 2.0, (z0 + z1) / 2.0
@@ -1429,7 +1853,7 @@ class Air:
         up = P[1] > Q[1] + 3.0 or (abs(P[1] - Q[1]) <= 3.0 and i < (self.crew.driver_of(W) if isinstance(self.crew.driver_of(W), int) else 10 ** 6))
         ex, ez = P[0] + hx * AV_ESC_M, P[2] + hz * AV_ESC_M
         bx_ = getattr(self, "box", None)
-        if bx_: m_ = min(AIR_EDGE_M + 30.0, 0.3 * min(bx_[2] - bx_[0], bx_[3] - bx_[1])); ex = min(bx_[2] - m_, max(bx_[0] + m_, ex)); ez = min(bx_[3] - m_, max(bx_[1] + m_, ez))   # v59z169: never an escape over the edge
+        if bx_: m_ = min(AIR_EDGE_M + 30.0, 0.3 * min(bx_[2] - bx_[0], bx_[3] - bx_[1])); ex, ez = self.keep_in(ex, ez, m_)   # v59z169: never an escape over the edge
         ey = P[1] + AV_DY if up or (r.get("h") or 0.0) - AV_DY < AV_FLOOR_M else P[1] - AV_DY   # h = the FLY report's height over ground / water
         pt = (ex, ey, ez); st["av"] = (now + AV_HOLD_S, pt); self.ctx.inc("air_avoid")
         lg_ = self.__dict__.setdefault("_av_log", {})
@@ -1510,7 +1934,7 @@ class Air:
         Rin = max(VP_RIN_MIN, self.dive_start_d(app_h, ddeg, spd) + VP_RIN_ADD + self.turn_r(W, spd))   # s8t414 TURNROOM (a)
         if not force and math.hypot(tx - x, tz - z) < Rin * 1.1: return None   # already close: no leg
         aa = self.sit_aa(t, now); bx = getattr(self, "box", None); me_ = AIR_EDGE_M
-        ins_ = lambda px, pz, m: (not bx) or (bx[0] + m <= px <= bx[2] - m and bx[1] + m <= pz <= bx[3] - m)
+        ins_ = self.inb   # s8t440
         hist = self.__dict__.setdefault("_vp_hist", {}).setdefault((t, dv.get("name")), [])
         best = None
         for k in range(12):
@@ -1555,7 +1979,9 @@ class Air:
                     else "below him" if (dh < -30.0 and d < 300.0) else None)
             if why_: zoom(why_); st["why"] = f"zoom away from {E['name']}"; self.fly(i, st, 2, bz["pt"], FP_FULL_SPD, MIN_H, BNZ_CLIMB_DEG, 30.0, now=now); return True
             return None
-        if (dh >= BNZ_ALT - 20.0 and d <= BNZ_START_M and (off <= BNZ_ATT_OFF or not BNZAIM_ON)) or (d < 150.0 and off < 30.0):   # s8t408 BNZAIM: nose on him
+        if BNZNEAR_ON and d < BNZ_DOG_M and dh < BNZ_ALT - 20.0:   # s8t506: he is here already - no climb under his guns
+            st["bnz_direct"] = now + BNZ_DOG_S; bz["ph"] = None; st["bnz_c0"] = None; self.ctx.inc("air_bnz_near"); return None
+        if (dh >= BNZ_ALT - 20.0 and d <= BNZ_START_M and (off <= (BNZ_ATT_OFF if not BNZNEAR_ON else BNZ_ATT_OFF2) or not BNZAIM_ON)) or (d < 150.0 and off < 30.0):   # s8t408 BNZAIM: nose on him
             bz.update(ph="attack", t0=now); self.ctx.inc("air_bnz_attack")
             self.ctx.log(f"AIRBNZ bot{i} {W['name']} vs {E['name']}: attack from {dh:+.0f} m, {d:.0f} m, nose {off:.0f} deg off"); return None
         if BNZCAP_ON:   # s8t407 BNZCAP (rules at PRESSON_ON): climbing time over every foe
@@ -1692,7 +2118,10 @@ class Air:
     def sit_aa(self, t, now):
         """s8t392 SITEGRESS -> [(x, z, horizontal reach, weight)] of the AA team t knows (aa_map)"""
         try: return [(q[0], q[1], q[2], q[3]) for q in self.aa_map(t, now)]
-        except Exception: self.ctx.inc("air_sit_aa_exc"); return []
+        except Exception as e_:   # (s8t506: 2 x in the Tarawa round t532, cause unknown: named in the log from now on)
+            self.ctx.inc("air_sit_aa_exc")
+            if self.ctx.rn("air_sit_aa_exc") <= 3: self.ctx.log(f"AIR aa_map failed {e_!r} at line {e_.__traceback__.tb_next.tb_lineno if e_.__traceback__ is not None and e_.__traceback__.tb_next is not None else '?'}")
+            return []
     def sit_foes(self, i, t, x, y, z, now):
         try: return [f for f in self.enemy_planes(i, t, x, y, z, now) if math.dist((x, y, z), (f["x"], f["y"], f["z"])) < SIT_FTR_M]
         except Exception: return []
@@ -1705,7 +2134,7 @@ class Air:
             for _ in range(int(SIT_LOOK_S)):
                 hh += max(-rate, min(rate, wrap(h1 - hh))); px += math.sin(math.radians(hh)) * spd; pz += math.cos(math.radians(hh)) * spd
                 ex += sum(w for ax, az, rh, w in aa if math.hypot(ax - px, az - pz) < rh)
-                if bx and not (bx[0] + AIR_EDGE_M <= px <= bx[2] - AIR_EDGE_M and bx[1] + AIR_EDGE_M <= pz <= bx[3] - AIR_EDGE_M): pen += 3.0
+                if bx and not self.inb(px, pz, AIR_EDGE_M): pen += 3.0
             c = ex * SIT_AA_W + abs(30.0 * k) / 90.0 * SIT_TURN_W + pen
             if goal is not None: c += SIT_GOAL_W * abs(math.hypot(goal[0] - px, goal[1] - pz) - goal_r) / 300.0
             if best is None or c < best[0]: best = (c, h1 % 360.0, ex, (px, pz))
@@ -1717,7 +2146,7 @@ class Air:
         L_ = max(SIT_PASS_MIN, min(RUNKEEP_PASS_M, 0.8 * dstart)); hr_ = math.radians(hs_)
         px, pz = x + math.sin(hr_) * L_, z + math.cos(hr_) * L_; bx = getattr(self, "box", None)
         if bx:
-            m_ = min(RUNKEEP_PASS_IN, 0.3 * min(bx[2] - bx[0], bx[3] - bx[1])); px, pz = min(bx[2] - m_, max(bx[0] + m_, px)), min(bx[3] - m_, max(bx[1] + m_, pz))
+            m_ = min(RUNKEEP_PASS_IN, 0.3 * min(bx[2] - bx[0], bx[3] - bx[1])); px, pz = self.keep_in(px, pz, m_)
         thr_ = nf_ > 0 or ex_ > 0; dv["pass_h"] = min(app_h, rel + (SIT_PASS_UP if thr_ else SIT_PASS_UP_FREE))
         self.ctx.inc("air_sit_pass"); self.ctx.log(f"AIRSIT bot{i} pass: turn {wrap(hs_ - r['hd']):+.0f} deg, {L_:.0f} m out, up to {dv['pass_h']:.0f} m over the target (AA {ex_:.0f} s, {nf_} fighter(s) near)")
         return (px, pz)
@@ -1747,12 +2176,14 @@ class Air:
         """s8t403 RELOADRACK -> True when plane W's bomb magazine (fire slot 23) reloads in flight (reload >= RELOADRACK_MIN_S: Ju88A 10 s)"""
         r_ = [w.get("reload") for w in ((self.crew.seats(W) or [{}])[0].get("weapons") or []) if w.get("fire_slot") == 23 and w.get("reload")]
         return bool(r_) and max(r_) >= RELOADRACK_MIN_S
-    def stick_deg(self, n, s, rel, ddeg):
-        """s8t411 STICKFIT (rules at STICKFIT_ON) -> the steepest dive angle <= ddeg at which a stick of n bombs falls before the DLL pulls out"""
+    def stick_deg(self, n, s, rel, ddeg, lk=None, spd=None):
+        """s8t411 STICKFIT (rules at STICKFIT_ON) -> the steepest dive angle <= ddeg at which a stick of n bombs falls before the DLL pulls out; lk = the plane's
+        lift as the DLL reports it (s8t491 PULLCURVE; None = the old pull-out height), spd = its speed now"""
         a_ = float(ddeg); h_ = rel + CCIPDROP_ABOVE_M
         while a_ > DIRECT_DEG_MIN:
             r_ = math.radians(a_)
-            if s * math.sin(r_) * (n - 1) * STICKFIT_GAP_S + max((s / STICKFIT_QRAD) * (1.0 - math.cos(r_)) + STICKFIT_MARGIN_M, 0.5 * rel) <= h_: return a_
+            ls_ = (s / STICKFIT_QRAD) * (1.0 - math.cos(r_)) + STICKFIT_MARGIN_M if not (PULLCURVE_ON and lk) else pull_need(max(PC_SPD_MIN, spd or 0.0), a_, lk) + PC_MARGIN_M
+            if s * math.sin(r_) * (n - 1) * STICKFIT_GAP_S + max(ls_, 0.5 * rel) <= h_: return a_
             a_ -= 1.0
         return float(min(ddeg, DIRECT_DEG_MIN))
     def salvo_n(self, W, st):
@@ -1782,12 +2213,13 @@ class Air:
         # margins and the guard still starts a turn when the plane closes on an edge [D]
         eg_ = self.edge_guard(i, st, mode, tgt, now) if mode != TAXI_MODE else None
         if eg_ is not None and av_ is not None:
-            if st.get("edge_dir") is not None: tgt = (eg_[1][0], av_[1], eg_[1][2]); p3 = 50.0; st["why"] = "collision avoid (height only) in a map-edge turn"; self.ctx.inc("air_avoid_edge")
+            if st.get("edge_dir") is not None: tgt = (eg_[1][0], av_[1], eg_[1][2]); p3 = st.get("edge_b") or 50.0; st["why"] = "collision avoid (height only) in a map-edge turn"; self.ctx.inc("air_avoid_edge")
             else: tgt = (eg_[1][0], av_[1], eg_[1][2])
         elif eg_ is not None:
             if eg_[0] != mode or now < st.get("edge_until", 0.0):
                 mode, tgt, spd, p1, p2, p3, root = 2, eg_[1], CAP_SPD, MIN_H, CLIMB_DEG, 50.0, "0"; st["why"] = "map edge"
                 if EDGEHARD_ON and st.get("edge_vt") == "light" and not (st.get("phase") == "takeoff" and st.get("dep_t")): spd, p3 = EDGEHARD_SPD, EDGEHARD_BANK   # s8t394 EDGEHARD: slow, steep turn
+                if self.bnd is not None and st.get("edge_b"): spd, p3 = self.bnd_spd(st, self.edge_cls(st)), st["edge_b"]   # s8t440 REALBORDER
             else: tgt = eg_[1]
             if st.get("phase") == "takeoff" and st.get("dep_t"):
                 # v59z196 (sim s8t288 Anzio, fakedll.log 'PLANECRASH BF110 flew into the ground at (1359,102,1672) speed 56' x2: the edge turn took the
@@ -1796,20 +2228,161 @@ class Air:
                 # (DEP_BANK_DEG; edge_guard plans the turn with that bank) [D]
                 y_ = (self.rep.get(i) or {}).get("y")
                 tgt = (tgt[0], max(tgt[1], (y_ if y_ is not None else tgt[1]) + 400.0), tgt[2]); p2 = DEP_CLIMB_DEG; p3 = DEP_BANK_DEG; self.ctx.inc("air_edge_departure")
-        if mode == 3 and NOSEAIM_ON: extra = self.aim_extra(self.veh.v.get(st.get("root")), True)   # s8t429 NOSEAIM: DLL v106k steers the nose, not the path; s8t434: + aim fields
-        elif mode not in (4, 5): extra = ""   # s8t381: the CCIP args belong to the dive only (an avoid / edge turn replaced it)
+                if TURNWELL_ON:   # s8t469 TURNWELL (1): the bank grows with the height (edge_guard_b's, else the same ramp here)
+                    h_ = (self.rep.get(i) or {}).get("h"); p3 = st.get("edge_b") if (self.bnd is not None and st.get("edge_b")) else self.dep_bank(h_ if h_ is not None else 0.0, self.edge_cls(st))
+                    if p3 > DEP_BANK_DEG: self.ctx.inc("air_tw_dep_steep")
+        hard_ = HARDTURN_ON and mode == 2 and eg_ is not None and av_ is None and st.get("edge_dir") is not None and bool((self.rep.get(i) or {}).get("hard"))   # s8t490 HARDTURN (rule at HARD_SPD)
+        if hard_: spd, p3 = HARD_SPD, HARD_BANK_HEAVY if st.get("vt") in ("VTBomber", "VTLevelBomber") else HARD_BANK; self.ctx.inc("air_hardturn"); self.hard_note(st, self.rep[i], now)
+        if LOWTURN_ON and mode == 2 and now is not None and not hard_: p3 = self.low_turn(i, st, tgt, p1, p3, now, edge=eg_ is not None)   # s8t467 LOWTURN (rule at LOWTURN_ON)
+        if self.tlearn is not None and mode == 2 and eg_ is None and p3 <= 10.0:   # s8t470 TURNLEARN (5): a plain FLYTO high up measures a steeper band
+            r_ = self.rep.get(i)
+            if r_ and not r_.get("off") and (r_.get("h") or 0.0) >= _tlm.EXPLORE_H and self.tlearn.explore(st.get("tpl"), r_.get("spd") or 0.0): p3 = _tlm.EXPLORE_BANK; self.ctx.inc("air_tl_explore")
+        if mode == 3 and NOSEAIM_ON: extra = self.aim_extra(self.veh.v.get(st.get("root")), True); extra += " 1" if DOGAIM_ON and extra.count(" ") >= 13 else ""   # s8t429 NOSEAIM: DLL v106k steers the nose, not the path; s8t434: + aim fields
+        elif mode not in (4, 5): extra = " 0 0 2" if hard_ else ""   # s8t381: the CCIP args belong to the dive only (an avoid / edge turn replaced it)
+        mo_ = self.motor(self.veh.v.get(st.get("root")) or {}) if _rp.ON else None
+        if mo_: extra = _rp.args(extra, mo_)   # s8t494
         sg = self.signs(st["tpl"]); key = (mode, round(tgt[0]), round(tgt[1]), round(tgt[2]), round(spd), round(p1), round(p2), round(p3), root, tuple(sg), extra)
         last = self.sent.get(i)
         if last and last[0] == key and now - last[1] < FLY_EVERY_S: return
         self.sent[i] = (key, now); fl = self.nv.water if self.nv.ok else -9999.0
         self.ctx.send(f"fly {i} {mode} {FLY_MS} {tgt[0]:.1f} {tgt[1]:.1f} {tgt[2]:.1f} {spd:.1f} {p1:.1f} {p2:.1f} {p3:.1f} {root} {sg[0]} {sg[1]} {sg[2]} {fl:.1f}{extra}")
         if mode != st.get("mode_sent"): st["mode_sent"] = mode; self.ctx.log(f"AIRMODE bot{i} {st['tpl']} -> {('off', 'TAKEOFF', 'FLYTO', 'PURSUE', 'DIVE', 'STRAFE', 'HELI', 'TAXI')[mode] if 0 <= mode <= 7 else mode} ({st.get('why', '')})")
+    def low_turn(self, i, st, tgt, p1, p3, now, edge=False):
+        """s8t467 LOWTURN (rule at LOWTURN_ON) -> the FLYTO bank limit p3 for bot i's plane, capped while it flies under LOWTURN_H over the ground / water
+        (the DLL's own height report, at most 1 s old); p3 <= 10 means the DLL's 60. edge: a map-edge turn (edge_guard planned its radius with its own
+        bank) - only the sinking rule applies"""
+        r = self.rep.get(i)
+        if not r or r.get("off") or time.time() - r.get("t", 0.0) > 1.0: return p3
+        h, v, vy = r.get("h"), r.get("spd") or 0.0, r.get("vy") or 0.0
+        if h is None or h >= LOWTURN_H: return p3
+        b0 = p3 if p3 > 10.0 else 60.0; W = self.veh.v.get(st.get("root")); vt = st.get("vt") or (W or {}).get("vtype")
+        heavy = vt in ("VTBomber", "VTLevelBomber") or (W is not None and self.is_transport(W))
+        ht_ = self.tlearn.hold_top(st.get("tpl"), v) if (self.tlearn is not None and heavy and not edge) else None   # s8t470 TURNLEARN (4)
+        if ht_ is not None: self.ctx.inc("air_tl_lowcap")
+        cap, why = (None, "") if edge else ((max(LOWTURN_HEAVY_TW if TURNWELL_ON else LOWTURN_HEAVY_DEG, min(_tlm.BANK_TOP, ht_)), "heavy plane, the steepest bank it held its height in") if ht_ is not None else ((LOWTURN_HEAVY_TW if TURNWELL_ON else LOWTURN_HEAVY_DEG), "heavy plane")) if heavy else ((LOWTURN_SLOW_DEG, f"slower than {LOWTURN_SPD:.0f} m/s") if (v < LOWTURN_SPD and not TURNWELL_ON) else (None, ""))   # s8t469 TURNWELL (3)
+        floor_y = (r.get("y") or 0.0) - h; want_y = max(tgt[1], floor_y + (p1 if p1 > 5.0 else 60.0))   # the DLL lifts the target to its floor + p1
+        if vy < -LOWTURN_SINK and want_y >= (r.get("y") or 0.0) - 2.0 and (not TURNWELL_ON or (h - TW_FLOOR_M) / -vy < TW_SINK_T):   # s8t469 TURNWELL (3): only with the ground near
+            cap, why = (min(cap, LOWTURN_SINK_DEG) if cap is not None else LOWTURN_SINK_DEG), f"sinking {-vy:.1f} m/s while it should climb"; self.ctx.inc("air_lowturn_sink")
+        if cap is None or b0 <= cap: return p3
+        self.ctx.inc("air_lowturn_cap")
+        lg_ = self.__dict__.setdefault("_lowturn_log", {})
+        if now - lg_.get(i, -1e9) > LOWTURN_LOG_S and self.ctx.rn("air_lowturn_log") <= LOWTURN_LOG_N:
+            lg_[i] = now; self.ctx.inc("air_lowturn_log")
+            self.ctx.log(f"AIRLOWTURN bot{i} {st.get('tpl')} h {h:.0f} m {v:.0f} m/s vy {vy:+.1f} bank {r.get('bank', 0.0):+.0f}: bank limit {b0:.0f} -> {cap:.0f} deg ({why}; {st.get('why', '')})")
+        return cap
+    def tool_wpn(self, w):
+        """s8t467 JUMPLIGHT (rule at JUMPLIGHT_ON) -> True for a seat weapon that is a tool (jump light, supply drop): its projectile material is known and
+        does no damage to any material (direct or splash), no blast radius, launch speed under TOOL_WPN_V"""
+        if not JUMPLIGHT_ON or not w: return False
+        c = self.__dict__.setdefault("_toolw", {}); k = (w.get("name"), w.get("projectile"))
+        if k in c: return c[k]
+        out = False
+        try:
+            a = w.get("att_direct"); s = w.get("att_splash")
+            if a is not None and int(a) >= 0 and (w.get("radius") or 0.0) <= 0.0 and (w.get("velocity") or 0.0) < TOOL_WPN_V:
+                dm = (getattr(self.veh, "data", None) or {}).get("damage") or {}
+                if dm:
+                    mx = lambda m: max((float(x) for x in (dm.get(str(int(m))) or {}).values()), default=0.0)
+                    out = mx(a) <= 0.0 and (s is None or int(s) < 0 or mx(s) <= 0.0)
+        except (TypeError, ValueError): out = False
+        c[k] = out
+        if out: self.ctx.inc("air_tool_wpn"); self.ctx.log(f"AIRTOOL {w.get('name')} ({w.get('projectile')}, material {w.get('att_direct')}): no damage to any material - a tool, not a weapon (jump light / supply drop)")
+        return out
+    def pilot_wpns(self, W):
+        """s8t467: the pilot seat's weapons without tools (tool_wpn)"""
+        m_ = _rp.of(self, W)   # s8t494: a rocket plane's motor is no weapon
+        return [w for w in ((self.crew.seats(W) or [{}])[0].get("weapons") or []) if not self.tool_wpn(w) and not (m_ and w.get("name") == m_["name"])]
+    def motor(self, W):
+        return _rp.of(self, W)   # s8t494 ROCKETPLANE
+    def bomb_wpn(self, W):
+        """s8t468: the pilot seat's bomb weapon (fire slot 23; the slowest launch when there are more - a dropped bomb leaves at 0 m/s), else None"""
+        return min((w for w in self.pilot_wpns(W) if w.get("fire_slot") == 23), key=lambda w: float(w.get("velocity") or 0.0), default=None)
+    def rack_speed(self, W):
+        """s8t509 RACKSPEED (FACT [V w541]: a Le Prieur rocket of the Spad left the rack at 45 m/s along the nose and burst 54 m behind its target - it was reckoned as a
+        bomb that only falls): the launch speed (data) of what the pilot drops from fire slot 23, 0 for bombs"""
+        if not RACKSPEED_ON: return 0.0
+        w = self.bomb_wpn(W); v = float((w or {}).get("velocity") or 0.0); return v if v >= RACK_MIN_V else 0.0
+    def bomb_g(self, W):
+        """s8t468 BOMBFALL (rules at BOMBAIM_ON): this plane's bombs' learned fall (vehicles.weapon_g 'bomb <weapon>', per mod), else BOMB_G"""
+        if not BOMBFALL_ON: return BOMB_G
+        try:
+            w = self.bomb_wpn(W)
+            if not w or not w.get("name"): return BOMB_G
+            bl_ = _bomblearn.of(self.ctx); g_ = bl_.g(str(w["name"])) if bl_ is not None else None   # s8t508 BOMBLEARN: measured over all rounds
+            if g_ is not None: return g_
+            from .vehicles import weapon_g
+            return weapon_g(self.ctx, "bomb " + str(w["name"]), BOMB_G)
+        except Exception as e_:
+            self.ctx.inc("air_bombg_exc"); (self.ctx.stats.get("air_bombg_exc", 0) <= 3) and self.ctx.log(f"AIRBOMBFALL g failed {e_!r}"); return BOMB_G
+    def bomb_arm(self, i, W, dv, r):
+        """s8t468 BOMBFALL: tells rounds.py that bot i's slow rounds now are bombs aimed at the dive's point (ctx.bomb_arm, BOMBARM_S)"""
+        w = self.bomb_wpn(W)
+        if not w or not r: return
+        T = self.veh.v.get(dv.get("root")) if dv.get("root") else None
+        aim = (T["x"], T["y"] + (dv.get("dy") or 0.0), T["z"]) if (T is not None and T.get("y") is not None) else tuple(dv["pt"])
+        A = self.ctx.__dict__.setdefault("bomb_arm", {})
+        A[i] = dict(wname=str(w.get("name")), aim=aim, spd=float(r.get("spd") or 60.0), until=time.time() + 1.5, g=self.bomb_g(W),
+                    rb=max(BA_R_MIN, float(w.get("radius") or 0.0)), tgt=str(dv.get("name")), sh=dv.get("bl_sh"), mv=float((T or {}).get("speed") or 0.0),   # sh, mv: s8t508 BOMBLEARN
+                    rv=self.rack_speed(W))   # s8t509 OWNIMPACT: its launch speed from the rack
+    def area_y(self, x, z):
+        """s8t468 BOMBAIM: aim height of a point on the ground = the ground (gfloor) + 1, else the old cp_ground + 1"""
+        try: g = self.ground_h(x, z)
+        except Exception: g = None
+        if g is None: return self.cp_ground(x, z) + 1.0
+        return self.floor(x, z, g) + 1.0
+    def bomb_cluster(self, t, cx, cz, R, now, rb, cur=None):
+        """s8t468 BOMBAIM -> (x, y, z, n, n_cur) or None: inside R of (cx, cz) the aim point whose rb circle holds the most enemies the team knows
+        (seen within BA_AGE_S; no planes / ships), none of our men within rb + BA_OWN_PAD_M; n_cur = the known enemies within rb of cur"""
+        ke = []
+        for ex, ez, kind, key, at in self.crew.known_enemies(t, now, BA_AGE_S):
+            if math.hypot(ex - cx, ez - cz) > R + rb: continue
+            if kind == "vehicle":
+                v = self.veh.v.get(key) or {}
+                if v.get("vtype") in PLANE_TYPES or (self.nv.ok and self.nv.is_ship(v)) or not self.veh.alive(v): continue
+            ke.append((ex, ez, kind, key))
+        n_cur = sum(1 for q in ke if math.hypot(q[0] - cur[0], q[1] - cur[2]) <= rb) if cur is not None else 0
+        if not ke: return None
+        own = [(bj["x"], bj["z"]) for j, bj in self.ctx.bots.items() if bj.get("x") is not None and self.crew.team(j) == t]
+        best = None
+        for q0 in ke:
+            if math.hypot(q0[0] - cx, q0[1] - cz) > R: continue
+            mem = [q for q in ke if math.hypot(q[0] - q0[0], q[1] - q0[1]) <= rb]
+            mx, mz = sum(q[0] for q in mem) / len(mem), sum(q[1] for q in mem) / len(mem)
+            mem2 = [q for q in ke if math.hypot(q[0] - mx, q[1] - mz) <= rb]
+            ax, az, M = (mx, mz, mem2) if len(mem2) >= len(mem) else (q0[0], q0[1], mem)
+            if any(math.hypot(ax - px, az - pz) < rb + BA_OWN_PAD_M for px, pz in own): self.ctx.inc("air_bombaim_own"); continue
+            sc = (len(M), -math.hypot(ax - cx, az - cz))
+            if best is None or sc > best[0]: best = (sc, ax, az, M)
+        if best is None: return None
+        _, ax, az, M = best
+        ys = sorted(p_[1] for p_ in (self.strafe_xyz(t, q[3], q[2]) for q in M) if p_ is not None)
+        ay = ys[len(ys) // 2] if ys else self.area_y(ax, az)
+        return (ax, ay, az, len(M), n_cur)
+    def bomb_reaim(self, i, st, W, t, x, z, r, now):
+        """s8t468 BOMBAIM (rules at BOMBAIM_ON): moves the dive's aim point onto the most crowded known enemies near the asked point"""
+        dv = st["dive"]; dv["ba_t"] = now; c0 = dv["area"]; cur = dv["pt"]
+        w = self.bomb_wpn(W); rb = max(BA_R_MIN, BA_R_F * float((w or {}).get("radius") or 0.0))
+        diving = bool(r and r.get("m") == 4 and r.get("ph", 0) >= 1)
+        near = diving or (bool(dv.get("ba_n")) and math.hypot(cur[0] - x, cur[2] - z) < BA_NEAR_M)   # the first pick looks over the whole asked area
+        cx, cz, R = (cur[0], cur[2], BA_DIVE_M) if near else (c0[0], c0[1], BA_PICK_M)
+        c = self.bomb_cluster(t, cx, cz, R, now, rb, cur=cur)
+        if c is None: self.ctx.inc("air_bombaim_none"); return
+        ax, ay, az, n, n_cur = c
+        if n <= n_cur or (dv.get("ba_set") is not None and now - dv["ba_set"] < BA_HOLD_S and n_cur > 0): return
+        mv = math.hypot(ax - cur[0], az - cur[2])
+        if mv < 1.0 and abs(ay - cur[1]) < 1.0: return
+        dv["pt"] = (ax, ay, az); dv["ba_set"] = now; dv.pop("drop", None); self.ctx.inc("air_bombaim_move" if dv.get("ba_n") else "air_bombaim_first"); dv["ba_n"] = dv.get("ba_n", 0) + 1
+        if dv["ba_n"] <= 4 and self.ctx.stats.get("air_bombaim_log", 0) < 80:
+            self.ctx.inc("air_bombaim_log")
+            self.ctx.log(f"AIRBOMBAIM bot{i} {W['name']} on {dv['name']}: aims at {n} known enemies within {rb:.0f} m at ({ax:.0f},{ay:.0f},{az:.0f}) - {mv:.0f} m from the old aim "
+                         f"({cur[0]:.0f},{cur[1]:.0f},{cur[2]:.0f}, {n_cur} there){' in the dive' if diving else ''}")
     def fwd_weapon(self, W):
         """s8t434 FWDWPN (rules at STRAFEAIM_ON) -> the pilot's slot 23 weapon when it shoots forward (rockets, cannon), else None"""
         if not FWDWPN_ON or W is None: return None
         return next((w for w in ((self.crew.seats(W) or [{}])[0].get("weapons") or []) if w.get("fire_slot") == 23 and (w.get("velocity") or 0.0) >= FWD_MIN_V and (w.get("mag") or 0.0) >= 2.0), None)
     def fwd_fighter(self, W):
         """s8t434 FWDWPN: a plane that is no fighter by its type but has guns / forward weapons and not one bomb -> it fights and strafes like one"""
+        if GUNPLANE_ON and W.get("vtype") in ("VTDiveBomber", "VTTorpedoBomber", "VTBomber") and not self.has_bombs(W) and any(w.get("fire_slot") not in (None, 23) and (w.get("velocity") or 0.0) >= FWD_MIN_V for w in self.pilot_wpns(W)): return True   # s8t506
         return FWDWPN_ON and W.get("vtype") in ("VTDiveBomber", "VTTorpedoBomber") and self.fwd_weapon(W) is not None and not self.has_bombs(W)
     def _wdrop(self, w):
         """the drop (m/s2) of weapon w's round"""
@@ -1958,6 +2531,7 @@ class Air:
         if st["phase"] == "bail":
             if now - self.para.get(i, {}).get("use_t", now) > 1.2: self.para.setdefault(i, {})["use_t"] = now; self.ctx.send(f"use {i}")
             return True
+        if _rp.fuel(self, i, b, W, st, r, h, x, y, z, now): return True   # s8t494
         # ---- takeoff
         if st["phase"] == "gunner":   # v59z13 USER s8t42: 'dive bombers should wait for their rear gunner before taking off'
             if self.gunner_wait(i, W, st, now): self.nv.hold_ctl(i, now); return True
@@ -1965,12 +2539,14 @@ class Air:
             if (FLYSTART_ON and self.flying_high(W)) or (W.get("y") or 0.0) - self.floor(W["x"], W["z"]) > 20.0 and (W.get("speed") or 0.0) > 25.0: st["phase"] = "mission"; st["takeoff"] = 0.0; self.ctx.inc("air_start_airborne")   # v59z136: already flying
         if st["phase"] == "takeoff":
             sg = r["signs"] if r else (0, 0, 0)
+            if r and not st.get("dep_t") and now - st.get("roll_t", -1e9) >= 1.0 and len(st.setdefault("roll", [])) < 60:   # s8t502 AIRROLL: written only when the take-off fails
+                st["roll_t"] = now; st["roll"].append((now - st["t0"], W["x"], W["z"], r.get("spd") or 0.0, r.get("hd") or 0.0, r.get("bank") or 0.0, r.get("pitch") or 0.0, h))
             if SIGN_FIX: self.tk_watch(st, W, r, h)   # v59z232: the poll-by-poll hp picture a collision verdict needs (prior_failed)
             # s8t422 TAXIPH (FACT [V 15:57 round, bf42brain.log 16:01:20 + replay obj 643]: the taxi guard's hold set the DLL's mode-7 phase 1 ('hold'),
             # read here as 'airborne' -> AIRDEPART 'lift-off at h 1.5 m', full-throttle climb-out from the taxiway at 3.6 m/s into the parked Quad50):
             # the lift-off is the take-off mode's phase only (mode 7 phases mean taxi there / back there / hold)
             if r and r["ph"] >= 1 and r.get("m") != TAXI_MODE and st.get("air_t") is None:
-                st["air_t"] = now; st["air_p"] = (x, y, z)
+                st["air_t"] = now; st["air_p"] = (x, y, z); _rp.lifted(self, tpl)
                 if not st.get("deck") and not st.get("vlaunch") and st.get("p0"):
                     self.learn_run(tpl, math.hypot(x - st["p0"][0], z - st["p0"][2]), f"bot{i}")   # v59z123
                     self.learn_line(tpl, st["p0"][0], st["p0"][2], x, z, f"bot{i}")   # v59z129
@@ -2003,7 +2579,7 @@ class Air:
             elif now - st["t0"] > TAKEOFF_FAIL_S:
                 if r: self.learn_signs(tpl, sg, ok=False, sg0=st.get("sg0"))
                 self.prior_failed(st); st["pf_done"] = True
-                self.ctx.inc("airtest_takeoff_fail"); st["phase"] = "failed"
+                self.ctx.inc("airtest_takeoff_fail"); st["phase"] = "failed"; _rp.stood(self, st, now)
                 self.ctx.log(f"AIRTEST TAKEOFF FAIL bot{i} {W['name']} sortie {st['n']}: no 'ready' in {TAKEOFF_FAIL_S:.0f} s - DLL phase {r['ph'] if r else '?'} h {h:.1f} spd {r['spd'] if r else W.get('speed', 0):.1f} signs {sg}"
                               f" airborne {'yes' if st.get('air_t') else 'no'}")
                 self.ctx.send(f"fly {i} 0 0"); self.ctx.send(f"use {i}"); return True
@@ -2106,6 +2682,11 @@ class Air:
                         if lv_ is not None: vrej_[round(hd_)] = (lv_[0], hd_, nd_, lv_[2].get("name"), lv_[1], lv_[3], bool(lv_[2].get("crew"))); self.ctx.inc("air_line_veh_reject")
                         return lv_ is not None
                     pl_ = self.proven_line(tpl, x, z, h0)   # v59z129: a line someone already took off on - no corridor test, the climb test stays
+                    if pl_ is not None and OWNLINE_ON and abs((pl_["hd"] - h0 + 180.0) % 360.0 - 180.0) > LINE_OWN_DEG and not st.get("vlaunch"):   # s8t445 OWNLINE (1)
+                        nd_o_ = max(RUN_MIN_M, need_l_)
+                        if self.runway_blocked(x, z, h0, None, nd_o_) is None and self.terrain_block(x, z, y, h0, lift_, grad_) is None and not vchk_(h0, nd_o_):
+                            self.ctx.inc("air_ownline"); self.ctx.log(f"AIRLINE bot{i} {W['name']} at ({x:.0f},{z:.0f}): own heading {h0:.0f} is clear for {nd_o_:.0f} m - keeps it over the proven line {pl_['hd']:.0f} ({pl_['n']} take-off(s))")
+                            pl_ = None; pick = h0; need_ = nd_o_
                     if pl_ is not None:
                         tb_ = self.terrain_block(x, z, y, pl_["hd"], lift_, grad_)
                         if tb_ is None and vchk_(pl_["hd"], max(RUN_MIN_M, pl_["run"])): pass   # v59z232: a plane / parked vehicle on the proven line
@@ -2138,7 +2719,7 @@ class Air:
                             self._rwlog[W["name"]] = now; self.ctx.log(f"AIRRUNWAY bot{i} {W['name']} at ({x:.0f},{z:.0f}) on its spawner: the {2 * RUNWAY_HALF_M:.0f} m corridor is blocked {self.runway_blocked(x, z, h0, None, need_):.0f} m ahead, the spawner's line (heading {yw_:.0f}, lane {2 * RUNWAY_LANE_M:.0f} m) is clear for {need_:.0f} m - taking it")
                     best_run_ = (-1.0, h0)
                     for run_ in ([RUNWAY_M] if need_l_ >= RUNWAY_M else [RUNWAY_M, need_l_]):   # v59z123: a full RUNWAY_M line first; the learned run only when none is clear
-                        for off in ([] if pick is not None else [0] + [s_ * k_ for k_ in range(5, 95, 5) for s_ in (1, -1)]):
+                        for off in ([] if pick is not None else RWY_OFFS):
                             rb2_ = self.runway_blocked(x, z, h0 + off, None, run_)
                             if rb2_ is None:
                                 tb_ = self.terrain_block(x, z, y, h0 + off, lift_, grad_)   # v59z125: and the climb clears the ground
@@ -2211,7 +2792,7 @@ class Air:
                                              f" - taxis ({tp_['desc']}) to {tp_['label']} at ({tp_['line'][0]:.0f},{tp_['line'][1]:.0f}) heading {tp_['line'][2]:.0f}, run {tp_['need']:.0f} m{' (its own type took off there)' if tp_['own'] else ' clear'} (plan {ms_:.0f} ms)")
                                 self.taxi_step(i, st, W, tpl, x, y, z, fx, fz, r, now); return True   # (lined up at once: the next tick rolls)
                             self.ctx.inc("air_taxi_none"); self.ctx.log(f"AIRTAXI bot{i} {W['name']} at ({x:.0f},{z:.0f}): no clear take-off line within {TAXI_MAX_M:.0f} m it can roll to (plan {ms_:.0f} ms) - waits for {b_[3]} to clear")
-                        if self.notaxi and b_[0] < TAXI_ROOM_GO_M and not b_[6]:
+                        if (self.notaxi or (FRONTFIRST_ON and TAXI_ON and st.get("taxi_tried") and st.get("taxi") is None)) and b_[0] < TAXI_ROOM_GO_M and not b_[6]:   # s8t478 FRONTFIRST: every map with no taxi way
                             # s8t430 FRONT PLANE FIRST (sim run3: bot45 sat 30 s in the rear Swordfish (1568,1940), the empty one 22 m ahead, then got out):
                             # an empty plane of his team is in the way -> he gets out at once and may take that one (this plane refused 60 s)
                             fv_ = (self.line_vehicle(x, z, b_[1], need_l_, W["root"], half_) or (0, 0, None))[2]
@@ -2228,9 +2809,14 @@ class Air:
                                              f" {b_[3]} {b_[4]:.0f} m along {b_[5]:.1f} m off, wings need {b_[5] - b_[0]:.1f}) - waits (at most {LINE_VEH_WAIT_S:.0f} s)")
                             return True
                         if TAXI_ON and b_[0] < TAXI_ROOM_GO_M:   # s8t420: never through a plane / parked vehicle (the F4 into the Skyraider)
-                            st["phase"] = "failed"; self.crew.refused[W["root"]] = now + (0.0 if self.notaxi else RUNWAY_REFUSE_S - 60.0); self.ctx.inc("air_line_veh_refuse")   # s8t430: 60 s there - the plane in front is flown away
+                            bp_ = False   # s8t478 FRONTFIRST: a plane on the line is flown away - 60 s
+                            if FRONTFIRST_ON:
+                                try: bp_ = ((self.line_vehicle(x, z, b_[1], need_l_, W["root"], half_) or (0, 0, None))[2] or {}).get("vtype") in PLANE_TYPES
+                                except Exception: bp_ = False; self.ctx.inc("air_frontfirst_exc")
+                            ref_s_ = 60.0 if (self.notaxi or bp_) else RUNWAY_REFUSE_S
+                            st["phase"] = "failed"; self.crew.refused[W["root"]] = now + ref_s_ - 60.0; self.ctx.inc("air_line_veh_refuse"); self.ctx.inc("air_line_plane_refuse60") if bp_ and not self.notaxi else None   # s8t430: 60 s there - the plane in front is flown away
                             self.ctx.log(f"AIRRUNWAY bot{i} {W['name']} at ({x:.0f},{z:.0f}): waited {now - w0_:.0f} s, every take-off line still has a plane / parked vehicle on it ({b_[3]} {b_[4]:.0f} m along"
-                                         f" {b_[5]:.1f} m off, wings need {b_[5] - b_[0]:.1f}) and no taxi way - getting out (plane refused {RUNWAY_REFUSE_S:.0f} s)")
+                                         f" {b_[5]:.1f} m off, wings need {b_[5] - b_[0]:.1f}) and no taxi way - getting out (plane refused {ref_s_:.0f} s)")
                             self.ctx.send(f"fly {i} 0 0"); self.ctx.send(f"use {i}"); return True
                         pick = b_[1]; need_ = b_[2]; self.ctx.inc("air_line_veh_go")
                         self.ctx.log(f"AIRRUNWAY bot{i} {W['name']} at ({x:.0f},{z:.0f}): waited {now - w0_:.0f} s, no take-off line clear of planes / parked vehicles - heading {pick:.0f} leaves the most room"
@@ -2250,11 +2836,22 @@ class Air:
                         pick = curve_()   # s8t430 CURVELINE: the last way before getting out
                     if pick is None:
                         old_ = now - self.crew.refused.get(W["root"], -1e9) < 60.0   # v59z156: already refused (the exit takes a few ticks) - log once [V log: 12-20 equal lines per refusal]
-                        self.crew.refused[W["root"]] = now + RUNWAY_REFUSE_S - 60.0; self.ctx.inc("air_runway_none")
+                        # s8t444 PLANEAHEAD (USER 2026-12-14 Charlie Don't Surf pic 4: 'bots didn't seem to be taking this plane'). FACTS [V round 20:54 log]: the two
+                        # F105 at the US base stand one behind the other, both heading 91 (611,1483) / (589,1483); 'AIRRUNWAY bot33 F105 at (589,1483) ... no clear 220 m
+                        # run within +-90 deg (... longest clear 196 m at heading 91 ...) - getting out (plane refused 600 s)' with 'AIRTAXI ... first failure: rolls into
+                        # F105' (the front one 22 m ahead); the front F105 took off 35 s later (proven line heading 118) and the rear one stayed refused until 21:06.
+                        # RULE [D] (switch planeahead): a plane with another plane / parked vehicle on its nose line within PLANEAHEAD_M is refused 60 s only (the one
+                        # ahead may fly / drive off), counter air_runway_none_ahead. 0 = as before.
+                        try: pa_ = self.line_vehicle(x, z, h0, PLANEAHEAD_M, W["root"], half_) if PLANEAHEAD_ON else None
+                        except Exception: pa_ = None
+                        rs_ = 60.0 if pa_ is not None else RUNWAY_REFUSE_S
+                        if pa_ is not None: self.ctx.inc("air_runway_none_ahead")
+                        self.crew.refused[W["root"]] = now + rs_ - 60.0; self.ctx.inc("air_runway_none")
                         c_ = self.crew.cal.get((tpl, "run"))
                         if not old_: self.ctx.log(f"AIRRUNWAY bot{i} {W['name']} at ({x:.0f},{z:.0f}) hd {h0:.0f} nose {st.get('nose') if st.get('nose') is None else round(st['nose'])} deg: no clear {need_l_:.0f} m run within +-90 deg ("
                                      f"{'learned run %.0f m x %.1f' % (c_[0], RUN_MARGIN) if c_ else 'run not learned yet - default'}; longest clear {best_run_[0]:.0f} m at heading {best_run_[1]:.0f}"
-                                     + (f"; climb into the ground on {len(tfail_)} clear heading(s), e.g. " + ", ".join(f"{h_} at {d_:.0f} m" for h_, d_ in list(tfail_.items())[:3]) if tfail_ else "") + f") - getting out (plane refused {RUNWAY_REFUSE_S:.0f} s)")
+                                     + (f"; climb into the ground on {len(tfail_)} clear heading(s), e.g. " + ", ".join(f"{h_} at {d_:.0f} m" for h_, d_ in list(tfail_.items())[:3]) if tfail_ else "")
+                                     + (f"; {pa_[2].get('name')} parked {pa_[1]:.0f} m ahead on its nose line" if pa_ is not None else "") + f") - getting out (plane refused {rs_:.0f} s)")
                         self.ctx.send(f"fly {i} 0 0"); self.ctx.send(f"use {i}"); return True
                     # v59z116 TREES ON THE TAKE-OFF LINE (facts in brainlib/tall.py; [V StaticObjects.con] the line of the Bf 109 that died on all 3
                     # take-offs - spawner (767,234), heading 10 - has a bush 186 m out 4.8 m off the line, aspens at 199 / 219 m and a spruce ON it at
@@ -2285,6 +2882,13 @@ class Air:
                         st["t0"] = now; st["why"] = f"waiting: {bv_[1].get('name')} on the runway"; self.fly(i, st, 0, now=now); self.ctx.inc("air_runway_vwait")
                         if now - st.get("vw_log", -1e9) > 5.0: st["vw_log"] = now; self.ctx.log(f"AIRWAIT bot{i} {W['name']} at ({x:.0f},{z:.0f}) heading {hd_w:.0f}: {bv_[1].get('name')} {bv_[0]:.0f} m along the take-off line ({bv_[2]:.1f} m off it, spd {bv_[1].get('speed') or 0.0:.1f}) - waits")
                         return True
+                if CROSSROLL_ON and st.get("go_t") is None:
+                    cr_ = self.crossing_roll(i, x, z, st.get("dep_hd", math.degrees(math.atan2(fx, fz))), W, tpl) if now - st.setdefault("cr0", now) < AIR_VWAIT_MAX_S else None
+                    if cr_ is not None:
+                        st["t0"] = now; st["why"] = f"waiting: {cr_[1]} rolls across its line"; self.fly(i, st, 0, now=now); self.ctx.inc("air_crossroll_wait")
+                        if not st.get("cr_log"): st["cr_log"] = True; self.ctx.log(f"AIRWAIT bot{i} {W['name']} at ({x:.0f},{z:.0f}) heading {st.get('dep_hd', math.degrees(math.atan2(fx, fz))):.0f}: bot{cr_[0]}'s {cr_[1]} is on its run, {cr_[2]:.0f} m from this line at the nearest - waits until it is off the ground")
+                        return True
+                    st["go_t"] = now
                 lp_ = st.get("land_pt")
                 if lp_ is not None and st.get("land_turn"):
                     st["why"] = "takeoff (clear heading)"; self.fly(i, st, 1, (lp_[0], y + 150.0, lp_[1]), 60.0, self.vrot(tpl), VTEST, 1.0, now=now); return True
@@ -2374,15 +2978,19 @@ class Air:
                     st["why"] = f"strafe run-in leg to {sf['name']}"; self.fly(i, st, 2, (en_[0], pt[1] + min(en_[3], self.strafe_prof(pt)[2] + 30.0), en_[1]), STRAFE_SPD, MIN_H, CLIMB_DEG, 50.0, now=now); return True
             if r and r["m"] == 5:
                 sf["minh"] = min(sf.get("minh", h), h)
-                if r["ph"] == 1 and sf.get("run_t") is None: sf["run_t"] = now; sf["run_d"] = math.dist((x, y, z), pt)
+                if r["ph"] == 1 and sf.get("run_t") is None: sf["run_t"] = now; sf["run_d"] = math.dist((x, y, z), pt); sf["run_h"] = y - pt[1]; b_ = math.atan2(x - pt[0], z - pt[2]); sf["run_p"] = self.strafe_geo(sf, pt, b_) if STRAFELOS_ON else self.strafe_prof(pt)   # s8t498: heights for the log line
             done = bool(r and r["m"] == 5 and r["ph"] >= 3)
+            if not done and _sfit is not None and _sfit.FIT_ON and sf.get("edges", 0) >= _sfit.FIT_EDGES:   # s8t498 STRAFEFIT: the border keeps breaking this run off
+                self.ctx.inc("air_strafefit_quit"); st["last_atk"] = "strafe"; st["phase"] = "mission"; self.__dict__.setdefault("_strafe_bad", {})[sf["key"]] = now
+                self.ctx.log(f"AIRTEST STRAFE border bot{i} {W['name']} sortie {st['n']} on {sf['name']}: {sf['edges']} border turns in {now - sf['t0']:.0f} s - given up"); return True
             if done or now - sf["t0"] > STRAFE_MAX_S:
                 fr_ = (r["fire"] - sf.get("fire0", 0)) if (r and sf.get("armed")) else 0
                 T = self.veh.v.get(sf["key"]) if sf["kind"] == "vehicle" else None
                 st["last_atk"] = "strafe"; st.setdefault("strafes", []).append(fr_); self.ctx.inc("air_strafe_runs" if done else "air_strafe_timeout")
                 if fr_ > 0: self.ctx.inc("air_strafe_fired"); self.ctx.inc("air_strafe_fire_frames", fr_)
                 self.ctx.log(f"AIRTEST STRAFE {'ok' if done else 'timeout'} bot{i} {W['name']} sortie {st['n']} on {sf['name']}: run-in from {sf.get('run_d', 0.0):.0f} m, fire frames {fr_}, lowest {sf.get('minh', h):.0f} m over the ground,"
-                             f" target {'hp ' + str(sf.get('hp0')) + ' -> ' + str(T.get('hp') if T else 'gone') if sf['kind'] == 'vehicle' else ('still known' if sf.get('known') else 'no longer known')}, {now - sf['t0']:.0f} s")
+                             f" target {'hp ' + str(sf.get('hp0')) + ' -> ' + str(T.get('hp') if T else 'gone') if sf['kind'] == 'vehicle' else ('still known' if sf.get('known') else 'no longer known')}, {now - sf['t0']:.0f} s"
+                             + (f" | run began {sf['run_h']:.0f} m over the target, break-off {sf['run_p'][0]:.0f} m, approach {sf['run_p'][2]:.0f} m, order given at {sf.get('h_start', 0.0):.0f} m" if sf.get("run_h") is not None else ""))
                 if done:
                     hr_ = math.radians(r["hd"]) if r.get("hd") is not None else math.atan2(W.get("fx", 0.0), W.get("fz", 1.0))
                     st["egress"] = dict(next="mission", t0=now, x0=x, z0=z, y0=y, hr=hr_, dv=None, pull_s=0.0); st["phase"] = "egress"
@@ -2400,6 +3008,13 @@ class Air:
                         if lp_[0] == "turn": self.strafe_los_set(i, W, sf, lp_, pt, now); return True
                 except Exception as e_: self.ctx.inc("air_strafe_los_exc"); (self.ctx.stats.get("air_strafe_los_exc", 0) <= 3) and self.ctx.log(f"AIRSTRAFELOS failed {e_!r}")
             brk_, deg_, app_ = self.strafe_geo(sf, pt, math.atan2(x - pt[0], z - pt[2])) if STRAFELOS_ON else self.strafe_prof(pt)
+            if _runin is not None and _runin.ON and r and r["m"] == 5 and r["ph"] == 0 and r.get("vx") is not None:   # s8t498 RUNIN (rules in runin.py): the pitch-over begins earlier; no run that cannot fire
+                if _runin.late(r, pt, deg_, brk_):
+                    self.ctx.inc("air_runin_late"); st["phase"] = "mission"; st["sfit_t"] = now + _runin.AGAIN_S
+                    if self.ctx.rn("air_runin_log") < 12: self.ctx.inc("air_runin_log"); self.ctx.log(f"AIRRUNIN bot{i} {W['name']}: {math.hypot(pt[0] - x, pt[2] - z):.0f} m from {sf['name']}, {y - pt[1]:.0f} m over it, not lined up - no room for a shot any more, another target")
+                    return True
+                d2_ = _runin.slope(math.hypot(pt[0] - r["x"], pt[2] - r["z"]), r["y"] - pt[1], math.hypot(r["vx"], r["vz"]), r.get("pitch") or 0.0, deg_)
+                if d2_ < deg_: deg_ = d2_; self.ctx.inc("air_runin_early")
             st["why"] = f"strafe {sf['name']}"; T_ = self.veh.v.get(sf["key"]) if sf["kind"] == "vehicle" and sf.get("known") else None; xr_ = self.aim_extra(W, False, T_, up=_aim_up(T_) if T_ is not None else 0.0)   # s8t434 STRAFEAIM
             self.fly(i, st, 5, (pt[0], pt[1] + (AIM_UP_AIR if xr_ else 0.0), pt[2]), STRAFE_SPD, brk_, deg_, app_, T_["root"] if (T_ is not None and xr_) else "0", now=now, extra=xr_); return True
         if st["phase"] == "dive":
@@ -2433,6 +3048,12 @@ class Air:
                 if P_ is None or not self.veh.alive(P_) or (fr_ is not None and fr_ < self.crit(P_)) or (P_.get("speed") or 0.0) > 8.0:
                     self.ctx.inc("air_runway_gone"); self.ctx.log(f"AIRRUNWAY-GONE bot{i} {W['name']}: {dv.get('name')} is destroyed or gone - new target")
                     st.pop("dive", None); st["phase"] = "mission"; return True
+            if BOMBAIM_ON and dv.get("area") is not None and dv.get("rel_h") is None and now - dv.get("ba_t", -1e9) >= BA_EVERY_S:   # s8t468 BOMBAIM
+                try: self.bomb_reaim(i, st, W, t, x, z, r, now)
+                except Exception as e_: dv["ba_t"] = now; self.ctx.inc("air_bombaim_exc"); (self.ctx.stats.get("air_bombaim_exc", 0) <= 3) and self.ctx.log(f"AIRBOMBAIM failed {e_!r}")
+            if BOMBFALL_ON and dv.get("armed") and (dv.get("rel_t") is None or now - dv["rel_t"] < 4.0):   # s8t468 BOMBFALL: rounds.py marks this plane's bombs
+                try: self.bomb_arm(i, W, dv, r)
+                except Exception as e_: self.ctx.inc("air_bombarm_exc"); (self.ctx.stats.get("air_bombarm_exc", 0) <= 3) and self.ctx.log(f"AIRBOMBFALL arm failed {e_!r}")
             if "prof" not in dv: dv["prof"] = self.dive_prof(st, t, now, dv)   # s8t372 DIVEPROF: the plane type's human dive (rule at DIVEPROF_ON)
             app_h, ddeg, _, minh_ = dv["prof"]   # v59z102: one profile per dive
             dspd_, drel_ = dv.get("spd", DIVE_SPD), dv.get("rel", DIVE_REL_H)
@@ -2456,7 +3077,7 @@ class Air:
                     n_sf = self.bomb_stick(W)[0]
                     if n_sf > 1:
                         if dv.get("stickfit") is None or not (r is not None and r.get("m") == 4 and r.get("ph", 0) >= 1):
-                            dv["stickfit"] = self.stick_deg(n_sf, max(STICKFIT_SPD_MIN, (r or {}).get("spd") or 0.0), drel_, ddeg)
+                            dv["stickfit"] = self.stick_deg(n_sf, max(STICKFIT_SPD_MIN, (r or {}).get("spd") or 0.0), drel_, ddeg, (r or {}).get("lk"), (r or {}).get("spd"))
                             if TURNROOM_ON or AGGRO_ON:   # s8t414 TURNROOM (c) (s8t415: also under aggro): already steeper above the target than the stick dive -> the line it has
                                 tp_ = dv["pt"]; los_ = math.degrees(math.atan2(y - tp_[1], max(1.0, math.hypot(tp_[0] - x, tp_[2] - z))))
                                 if los_ > dv["stickfit"] + 3.0: dv["stickfit"] = max(dv["stickfit"], min(float(ddeg), los_)); self.ctx.inc("air_turnroom_los")
@@ -2538,7 +3159,7 @@ class Air:
                 # point it is sent -> with that point raised by the drop d, the bomb travels the line for t = relH / (s sin theta) and falls d
                 # = g/2 t^2 by the time it reaches the raised point = onto the target (theta = the dive line angle, relH = the DLL's
                 # max(rel, pull-out loss + 30)). [D] drag ignored (0.08 in the data, model U).
-                s_ = max(30.0, r["spd"] if r else dspd_); g_ = (BOMB_G if BOMBG_ON else rocket_g(self.ctx)) if CCIP_ON else rocket_g(self.ctx); drop = dv.get("drop", 0.0)   # s8t382 BOMBG
+                rv_ = self.rack_speed(W); s_ = max(30.0, r["spd"] if r else dspd_) + rv_; g_ = (self.bomb_g(W) if BOMBG_ON else rocket_g(self.ctx)) if CCIP_ON else rocket_g(self.ctx); drop = dv.get("drop", 0.0)   # s8t382 BOMBG
                 ccd_ = CCIPDROP_ON and CCIP_ON and dv.get("aborts", 0) < CCIP_RETRY   # s8t406 CCIPDROP (rules at CCIPDROP_ON)
                 for _ in range(8 if ccd_ else 3):
                     dh_ = math.hypot(tx - x, tz - z); th_ = math.degrees(math.atan2(y - (ty + drop), max(1.0, dh_))) if (r and r["m"] == 4 and r["ph"] >= 1) else ddeg
@@ -2581,8 +3202,9 @@ class Air:
                                 ps_ = dv["pass"] = self.sit_pass(i, st, dv, r, x, y, z, tx, tz, dstart, drel_, app_h, now)
                             self.ctx.log(f"AIRPASS bot{i} {W['name']} on {dv['name']}: {dh_:.0f} m from it, {hT_:.0f} m above it (dive needs {drel_ + 30:.0f}), heading off {e_:.0f} deg - straight on {PASS_M:.0f} m climbing, then back in")
                         if ps_ is not None:
-                            if dh_ > dstart * 1.2 + 200.0 or math.hypot(ps_[0] - x, ps_[1] - z) < 120.0: dv["pass"] = None
-                            else:
+                            if dh_ > dstart * 1.2 + 200.0: ps_ = dv["pass"] = None
+                            elif math.hypot(ps_[0] - x, ps_[1] - z) < 120.0: ps_ = dv["pass"] = self.pass_more(dv, x, z, tx, tz, dh_, dstart) if PASSROOM_ON else None   # s8t506
+                            if ps_ is not None:
                                 st["why"] = f"dive pass on {dv['name']}"; self.fly(i, st, 2, (ps_[0], ty + (dv.get("pass_h") or app_h), ps_[1]), DIVE_SPD, minh_, PASS_CLIMB_DEG, 35.0, now=now); return True
                     elif not dv.get("runin") and dh_ < dstart * 1.1 and e_ > 25.0:
                         dv["runin"] = True; dv["runins"] = dv.get("runins", 0) + 1; self.ctx.inc("air_dive_runin")
@@ -2598,6 +3220,7 @@ class Air:
                     keep_ = SALVOKEEP_ON and not dv.get("salvo_run") and self.reload_rack(W)   # s8t411 SALVOKEEP: a rack that reloads in flight attacks again
                     if keep_ and not dv.get("salvokeep_n"): dv["salvokeep_n"] = 1; self.ctx.inc("air_salvokeep")
                     ex_ += f" {0 if keep_ else self.salvo_n(W, st)} {1 if dv.get('salvo_run') else 0}"
+                    if rv_ > 0.0: ex_ += f" {rv_:.0f}"; self.ctx.inc("air_rackspeed")   # s8t509 RACKSPEED (DLL v107i arg mv in mode 4)
                 bl_ = getattr(self, "bld", None) if BLDH_ON else None
                 if bl_ is not None and bl_.rows:   # s8t417 BLDHEIGHTS (d): the pull-out clears the buildings beyond the aim point
                     if "bld_rel" not in dv:
@@ -2609,6 +3232,11 @@ class Air:
                             dv["bld_log"] = True; self.ctx.inc("air_bld_rel")
                             self.ctx.log(f"AIRBLD bot{i} {W['name']} on {dv['name']}: {br_[1]} stands {br_[2]:.0f} m over the aim point within {BLDH_DIVE_R:.0f} m beyond it - releases at {br_[0]:.0f} m (was {drel_:.0f})")
                         drel_ = br_[0]
+                if ex_:   # s8t508 BOMBLEARN: the aim moves by what this plane's bombs were measured to fall beside it
+                    try:
+                        bl_ = _bomblearn.of(self.ctx); bw_ = self.bomb_wpn(W) if bl_ is not None else None
+                        if bw_ and bw_.get("name"): tx, tz, dv["bl_sh"] = bl_.shift(str(bw_["name"]), x, z, tx, tz, time.time())
+                    except Exception as e_: self.ctx.inc("bomblearn_exc"); (self.ctx.stats.get("bomblearn_exc", 0) <= 3) and self.ctx.log(f"BOMBLEARN aim failed {e_!r}")
                 st["why"] = f"dive on {dv['name']}"; self.fly(i, st, 4, (tx, ty, tz), dspd_, drel_, ddeg, app_h, now=now, extra=ex_)
             return True
         # ---- rearm pass
@@ -2623,6 +3251,10 @@ class Air:
         if self.is_transport(W) and not (self.test or {}).get("mission"):
             r_ = self.transport_fly(i, b, W, st, x, y, z, t, now)
             if r_ is not None: return r_
+        if _speedup is not None and st["phase"] == "mission" and not st.get("su_done"):   # s8t498 SPEEDUP (rules in speedup.py): speed first, then the first job
+            try:
+                if _speedup.tick(self, i, st, r, W, x, y, z, h, now): return True
+            except Exception as e_: st["su_done"] = True; self.ctx.inc("air_speedup_exc"); (self.ctx.stats.get("air_speedup_exc", 0) <= 3) and self.ctx.log(f"AIRSPEEDUP failed {e_!r}")
         # ---- mission choice
         role = W.get("vtype"); forced = (self.test or {}).get("mission", "auto")
         if SNAPSHOT_ON and role in ("VTDiveBomber", "VTTorpedoBomber") and forced == "auto" and not self.fwd_fighter(W):   # s8t434 SNAPSHOT (3)
@@ -2730,6 +3362,11 @@ class Air:
         if tgt is not None and forced != "cap":
             name, pt, root, dy, hp0 = tgt; st["last_atk"] = "dive"
             st["dive"] = dict(name=name, pt=pt, root=root, dy=dy, hp0=hp0, t0=now); st["phase"] = "dive"; st["minh"] = None
+            if BOMBAIM_ON and root is None and (str(name).startswith("request ") or str(name).startswith("CP ")):   # s8t468 BOMBAIM (rules at BOMBAIM_ON)
+                st["dive"]["area"] = (pt[0], pt[2])
+                try: self.bomb_reaim(i, st, W, t, x, z, None, now)
+                except Exception as e_: self.ctx.inc("air_bombaim_exc"); (self.ctx.stats.get("air_bombaim_exc", 0) <= 3) and self.ctx.log(f"AIRBOMBAIM failed {e_!r}")
+                pt = st["dive"]["pt"]
             self.ctx.log(f"AIRDIVE bot{i} {W['name']} -> {name} at ({pt[0]:.0f},{pt[1]:.0f},{pt[2]:.0f})")
             return True
         return self.cap(i, st, x, y, z, t, now)
@@ -2768,6 +3405,13 @@ class Air:
         run = math.hypot(x1 - x0, z1 - z0)
         if not tpl or not (10.0 <= run <= 2000.0): return
         hd = math.degrees(math.atan2(x1 - x0, z1 - z0))
+        if OWNLINE_ON:   # s8t445 OWNLINE (3): the ground fell away under the run - the 'lift-off' may be the drop, not flight
+            try:
+                g0_ = self.ground_h(x0, z0); gs_ = [self.ground_h(x0 + (x1 - x0) * f_ / 10.0, z0 + (z1 - z0) * f_ / 10.0) for f_ in range(1, 11)]
+                gs_ = [g for g in gs_ if g is not None]
+                if g0_ is not None and gs_ and g0_ - min(gs_) > LINE_DROP_M:
+                    self.ctx.inc("air_line_skip_drop"); self.ctx.log(f"AIRLINE {tpl}: {who} took off from ({x0:.0f},{z0:.0f}) heading {hd:.0f}, run {run:.0f} m - the ground drops {g0_ - min(gs_):.1f} m under the run: not learned as a line"); return
+            except Exception: self.ctx.inc("air_line_drop_exc")
         ln = next((q for q in self.lines if q.get("tpl") == tpl and math.hypot(q["x"] - x0, q["z"] - z0) <= LINE_START_M and abs((q["hd"] - hd + 180.0) % 360.0 - 180.0) <= LINE_HD_DEG), None)
         if ln is None: ln = dict(tpl=tpl, x=round(x0, 1), z=round(z0, 1), hd=round(hd, 1), run=round(run, 1), n=0, who=who); self.lines.append(ln)
         n = ln["n"]; ln["run"] = round((ln["run"] * n + run) / (n + 1), 1); ln["n"] = min(n + 1, 50)
@@ -2780,6 +3424,8 @@ class Air:
         """v59z129: the proven take-off line of this type starting within LINE_START_M of (x, z) whose heading is within LINE_TURN_DEG of the
         plane's own (the roll can steer onto it) - most used first; None when there is none"""
         c = [q for q in self.lines if q.get("tpl") == tpl and math.hypot(q["x"] - x, q["z"] - z) <= LINE_START_M and abs((q["hd"] - h0 + 180.0) % 360.0 - 180.0) <= LINE_TURN_DEG]
+        if OWNLINE_ON:   # s8t445 OWNLINE (2): lines along the plane's own heading first
+            return max(c, key=lambda q: (q.get("who") == "human", abs((q["hd"] - h0 + 180.0) % 360.0 - 180.0) <= LINE_OWN_DEG, q.get("n", 0))) if c else None
         return max(c, key=lambda q: (q.get("who") == "human", q.get("n", 0))) if c else None
     def climb_grad(self, tpl):
         if self.dep_ok(tpl):   # v59z128: FLYTO departure climb
@@ -2844,22 +3490,60 @@ class Air:
         hx, hz = math.sin(math.radians(hd)), math.cos(math.radians(hd))
         vn_ = getattr(self.crew, "vn", None); bld_ = getattr(self, "bld", None); hf_ = vn_.height if vn_ is not None else None; g0_ = None
         tp_ = (lambda u, w: bld_.top_at(u, w, 1.0)) if (bld_ is not None and bld_.rows) else None
+        wet_ = self.on_water(x, z)   # s8t504 FLOATPLANE (rules at crew.FLOATPLANE_ON)
         for a in range(0, int(run), 2):
             for s_ in range(-int(half), int(half) + 1):
-                px_, pz_ = x + hx * a - hz * s_, z + hz * a + hx * s_; k = nav._k(px_, pz_)
+                px_, pz_ = x + hx * a - hz * s_, z + hz * a + hx * s_
+                if wet_:
+                    if self.water_run(px_, pz_): continue
+                    return float(a)
+                k = nav._k(px_, pz_)
                 if k is None or nav.grid[k]:
+                    if RWYMAP_ON and self.map_end_free(px_, pz_): continue
                     if RWYEDGE_ON and k is not None and a >= taxisim.EDGE_MIN_M and hf_ is not None and tp_ is not None:   # s8t430: the field's edge falling away
                         if g0_ is None: g0_ = float(hf_(x, z))
                         if taxisim.edge_free(hf_, tp_, g0_, hd, px_, pz_): self.ctx.inc("air_rwy_edge"); continue
                     return float(a)
         return None
+    def water_run(self, x, z):
+        """s8t504 FLOATPLANE: (x, z) is water a seaplane can run on: deep enough, nothing built in it"""
+        c = self.__dict__.setdefault("_wrun", {}); u, w = int(x), int(z); r = c.get((u, w))
+        if r is None:
+            vn = getattr(self.crew, "vn", None); wl = getattr(self.crew.nav, "wl", None); bld = getattr(self, "bld", None)
+            try:
+                g = vn.height(u, w); t = bld.top_at(u, w, 1.0) if bld is not None and bld.rows else None
+                r = g is not None and wl is not None and g < wl - FLOAT_DEEP_M and (t is None or t < wl - FLOAT_DEEP_M)
+            except (AttributeError, TypeError, ValueError, IndexError): r = False   # no data / the end of the level
+            c[(u, w)] = r
+        return r
+    def on_water(self, x, z):
+        """s8t504 FLOATPLANE: a seaplane lies on the water at (x, z) (a land plane's taxi lines never lead into the sea)"""
+        am = getattr(self.crew, "amphibious", None); vs = getattr(getattr(self, "veh", None), "v", None)
+        if not FLOATPLANE_ON or am is None or not vs: return False
+        return any(abs(v.get("x", 1e9) - x) < 8.0 and abs(v.get("z", 1e9) - z) < 8.0 and v.get("vtype") in PLANE_TYPES and am(v) for v in list(vs.values())) and self.water_run(x, z)
+    def map_end_free(self, x, z):
+        """s8t503 RWYMAP (facts at RWYMAP_ON): a cell the walking map calls closed, at its edge or outside it -> True when a plane can roll there all the same"""
+        nav = self.crew.nav; vn = getattr(self.crew, "vn", None); u, w = int(x), int(z); gx, gz = u - nav.x0, w - nav.z0
+        if vn is None or min(gx, gz, nav.w - 1 - gx, nav.h - 1 - gz) > RWYMAP_EDGE_M: return False
+        c = self.__dict__.setdefault("_mapend", {}); r = c.get((u, w))
+        if r is None:
+            try:
+                g = vn.height(u, w); wl = getattr(nav, "wl", None); bld = getattr(self, "bld", None); t = bld.top_at(u, w, 1.0) if bld is not None and bld.rows else None
+                r = bool(vn.open_c(vn.k(u, w)) and g is not None and (wl is None or g > wl) and (t is None or t < g + RWYMAP_TOP_M)
+                         and max(abs(vn.height(u + 2, w) - vn.height(u - 2, w)), abs(vn.height(u, w + 2) - vn.height(u, w - 2))) < 4.0 * RWYMAP_SLOPE)
+            except (TypeError, ValueError, IndexError): r = False   # the end of the level
+            c[(u, w)] = r
+            if r: self.ctx.inc("air_rwymap")
+        return r
     def curve_line(self, W, tpl, x, z, h0, lift, grad, bad=None):
         """s8t430 CURVELINE: the heading nearest to h0 the plane can turn onto while it rolls (clear for every radius; one whose neighbours 5 deg either side
         are clear too is taken first) -> heading or None. bad(hd): a vehicle on that line"""
         nav = getattr(self.crew, "nav", None); vn = getattr(self.crew, "vn", None); bld = getattr(self, "bld", None)
         if not CURVE_ON or nav is None or vn is None or bld is None or not bld.rows: return None
+        wet_ = self.on_water(x, z)   # s8t504 FLOATPLANE
         def cell(u, w):
-            k = nav._k(u, w); return None if k is None else bool(nav.grid[k])
+            if wet_: return not self.water_run(u, w)
+            k = nav._k(u, w); return False if RWYMAP_ON and (k is None or nav.grid[k]) and self.map_end_free(u, w) else None if k is None else bool(nav.grid[k])
         top = lambda u, w: bld.top_at(u, w, 1.0)
         offs = [0] + [s_ * k_ for k_ in range(5, taxisim.CURVE_DEG + 5, 5) for s_ in (1, -1)]
         for pad_ in (1.0, 0.4):   # m beside the wing tips (the Spitfire at (1008,1974) passes its hangar door with 0.4 m on the walking grid)
@@ -3045,10 +3729,11 @@ class Air:
             if b_: return max(-b_[0], b_[1])
         try: return float(self.crew.veh_size(v))
         except Exception: return VEH_HALF_DEF
-    def line_vehicle(self, x, z, hd, run, skip, half):
+    def line_vehicle(self, x, z, hd, run, skip, half, start=False):
         """v59z232 (rule at RWY_PLANES): -> (room, metres along, vehicle, metres off) for the vehicle leaving the least room on the take-off line from
         (x, z) on heading hd, 0 to run m ahead - another plane not airborne (any team, empty or crewed) or a land vehicle standing still (moving ones:
-        runway_vehicle; ships skipped); room = off - (half + its half + LINE_VEH_M) < 0; None when the line is clear"""
+        runway_vehicle; ships skipped); room = off - (half + its half + LINE_VEH_M) < 0; None when the line is clear. start (s8t445 TAXISTART): a
+        vehicle standing ON the start counts too (a taxi target line)"""
         hx, hz = math.sin(math.radians(hd)), math.cos(math.radians(hd)); worst = None
         for v in self.veh.v.values():
             if v.get("root") == skip or v.get("x") is None or v.get("z") is None or not self.veh.alive(v): continue
@@ -3056,9 +3741,26 @@ class Air:
                 if (v.get("y") or 0.0) - self.floor(v["x"], v["z"], self.ground_h(v["x"], v["z"])) > RUNWAY_AIR_H: continue
             elif self.nv.is_ship(v) or (v.get("speed") or 0.0) > RUNWAY_VEH_SPD: continue
             dx, dz = v["x"] - x, v["z"] - z; a = dx * hx + dz * hz
-            if not (0.0 < a <= run): continue
+            lo_ = -(half + self.veh_half(v) + LINE_VEH_M) if (start and TAXISTART_ON) else 0.0
+            if not (lo_ < a <= run): continue
             o = abs(-dx * hz + dz * hx); room = o - (half + self.veh_half(v) + LINE_VEH_M)
             if room < 0.0 and (worst is None or room < worst[0]): worst = (room, a, v, o)
+        return worst
+    def crossing_roll(self, i, x, z, hd, W, tpl):
+        """s8t502 CROSSROLL -> (bot, plane name, metres between the runs) of a plane already on its take-off run that comes too near this plane's run from (x, z) on hd, else None"""
+        def run_(t):
+            c = self.crew.cal.get((t, "run")); return 1.1 * c[0] if c and c[1] > 0 else RUNWAY_M
+        def end_(ax, az, h, m): return ax + math.sin(math.radians(h)) * m, az + math.cos(math.radians(h)) * m
+        a, b = (x, z), end_(x, z, hd, run_(tpl)); half = self.veh_half(W); worst = None
+        for j, s in self.st.items():
+            if j == i or s.get("go_t") is None or s.get("phase") != "takeoff" or s.get("dep_t") or s.get("air_t") or s.get("root") == W["root"]: continue
+            v = self.veh.v.get(s.get("root"))
+            if not v or v.get("x") is None or v.get("z") is None or not self.veh.alive(v) or math.hypot(v["x"] - x, v["z"] - z) > 2.0 * RUNWAY_M: continue
+            if (v.get("y") or 0.0) - self.floor(v["x"], v["z"], self.ground_h(v["x"], v["z"])) > RUNWAY_AIR_H: continue
+            p0 = s.get("p0"); done = math.hypot(v["x"] - p0[0], v["z"] - p0[2]) if p0 else 0.0
+            h = s.get("dep_hd"); h = math.degrees(math.atan2(v.get("fx") or 0.0, v.get("fz") or 1.0)) if h is None else h
+            c = (v["x"], v["z"]); d = seg_dist(a, b, c, end_(c[0], c[1], h, max(20.0, run_(s.get("tpl")) - done)))
+            if d < half + self.veh_half(v) + LINE_VEH_M and (worst is None or d < worst[2]): worst = (j, v.get("name"), d)
         return worst
     def taxi_box(self, tpl):
         """s8t422 TAXI2: a plane template's taxisim shape (bounding box, slices of its top view: airframes_<mod>.json), else a HALF_SPAN_M square"""
@@ -3091,7 +3793,7 @@ class Air:
         nav = getattr(self.crew, "nav", None)
         if nav is None: return None
         def bl(x, z, nav=nav):
-            k = nav._k(x, z); return k is None or bool(nav.grid[k])
+            k = nav._k(x, z); return (k is None or bool(nav.grid[k])) and not (RWYMAP_ON and self.map_end_free(x, z))
         return bl
     def taxi_db(self):
         """s8t422 TAXIMAP: stored routes [(source, tpl, x, z, hd, legs, label)] - the human's taxi demos (Maps/<level>/human_taxi.json) first, then
@@ -3116,7 +3818,23 @@ class Air:
             self._rwys = rw
             if rw: self.ctx.log("AIRTAXI runways: " + "; ".join(f"({q['x0']:.0f},{q['z0']:.0f})->({q['x1']:.0f},{q['z1']:.0f}) {q['len']} m" for q in rw))
         return rw
+    # s8t498 TAXIMEMO. FACTS [V soaks 2026-12-22]: two Mustangs of Bocage stand side by side 12 m apart: the left one's pilot searched a taxi way for the whole 0.2 s budget ('no route in 540-654
+    # tries / 201 ms'), found none and got out until the other plane was gone - 6 times in 12 minutes, a standstill of 0.25 s for every bot each time; Goodwood's B26 the same. RULE [D] (switch
+    # taximemo): a stand that had no way with the planes / vehicles round it where they are now has none the next time either (TAXIMEMO_S; a new proven line or a moved vehicle asks again)
+    TAXIMEMO_S, TAXIMEMO_M = 900.0, 90.0
+    def _taxi_sig(self, W, tpl, x, z, h0):
+        o = sorted((round(v["x"] / 2.0), round(v["z"] / 2.0)) for r, v in self.crew.veh.v.items() if r != W["root"] and v.get("x") is not None and math.hypot(v["x"] - x, v["z"] - z) < self.TAXIMEMO_M)
+        return (tpl, round(x / 2.0), round(z / 2.0), round(wrap(h0) / 6.0), len(self.lines), len(self.__dict__.get("_taxibad") or ()), tuple(o))
     def taxi_plan(self, W, tpl, x, z, h0, need, half):
+        if not TAXIMEMO_ON: return self._taxi_plan(W, tpl, x, z, h0, need, half)
+        m = self.__dict__.setdefault("_taxino", {}); k = self._taxi_sig(W, tpl, x, z, h0); now = time.time()
+        if now - m.get(k, -1e9) < self.TAXIMEMO_S: self.ctx.inc("air_taxi_known_none"); return None
+        p = self._taxi_plan(W, tpl, x, z, h0, need, half)
+        if p is None:
+            if len(m) > 400: m.clear()
+            m[k] = now
+        return p
+    def _taxi_plan(self, W, tpl, x, z, h0, need, half):
         """s8t422 TAXI2 (rules in brainlib/taxisim.py; s8t420 TAXI before it) -> dict(legs, line=(sx, sz, shd), label, need, own, desc) for a route
         from where the plane stands to a take-off line that is clear for `need` m (walking grid + planes / parked vehicles + the climb): a stored
         route of this stand (the human's demo, then the map build's) that is still clear, else the cheapest taxisim.plan route; None when none"""
@@ -3131,7 +3849,7 @@ class Air:
             r_ = taxisim.sim(x, z, h0, legs, box_, obs_, bl_)
             if not r_["ok"]: self.ctx.inc(f"air_taxidb_{src}_blocked"); self.ctx.log(f"AIRTAXI {W['name']} at ({x:.0f},{z:.0f}): the {src} route ({lab}) is blocked now - {r_['why']}"); continue
             if legs[-1][0] == "line":
-                ln_ = legs[-1][1]; why_ = self.line_vehicle(ln_[0], ln_[1], ln_[2], need, W["root"], half)
+                ln_ = legs[-1][1]; why_ = self.line_vehicle(ln_[0], ln_[1], ln_[2], need, W["root"], half, start=True)
                 if why_ is None and src == "map":   # the human took off along his own line; the map build checked the ground run only
                     why_ = self.runway_blocked(ln_[0], ln_[1], ln_[2], None, need)
                     if why_ is None:
@@ -3144,7 +3862,7 @@ class Air:
                 if p2_ is None: self.ctx.inc("air_taxidb_human_noline"); continue
                 legs = legs + p2_["legs"]; ln_ = p2_["line"]; lab = f"{lab} + {p2_['label']}"
             self.ctx.inc(f"air_taxidb_{src}_used")
-            return dict(legs=legs, line=tuple(ln_), label=f"the {src} route ({lab})", need=need, own=False, desc=desc(legs), stand=(x, z))
+            return dict(legs=legs, line=tuple(ln_), label=f"the {src} route ({lab})", need=need, own=False, desc=desc(legs), stand=(x, z), pad=taxisim.PAD)
         p_ = self.taxi_plan_from(W, tpl, x, z, h0, need, half, lift_, grad_, box_, obs_, bl_)
         if p_ is not None: p_["desc"] = desc(p_["legs"]); p_["stand"] = (x, z)
         return p_
@@ -3182,7 +3900,7 @@ class Air:
             nd_ = need if own_run is None else own_run
             if av_ is not None: nd_ = min(nd_, av_)   # a runway line: the strip is checked (past its end the ground falls away), the climb by terrain_block
             if own_run is None and self.runway_blocked(sx, sz, shd, None, nd_) is not None: continue
-            if self.line_vehicle(sx, sz, shd, nd_, W["root"], half) is not None: continue
+            if self.line_vehicle(sx, sz, shd, nd_, W["root"], half, start=True) is not None: self.ctx.inc("air_taxi_line_taken"); continue
             try: gy_ = self.ground_h(sx, sz)
             except Exception: gy_ = None
             if gy_ is not None and self.terrain_block(sx, sz, gy_, shd, lift_, grad_) is not None: continue
@@ -3195,7 +3913,7 @@ class Air:
         if p_ is None:
             self.ctx.log(f"AIRTAXI {W['name']} at ({x:.0f},{z:.0f}) heading {h0:.0f}: {len(lines)} clear line(s), no route in {taxisim.plan.last[0]} tries / {taxisim.plan.last[2] * 1000:.0f} ms (first failure: {taxisim.plan.last[1]})"); return None
         nd_, own_ = info.get((round(p_["line"][0], 1), round(p_["line"][1], 1), round(p_["line"][2], 1)), (need, False))
-        return dict(legs=p_["legs"], line=p_["line"], label=p_["label"], need=nd_, own=own_)
+        return dict(legs=p_["legs"], line=p_["line"], label=p_["label"], need=nd_, own=own_, pad=p_.get("pad", taxisim.PAD))
     def taxi_step(self, i, st, W, tpl, x, y, z, fx, fz, r, now):
         """s8t422 TAXI2 (rules in brainlib/taxisim.py): one tick of the taxi -> True (handled: rolling / backing / holding / given up), False = lined
         up, st land_pt set (the take-off below rolls along the line). Legs: 'back' (DLL v106i spd < 0, straight), 'roll' (route points), 'line'
@@ -3287,7 +4005,7 @@ class Air:
             tx_["g_t"] = now; rest_ = list(legs[li:])
             if rest_ and rest_[0][0] == "roll": rest_[0] = ("roll", rest_[0][1][tx_.get("k", 0):])
             if rest_ and rest_[0][0] == "back": b0 = tx_["b0"]; rest_[0] = ("back", max(0.0, rest_[0][1] - math.hypot(x - b0[0], z - b0[1])))
-            g_ = taxisim.sim(x, z, h0, rest_, self.taxi_box(tpl), self.taxi_obstacles(W, moving=True, rng=120.0), None, limit=max(TAXI_GUARD_M, spd_ * 2.5 + 8.0), skip0=0.0)
+            g_ = taxisim.sim(x, z, h0, rest_, self.taxi_box(tpl), self.taxi_obstacles(W, moving=True, rng=120.0), None, limit=max(TAXI_GUARD_M, spd_ * 2.5 + 8.0), skip0=0.0, pad=0.5 * tx_.get("pad", taxisim.PAD) if taxisim.ROOM2 else taxisim.PAD)   # s8t436 TAXIROOM2 (5)
             if TAXIROOM_ON and not g_["ok"] and g_.get("hit") and legs[li][0] == "back" and tx_.get("rw_back") and li + 1 < len(legs) and legs[li + 1][0] == "line":   # s8t434 TAXIROOM (3)
                 tx_["legs"] = legs = legs[:li] + legs[li + 1:]; tx_["rw_tight"] = True; tx_["b0"] = None; tx_["hold_t"] = None; tx_["pt"] = now; self.ctx.inc("air_taxi_back_stop")
                 self.ctx.log(f"AIRTAXI bot{i} {W['name']} at ({x:.0f},{z:.0f}) hd {h0:.0f}: {g_['hit']} behind it - stops backing up, takes the run from here"); return True
@@ -3299,7 +4017,7 @@ class Air:
                     tx_["replans"] = tx_.get("replans", 0) + 1; t0_ = time.perf_counter(); np_ = self.taxi_plan(W, tpl, x, z, h0, tx_["need"], tx_["half"]); ms_ = (time.perf_counter() - t0_) * 1000.0
                     if np_ is not None:
                         np_.update(t0=tx_["t0"], half=tx_["half"], li=0, k=0, replans=tx_["replans"], **(dict(go=True, stand=tx_.get("stand")) if TAXIROOM_ON else {})); st["taxi"] = np_; self.ctx.inc("air_taxi_replan")   # s8t434 TAXIROOM (1)
-                        self.ctx.log(f"AIRTAXI bot{i} {W['name']} at ({x:.0f},{z:.0f}) hd {h0:.0f}: new route round {g_['hit']} - {np_['desc']} to {np_['label']} (plan {ms_:.0f} ms)"); return True
+                        self.ctx.log(f"AIRTAXI bot{i} {W['name']} at ({x:.0f},{z:.0f}) hd {h0:.0f}: new route round {g_['hit']} - {np_['desc']} to {np_['label']} (plan {ms_:.0f} ms, {np_.get('pad', taxisim.PAD):.1f} m of room)"); return True
                     self.ctx.log(f"AIRTAXI bot{i} {W['name']} at ({x:.0f},{z:.0f}): no route round {g_['hit']} (plan {ms_:.0f} ms) - holds")
             elif tx_.get("hold_t") is not None:
                 self.ctx.log(f"AIRTAXI bot{i} {W['name']} at ({x:.0f},{z:.0f}): {tx_.get('hold_by')} clear after {now - tx_['hold_t']:.0f} s - rolls on"); tx_["hold_t"] = None
@@ -3392,6 +4110,7 @@ class Air:
             self.ctx.inc("air_deck_pilot_ok" if ok_ else "air_deck_pilot_gone")
             self.ctx.log(f"DECKPILOT bot{m_['g']} {(W or {}).get('name', 'plane')}: {'in the pilot seat' if ok_ else 'not in the pilot seat (gunner gone / plane gone / another pilot)'} after {m_['n']} key(s), {now - m_['t0']:.0f} s")
     def gun_seats(self, W):
+        if FLOATPLANE_ON and self.crew.afloat_plane(W): return 0   # s8t504: nobody reaches them from the water (crew.want_board)
         return sum(1 for s_ in (self.crew.seats(W) or [])[1:] if s_.get("role") == "gunner")
     def gunner_wait(self, i, W, st, now):
         """-> True while the pilot waits for the rear gunner [D rule as the landing craft (USER s8t10/s8t11)]: go when every gunner seat is taken,
@@ -3455,13 +4174,13 @@ class Air:
                 sn["end"] = now; self.ctx.log(f"AIRSNAP bot{i} {W['name']} on {sn['name']}: over after {now - sn['t']:.0f} s, fire frames {r.get('fire', 0) - sn['f0']}, its hp {sn['hp']} -> {E.get('hp') if E else 'gone'}"); return False
         else:
             for F_ in self.enemy_planes(i, t, x, y, z, now):
-                if math.dist((x, y, z), (F_["x"], F_["y"], F_["z"])) > SNAP_M: break
-                if abs(wrap(hd_of(F_["x"] - x, F_["z"] - z) - hd)) <= SNAP_DEG and F_["y"] - self.gfloor(F_["x"], F_["z"]) > 15.0: E = F_; break
+                if math.dist((x, y, z), (F_["x"], F_["y"], F_["z"])) > (SNAP_M2 if SNAPNEAR_ON else SNAP_M): break
+                if abs(wrap(hd_of(F_["x"] - x, F_["z"] - z) - hd)) <= (SNAP_DEG2 if SNAPNEAR_ON else SNAP_DEG) and F_["y"] - self.gfloor(F_["x"], F_["z"]) > 15.0: E = F_; break
             if E is None: return False
             st["snap"] = dict(root=E["root"], name=E["name"], t=now, end=None, f0=r.get("fire", 0), hp=E.get("hp")); self.ctx.inc("air_snapshot"); self.ctx.log(f"AIRSNAP bot{i} {W['name']} turns its guns on {E['name']} {math.dist((x, y, z), (E['x'], E['y'], E['z'])):.0f} m ahead")
         st["why"] = f"guns on {E['name']}"; self.fly(i, st, 3, (E["x"], E["y"], E["z"]), FIGHT_SPD, self.bullet_v(W), FIRE_R, self.fight_gate(E), E["root"], now=now); return True
     def has_guns(self, W):
-        return any(w.get("fire_slot") not in (None, 23) for w in ((self.crew.seats(W) or [{}])[0].get("weapons") or []))
+        return any(w.get("fire_slot") not in (None, 23) for w in self.pilot_wpns(W))   # s8t467 JUMPLIGHT: no tools
     def fight_gate(self, E):
         """s8t390 FIGHTKEEP (b) -> the DLL gun gate (m at the target) for enemy plane E: FIGHTKEEP_GATE by its class, GATE_DEG without the switch"""
         return FIGHTKEEP_GATE.get(E.get("vtype"), GATE_DEG) if FIGHTKEEP_ON else GATE_DEG
@@ -3503,7 +4222,10 @@ class Air:
         if self.test or not self.has_guns(W): return False
         ws = (self.crew.seats(W) or [{}])[0].get("weapons") or []; mag = (ws[0].get("mag") if ws else None) or 0; ga = b.get("gammo")
         if ga is not None and ga >= 0 and mag and ga < STRAFE_AMMO_FRAC * mag: self.ctx.inc("air_strafe_noammo"); return False
-        if tg is None: tg = self.strafe_target(t, x, z, now, W)
+        if tg is None:
+            if now < st.get("sfit_t", 0.0): return False   # s8t498 STRAFEFIT: nobody fitted just now
+            tg = self.strafe_target(t, x, z, now, W, self.rep.get(i))
+            if tg is None: st["sfit_t"] = now + 0.6
         elif STRAFEROOM_ON and math.hypot(tg[3][0] - x, tg[3][2] - z) < STRAFE_GIVEN_MIN_M: self.ctx.inc("air_strafe_given_close"); return False   # s8t407 STRAFEROOM
         if tg is None: return False
         lp_ = None
@@ -3518,7 +4240,7 @@ class Air:
             if self.strafe_claimed(tg[1], i, now): self.ctx.inc("air_strafe_claimed"); return False
             self.__dict__.setdefault("_strafe_claim", {})[tg[1]] = (i, now)
         name, key, kind, pt = tg; T = self.veh.v.get(key) if kind == "vehicle" else None
-        st["strafe"] = dict(name=name, key=key, kind=kind, pt=pt, t0=now, hp0=(T or {}).get("hp"), known=True); st["phase"] = "strafe"; st["minh"] = None
+        st["strafe"] = dict(name=name, key=key, kind=kind, pt=pt, t0=now, hp0=(T or {}).get("hp"), known=True, h_start=(b.get("y") or 0.0) - pt[1]); st["phase"] = "strafe"; st["minh"] = None
         if lp_ is not None and lp_[0] == "turn": self.strafe_los_set(i, W, st["strafe"], lp_, pt, now)
         self.ctx.inc("air_strafe_start"); self.ctx.log(f"AIRSTRAFE bot{i} {W['name']} -> {name} at ({pt[0]:.0f},{pt[1]:.0f},{pt[2]:.0f}), {math.hypot(pt[0] - x, pt[2] - z):.0f} m")
         return True
@@ -3550,7 +4272,7 @@ class Air:
                 app = max(app_b, brk_b + STRAFE_RUN_M * math.tan(math.radians(dg)))
                 if self.strafe_los_clear(pt, b, dg, app):
                     D_ = app / math.tan(math.radians(dg)) + 200.0; ex, ez = pt[0] + math.sin(b) * D_, pt[2] + math.cos(b) * D_
-                    if not bx_ or (bx_[0] + m_ <= ex <= bx_[2] - m_ and bx_[1] + m_ <= ez <= bx_[3] - m_): best = (c_, b, dg, (ex, ez, pt[1] + app))
+                    if not bx_ or self.inb(ex, ez, m_): best = (c_, b, dg, (ex, ez, pt[1] + app))
                     break
                 dg += 4.0
         return None if best is None else ("turn", best[1], best[2], best[3])
@@ -3597,17 +4319,41 @@ class Air:
             ut_, ub_ = tc_.get(ck_) or (None, None)
             if ut_ is not None and ut_ + STRAFE_TERR_UP_M > brk_: brk_ = ut_ + STRAFE_TERR_UP_M; self.ctx.inc("air_strafe_terrain")
             if ub_ is not None and ub_ + STRAFE_TERR_UP_M > brk_: brk_ = ub_ + STRAFE_TERR_UP_M; self.ctx.inc("air_strafe_bld")
+        if STRAFECORR_ON and bl_ is not None and b is not None:   # s8t465 STRAFECORR: the run-in line, where the pull-out bottoms out
+            cr_ = self.strafe_corr(bl_, pt, b)
+            if cr_ is not None and cr_[0] + STRAFE_TERR_UP_M > brk_:
+                brk_ = cr_[0] + STRAFE_TERR_UP_M; self.ctx.inc("air_strafe_corr")
+                n_ = self.__dict__.get("_strafe_corr_n", 0)
+                if n_ < 12: self.__dict__["_strafe_corr_n"] = n_ + 1; self.ctx.log(f"AIRSTRAFECORR target ({pt[0]:.0f},{pt[1]:.0f},{pt[2]:.0f}) from bearing {math.degrees(b) % 360.0:.0f}: {cr_[1]} stands {cr_[0]:.0f} m over the target {cr_[2]:.0f} m out on the run-in - break-off {brk_:.0f} m")
         deg_ = max(STRAFE_DEG, math.degrees(math.atan2(brk_, STRAFE_BREAK_D)))
         app_ = max(STRAFE_APP_H, brk_ + STRAFE_RUN_M * math.tan(math.radians(deg_)))
         return brk_, deg_, app_
-    def strafe_target(self, t, x, z, now, W=None):
+    def strafe_corr(self, bl_, pt, b):
+        """s8t465 STRAFECORR -> (top over the target's height, template, distance out) of the highest tree / building within STRAFE_CORR_HALF_M of
+        the run-in line from target pt on bearing b (rad, sin = x; toward the plane) out to STRAFE_CORR_M, or None (cached per 5 m cell / 5 deg)"""
+        ck_ = (round(pt[0] / 5.0), round(pt[2] / 5.0), round(pt[1]), int(round(math.degrees(b) / 5.0)) % 72)
+        cc_ = self.__dict__.setdefault("_strafe_corr", {})
+        if ck_ in cc_: return cc_[ck_]
+        best = None
+        try:
+            sx, sz = math.sin(b), math.cos(b); d = 0.0
+            while d <= STRAFE_CORR_M:
+                tp_ = bl_.top_near(pt[0] + sx * d, pt[2] + sz * d, STRAFE_CORR_HALF_M)
+                if tp_ is not None and (best is None or tp_[0] - pt[1] > best[0]): best = (tp_[0] - pt[1], tp_[1], d)
+                d += STRAFE_CORR_STEP_M
+        except Exception: best = None; self.ctx.inc("air_strafe_corr_exc")
+        if len(cc_) > 600: cc_.clear()
+        cc_[ck_] = best
+        return best
+    def strafe_target(self, t, x, z, now, W=None, rep=None):
         """-> (name, key, 'soldier' / 'vehicle', (x, y, z)) or None: the nearest enemy soldier / unarmoured land vehicle the team knows"""
         own = [(bj["x"], bj["z"]) for j, bj in self.ctx.bots.items() if bj.get("x") is not None and self.crew.team(j) == t]
         best = None; fw_ = self.fwd_weapon(W) if STRAFEAIM_ON else None   # s8t434 FWDWPN: rockets / cannons go for armour too
+        fit_ = [] if (_sfit is not None and _sfit.FIT_ON and rep is not None and rep.get("vx") is not None) else None   # s8t498 STRAFEFIT (rules in strafefit.py)
         for ex, ez, kind, key, at in self.crew.known_enemies(t, now, STRAFE_AGE_S):
             d = math.hypot(ex - x, ez - z)
             if d < STRAFE_MIN_M: self.ctx.inc("air_strafe_too_close"); continue   # no room for a run-in (sim: a target under the plane = break-off at once, 0 fire frames)
-            if d > STRAFE_PICK_M or (best is not None and d >= best[0]): continue
+            if d > STRAFE_PICK_M or (fit_ is None and best is not None and d >= best[0]): continue
             if kind == "vehicle":
                 v = self.veh.v.get(key) or {}
                 if at and fw_ is not None and v.get("vtype") in HUNT_TYPES and self.crew.weapon_vs(fw_, dict(mat=v.get("material"))) > 0: at = False; self.ctx.inc("air_strafe_armour")
@@ -3618,6 +4364,15 @@ class Air:
             pt = self.strafe_xyz(t, key, kind)
             if pt is None or pt[1] < self.floor(ex, ez) - 0.5: continue   # swimmers / unknown height
             best = (d, ((self.veh.v.get(key) or {}).get("name") if kind == "vehicle" else f"soldier {key}"), key, kind, pt)
+            if fit_ is not None: fit_.append(best)
+        if fit_:
+            try:
+                kf_ = self.tlearn.kf(((W or {}).get("name") or "").lower(), math.hypot(rep["vx"], rep["vz"]), _sfit.FIT_BANK) if self.tlearn is not None else 1.0
+                k_, n_ = _sfit.pick(fit_, rep, self.bnd, kf_)
+                if k_ is None: self.ctx.inc("air_strafefit_none"); return None
+                if fit_[k_][0] > min(q[0] for q in fit_): self.ctx.inc("air_strafefit_other")
+                return fit_[k_][1:]
+            except Exception as e_: best = min(fit_, key=lambda q: q[0]); self.ctx.inc("air_strafefit_exc"); (self.ctx.stats.get("air_strafefit_exc", 0) <= 3) and self.ctx.log(f"STRAFEFIT failed {e_!r}")
         return best[1:] if best else None
     def strafe_xyz(self, t, key, kind):
         if kind == "vehicle":
@@ -3640,14 +4395,18 @@ class Air:
         return sf["pt"]
     def has_bombs(self, W):
         if self.fwd_weapon(W) is not None: return False   # s8t434 FWDWPN: one weapon per fire slot - rockets / a cannon, no bombs
-        return any(w.get("fire_slot") == 23 for w in ((self.crew.seats(W) or [{}])[0].get("weapons") or []))
+        return any(w.get("fire_slot") == 23 for w in self.pilot_wpns(W))   # s8t467 JUMPLIGHT: a supply-crate drop is no bomb
     def bomb_target(self, t, x, z, now, salt=None):
         """-> (name, (x, y, z), root or None, height offset, hp): the nearest of the known enemy ships (a carrier counts CARRIER_BONUS_M nearer) and
         (v59z17 USER s8t46) the enemy LAND vehicles the team knows (tanks, APCs, guns, AA ...; crewed or a recent report), else an enemy-held
         control point"""
+        kl_ = getattr(self.crew, "killers", None)   # s8t498 TOPKILLER: before a request - that one stands nearly always on a contested map
+        if kl_ is not None and not self.test and salt is not None:
+            v_ = kl_.bomb(salt, t, now)
+            if v_ is not None: return v_["name"], (v_["x"], v_["y"] + 1.0, v_["z"]), v_["root"], 1.0, v_.get("hp")
         rq = (self.ctx.__dict__.get("air_req") or {}).get(t)   # v59z42: air support requested by a squad / the player (cmdsupport)
         if rq and now - rq[2] < 60.0 and not self.test:
-            self.ctx.inc("air_req_target"); return f"request {rq[3]}", (rq[0], self.cp_ground(rq[0], rq[1]) + 1.0, rq[1]), None, 1.0, None
+            self.ctx.inc("air_req_target"); return f"request {rq[3]}", (rq[0], (self.area_y(rq[0], rq[1]) if BOMBAIM_ON else self.cp_ground(rq[0], rq[1]) + 1.0), rq[1]), None, 1.0, None
         om_ = getattr(self.ctx, "objmode", None)   # s8t371 OBJECTIVE MAPS (brainlib/objmode.py): a live enemy target first (radar / factory / carrier)
         if om_ is not None and not self.test:
             try: ot_ = om_.bomb_pick(t, x, z, salt or 0)
@@ -3671,7 +4430,7 @@ class Air:
         if cps:
             n, c = min(cps, key=lambda nc: math.hypot(nc[1][0] - x, nc[1][1] - z))
             th = self.cp_ground(c[0], c[1])   # [D] the lowest brain soldier height near the point, else the water / floor
-            return f"CP {n}", (c[0], th + 1.0, c[1]), None, 1.0, None
+            return f"CP {n}", (c[0], (self.area_y(c[0], c[1]) if BOMBAIM_ON else th + 1.0), c[1]), None, 1.0, None
         return None
     # ------------------------------------------------------------------ v59z58b paratrooper ops
     def _bail(self, i, b, W, st, h, x, z, why, now):
@@ -3783,7 +4542,7 @@ class Air:
         hd_ = math.atan2(Vo[0], Vo[2]) + sg_ * math.radians(EV_TURN_DEG); run_ = sp_ * EV_HOLD_S
         ex, ez = x + math.sin(hd_) * run_, z + math.cos(hd_) * run_
         bx_ = getattr(self, "box", None)
-        if bx_: m_ = min(AIR_EDGE_M + 30.0, 0.3 * min(bx_[2] - bx_[0], bx_[3] - bx_[1])); ex = min(bx_[2] - m_, max(bx_[0] + m_, ex)); ez = min(bx_[3] - m_, max(bx_[1] + m_, ez))
+        if bx_: m_ = min(AIR_EDGE_M + 30.0, 0.3 * min(bx_[2] - bx_[0], bx_[3] - bx_[1])); ex, ez = self.keep_in(ex, ez, m_)
         ey = y - EV_DIVE_M if kind == "dive" else (y + EV_CLIMB_M if kind == "climb" else y)
         pr_ = self.prof(t, now); bank_ = min(85.0, max(60.0, kv.get("bank") if kv.get("bank") is not None else 70.0))
         chain_ = ev["chain_t"] if chaining_ else now
@@ -3810,7 +4569,7 @@ class Air:
         def inside(px, pz):
             if not bx_: return True
             m_ = min(AIR_EDGE_M + 30.0, 0.3 * min(bx_[2] - bx_[0], bx_[3] - bx_[1]))
-            return bx_[0] + m_ <= px <= bx_[2] - m_ and bx_[1] + m_ <= pz <= bx_[3] - m_
+            return self.inb(px, pz, m_)
         b_ = dv.get("app_brg")
         if b_ is None:   # the approach line: from the plane's side of the target, turned in 20 deg steps until its far end lies inside the map
             b0 = math.atan2(x - tx, z - tz); b_ = b0
@@ -3854,6 +4613,7 @@ class Air:
                 if bx_:   # kept mg_ inside the map (clamped; a box too small for that -> its middle)
                     cx_ = min(max(cx_, bx_[0] + mg_), bx_[2] - mg_) if bx_[2] - bx_[0] > 2 * mg_ else 0.5 * (bx_[0] + bx_[2])
                     cz_ = min(max(cz_, bx_[1] + mg_), bx_[3] - mg_) if bx_[3] - bx_[1] > 2 * mg_ else 0.5 * (bx_[1] + bx_[3])
+                    if self.bnd is not None: cx_, cz_ = self.bnd.pull(tx + ux * d_, tz + uz * d_, ORB_R_M + BND_M)   # s8t440: the circle inside the real border
                 oc_ = (cx_, cz_); d_ = math.hypot(cx_ - tx, cz_ - tz); dv["orb_c"] = oc_; self.ctx.inc("air_climborbit")
                 self.ctx.log(f"AIRCLIMB bot{i} {W['name']} on {dv['name']}: {app_h - hT_:.0f} m to climb - circling up {d_:.0f} m short of it at ({oc_[0]:.0f},{oc_[1]:.0f})")
             ox_, oz_ = x - oc_[0], z - oc_[1]; do_ = math.hypot(ox_, oz_)
@@ -3896,11 +4656,11 @@ class Air:
         """v59z102 -> (dive approach height, dive angle, patrol height, minimum height) for team t now"""
         return (LOW_APP_H, LOW_DIVE_DEG, LOW_CAP_H, LOW_MIN_H) if self.aa_low(t, now) else (DIVE_APP_H, DIVE_DEG, CAP_H, MIN_H)
     def is_transport(self, W):
-        """v59z136: the driver seat has no weapon and the plane has >= TRANS_PAX_MIN passenger seats (vehicles_<mod>.json)"""
+        """v59z136: the driver seat has no weapon (s8t467: tools - jump light, supply drop - do not count) and the plane has >= TRANS_PAX_MIN passenger seats (vehicles_<mod>.json)"""
         c = self.__dict__.setdefault("_trans", {}); n = (W.get("name") or "").lower()
         if n not in c:
             ss = self.crew.seats(W) or []
-            c[n] = bool(ss) and not (ss[0].get("weapons") or []) and sum(1 for q in ss if q.get("role") == "passenger") >= TRANS_PAX_MIN
+            c[n] = bool(ss) and not self.pilot_wpns(W) and sum(1 for q in ss if q.get("role") == "passenger") >= TRANS_PAX_MIN   # s8t467 JUMPLIGHT: tools (FH Jumplight / SupplyboxGun) are no arms
         return c[n]
     def aa_threats(self, t, now):
         """v59z136: [(x, z, weight)] enemy AA of team t's foes: map AA guns (one gun seat, round speed >= 250 m/s, pitch to -60 deg or steeper -
@@ -3975,13 +4735,13 @@ class Air:
         bx = getattr(self, "box", None)
         if not bx: return None
         th = self.aa_map(t, now); sig = aa_sig(th); gc = self.__dict__.setdefault("_rtg", {})
-        if t not in gc or gc[t][0] != sig: gc[t] = (sig, trans_cost_grid(bx, [(q[0], q[1], q[2], q[3]) for q in th]))
+        if t not in gc or gc[t][0] != sig: gc[t] = (sig, trans_cost_grid(bx, [(q[0], q[1], q[2], q[3]) for q in th], bnd=self.bnd))
         G = gc[t][1]; r_ = self.rep.get(i)
         vh_ = math.hypot(r_["vx"], r_["vz"]) if r_ and not r_.get("off") and "vx" in r_ else 45.0
         need_ = self.edge_need_m(st, max(45.0, vh_)); ent = []
         for k in range(TRANS_ENTRY_N):
             a = 2.0 * math.pi * k / TRANS_ENTRY_N; ex, ez = cx + math.sin(a) * TRANS_ENTRY_R, cz + math.cos(a) * TRANS_ENTRY_R
-            if not (bx[0] + TRANS_EDGE_KEEP_M <= ex <= bx[2] - TRANS_EDGE_KEEP_M and bx[1] + TRANS_EDGE_KEEP_M <= ez <= bx[3] - TRANS_EDGE_KEEP_M): continue
+            if not self.inb(ex, ez, TRANS_EDGE_KEEP_M): continue
             ux, uz = (cx - ex) / TRANS_ENTRY_R, (cz - ez) / TRANS_ENTRY_R
             ent.append((ex, ez, trans_seg_cost(G, ex, ez, cx, cz) + trans_seg_cost(G, cx, cz, cx + ux * TRANS_THRU_M, cz + uz * TRANS_THRU_M) + (TRANS_RT_EDGE_PEN if self.box_ray(cx, cz, ux, uz) < need_ + 50.0 else 0.0)
                         + (self.trans_vary(st, t, now, cx, cz, k) if VARYPATH_ON else 0.0)))   # s8t395 VARYPATH (b)(2)
@@ -4031,7 +4791,7 @@ class Air:
         best = None
         for k in range(TRANS_VIA_N):
             a = 2.0 * math.pi * k / TRANS_VIA_N; vx, vz = cx + math.sin(a) * TRANS_VIA_R, cz + math.cos(a) * TRANS_VIA_R
-            if bx and not (bx[0] + m_ <= vx <= bx[2] - m_ and bx[1] + m_ <= vz <= bx[3] - m_): continue
+            if bx and not self.inb(vx, vz, m_): continue
             ln = math.hypot(vx - x, vz - z) + TRANS_VIA_R
             e = self._route_exp(t, now, [(x, z, vx, vz), (vx, vz, cx, cz)], foes) + TRANS_LEN_W * max(0.0, ln - d0) / 1000.0
             if best is None or e < best[2]: best = (vx, vz, e)
@@ -4048,6 +4808,7 @@ class Air:
     def box_ray(self, x, z, ux, uz):
         """v59z172: metres from (x, z) along the unit vector (ux, uz) to the edge guard's box (the combat area, else the world); 1e9 without a box"""
         bx = getattr(self, "box", None)
+        if self.bnd is not None: return self.bnd.ray(x, z, ux, uz)   # s8t440
         if not bx: return 1e9
         d = 1e9
         if ux > 1e-6: d = min(d, (bx[2] - x) / ux)
@@ -4057,6 +4818,9 @@ class Air:
         return max(0.0, d)
     def edge_need_m(self, st, vh):
         """v59z172: edge_guard's turn-around distance at speed vh for this plane type (radius at AIR_EDGE_BANK + AIR_EDGE_LAG roll-in + margin)"""
+        if self.bnd is not None:   # s8t440: the turn edge_guard_b flies
+            k = self.edge_cls(st); v_ = vh if vh <= BND_SPD[k] else 0.5 * (vh + BND_SPD[k])
+            return v_ * v_ / (9.81 * math.tan(math.radians(BND_BANK[k]))) + vh * (BND_LOOK_S + 0.5 * BND_BANK[k] / BND_ROLL[k]) + BND_M
         bx = getattr(self, "box", None); me_ = min(AIR_EDGE_M, 0.3 * min(bx[2] - bx[0], bx[3] - bx[1])) if bx else AIR_EDGE_M
         bk_ = math.radians(AIR_EDGE_BANK.get(st.get("vt"), AIR_EDGE_BANK_DEF))
         return vh * vh / (9.81 * math.tan(bk_)) + vh * AIR_EDGE_LAG.get(st.get("vt"), AIR_EDGE_LAG_S) + me_
@@ -4080,6 +4844,8 @@ class Air:
                 for _ in range(20):
                     hm = h + dr * math.radians(5.0); px += math.sin(hm) * R * math.radians(10.0); pz += math.cos(hm) * R * math.radians(10.0); h += dr * math.radians(10.0)
                     mn = min(mn, px - bx[0], pz - bx[1], bx[2] - px, bx[3] - pz)
+                if self.bnd is not None:   # s8t440: from the bank it has, against the real border; both ways clear -> the short way
+                    k_ = self.edge_cls(st); mn = min(BND_PT_M, self.bnd.turn(x, z, vx, vz, r.get("bank") or 0.0, int(dr), BND_BANK[k_], BND_ROLL[k_])[0]) + 0.1 * dr * wrap(math.degrees(math.atan2(tx - x, tz - z) - h0)) / 180.0
                 if best is None or mn > best[0]: best = (mn, dr)
             st["trans_side"] = best[1]; self.ctx.inc("air_trans_turn_right" if best[1] > 0 else "air_trans_turn_left")
         ha = h0 + st["trans_side"] * math.radians(100.0)
@@ -4089,6 +4855,7 @@ class Air:
         bx = getattr(self, "box", None)   # v59z167: the combat area (else the world square)
         if not bx: return TRANS_PASS_M
         lim = TRANS_PASS_M; m_ = AIR_EDGE_M + TRANS_TURN_M
+        if self.bnd is not None: return max(TRANS_TURN_M + 80.0, min(lim, self.bnd.ray(cx, cz, ux, uz) - BND_M - TRANS_TURN_M))   # s8t440
         for p_, u_, lo_, hi_ in ((cx, ux, bx[0], bx[2]), (cz, uz, bx[1], bx[3])):
             if u_ > 1e-6: lim = min(lim, (hi_ - m_ - p_) / u_)
             elif u_ < -1e-6: lim = min(lim, (p_ - lo_ - m_) / -u_)
@@ -4189,7 +4956,7 @@ class Air:
                     ex += w * max(0.0, 1.0 - math.hypot(px - s_ * ux, pz - s_ * uz) / TRANS_AA_M)
                 ray_ = self.box_ray(cx, cz, ux, uz)
                 if ray_ < need_ + TRANS_TURN_M + 30.0: ex += 100.0 + (need_ + TRANS_TURN_M + 30.0 - ray_) / 10.0   # the guard would turn it before the end
-                if self.box_ray(cx, cz, -ux, -uz) < TRANS_LA_M + AIR_EDGE_M: ex += 50.0   # no room on the start side to line up
+                if self.box_ray(cx, cz, -ux, -uz) < TRANS_LA_M + (AIR_EDGE_M if self.bnd is None else -50.0): ex += 50.0   # no room on the start side to line up
                 ex += TRANS_ALIGN_W * (1.0 - (ux * px_ + uz * pz_) / pn_)
                 if bh is None or ex < bh[0]: bh = (ex, (ux, uz), ray_)
             tr["dir"] = bh[1]; tr["sign"] = 1.0; tr["ray"] = bh[2]; tr["need"] = need_
@@ -4408,7 +5175,9 @@ class Air:
             dh = math.hypot(c[0] - x, c[1] - z); dl = math.hypot(c[0] - lx, c[1] - lz)
             pv_ = dl_.get((i, nm)); dl_[(i, nm)] = (dl, now)
             past_ = pv_ is not None and now - pv_[1] < 1.0 and dl > pv_[0] + 0.5 and pv_[0] <= TRANS_LAND_MAX_M
+            if DROPSIDE_ON: past_ = dl <= TRANS_LAND_MAX_M and self.abeam(W, c, lx, lz)   # s8t440
             if not (dl <= max(TRANS_LAND_M, c[2] if len(c) > 2 else 0.0) or past_): continue
+            if not self.side_ok(lx, lz, c): self.ctx.inc("trans_pax_wait_side"); continue
             if not self.drop_dry(W, c, lx, lz): self.ctx.inc("trans_pax_wait_land"); continue   # v59z190: over land only (facts at PARA_COAST_M)
             if not self.chute_ok(i, t): self.ctx.inc("trans_pax_nochute"); return False
             self.ctx.send(f"use {i}"); self.ctx.inc("trans_pax_bail")
@@ -4473,6 +5242,21 @@ class Air:
         hum_ = drv is None and ("H" in (W.get("crew") or []) or self.crew.person_drives(W))   # s8t347 final review: a human player AT THE STICK (not one in the back)   # crew.driver_of never names the player: aboard with no bot driver = he flies it
         if not (hum_ or (pst is not None and pst.get("phase") == "burnhome")): return None
         return f"burning over the sea, {bl:.0f} s of burn left - its pilot heads for land"
+    def side_ok(self, lx, lz, c):
+        """s8t440 DROPSIDE: no river / inlet between the landing (lx, lz) and the point c (rules at DROPSIDE_ON); s8t441: nor ground that leads nowhere"""
+        wo_ = getattr(self.ctx, "wayout", None)
+        if wo_ is not None and wo_.bad_landing(lx, lz) and not wo_.bad_landing(c[0], c[1]): self.ctx.inc("trans_pax_wait_shut"); return False
+        if not DROPSIDE_ON or getattr(self.nv, "sea", None) is None or self.nv.depth(c[0], c[1]) > 0.0: return True
+        d = math.hypot(c[0] - lx, c[1] - lz); n = int(d / 4.0); wet = 0.0
+        for k in range(1, n):
+            f = k / n
+            if self.nv.depth(lx + (c[0] - lx) * f, lz + (c[1] - lz) * f) > DROPSIDE_DEPTH:
+                wet += d / n
+                if wet > DROPSIDE_WET_M: return False
+        return True
+    def abeam(self, W, c, lx, lz):
+        """s8t440 DROPSIDE: the point c is abeam of / behind the landing (lx, lz) along plane W's track"""
+        return (c[0] - lx) * (W.get("vx") or 0.0) + (c[1] - lz) * (W.get("vz") or 0.0) <= 0.0
     def drop_dry(self, W, c, lx, lz):
         """v59z190: a drop for point c may start now - c in the sea (none on land to aim for), or the plane over land and PARA_COAST_M back along its
         track over land too, and the predicted landing (lx, lz) on land"""
@@ -4574,6 +5358,9 @@ class Air:
             for nm, c, k in pts:
                 d = math.hypot(c[0] - L[0], c[1] - L[1]); pv_ = dl_.get((i, nm)); dl_[(i, nm)] = (d, now)
                 past_ = pv_ is not None and now - pv_[1] < 1.0 and d > pv_[0] + 0.5 and pv_[0] <= TRANS_LAND_MAX_M
+                if DROPSIDE_ON:   # s8t440
+                    past_ = d <= TRANS_LAND_MAX_M and self.abeam(W, c, L[0], L[1])
+                    if k == "cap" and not (tr is not None and tr.get("passes", 0) >= 1) and d <= TRANS_LAND_MAX_M and not self.side_ok(L[0], L[1], c): self.ctx.inc("trans_pax_wait_side"); continue
                 if (d <= max(TRANS_LAND_M, c[2] if len(c) > 2 else 0.0) or past_) and (best is None or d < best[0]): best = (d, nm, c, k, past_)
             return best
         if dm["mode"] != "ok":   # (b) hit / damaged
@@ -4583,6 +5370,16 @@ class Air:
                                      f"over {hit[1]} ({'damaged' if dm['bail'] else 'under fire'}: {dm['why']}{' - closest on this pass' if hit[4] else ''})", hit[0])
             if not dm["bail"]: self.ctx.inc("trans_pax_fire_wait"); return False   # hit, burning mark still far: a point's landing only
             if not dry: self.ctx.inc("trans_pax_dmg_wet"); return False   # (d) not into the sea - the pilot turns for land (trans_dmg_goal)
+            if DROPSIDE_ON:   # s8t440: a landing on the far side of the water, next to a point to take, comes up in a few seconds
+                v_ = max(1.0, math.hypot(W.get("vx") or 0.0, W.get("vz") or 0.0)); tm_ = None
+                for nm, c, k in pts:
+                    if k != "cap" or self.side_ok(L[0], L[1], c): continue
+                    for q_ in range(1, int(DROPSIDE_SEEK_S * 2.0) + 1):
+                        t_ = 0.5 * q_
+                        if tm_ is not None and t_ >= tm_: break
+                        lx_, lz_ = L[0] + L[2] * v_ * t_, L[1] + L[3] * v_ * t_
+                        if math.hypot(c[0] - lx_, c[1] - lz_) <= TRANS_LAND_MAX_M and self.side_ok(lx_, lz_, c) and self.pax_dry((lx_, lz_, L[2], L[3])): tm_ = t_; break
+                if tm_ is not None and (dm["fr"] >= DROPSIDE_HP_F or dm["tleft"] > tm_ + 1.5): self.ctx.inc("trans_pax_seek_side"); return False
             if dm["fr"] > TRANS_DMG_LOW_F:   # a point to take the landing is about to reach, with time to spare
                 v_ = max(1.0, math.hypot(W.get("vx") or 0.0, W.get("vz") or 0.0))
                 for nm, c, k in pts:
@@ -4726,7 +5523,9 @@ class Air:
             for nm, c, pr in pts:
                 dl = math.hypot(c[0] - lx, c[1] - lz); pv_ = dl_.get((W["root"], nm)); dl_[(W["root"], nm)] = (dl, now)
                 past_ = pv_ is not None and now - pv_[1] < 1.0 and dl > pv_[0] + 0.5 and pv_[0] <= TRANS_LAND_MAX_M
+                if DROPSIDE_ON: past_ = dl <= TRANS_LAND_MAX_M and self.abeam(W, c, lx, lz)   # s8t440
                 if not (dl <= max(TRANS_LAND_M, c[2] if len(c) > 2 else 0.0) or past_): continue
+                if not self.side_ok(lx, lz, c): self.ctx.inc("ua_wait_side"); continue
                 if not self.drop_dry(W, c, lx, lz): self.ctx.inc("ua_wait_land"); continue   # v59z190: over land only
                 ej[W["root"]] = now; rec.append((now, W["root"], nm, (c[0], c[1]), (x, z))); self.ctx.send(f"ejair {W['root']} {n_}"); self.ctx.inc("ua_eject")
                 self.ctx.log(f"AIREJECT {W.get('name')} {W['root']}: {n_} air-spawned passenger(s) out over {nm} (predicted landing {dl:.0f} m from it{' - closest on this pass' if past_ else ''}) at h {h:.0f} m, speed {W.get('speed', 0.0):.0f} m/s")
@@ -5001,6 +5800,14 @@ class Air:
         # every planless or stale-OBJ bot - the falling ones too (N3SCAN / WETHOLD lines mid-fall). The game lets a falling soldier move fast: the sweeps
         # now skip para bots and the fall is steered toward its drop point (DLL omni move 'mv', refreshed every 0.25 s) until PARA_STEER_M from it [D]
         c_ = p.get("c") or ((p.get("op") or {}).get("c"))
+        wo_ = getattr(self.ctx, "wayout", None)
+        if wo_ is not None and hh > 3.0 and now - p.get("wo_t", -1e9) > 0.4 and not p.get("wo_c"):   # s8t441 WAYOUT (Essen: bot2 came down behind a closed fence, good ground 16 m away): the fall is steered to ground that leads somewhere
+            p["wo_t"] = now
+            if wo_.bad_landing(b["x"], b["z"]) and (c_ is None or wo_.bad_landing(c_[0], c_[1])):
+                g_ = wo_.good_near(b["x"], b["z"], 90.0)
+                if g_ is not None:
+                    p["c"] = c_ = g_; p["wo_c"] = True; self.ctx.inc("para_wayout")
+                    self.ctx.log(f"PARA bot{i} over ground that leads nowhere ({b['x']:.0f},{b['z']:.0f}) at h {hh:.0f} m - steers to ({g_[0]:.0f},{g_[1]:.0f}), {math.hypot(g_[0] - b['x'], g_[1] - b['z']):.0f} m")
         if c_ is not None and math.hypot(c_[0] - b["x"], c_[1] - b["z"]) > PARA_STEER_M:
             # v59z197 (s8t289 FACT [V bf42brain.log 11:19:22]: 'PARA exception TypeError ... float - NoneType' x5 for bot27: the stop branch below
             # leaves st_t None, and get('st_t', -1e9) returns that None once the jumper drifts back out past PARA_STEER_M)
@@ -5047,6 +5854,8 @@ class Air:
             tf_ = self.__dict__.setdefault("_trustfail", {}); k_ = st["spawn_trust"]; tf_[k_] = tf_.get(k_, 0) + 1; self.ctx.inc("air_spawn_line_trust_fail")
             self.ctx.log(f"AIRTERRAIN {st['tpl']} spawner line at ({k_[1]},{k_[2]}): take-off failed ({why}, airborne {'yes' if st.get('air_t') else 'no'}, last h {r.get('h', '?')}) - {tf_[k_]}/{SPAWN_TRUST_FAIL_N}{' - the terrain rule refuses it from now on' if tf_[k_] >= SPAWN_TRUST_FAIL_N else ''}")
         self.sorties.append(dict(n=st["n"], tpl=st["tpl"], takeoff=st["takeoff"], dives=len(st["dives"]), fights=st["fights"], why=why, dur=now - st["t0"]))
+        if not st["takeoff"] and len(st.get("roll") or []) > 3 and max(q[3] for q in st["roll"]) > 5.0:
+            self.ctx.inc("air_roll_lost"); self.ctx.log(f"AIRROLL bot{st['i']} {st['tpl']} (s: x,z m/s heading lean + right pitch height): " + " | ".join("%.0f: %.0f,%.0f %.1f %.0f %+.0f %+.0f %.1f" % q for q in st["roll"]))
         dv_ = st.get("dive") if st.get("phase") == "dive" else None
         if dv_ is not None and "dead" in str(why) and dv_.get("rel_h") is None and not str(dv_.get("name", "")).startswith("parked ") and getattr(self.ctx, "objmode", None) is not None:   # s8t394 REPLAN
             try: self.ctx.objmode.note_loss(st["team"], dv_.get("name"))
@@ -5055,6 +5864,7 @@ class Air:
                       f" fights {st['fights']}, rearms {len(st['rearms'])}, last phase {st['phase']}, last DLL h {r.get('h', '?')} spd {r.get('spd', '?')}")
     def tick(self, now):
         """once per loop: sorties whose pilot left the plane / died / the plane is gone; AIRTEST SUM every 60 s"""
+        _rp.refuse(self, now)
         for i, st in list(self.st.items()):
             b = self.ctx.bots.get(i); W = self.veh.v.get(st["root"])
             why = None
@@ -5072,6 +5882,16 @@ class Air:
         except Exception as e_:
             self.ctx.inc("heli_call_exc")
             if self.ctx.stats.get("heli_call_exc", 0) <= 3: self.ctx.log(f"HELICALL tick exception {e_!r}")
+        if self.blearn is not None:   # s8t441 BORDERLEARN
+            try: self.blearn.tick(now, self.st, getattr(getattr(self.ctx, "health", None), "hp", {}), getattr(getattr(self.ctx, "hits", None), "last_hit", {}))
+            except Exception as e_:
+                self.ctx.inc("border_learn_exc")
+                if self.ctx.stats.get("border_learn_exc", 0) <= 3: self.ctx.log(f"BORDERLEARN tick exception {e_!r}")
+        if self.tlearn is not None:   # s8t470 TURNLEARN
+            try: self.tlearn.tick(now, self.st, self.rep)
+            except Exception as e_:
+                self.ctx.inc("turnlearn_exc")
+                if self.ctx.stats.get("turnlearn_exc", 0) <= 3: self.ctx.log(f"TURNLEARN tick exception {e_!r}")
         try: self.unarmed_tick(now)   # s8t429
         except Exception as e: self.ctx.inc("air_unarmed_exc"); self.ctx.log(f"AIR unarmed tick failed {e!r}") if self.ctx.stats["air_unarmed_exc"] <= 3 else None
         try: self.steal_tick(now)   # v59z58c

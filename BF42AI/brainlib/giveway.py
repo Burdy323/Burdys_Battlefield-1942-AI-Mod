@@ -17,6 +17,11 @@ import math, time
 from . import switches as _sw
 from . import escape as _esc
 ON = _sw.flag("pulloff", True)
+# s8t490 RUNWAIT. FACT [V soak 12-21 05:19:49-05:19:58, FH Alpenfestung]: a Go-229 on its take-off run (32 m/s, along z 1824) flew into its own Panther, which came off the tank park beside the runway and turned into the strip (1144,1812) -> (1134,1816.6):
+# both hit, the pilot dead after 8 s (two more jets died 6 s into their run in the rounds before). The plane looks for vehicles BEFORE its run (air.runway_vehicle), nobody looked during it. RULE [D]: while a plane of the own team runs up (phase takeoff,
+# faster than RW_V, not yet RW_H high) a vehicle at most RW_AHEAD_M ahead of it whose hull is about to enter the strip its wings sweep (within its stopping distance + RW_PAD) stops at the edge; one that is in it by less than RW_IN_M
+# and drives further in backs out; one that is on its way across drives on. At most RW_MAX_S at a time. Switch runwait
+RUNWAIT_ON = _sw.flag("runwait", True); RW_V, RW_H, RW_AHEAD_M, RW_PAD, RW_IN_M, RW_MAX_S, RW_SPAN = 1.5, 4.0, 240.0, 2.0, 4.0, 25.0, 6.5
 GW_LOOK_M, GW_PAD_M, GW_HOLD_S, GW_ALL_S, GW_FAIL_S = 38.0, 0.6, 22.0, 45.0, 25.0   # [D]
 GW_TRAIL_M, GW_TRAIL_STEP, GW_OPEN_M = 70.0, 2.0, 10.0   # [D]
 GW_STRIP_S, GW_STRIP_HW, GW_NODES, GW_TRIES = 7.0, 8.0, 9000, 3   # [D]
@@ -124,6 +129,46 @@ class GiveWay:
             if -0.05 <= f <= 1.05 and abs((x - s[0]) * ez - (z - s[1]) * ex) / math.sqrt(L2) < s[4] + pad: return s
         return None
 
+    def runwait(self, i, v, st, x, z, hull, thr, now):
+        """s8t490 RUNWAIT -> the throttle for vehicle v (thr when no plane of its team is about to pass)"""
+        air = getattr(getattr(self.c, "naval", None), "air", None)
+        if not RUNWAIT_ON or air is None or thr == 0.0: return thr
+        R = self.__dict__.get("_rw")
+        if R is None or now - R[0] > 0.2 or now < R[0]:   # the planes on their run now
+            q = []
+            for k, s in list((getattr(air, "st", None) or {}).items()):
+                if s.get("phase") != "takeoff" or s.get("taxi") is not None: continue
+                p = self.c.veh.v.get(s.get("root"))
+                if p is None or p.get("x") is None or (p.get("speed") or 0.0) < RW_V: continue
+                h = (air.rep.get(k) or {}).get("h") if getattr(air, "rep", None) else None
+                if h is not None and h > RW_H: continue
+                try: b = air.af_box(s.get("tpl"))
+                except Exception: b = None
+                hd = s.get("dep_hd"); a = math.radians(hd) if hd is not None else math.atan2(p.get("fx") or 0.0, p.get("fz") if p.get("fz") is not None else 1.0)
+                q.append((s.get("team"), p["x"], p["z"], math.sin(a), math.cos(a), max(abs(b[0]), abs(b[1])) if b else RW_SPAN, p, k))
+            R = self._rw = (now, q)
+        if not R[1]: return thr
+        e = st.get("rwait")
+        if e is not None and now - e[1] > 5.0: e = st["rwait"] = None
+        if e is not None and now - e[0] > RW_MAX_S: e[1] = now; return thr
+        fp = self.c.esc._fp(v); hw, hl = max(abs(fp[0]), abs(fp[1])), max(abs(fp[2]), abs(fp[3])); a = math.radians(hull); sx, sz = math.sin(a), math.cos(a); t = self.c.team(i); spd = v.get("speed") or 0.0
+        for tm, px, pz, ux, uz, w, p, k in R[1]:
+            if tm != t or p.get("root") == v.get("root"): continue
+            dx, dz = x - px, z - pz; al = dx * ux + dz * uz; o = dx * uz - dz * ux   # metres ahead of the plane, metres right of its line
+            if not (-2.0 < al < RW_AHEAD_M): continue
+            sn = sx * uz - sz * ux; into = -(1.0 if o >= 0.0 else -1.0) * sn * (1.0 if thr > 0.0 else -1.0)   # > 0: this throttle takes it nearer to the line
+            gap = abs(o) - (abs(sn) * hl + abs(sx * ux + sz * uz) * hw) - w
+            if into < 0.05 or gap > RW_PAD + 1.2 * spd: continue
+            if gap < -RW_IN_M: continue   # in the middle of it: across and out
+            if e is None:
+                e = st["rwait"] = [now, now]; self.c.ctx.inc("gv_runwait")
+                if self.c.ctx.rn("gv_runwait") <= 40: self._log(f"RUNWAIT bot{i} {v.get('name')} at ({x:.1f},{z:.1f}) {'stops' if gap > 0.0 else 'backs out'}: {p.get('name')} (bot{k}) takes off, {al:.0f} m away, {abs(o):.1f} m from its line")
+            e[1] = now; self.c.ctx.inc("gv_runwait_ticks"); st["why"] = "runway"
+            if gap <= 0.0: return -1.0 if thr > 0.0 else 1.0
+            fw = v.get("vx", 0.0) * sx + v.get("vz", 0.0) * sz
+            return 0.0 if abs(fw) < 1.5 else (-1.0 if fw > 0.0 else 1.0)
+        return thr
+
     # ---- begin ----
     def free_to(self, v, st):
         """vehicle v can be sent aside: a ground vehicle of ours with a brain driver that drives no other chosen way"""
@@ -143,6 +188,7 @@ class GiveWay:
     def _look(self, v, st, x, z, hull):
         c = self.c; e = st["gvw"]; vd = c.vdrv; kd = vd.kind(v)[0] if vd is not None else "track"; g = vd.gain(v) if vd is not None else 1.0
         hs = _esc.HullSearch(c.vn, x, z, c.esc._fp(v), bool(c.amphibious(v)), c.esc._around(v, x, z), e.get("obj") or ())
+        _esc._vu.mask(hs, c.vn, v.get("y"), bool(c.amphibious(v)))   # s8t495 VUNDER (1)
         e["hs"] = hs; e["pose"] = (x, z, hull); e["ph"] = "look"; e["ms"] = e.get("ms", 0.0)
         gm_ = corridor(hs, e["line"], e["r"])
         for l_, r_ in e.get("more") or (): gm_ |= corridor(hs, l_, r_)   # s8t435: clear of the first one's way as well

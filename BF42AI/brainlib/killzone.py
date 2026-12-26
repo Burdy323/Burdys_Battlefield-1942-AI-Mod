@@ -12,6 +12,12 @@ than half the losses; spawn groups are compared with the same cost; fire teams t
 walker's own point do not count (there is no other way in), nor one he stands in. Not for a team in the ATTACKER posture (Omaha: the bunker passages,
 doors and the gate have their own rules - LINKROUTE, STAGE) and not for a walk that runs through a building link (the coarse graph has none)."""
 import math, heapq, array
+from . import switches as _sw
+# s8t505 KZLINK (USER 2026-12-23 Amiens 'Yes, look into it': the French attack dies at the river). FACTS [V logs of three rounds + replay]: the bridge at (694,702) is a link of the walking graph (its deck is closed on the
+# game's map), so 96 of 120 checks of a round ended in kz_link_skip; 9 men lay round (640,699) before it and the next ones walked the same way (0-2 French on foot within 60 m of the flag, 71 % of the time none). Offline on
+# the losses of two rounds the way round them is 288-342 m, the bridge way 344-352 m. RULE [D]: a walk through a link is checked like any other; the way round is searched on the open ground, without links - a room only a
+# link leads into has none and keeps its walk.
+KZLINK_ON = _sw.flag("kzlink", True)
 INF = 65535
 KZ_S, KZ_R, KZ_MIN, KZ_M, KZ_MAX_M = 150.0, 25.0, 3, 12.0, 240.0
 KZ_CP_M, KZ_NEAR_M, KZ_AVOID_M, KZ_DETOUR_F, KZ_DETOUR_M = 40.0, 20.0, 36.0, 1.5, 80.0
@@ -176,10 +182,10 @@ class KillZones:
             if not sp: self.ctx.inc("kz_way_splice_fail"); return None
             cells.extend(nv._k(px, pz) for px, pz in sp)
             if cells[-1] != k: cells.append(k)
-        out = []; a = 0
+        out = []; a = 0; ws = nv.wet_sum(cells) if hasattr(nv, "wet_sum") else None   # s8t506 DRYPRUNE
         while a < len(cells) - 1:   # straight hops, but short ones: a long one would cut back through the zone
             b_ = a + 1
-            while b_ + 1 < len(cells) and math.hypot(cells[b_ + 1] % w - cells[a] % w, cells[b_ + 1] // w - cells[a] // w) <= KZ_GAP_M and nv._los(cells[a], cells[b_ + 1]): b_ += 1
+            while b_ + 1 < len(cells) and math.hypot(cells[b_ + 1] % w - cells[a] % w, cells[b_ + 1] // w - cells[a] // w) <= KZ_GAP_M and (nv._los_dry(cells, a, b_ + 1, ws) if ws is not None else nv._los(cells[a], cells[b_ + 1])): b_ += 1
             out.append(pt(cells[b_])); a = b_
         if not out: return None
         return out, (out[-1][0], out[-1][1], cells[-1]), L[-1], self.cost(zs, P[:via + 1] + (self.descent(mf, ch[via]) if mf[ch[via]] != INF else P[via:]))
@@ -190,10 +196,13 @@ class KillZones:
         nv = self.nav; kb = nv.open_k(b["x"], b["z"]); mf = self.main_field(team, cp)
         if kb is None or nv.field[cp][kb] == INF: return ln, via, info
         m0_ = self.descent(mf if mf[kb] != INF else nv.field[cp], kb)
-        if self.linked: self.ctx.inc("kz_link_skip"); return ln, via, info
+        if self.linked:
+            if not KZLINK_ON: self.ctx.inc("kz_link_skip"); return ln, via, info
+            self.ctx.inc("kz_link_walk")
         if via is None: pts = m0_
         else:
-            pp = lanes.paths.get(i) or [(b["x"], b["z"]), (via[0], via[1])]; pts = []
+            pp = lanes.paths.get(i) or [(b["x"], b["z"]), (via[0], via[1])]; pts = []; br_ = getattr(lanes, "bridge", {}).get(i)
+            if br_: pp = list(pp) + [(nv.x0 + br_[2] % nv.w + 0.5, nv.z0 + br_[2] // nv.w + 0.5), (via[0], via[1])]   # s8t506 BRIDGELANE: over the bridge and on
             for a, c in zip([(b["x"], b["z"])] + list(pp), pp):
                 n_ = max(1, int(math.hypot(c[0] - a[0], c[1] - a[1]) / 4.0)); pts += [(a[0] + (c[0] - a[0]) * q / n_, a[1] + (c[1] - a[1]) * q / n_) for q in range(1, n_ + 1)]
             if mf[via[2]] != INF: pts += self.descent(mf, via[2])
@@ -205,7 +214,7 @@ class KillZones:
         if r is None or r[3] > 0.5 * c0: self.ctx.inc("kz_way_none"); return ln, via, info + f" | kill zone cost {c0:.0f} m, no way round"
         path, v2, L, c1 = r; cx, cz, _ = nv.cps[cp]
         side = "left" if (v2[0] - b["x"]) * (cz - b["z"]) - (v2[1] - b["z"]) * (cx - b["x"]) < 0 else "right"
-        lanes.paths[i] = path; brg = lanes.meta.get(i, (None, 0.0))[0]
+        lanes.paths[i] = path; getattr(lanes, "bridge", {}).pop(i, None); brg = lanes.meta.get(i, (None, 0.0))[0]
         lanes.meta[i] = (brg, (math.degrees(math.atan2(v2[0] - cx, v2[1] - cz)) - (brg or 0.0) + 180.0) % 360.0 - 180.0)
         self.ctx.inc("kz_lane_avoid")
         return side, v2, f"KILLZONE round {', '.join(f'({q[0]:.0f},{q[1]:.0f}) {q[2]} men' for q in zs[:3])}: {L:.0f} m (direct {direct:.0f} m), losses cost {c1:.0f} instead of {c0:.0f} m | was {ln} | " + info

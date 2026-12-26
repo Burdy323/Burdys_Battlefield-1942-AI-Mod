@@ -47,6 +47,13 @@ try:
     from . import switches as _sw41
     FAR_ON = _sw41.flag("pocketfar", True)
 except Exception: FAR_ON = True
+# s8t494 POOLSWIM. FACTS [V server round 12-21 18:11:44-18:27 FH Alpenfestung, scratchpad p3 pk.py / pk2.py]: bot42 (no parachute) came down with his burning B-26 on the 50 deg bank of the gorge at
+# (1326,997), ground 20 m, water level 20 m; that water has no point field at all (1700 of the map's 24600 deep cells), so the search ended at its edge ('no way out found', 0 ms) and he pressed at the
+# bank for 16 min (115 STUCKPOS; bot35 07:54 the same place). 55 m of swimming south a bank under 42 deg leads to open ground with fields. RULE [D]: when the search met water without a field and found
+# nothing, it runs once more with that water as a way (at its surface, at most SWIM_M of it); he follows the way leg by leg, also while he swims (swum). Switch poolswim.
+POOL_COST = 1.5   # (a swum metre against a walked one)
+try: POOL_ON = _sw41.flag("poolswim", True)
+except Exception: POOL_ON = True
 # v59z225 (s8t325): the rules took plans none / OBJ / OBJHOLD only - a man stranded in a FIGHT stayed (real round 2 bot15: 80 s in FIGHT at (1232,966)
 # on the strip, 23:52:45-23:54:10). FACTS [V 30 real brain logs 11-27..12-01, STILL lines = 20 s+ standing]: of 98 STILL lines in plan FIGHT 79 had an
 # own sighting within 1.5 s (bot15's three among them, 'seen 61 0.7-0.9s': a real fight - left alone), 16 within 10 s, 3 none for 10+ s (13-62 s, Omaha
@@ -204,9 +211,10 @@ class Pocket:
         while True:
             try: next(g)
             except StopIteration as e_: return e_.value
-    def _way_gen(self, b, t, blk, fs, reach, pops_max, blocks):
+    def _way_gen(self, b, t, blk, fs, reach, pops_max, blocks, swim=False):
         """way_out as a generator (s8t341: yields every 512 pops - the far search runs in slices, _far_tick); returns way_out's value"""
         n = self.nav; x0, z0 = int(math.floor(b["x"])), int(math.floor(b["z"])); fs = fs or self._foe_fields(t)
+        pool = False; wet_ = lambda h: swim and h <= n.wl - 1.0   # s8t494 POOLSWIM: swum at the surface
         d = {(x0, z0): 0.0}; prev = {}; pq = [(0.0, x0, z0)]; hc, gc = self._hc, self._gc; pops = 0; tried = 0; lc = {}; wb = set(); wbest = None; wlast = None; nbk = [0]
         def good(k):   # a field that leads on without a bank nobody climbs (looked at once per 4 m block that has a field; s8t341 review: only those count)
             b4 = (k % n.w // 4, k // n.w // 4)
@@ -218,7 +226,7 @@ class Pocket:
             return lc[b4]
         def ht(c):
             if c not in hc: hc[c] = self.h(c[0] + 0.5, c[1] + 0.5)
-            return hc[c]
+            return max(hc[c], n.wl - 1.0) if swim and hc[c] is not None else hc[c]
         def sl(c):
             if c not in gc: gc[c] = self.slope(c[0] + 0.5, c[1] + 0.5)
             return gc[c]
@@ -232,16 +240,19 @@ class Pocket:
                 wat = bool(n.water is not None and n.water[k])
                 if not wat and not (n.wet is not None and n.wet[k]) and good(k):
                     pth = self._back(prev, (x, z))
-                    if self._drop_m(pth) <= DROP_RUN_M: return "land", pth, 0.0, None
+                    if swim:
+                        m_ = sum(math.hypot(q[0] - p_[0], q[1] - p_[1]) for p_, q in zip(pth, pth[1:]) if wet_(ht((int(q[0]), int(q[1])))))
+                        if m_ <= SWIM_M and self._drop_m([q for q in pth if not wet_(ht((int(q[0]), int(q[1]))))]) <= DROP_RUN_M: return "swim", pth, m_, None
+                    elif self._drop_m(pth) <= DROP_RUN_M: return "land", pth, 0.0, None
                     lc[(k % n.w // 4, k // n.w // 4)] = False   # (down a cliff: not this way)
-                if wat and tried < 24 and (x // 8, z // 8) not in wb:   # the water: one cell per 8 m block, the shortest walk + swim (a swim metre counts 1.5)
+                if wat and not swim and tried < 24 and (x // 8, z // 8) not in wb:   # the water: one cell per 8 m block, the shortest walk + swim (a swim metre counts 1.5)
                     tried += 1; wb.add((x // 8, z // 8)); best = None; ex_ = None
                     for f in fs:
                         if f[k] == _nm.INF: continue
                         m = self.swim_len(f, k)
                         if m is not None and (best is None or m < best): best = m
                     if best is None:
-                        ex_ = self.learned_exit(x + 0.5, z + 0.5, b)
+                        ex_ = self.learned_exit(x + 0.5, z + 0.5, b); pool = pool or all(f[k] == _nm.INF for f in fs)
                         if ex_ is not None: best = ex_[2]
                     if best is not None and (wbest is None or dd + 1.5 * best < wbest[0]): wbest = (dd + 1.5 * best, (x, z), best, ex_)
                     elif best is None and wlast is None:   # the last resort: a field that leaves the water by a building link
@@ -250,7 +261,7 @@ class Pocket:
             if wbest is not None and dd > wbest[0] - 1.5 * min(wbest[2], 60.0): break   # no later cell can be much better
             h_ = ht((x, z))
             if h_ is None: continue
-            if n.wl is not None and h_ < n.wl - 1.5 and (k is None or (n.water is not None and n.water[k])): continue   # deep water is an end, not a way
+            if not swim and n.wl is not None and h_ < n.wl - 1.5 and (k is None or (n.water is not None and n.water[k])): continue   # deep water is an end, not a way
             for dx, dz, c in NB8:
                 q = (x + dx, z + dz)
                 if math.hypot(q[0] - x0, q[1] - z0) > reach or q in blk: continue
@@ -260,10 +271,13 @@ class Pocket:
                 if up > 0.05 and (sl(q) > CLIMB or up > CLIMB): continue
                 low_ = n.wl is not None and hq < n.wl + 3.0   # (the last metres into the water may fall)
                 if up < -DROP_BAN and dd > 3.0 and not low_: continue   # not over a cliff
-                nd = dd + c * (1.0 + 2.0 * max(0.0, up)) + (10.0 * c if up < -DROP_FREE and not low_ else 0.0)
+                nd = dd + c * (POOL_COST if wet_(hq) else 1.0 + 2.0 * max(0.0, up)) + (10.0 * c if up < -DROP_FREE and not low_ else 0.0)
                 if nd < d.get(q, 1e9): d[q] = nd; prev[q] = (x, z); heapq.heappush(pq, (nd, q[0], q[1]))
         if wbest is not None: return "water", self._back(prev, wbest[1]), wbest[2], wbest[3]
-        return ("water", self._back(prev, wlast[0]), wlast[1], None) if wlast is not None else None
+        if wlast is not None: return "water", self._back(prev, wlast[0]), wlast[1], None
+        if pool and POOL_ON and not swim:
+            self.ctx.inc("pocket_pool"); return (yield from self._way_gen(b, t, blk, fs, reach, pops_max, blocks, True))
+        return None
     @staticmethod
     def _back(prev, c):
         out = [c]
@@ -309,7 +323,7 @@ class Pocket:
         if not cut: self.ctx.inc("pocket_far_found" if w else "pocket_far_noway")
         if self.ctx.stats.get("pocket_far_found", 0) + self.ctx.stats.get("pocket_far_noway", 0) <= 40:
             self.ctx.log(f"POCKET FAR bot{i} t{j['t']} at ({j['x']:.1f},{j['y']:.1f},{j['z']:.1f}) {j['kind']}: {j['why']} -> "
-                         + ("cut off" if cut else (f"out by {'the water' if w[0] == 'water' else 'land'} at ({w[1][-1][0]:.0f},{w[1][-1][1]:.0f}), {len(w[1])} m walk" if w else "no way out found"))
+                         + ("cut off" if cut else (f"out by {'land' if w[0] == 'land' else 'the water'} at ({w[1][-1][0]:.0f},{w[1][-1][1]:.0f}), {len(w[1])} m walk" if w else "no way out found"))
                          + f" ({j['cpu'] * 1000:.0f} ms in {j['sl']} slices, {now - j['t0']:.1f} s)")
         if j["kind"] == "new":
             if cut: return
@@ -328,7 +342,7 @@ class Pocket:
         o = self.out.get(i)
         if o is not None:
             ag_ = bool(o.get("fight") and pl and pl.get("state") in FIGHT_STATES and o["sol"] == b.get("sol") and self._blind(i, now) >= FIGHT_BLIND_S)   # v59z225: a fight plan landed again (a batched search), still nothing in sight - he walks on
-            if o["sol"] != b.get("sol") or (pl and not ag_ and pl.get("state") not in ("OBJ", "OBJHOLD", "MOVE", "HOLD", "WINHOLD", "NOCOVER")) or now - o["t0"] > WALK_MAX_S * (2.5 if o.get("far") else 1.0): self.out.pop(i, None); self.rec.pop(i, None)   # s8t341: a far way out walks up to 170 m
+            if o["sol"] != b.get("sol") or (pl and not ag_ and pl.get("state") not in ("OBJ", "OBJHOLD", "MOVE", "HOLD", "WINHOLD", "NOCOVER")) or now - o["t0"] > WALK_MAX_S * (2.5 if o.get("far") or o["kind"] == "swim" else 1.0): self.out.pop(i, None); self.rec.pop(i, None)   # s8t341: a far way out walks up to 170 m
             else:   # (review s8t325: the fight plan is ended only when the walk goes on - ended walks leave the main loop's pl as it is)
                 if ag_: self._end_fight(i); self.ctx.inc("pocket_fight_again")
                 return self._walk(i, b, now, o)
@@ -397,7 +411,7 @@ class Pocket:
         self.next[i] = now + AGAIN_S
         self.ctx.inc("pocket_found" if w else "pocket_noway")
         if self.ctx.stats.get("pocket_found", 0) + self.ctx.stats.get("pocket_noway", 0) <= 60:
-            self.ctx.log(f"POCKET bot{i} t{t} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) plan {stt}: {why} -> " + (f"out by {'the water' if w[0] == 'water' else 'land'} at ({w[1][-1][0]:.0f},{w[1][-1][1]:.0f}), {len(w[1])} m walk" + (f", {w[2]:.0f} m swim" if w[0] == "water" else "") if w else "no way out found"))
+            self.ctx.log(f"POCKET bot{i} t{t} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) plan {stt}: {why} -> " + (f"out by {'land' if w[0] == 'land' else 'the water'} at ({w[1][-1][0]:.0f},{w[1][-1][1]:.0f}), {len(w[1])} m walk" + (f", {w[2]:.0f} m swim" if w[0] == "water" else "") if w else "no way out found"))
         if not w:
             if fs_: self.noway_req[i] = pl["cp"]   # another point for him (main loop)
             return False
@@ -438,7 +452,7 @@ class Pocket:
         err = (math.degrees(math.atan2(gx - b["x"], gz - b["z"])) - b.get("hd", 0.0) + 180.0) % 360.0 - 180.0
         if b.get("pose") in (1, 2) and now - o.get("pt", -1e9) > 1.5: o["pt"] = now; self.ctx.set_pose(i, "stand")
         self.ctx.send(f"ctl {i} 0.00 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS}"); self.ctx.send(f"mv {i} {gx:.2f} {gz:.2f} 1 400"); self.mover._wake(i, b); self.ctx.inc("pocket_walk_ticks")
-        if o["kind"] == "water" and i not in self.free: self.free[i] = (b.get("sol"), now + FREE_S)
+        if o["kind"] in ("water", "swim") and i not in self.free: self.free[i] = (b.get("sol"), now + FREE_S)
         return True
     def _done(self, i, b, now, o):
         self.out.pop(i, None); self.rec.pop(i, None); self.ctx.inc("pocket_out_" + o["kind"])
@@ -447,9 +461,10 @@ class Pocket:
             if e: self.ctx.plan[i] = dict(state="MOVE", target=(e[0], e[1]), land=(e[0], e[1]), t0=now, why="swim exit: out of a dead end", swim_exit=True, bad=[], prog=[now, b["x"], b["z"]])   # a proven exit: bf42brain swims him there
         if self.ctx.stats.get("pocket_out_land", 0) + self.ctx.stats.get("pocket_out_water", 0) <= 60: self.ctx.log(f"POCKET bot{i} out at ({b['x']:.1f},{b['z']:.1f}) after {now - o['t0']:.0f} s ({o['kind']})")
     def swum(self, i, b, now):
-        """bot i swims (main loop): the walk to the water is over"""
+        """bot i swims (main loop): the walk to the water is over; s8t494 POOLSWIM: -> True while his way goes on through the water (he is driven here)"""
         o = self.out.get(i)
         if o is not None:
+            if o["sol"] == b.get("sol") and o["kind"] == "swim" and now - o["t0"] <= WALK_MAX_S * 2.5: self.ctx.inc("pocket_swim_ticks"); return self._walk(i, b, now, o)
             if o["sol"] == b.get("sol") and o["kind"] == "water": self._done(i, b, now, o)
             else: self.out.pop(i, None); self.rec.pop(i, None)
     # ------------------------------------------------------------------ learning

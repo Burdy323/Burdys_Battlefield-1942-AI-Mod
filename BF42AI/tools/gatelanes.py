@@ -28,6 +28,7 @@ import numpy as np
 HERE_T = os.path.dirname(os.path.abspath(__file__)); BF42AI = os.path.dirname(HERE_T)
 sys.path.insert(0, HERE_T); sys.path.insert(0, BF42AI)
 import tplres, worldnav
+import navio   # s8t501: walking maps, packed or not
 from brainlib.hazards import wires_from_static
 from brainlib.breach import wreck_strips, WRECK_GAP_GROW_M   # v59z221: the strips as the coil lies (pitch / roll)
 GL_VER = 2   # v59z218: 2 = lanes / width / width_gap per coil (+ the walking map as built)
@@ -47,6 +48,7 @@ def tris_near(objs, colstore, box):
         for f, off, rot, coll in tplres.meshes(o["t"]):
             if coll != "1" or f not in colstore or not colstore[f] or isinstance(off[0], str): continue
             V, F, _ = colstore[f][-1]
+            if len(V) == 0 or len(F) == 0: continue   # s8t450 (Tarawa build 2026-12-15: 'matmul: Input operand 1 has a mismatch in its core dimension 0' killed worldnav / vclear / wayout / shoregen -> no deck rim for the pier): a collision mesh without vertices or faces adds nothing
             L = np.array([v[:3] for v in V]); Rk = worldnav.rotm(*rot) if rot != (0, 0, 0) else np.eye(3)
             W = (R @ (Rk @ L.T + np.array(off)[:, None])).T + P
             t = W[np.array([f_[:3] for f_ in F])]
@@ -178,7 +180,7 @@ if __name__ == "__main__":
     T = worldnav.Terrain(open(hm, "rb").read()); base_open = None
     if "--nav" in sys.argv:
         import struct
-        with open(sys.argv[sys.argv.index("--nav") + 1], "rb") as fh: n_ = struct.unpack("<I", fh.read(4))[0]; m_ = json.loads(fh.read(n_)); gr_ = fh.read(m_["w"] * m_["h"])
+        with navio.opened(sys.argv[sys.argv.index("--nav") + 1]) as fh: n_ = struct.unpack("<I", fh.read(4))[0]; m_ = json.loads(fh.read(n_)); gr_ = fh.read(m_["w"] * m_["h"])
         class _Open:   # (x, z) in open as built, without building a set of the whole map
             def __contains__(self, c):
                 gx, gz = c[0] - int(m_["x0"]), c[1] - int(m_["z0"])

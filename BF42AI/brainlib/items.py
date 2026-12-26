@@ -15,6 +15,12 @@ BODY_VT = 0x8EB128
 REFRESH_S = 3.0          # re-read item lists (respawns change kits)
 SELECT_HOLD_MS = 300     # how long the select slot is held
 RETRY_S = 1.0            # re-press when the index has not changed after this long
+# s8t509 QUICKSEL. FACT [V 10 Amiens server rounds, ITEMSEL / ITEMRETRY lines]: the game refuses a switch while the held rifle's bolt still moves (W+0x18C > 0: 22-63 refusals a round); the next press came 1.0 s later, a grenade throw gives up after 1.5 s - 4 of 10
+# throws that were given up still held the rifle, and the request stayed open afterwards. RULE [D] (switch quicksel): after a refusal the item is asked for again RESEL_S later; who gives up takes his request back (drop)
+RESEL_S = 0.3
+try:
+    from . import switches as _sw509; QUICKSEL_ON = _sw509.flag("quicksel", True)
+except Exception: QUICKSEL_ON = True
 
 class Items:
     def __init__(self, ctx):
@@ -112,6 +118,7 @@ class Items:
         if kv.get("after") == p[2]: self.ctx.inc("sel_ok")
         else:
             self.ctx.inc("sel_refused")
+            if QUICKSEL_ON and p[1].isdigit() and int(p[1]) in self.want and str(self.want[int(p[1])][0]) == p[2]: self.__dict__.setdefault("refused", set()).add(int(p[1]))
             if self.ctx.rn("sel_refused") <= 40: self.ctx.log(f"ITEMSEL refused bot{p[1]} item {p[2]} holding {self.current_name(int(p[1]))}: {' '.join(p[3:])}")
     def _busy(self, data):
         p = data.split()
@@ -177,13 +184,17 @@ class Items:
                 k = inv["ids"].get(sl[c]) if sl and c is not None and 0 <= c < len(sl) else None   # 0x539810 = W+0x264 - tpl+0x538
                 if k is not None and k < len(inv["objs"]):                                          # (tplmap: timeToNotAllowChange) vs 0x539A10)
                     W = inv["objs"][k]; self.ctx.send(f"peek yW{i} {W:#x} 0x2D4")
-        if not w or w[0] != index or now - w[1] > RETRY_S:
+        if not w or w[0] != index or now - w[1] > (RESEL_S if i in self.__dict__.get("refused", ()) else RETRY_S):
+            self.__dict__.setdefault("refused", set()).discard(i)
             if not 1 <= index <= 8: return False          # only events 9+N (N 1..8) map to enableItem(N)
             self.want[i] = (index, now); self.ctx.inc("item_press")
             # v40t (DLL v81): 'sel i N' raises the game's item event 9+N on the body (exe 0x4F8C40) on the game thread. Replaces the
             # MenuSelect ctlx press: a14 showed keys stuck at 1 across re-presses and presses that never reached the slot.
             self.ctx.send(f"sel {i} {index}"); self.ctx.__dict__.setdefault("sel_t", {})[i] = now   # v40u: ab.py item lock after hand-back
         return False
+    def drop(self, i, index):
+        """s8t509 QUICKSEL: bot i no longer wants item index"""
+        if QUICKSEL_ON and (self.want.get(i) or (None,))[0] == index: self.want.pop(i, None); self.ctx.inc("item_want_dropped")
     def flush(self, now):
         """Release select slots whose hold time is over (ctlx value 0)."""
         pr = getattr(self.ctx, "pending_release", {})

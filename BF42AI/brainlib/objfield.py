@@ -32,6 +32,9 @@ AW_EVAL_S, AW_M, AW_JOB_S, AW_SLOT_M, AW_SP_M, AW_ORDER_S, AW_TEAM_FRAC, AW_RECH
 # crew.FIELDRIDE_ON (want_board pin, jeep_mission drive + drop); a lost ride is tried again every AW_RIDE_RETRY_S, a man beyond AW_M with no jeep
 # hands the job on. Switch fieldride.
 AW_RIDE_M, AW_JEEP_M, AW_RIDE_MAX_M, AW_WALK_MPS, AW_JEEP_MPS, AW_RIDE_OVER_S, AW_RIDE_GAIN, AW_RIDE_S, AW_RIDE_RETRY_S = 150.0, 100.0, 1000.0, 3.5, 12.0, 15.0, 0.8, 150.0, 20.0
+# s8t506 STRANDKNOW. FACT [V 15 server rounds, audit]: 'STRANDED = no own spawn point near' was decided at the round's start, when no spawn point is known yet: 2-5 men a round set off for an airfield and were called back at the
+# recheck 30 s later (35 'spawner no longer stranded'). RULE [D] (switch strandknow): no verdict before a spawn point of that team is known (asked again after 3 s). 0 = as before
+STRANDKNOW_ON = _sw.flag("strandknow", True)
 try: FIELDRIDE_ON = _sw.flag("fieldride", True)
 except Exception: FIELDRIDE_ON = True
 # s8t379 OBJIDLE (USER BoB quick test 2026-12-08: 'some bots stand completely still and do nothing for large passes of time instead of moving towards
@@ -192,6 +195,7 @@ class ObjField:
         for k, e in self.sp.items():
             if now - e["chk"] >= AW_RECHECK_S:
                 e["chk"] = now; st_ = not self.ss._near_own(e["t"], e["x"], e["z"])
+                if st_ and STRANDKNOW_ON and not any(g_["team"] == e["t"] and g_["pts"] for g_ in self.ss.groups.values()): st_ = False; e["chk"] = now - AW_RECHECK_S + 3.0; self.ctx.inc("airwalk_unknown_yet")   # s8t506 STRANDKNOW
                 if st_ and any(own.get(n_) not in (None, 0, e["t"]) for n_, c_ in cpd.items() if math.hypot(c_[0] - e["x"], c_[1] - e["z"]) < 150.0): st_ = False   # review s8t374 [3]: an airfield the enemy holds gets no waiter
                 if st_ != e["stranded"]: self.ctx.inc("airwalk_sp_log")
                 if st_ != e["stranded"] and self.ctx.rn("airwalk_sp_log") <= 30:

@@ -15,6 +15,9 @@ The state is st["wayout"] / ["wayout_sp"] / ["wayout_zone"] - st["esc"] is the A
 import heapq, math, time
 from . import switches as _sw
 from .core import wrap
+from . import vunder as _vu   # s8t495
+from . import slowmove as _slow500, hillspeed as _hs500   # s8t500 SLOWMOVE / HILLSPEED
+DROP_K = 0.7   # [D] s8t500: a steep way down costs this share of the climb back
 ON = _sw.flag("escape", True)
 ESC_N, ESC_OPTS, ESC_AGAIN = 2, 6, 14
 ESC_GO_M, ESC_OUT_M = 8.0, 5.0
@@ -113,10 +116,19 @@ class HullSearch:
         k = self.C.pop((h, 1), None); q = self.grid(h, 1); self.C.pop((h, 1), None)
         if k is not None: self.C[(h, 1)] = k
         return q
-    def run(self, x, z, hull, kd, g=1.0, avoid=(), prefer=(), ban=(), go=ESC_GO_M, gm=None, nodes=None, heur=None):
+    def rise(self, hp, ax, az, bx, bz, d):
+        """s8t500: what the climb from a to b (d metres) costs a vehicle of prices hp (brainlib/hillspeed.py); steep ground down = most of the way back up"""
+        r = (self.height(bx, bz) - self.height(ax, az)) / d; b = _hs500.rise_bin(abs(r))
+        return 0.0 if not b else hp[b] * d if r > 0.0 else hp[b] * d * DROP_K if b >= 3 else 0.0
+    def height(self, x, z):
+        k = (int(x * 2.0), int(z * 2.0)); y = self.H.get(k)
+        if y is None: y = self.H[k] = self.vn.ground(x, z)
+        return y
+    def run(self, x, z, hull, kd, g=1.0, avoid=(), prefer=(), ban=(), go=ESC_GO_M, gm=None, nodes=None, heur=None, hp=None):
         """generator (a yield every 24 poses); its value: [(gear, turn -1 / 0 / 1, metres, x, z, heading at its end)] or None"""
         k = KTURN[kd] * min(1.15, max(0.6, g)); st_t = math.radians(HD) / k; n_t = max(1, int(round(st_t / 0.7))); moves = []
         for sg in (1, -1): moves += [(sg, 0, 0.75, 1), (sg, 1, st_t, n_t), (sg, -1, st_t, n_t)]
+        self.H = {}; hp = None if hp is None or self.vn.k(x, z) in (getattr(self.vn, "ubr", None) or ()) else hp   # (on a bridge the ground says nothing)
         hi = int(round(hull / HD)) % NH; i0, j0 = int((x - self.ox) * 2), int((z - self.oz) * 2); s0 = (i0, j0, hi); l0 = self.level(i0, j0, hi)
         op = [(0.0, 0, x, z, math.radians(hi * HD), s0, l0, 0, 0)]; G = {s0: 0.0}; prev = {}; shut = set(); cnt = n = 0; end = None
         while op:
@@ -140,6 +152,7 @@ class HullSearch:
                 c = d * (1.0 if sg > 0 else 1.15) + 1.2 * l1 + (0.25 if t else 0.0)
                 if sg0 and sg != sg0: c += 2.0
                 elif sg0 and t != t0: c += 0.4
+                if hp is not None: c += self.rise(hp, px, pz, qx, qz, d)
                 rr = math.hypot(qx - x, qz - z)
                 if prefer and rr > 3.0 and not any(abs(wrap(hd_of(qx - x, qz - z) - p)) < 40.0 for p in prefer): c += 0.6 * d
                 ng = gs + c
@@ -187,14 +200,25 @@ class Escape:
         sp["t"] = now; self.c.ctx.inc("esc_begin"); self._object(v, sp, x, z, hull, push)
         st["wayout"] = dict(n=0, again=0, t0=now, x0=x, z0=z, push=push); self._look(i, v, st, x, z, hull); return True
 
+    def leave(self, i, v, st, x, z, hull, now):
+        """s8t495 VUNDER: a way out from here though nothing was pushed against (no object in front of the hull) -> True"""
+        if not ON or self.c.vn is None: return False
+        sp = st.get("wayout_sp")
+        if sp is None or math.hypot(x - sp["x"], z - sp["z"]) > ESC_SPOT_M or now - sp["t"] > ESC_SPOT_S: sp = st["wayout_sp"] = dict(x=x, z=z, t=now, n=0, obj=[], ends=[], ban=[], bad=0)
+        sp["t"] = now; self.c.ctx.inc("esc_leave"); st["wayout"] = dict(n=0, again=0, t0=now, x0=x, z0=z, push=1.0); self._look(i, v, st, x, z, hull); return True
+
     def _look(self, i, v, st, x, z, hull, stage=0):
         """starts a search; stage 0 = not to where an earlier try ended, 1 = anywhere, 2 = with the newest objects only"""
         c = self.c; e = st["wayout"]; sp = st["wayout_sp"]; vd = c.vdrv; kd = vd.kind(v)[0] if vd is not None else "track"; g = vd.gain(v) if vd is not None else 1.0; dm = getattr(c, "dmem", None)
         if stage == 0 and not sp["ends"]: stage = 1
         if stage == 2: sp["obj"] = sp["obj"][-1:]
-        if stage != 1 or e.get("hs") is None or e["hs_xz"] != (x, z, hull): e["hs"] = HullSearch(c.vn, x, z, self._fp(v), bool(c.amphibious(v)), self._around(v, x, z), sp["obj"]); e["hs_xz"] = (x, z, hull)
-        e["job"] = e["hs"].run(x, z, hull, kd, g, sp["ends"][-4:] if stage == 0 else (), (dm.outs(x, z)[:2] if dm is not None and stage == 0 else ()), sp["ban"][-12:]); e["stage"] = stage; e["ms"] = e.get("ms", 0.0); e["mv"] = None
+        if stage != 1 or e.get("hs") is None or e["hs_xz"] != (x, z, hull): e["hs"] = HullSearch(c.vn, x, z, self._fp(v), bool(c.amphibious(v)), self._around(v, x, z), sp["obj"]); e["hs_xz"] = (x, z, hull); self.c.ctx.inc("vunder_mask", 1 if _vu.mask(e["hs"], c.vn, v.get("y"), bool(c.amphibious(v))) else 0)   # s8t495 VUNDER (1)
+        e["job"] = e["hs"].run(x, z, hull, kd, g, sp["ends"][-4:] if stage == 0 else (), (dm.outs(x, z)[:2] if dm is not None and stage == 0 else ()), sp["ban"][-12:], hp=self._price(v)); e["stage"] = stage; e["ms"] = e.get("ms", 0.0); e["mv"] = None
 
+    def _price(self, v):
+        h = getattr(self.c, "hill", None); return h.price(v.get("name")) if h is not None else None
+    def _slowk(self, v):
+        h = getattr(self.c, "hill", None); return _slow500.slow_k(h.flat(v.get("name"))) if h is not None else 1.0
     def _slice(self, i, v, st, x, z, hull, now):
         """a piece of the search -> True when its moves are known"""
         e = st["wayout"]; t0 = time.perf_counter()
@@ -211,12 +235,12 @@ class Escape:
             k = sp["bad"]; sp["bad"] += 1; sg = -1 if sg0 > 0 else 1
             if k % 4 >= 2: sg = -sg
             t = (0, 0, 1, -1, -1, 1)[k % 6]; mv = [(sg, t, 6.0, x, z, hull + 60.0 * t)]
-        e["mv"] = list(mv); e["job"] = None; self._start(e, x, z, hull, now)
+        e["mv"] = list(mv); e["job"] = None; e["sk"] = self._slowk(v); self._start(e, x, z, hull, now)
         self._log(f"VESCAPE bot{i} {v.get('name')} at ({x:.1f},{z:.1f}) hd {hull:.0f} by {how} {e['stage']} ({e['hs'].n} poses, {e['ms']:.0f} ms, try {sp['n']} here, objects {len(sp['obj'])}): " + ", ".join(("fwd" if m[0] > 0 else "back") + ("" if m[1] == 0 else " right" if m[1] > 0 else " left") + f" {m[2]:.1f}" for m in mv[:9]))
         e["ms"] = 0.0; return True
 
     def _start(self, e, x, z, hull, now):
-        m = e["mv"][0]; e.update(tm=now, px=x, pz=z, ph=hull, pt=now, until=now + min(ESC_MAX_S, 2.5 + m[2] * 0.9), gone=0.0, lx=x, lz=z)
+        m = e["mv"][0]; e.update(tm=now, px=x, pz=z, ph=hull, pt=now, until=now + min(ESC_MAX_S, 2.5 + m[2] * 0.9) * e.get("sk", 1.0), gone=0.0, lx=x, lz=z)
 
     def drive(self, i, v, st, x, z, hull, now):
         """-> (steer, throttle) while st['esc'] stands; ends it"""
@@ -237,13 +261,15 @@ class Escape:
                 self._look(i, v, st, x, z, hull); return 0.0, 0.0
             self._start(e, x, z, hull, now); sg, t, L, ex, ez, eh = e["mv"][0]
         if math.hypot(x - e["px"], z - e["pz"]) >= ESC_NOPROG_M or abs(wrap(hull - e["ph"])) > 10.0: e["px"], e["pz"], e["ph"], e["pt"] = x, z, hull, now
-        if now > e["until"] or now - e["pt"] > ESC_NOPROG_S:
+        if now - e["pt"] > ESC_NOPROG_S and now - e["pt"] < _slow500.MAX_S and _slow500.goes(now - e["pt"], math.hypot(x - e["px"], z - e["pz"]), abs(wrap(hull - e["ph"]))): self.c.ctx.inc("esc_slow"); slow = True   # s8t500 SLOWMOVE: this move goes, slowly
+        else: slow = False
+        if now > e["until"] or (now - e["pt"] > ESC_NOPROG_S and not slow):
             if math.hypot(x - e["x0"], z - e["z0"]) >= ESC_GO_M * 0.9: self.finish(i, v, st, x, z, now, True); return 0.0, 0.0
-            if now - e["pt"] > ESC_NOPROG_S:   # this move does not go from this pose, whatever is in its way
+            if now - e["pt"] > ESC_NOPROG_S and not slow:   # this move does not go from this pose, whatever is in its way
                 sp["ban"].append((x, z, hull, sg, t)); self.c.ctx.inc("esc_blocked")
                 if t == 0: self._object(v, sp, x, z, hull, sg)
             e["n"] += 1; e["push"] = float(sg)
-            if now - e["t0"] > ESC_ALL_S or e["n"] >= ESC_OPTS: self.finish(i, v, st, x, z, now, False); return 0.0, 0.0
+            if now - e["t0"] > ESC_ALL_S * e.get("sk", 1.0) or e["n"] >= ESC_OPTS: self.finish(i, v, st, x, z, now, False); return 0.0, 0.0
             self._look(i, v, st, x, z, hull); return 0.0, 0.0
         er = wrap(eh - hull)
         if t: s = float(t) * min(1.0, 0.35 + abs(er) / 25.0)
@@ -276,4 +302,5 @@ class Escape:
         def f(k):
             e = ex(k) if ex else 0.0
             return None if e is None else e + (ESC_ZONE_COST if k in cells else 0.0)
+        if ex is None or getattr(ex, "d", None) is not None: f.d = ("zone", cells, ESC_ZONE_COST, getattr(ex, "d", None))   # s8t442 SECONDCORE
         return f

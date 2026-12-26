@@ -55,6 +55,23 @@ def _flag(name):
     except Exception: return True
 
 
+# s8t436 TAXIROOM2 (USER 2026-12-13, Op Hastings, picture: 'this bot was controlling the jet on the right, and couldn't pass the plane on the left (even though he
+# had enough clearance). he then got out of the jet, got into the plane on the left, couldn't get that on the runway (despite again, having plenty of clearance),
+# and then got out and ran away'). FACTS [V replay 23:55:44-23:56:56 + bf42brain.log + offline plans]: bot24's F-4 rolled the route 'onto the line' past the
+# parked Skyraider; planned with a turn of full rudder at any heading error, flown with the DLL's rudder error / 12 deg less the turn rate / 40: the real nose
+# came round 0 -> 20 deg over 40 m where the plan had 37 deg (a turn proportional to the error, full at ~28 deg, fits all four samples); it stopped 0.1 m off
+# the Skyraider's outline, and from there all 2475 routes failed on their first step, because the padded outlines already overlapped - the Skyraider 13 m away
+# then failed the same way for the F-4 left there; the player drove that Skyraider out 25 s later. RULES [D] (switch taxiroom2): (1) the simulated turn is
+# proportional to the heading error (TURN_E); (2) outlines of BANDS2 slices; (3) an obstacle nearer than the pad at the start keeps the room it has
+# (less ROOM_SLACK), so a route that leads away from it is a route; (4) plan() tries a roomy route first, then the ordinary one, then a tight one with more
+# backing up (TIERS: pad, turn radius, backing steps, share of the time); (5) the live guard uses half the plan's pad. 0 = as before.
+BANDS2, TURN_E, ROOM_SLACK, ROOM_MIN = 12, 28.0, 0.1, -0.6
+TIERS = ((1.5, 25.0, (0.0, 6.0, 12.0), 0.3), (1.0, 21.0, (0.0, 6.0, 12.0), 0.3), (0.3, 21.0, (0.0, 6.0, 12.0, 18.0, 25.0), 0.4))
+
+
+ROOM2 = _flag("taxiroom2")
+
+
 def notaxi(key): return str(key or "").lower() in NOTAXI_KEYS and _flag("notaxi")
 
 
@@ -98,6 +115,24 @@ def curve_run(x, z, h0, h1, R, half, lift, grad, cell, height, top, edge=True):
 def wrap(a): return (a + 180.0) % 360.0 - 180.0
 
 
+def turn_by(e, r_turn):
+    """degrees the plane turns in one STEP at heading error e (s8t436: proportional, full at TURN_E; before: the whole error up to the full turn)"""
+    tm = math.degrees(STEP / r_turn); return max(-tm, min(tm, e * tm / TURN_E if ROOM2 else e))
+
+
+def qcr(q):
+    """(corners, centre x, z, radius) of a quad"""
+    cx, cz = (q[0][0] + q[2][0]) * 0.5, (q[0][1] + q[2][1]) * 0.5; return q, cx, cz, math.hypot(q[0][0] - cx, q[0][1] - cz)
+
+
+def touch(A, B):
+    """any quad of A (list of qcr) overlaps any of B"""
+    for qa, ax, az, ar in A:
+        for qb, bx, bz, br in B:
+            if (ax - bx) ** 2 + (az - bz) ** 2 <= (ar + br) ** 2 and overlap(qa, qb): return True
+    return False
+
+
 def quad(x, z, hd, box, pad=PAD):
     """the airframe box (x0, x1, z0, z1: +x right wing, +z nose) at (x, z) heading hd, padded -> 4 world (x, z) corners"""
     x0, x1, z0, z1 = box[0] - pad, box[1] + pad, box[2] - pad, box[3] + pad
@@ -133,7 +168,7 @@ def shape_from_tris(tris, bands=None, res=0.5):
             for j in range(n + 1 - i):
                 u, v = i / n, j / n; P.append((a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v))
     if not P: return None
-    bands = bands or BANDS
+    bands = bands or (BANDS2 if ROOM2 else BANDS)
     bb = (min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P)); L = (bb[3] - bb[2]) / bands or 1.0; parts = []
     for k in range(bands):
         z0, z1 = bb[2] + k * L, bb[2] + (k + 1) * L; xs = [p[0] for p in P if z0 - 0.01 <= p[1] <= z1 + 0.01]
@@ -145,23 +180,55 @@ def obstacle(x, z, hd, box, name, pad=0.0):
     """another plane / parked vehicle -> dict for sim (its box / shape unpadded: the moving plane carries PAD)"""
     bb, parts = shape(box)
     return dict(x=x, z=z, q=quad(x, z, hd, bb, pad), qs=[quad(x, z, hd, b, pad) for b in parts] if len(parts) > 1 else None,
-                r=math.hypot(max(-bb[0], bb[1]), max(-bb[2], bb[3])) + pad, name=name)
+                r=math.hypot(max(-bb[0], bb[1]), max(-bb[2], bb[3])) + pad, name=name, qc=[qcr(quad(x, z, hd, b, pad)) for b in parts])
 
 
-def radius(box): bb = shape(box)[0]; return math.hypot(max(-bb[0], bb[1]), max(-bb[2], bb[3])) + PAD
+def radius(box, pad=PAD): bb = shape(box)[0]; return math.hypot(max(-bb[0], bb[1]), max(-bb[2], bb[3])) + pad
 
 
-def sim(x, z, hd, legs, box, obs, blocked=None, line=None, r_turn=TAXI_R, skip0=SKIP0, limit=None):
+def sim(x, z, hd, legs, box, obs, blocked=None, line=None, r_turn=TAXI_R, skip0=SKIP0, limit=None, pad=PAD):
     """roll the plane along legs -> dict(ok, why, x, z, hd, len, back, hit, aligned); line = (sx, sz, shd): stop with ok once lined up near its
     start (after the route's approach point); limit = stop with ok after this many metres (the live guard's look-ahead)"""
-    rad = radius(box); L = 0.0; back = 0.0
+    rad = radius(box, pad if ROOM2 else PAD); L = 0.0; back = 0.0
     pts_all = [p for lg in legs if lg[0] == "roll" for p in lg[1]] + [lg[1][:2] for lg in legs if lg[0] == "line"]
     span_ = max([math.hypot(p[0] - x, p[1] - z) for p in pts_all] + [sum(lg[1] for lg in legs if lg[0] == "back"), 10.0])
     near = [o for o in obs if math.hypot(o["x"] - x, o["z"] - z) < o["r"] + rad + span_ + 10.0]
     bb, parts = shape(box)
     pl = [(0.0, bb[3]), (0.0, bb[2]), (bb[0], 0.0), (bb[1], 0.0), (bb[0] * 0.5, 0.0), (bb[1] * 0.5, 0.0), (0.0, 0.0)]   # nose, tail, wing tips, mid wings, centre
 
+    room = {}
+    if ROOM2:   # (3): how much room each obstacle leaves at the start
+        for j_, o in enumerate(near):
+            if math.hypot(o["x"] - x, o["z"] - z) >= o["r"] + rad or not touch([qcr(quad(x, z, hd, b, pad)) for b in parts], o["qc"]): continue
+            lo, hi = ROOM_MIN, pad
+            if touch([qcr(quad(x, z, hd, b, lo)) for b in parts], o["qc"]): room[j_] = None; continue   # inside it (a rough outline): not counted until they are apart
+            for _ in range(5):
+                m_ = 0.5 * (lo + hi)
+                if touch([qcr(quad(x, z, hd, b, m_)) for b in parts], o["qc"]): hi = m_
+                else: lo = m_
+            room[j_] = lo - ROOM_SLACK
+
+    def hit2(x, z, hd):
+        c = {}
+        for j_, o in enumerate(near):
+            if math.hypot(o["x"] - x, o["z"] - z) >= o["r"] + rad: continue
+            p_ = room.get(j_, pad)
+            if p_ is None:
+                if 0.0 not in c: c[0.0] = [qcr(quad(x, z, hd, b, 0.0)) for b in parts]
+                if not touch(c[0.0], o["qc"]): room[j_] = -ROOM_SLACK
+                continue
+            if ("b", p_) not in c: c[("b", p_)] = quad(x, z, hd, bb, p_)
+            if not overlap(c[("b", p_)], o["q"]): continue   # (the bounding boxes first: cheap)
+            if p_ not in c: c[p_] = [qcr(quad(x, z, hd, b, p_)) for b in parts]
+            if touch(c[p_], o["qc"]): return o["name"]
+        if blocked is not None and L >= skip0:
+            s, c_ = math.sin(math.radians(hd)), math.cos(math.radians(hd))
+            for lx, lz in pl:
+                if blocked(x + lx * c_ + lz * s, z - lx * s + lz * c_): return "blocked ground"
+        return None
+
     def hit(x, z, hd):
+        if ROOM2: return hit2(x, z, hd)
         if L < skip0: return None
         q = None; qs = None
         for o in near:
@@ -194,8 +261,7 @@ def sim(x, z, hd, legs, box, obs, blocked=None, line=None, r_turn=TAXI_R, skip0=
                 if abs(wrap(hd - shd)) <= ALIGN and abs(off) <= LINE_OFF and -LINE_BEHIND <= a <= LEAD: return res(True, "lined up", al=True)
                 if a > LEAD + 20.0: return res(False, "passed the line start not lined up")
                 cx = sx + ux * (max(a, -APPROACH) + CARROT); cz = sz + uz * (max(a, -APPROACH) + CARROT)
-                e = wrap(math.degrees(math.atan2(cx - x, cz - z)) - hd); tm = math.degrees(STEP / r_turn)
-                hd = wrap(hd + max(-tm, min(tm, e)))
+                hd = wrap(hd + turn_by(wrap(math.degrees(math.atan2(cx - x, cz - z)) - hd), r_turn))
                 x += math.sin(math.radians(hd)) * STEP; z += math.cos(math.radians(hd)) * STEP; L += STEP
                 h = hit(x, z, hd)
                 if h: return res(False, f"rolls into {h}", h)
@@ -210,8 +276,7 @@ def sim(x, z, hd, legs, box, obs, blocked=None, line=None, r_turn=TAXI_R, skip0=
             if line is not None and si is not None and k >= si and abs(wrap(hd - line[2])) <= ALIGN and math.hypot(line[0] - x, line[1] - z) <= NEAR_START:
                 return res(True, "lined up", al=True)
             if math.hypot(tx - x, tz - z) < 2.0: k += 1; continue   # the last point reached
-            e = wrap(math.degrees(math.atan2(tx - x, tz - z)) - hd); tm = math.degrees(STEP / r_turn)
-            hd = wrap(hd + max(-tm, min(tm, e)))
+            hd = wrap(hd + turn_by(wrap(math.degrees(math.atan2(tx - x, tz - z)) - hd), r_turn))
             x += math.sin(math.radians(hd)) * STEP; z += math.cos(math.radians(hd)) * STEP; L += STEP
             h = hit(x, z, hd)
             if h: return res(False, f"rolls into {h}", h)
@@ -240,7 +305,19 @@ def candidates(x, z, hd, lines, backs=BACKS):
     return out
 
 
-def plan(x, z, hd, box, lines, obs, blocked=None, budget_s=0.15, backs=BACKS, max_sims=4000):
+def plan(x, z, hd, box, lines, obs, blocked=None, budget_s=0.15, backs=None, max_sims=4000):
+    """s8t436 TAXIROOM2 (4): the first of TIERS with a route -> its dict + pad (backs given: only those)"""
+    if not ROOM2: return plan1(x, z, hd, box, lines, obs, blocked, budget_s, backs or BACKS, max_sims)
+    n = 0; t = 0.0; why = None; left = budget_s
+    for k, (pad, r_turn, bk, share) in enumerate(TIERS):
+        p = plan1(x, z, hd, box, lines, obs, blocked, left if k == len(TIERS) - 1 else budget_s * share, backs or bk, max_sims, pad, r_turn)
+        n += plan.last[0]; t += plan.last[2]; why = why or plan.last[1]; left = max(0.02, budget_s - t)
+        if p is not None: break
+    plan.last = (n, why, t)
+    return p
+
+
+def plan1(x, z, hd, box, lines, obs, blocked=None, budget_s=0.15, backs=BACKS, max_sims=4000, pad=PAD, r_turn=TAXI_R):
     """-> dict(legs, line=(sx, sz, shd), label, len, back, cost, sims) of the cheapest clear route found within budget_s, else None (with
     plan.last = (sims, why of the cheapest failure))"""
     t0 = time.perf_counter(); best = None; n = 0; why0 = None
@@ -248,12 +325,12 @@ def plan(x, z, hd, box, lines, obs, blocked=None, budget_s=0.15, backs=BACKS, ma
         if best is not None and est >= best["cost"]: break
         if n >= max_sims or time.perf_counter() - t0 > budget_s: break
         legs = ([("back", b)] if b > 0.0 else []) + ([("roll", [via])] if via else []) + [tail]
-        r = sim(x, z, hd, legs, box, obs, blocked); n += 1
+        r = sim(x, z, hd, legs, box, obs, blocked, r_turn=r_turn, pad=pad); n += 1
         if not r["ok"]:
             why0 = why0 or r["why"]; continue
         cost = r["len"] + ln[4] + BACK_COST * b
         if best is None or cost < best["cost"]:
-            best = dict(legs=legs, line=(ln[0], ln[1], ln[2]), label=ln[3], len=r["len"], back=b, cost=cost, sims=n, end=(r["x"], r["z"], r["hd"]))
+            best = dict(legs=legs, line=(ln[0], ln[1], ln[2]), label=ln[3], len=r["len"], back=b, cost=cost, sims=n, end=(r["x"], r["z"], r["hd"]), pad=pad)
     plan.last = (n, why0, time.perf_counter() - t0)
     if best is not None: best["sims"] = n
     return best

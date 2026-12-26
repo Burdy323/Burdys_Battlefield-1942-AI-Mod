@@ -33,7 +33,19 @@ TICK_S = 5.0
 CELL_M = 25.0
 POS_W, POS_MIN_S = 10.0, 60.0
 ATT_MIN_TRIES, ATT_RATE_W, ATT_COST_W = 2, 0.8, 0.2
+# s8t509 ATTLEARN. FACT [V the stored tables of 45 maps / teams]: a 'try' is booked at every new squad order, 18,516 tries against 186 captures -> 262 of 295 attack points stood at the lowest weight 0.6: nothing learned, every
+# attack 40 % less wanted than a defence. RULE [D] (switch attlearn): captures per squad-second under the order, against this team's mean over its points on this map; ATT_S0 squad-seconds of the mean are added to each point (little time = near 1.0),
+# three times the mean = +ATT_UP, a third = -ATT_UP; soldiers lost per squad-second the same way with ATT_LOSS_W. Fewer than ATT_CAPS_MIN captures on the map = 1.0. A table over ATT_FADE_S squad-seconds counts half (old rounds fade).
+ATT_S0, ATT_UP, ATT_LOSS_W, ATT_CAPS_MIN, ATT_FADE_S = 600.0, 0.3, 0.1, 2, 20000.0
+try:
+    from . import switches as _sw509; ATTLEARN_ON = _sw509.flag("attlearn", True)
+except Exception: ATTLEARN_ON = True
 HIST_N = 30
+def forced(t):
+    """s8t497 (tests only): 'cmddoctrine = 1 evo4; 2 elastic' fixes a team's doctrine. FACT [V Alpenfestung 12-21 / 12-22]: 1.8-2.4 enemy dead a minute with evo5 / balanced on the other side, 3.1-4.8 with evo1 / evo4 / elastic: two rounds are comparable only with the same doctrines"""
+    from . import switches as _sw497
+    try: return next((r[1] for r in _sw497.rows("cmddoctrine") if len(r) == 2 and r[0] == str(t)), None)
+    except OSError: return None
 GLOBAL_FILE = "cmdlearn_global.json"   # v59z54c (USER s8t106): doctrine results shared by every map (BF42AI folder)
 PRIOR_W, PRIOR_MIN_N = 1.0, 2          # [D] the shared mean counts as PRIOR_W matches once it has PRIOR_MIN_N matches
 
@@ -127,6 +139,8 @@ class CmdLearn:
                 m = (st[n]["sum"] + w_ * gm_) / (st[n]["n"] + w_); u = m + UCB_C * math.sqrt(math.log(N + 1) / st[n]["n"]) + self.rng.uniform(0.0, 0.01)
                 if best is None or u > best[0]: best = (u, n, m)
             name = best[1]; why = f"UCB {best[0]:.2f} (mean {best[2]:+.2f} over {st[name]['n']} matches)"
+        f_ = forced(t)   # s8t497: a round for a comparison
+        if f_ in pool: name = f_; why = "switch cmddoctrine"
         self.doc[t] = name
         self.ctx.log(f"CMDLEARN t{t} doctrine '{name}' ({why}) knobs {self.knobs(t)} | pool: " + ", ".join(
             f"{n} {(st.get(n) or {}).get('n', 0)}x {((st[n]['sum'] / st[n]['n']) if (st.get(n) or {}).get('n') else 0.0):+.2f}" for n in sorted(pool)))
@@ -143,9 +157,20 @@ class CmdLearn:
     def att_mul(self, t, cp):
         if not self.on: return 1.0
         a = self._team(t)["attack"].get(cp)
+        if ATTLEARN_ON: return self.att_rate(self._team(t)["attack"], cp)
         if not a or a.get("tries", 0) < ATT_MIN_TRIES: return 1.0
         rate = (a.get("caps", 0) + 1.0) / (a["tries"] + 2.0); cost = a.get("loss", 0) / (a.get("caps", 0) + 1.0)
         return max(0.6, min(1.4, 1.0 + ATT_RATE_W * (rate - 0.5) - ATT_COST_W * min(1.0, cost / 10.0)))
+
+    @staticmethod
+    def att_rate(tab, cp):
+        """s8t509 ATTLEARN (rule at ATT_S0): the weight of attack point cp from a team's table {point: {tries, caps, secs, loss}}"""
+        A = [q for q in tab.values() if q.get("secs", 0.0) > 0.0]; a = tab.get(cp)
+        if not a or a.get("secs", 0.0) <= 0.0 or len(A) < 2: return 1.0
+        C, T, L = (sum(q.get(k, 0) for q in A) for k in ("caps", "secs", "loss"))
+        if C < ATT_CAPS_MIN: return 1.0
+        def rel(k, tot): m = tot / T; return max(-1.0, min(1.0, math.log((a.get(k, 0) + m * ATT_S0) / (a["secs"] + ATT_S0) / m) / math.log(3.0))) if tot > 0 else 0.0
+        return 1.0 + ATT_UP * rel("caps", C) - ATT_LOSS_W * rel("loss", L)
 
     @staticmethod
     def _cell(x, z): return f"{int(x // CELL_M)},{int(z // CELL_M)}"
@@ -247,6 +272,11 @@ class CmdLearn:
     def save(self, now):
         if not self.on or not self.path: return None
         dur = (now - self.t0) if self.t0 is not None else 0.0
+        if ATTLEARN_ON:   # s8t509: old rounds fade
+            for t in (1, 2):
+                A = self._team(t)["attack"]
+                if sum(q.get("secs", 0.0) for q in A.values()) > ATT_FADE_S:
+                    for q in A.values(): q.update({k: round(0.5 * v, 1) for k, v in q.items() if k in ("tries", "caps", "secs", "loss")})
         summ = {"when": time.strftime("%Y-%m-%d %H:%M"), "secs": round(dur)}
         if dur >= MIN_MATCH_S:
             self.d["matches"] = self.d.get("matches", 0) + 1

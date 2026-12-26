@@ -13,6 +13,17 @@ Every number is [D]."""
 import math, time
 from .core import occupied   # s8t347 (DLL v105s pcrew)
 from .crew import BREAKOUT_M as _BO_M   # v59z52
+from . import switches as _sw490t, ticketdrive as _td496
+# s8t490 FMNOBACK. FACT [V Alpenfestung 07:46:52-07:47:09]: two M10s 20-30 m past the bridge got 'supports sq5: 50 m behind its moving team' and turned round, back into the exit where four more tanks and
+# two half-tracks were coming out - one Ar234 bomb took five vehicles; 13 of 34 such orders in 8 rounds pointed back (29-102 m). The rule of v59z52 looks at the TEAM (not more than 30 m behind the tank), not at
+# the place 20 / 50 m behind the team: now a place more than TANK_BEHIND_OK_M behind the tank is no order - it goes on with its own mission. Switch fmnoback
+try: FMNOBACK_ON = _sw490t.flag("fmnoback", True)
+except Exception: FMNOBACK_ON = True
+# s8t493 FMDRY [V server round 12-21 15:01 FH Alpenfestung: 'FM t2 sq3 ... team B moves to (1217,438)', bot34 swam at (1218.4,437.7) 35 s later; 28 of 430 positions in 8 rounds
+# lay in deep water]: deep water is an OPEN cell of the nav (men can swim), so the gorge below the bridge was a 'covered position' - the lower, the better hidden.
+# RULE (switch fmdry): a team position never lies in deep water, a deck over it is fine; no dry place ahead at all = no halt there, the squad runs on (as at a blown gate).
+try: FMDRY_ON = _sw490t.flag("fmdry", True)
+except Exception: FMDRY_ON = True
 
 FM_BOUND_M, FM_BOUND_MAX_S, FM_ARRIVE_FRAC, FM_ARRIVE_M = 30.0, 25.0, 0.6, 5.0
 FM_SLOT_R = 18.0              # hold slots within this of a team's position (DEF_SLOT_R 40 for defence)
@@ -42,6 +53,16 @@ FM_LINK_CLEAR_M = 8.0
 # gap of the blown gate coil (866.6,1158.8): a squad queued at the choke halted there, men stood crouched in the only way. No fire-team start, position
 # or rush-end within breach.GATE_CLEAR_M of a blown gate; a squad whose position lies there goes back to walking [D]
 FM_RUSH = True                # switch fmrush
+# s8t506 FMREAL (USER 2026-12-23 Amiens: 'instead of ... going past the tanks and quickly getting over the water, they instead stalled and wasted a lot of time crossing'). FACTS [V 60 saved
+# rounds, all mods: fm_swap_arrived 58, fm_swap_timeout 323]: 85 % of the bounds ended by the clock - the moving team counted every man of the squad on foot, also one 173 m away, who can
+# never be in place in 25 s, and gave him the team's position too. [V replay 00:59-01:11]: the positions lay on the near bank and in the shallows - low ground is hidden ground: (703,693),
+# (711,829), (712,831), (727,761); two men stood 31 s 'in overwatch' at the mouth of the main bridge, 245 m from their point, no enemy in range. RULES [D] (switch fmreal): (1) the teams are
+# the men within FM_CORE_M of the squad's middle - fewer than FM_MIN_FOOT of them: no bounds; the others walk; (2) nobody halts in water, or where the way on crosses deep water or a
+# bridge within FM_CROSS_M: over first; (3) no bounds while no known enemy is within FM_FIRE_M and the point is farther than FM_POINT_M. 0 = as before
+try:
+    from . import switches as _sw506; FMREAL_ON = _sw506.flag("fmreal", True)
+except Exception: FMREAL_ON = True
+FM_CORE_M, FM_CORE_KEEP_M, FM_CROSS_M, FM_FIRE_M, FM_POINT_M, FM_QUIET_S = 45.0, 70.0, 60, 170.0, 110.0, 6.0
 TANK_SUPPORT_M, TANK_BACK_M = 300.0, 20.0
 TANK_PAIR_M = 150.0            # v59z79 [D]: a tank takes up a squad within this; one it already follows is kept out to TANK_SUPPORT_M
 TANK_KEEP_S, TANK_TAKEN_M, TANK_SIDE_M, TANK_PIN_N, TANK_LEAD_M = 40.0, 150.0, 12.0, 2, 10.0
@@ -72,6 +93,11 @@ class SquadFM:
         c = (self.cmd.nav.cps or {}).get(cp); return (c[0], c[1]) if c else None
     def _open(self, x, z):
         k = self.cmd.nav._k(x, z); return k is not None and not self.cmd.nav.grid[k]
+    def _wet(self, x, z):
+        """s8t493 FMDRY: deep water without a deck above it"""
+        nv = self.cmd.nav; wa = getattr(nv, "water", None)
+        if not FMDRY_ON or wa is None: return False
+        k = nv._k(x, z); return bool(k is not None and wa[k] and k not in (getattr(nv, "deck", None) or ()))
     def _link_ends(self):
         """v59z211: (x, z) of every through-building link end (doors, stair exits), cached"""
         le_ = self.__dict__.get("_le")
@@ -81,7 +107,43 @@ class SquadFM:
             except Exception: le_ = []
             self._le = le_
         return le_
+    def _crossing(self, cp, x, z):
+        """s8t506 FMREAL (2): (x, z) lies in water, or the way from there to cp crosses deep water or a bridge within FM_CROSS_M (kept per 4 m square)"""
+        nv = self.cmd.nav; wa = getattr(nv, "water", None); f = getattr(nv, "field", {}).get(cp)
+        if not FMREAL_ON or wa is None or f is None: return False
+        C = self.__dict__.setdefault("_crs", {}); key = (cp, int(x) >> 2, int(z) >> 2); c = C.get(key)
+        if c is not None and c[0] is f: return c[1]
+        k = nv.open_k(x, z); r = False
+        if k is not None and f[k] != 65535:
+            dk = getattr(nv, "deck", None) or {}; dd = getattr(nv, "deck_dry", None) or (); br = set(getattr(nv, "bridge_li", None) or ()); wet = getattr(nv, "wet", None); wd = getattr(nv, "wade", None)
+            r = bool(wa[k] or (wet is not None and wet[k]) or (wd is not None and wd[k])) and k not in dk
+            for _ in range(FM_CROSS_M):
+                if r or f[k] == 0: break
+                ln = nv.link_next(f, k); m = ln[0] if ln else nv.down(f, k)
+                if m == k: break
+                r = bool(wa[m]) or (m in dk and m not in dd) or bool(ln and ln[-1] in br); k = m
+        if len(C) > 3000: C.clear()
+        C[key] = (f, r); return r
+    def _core(self, s, foot):
+        """s8t506 FMREAL (1): the men of the squad on foot who are together (FM_CORE_M; one who is in stays in up to FM_CORE_KEEP_M) -> their list; s['fm_tm'] = man -> team"""
+        P = {m: (self.ctx.bots[m]["x"], self.ctx.bots[m]["z"]) for m in foot}; old = s.get("fm_tm") or {}
+        if not P: s["fm_tm"] = {}; return []
+        best = max(P, key=lambda m: (sum(1 for q in P.values() if math.hypot(q[0] - P[m][0], q[1] - P[m][1]) <= FM_CORE_M), m in old, -m)); c = P[best]
+        core = sorted(m for m, q in P.items() if math.hypot(q[0] - c[0], q[1] - c[1]) <= (FM_CORE_KEEP_M if m in old else FM_CORE_M))
+        tm = {m: old[m] for m in core if m in old}
+        for m in core:
+            if m not in tm: n = list(tm.values()); tm[m] = "A" if n.count("A") <= n.count("B") else "B"
+        n = list(tm.values())
+        if len(n) >= 2 and not (n.count("A") and n.count("B")): tm[core[-1]] = "B" if n[0] == "A" else "A"
+        s["fm_tm"] = tm; return core
+    def _quiet(self, t, cp, x, z, now):
+        """s8t506 FMREAL (3): nobody to cover against: no known enemy within FM_FIRE_M of (x, z), the point FM_POINT_M or more away"""
+        c = self._cp(cp)
+        if c and math.hypot(c[0] - x, c[1] - z) < FM_POINT_M: return False
+        try: return not any(math.hypot(e[0] - x, e[1] - z) < FM_FIRE_M for e in self.cmd.crew.known_enemies(t, now))
+        except Exception: return False
     def team_of(self, s, i):
+        if FMREAL_ON and s.get("fm_tm") is not None: return s["fm_tm"].get(i)   # s8t506: None = not with the squad
         mem = sorted(m for m in s["members"]); L = s.get("leader")
         if L in mem: mem.remove(L); mem.insert(0, L)
         return "A" if mem.index(i) % 2 == 0 else "B"
@@ -96,6 +158,7 @@ class SquadFM:
         if not S or S.get("phase") != "fm": return None
         s = self.cmd.sq[k[0]].get(k[1])
         if not s or i not in s["members"] or self.cmd.ordered(i, self.t): return None
+        if self.team_of(s, i) is None: return None   # s8t506 FMREAL
         return "move" if self.team_of(s, i) == S["mover"] else "over"
 
     def _threat(self, t, cp, now, frm):
@@ -121,6 +184,7 @@ class SquadFM:
         dx, dz = lx - frm[0], lz - frm[1]; d = math.hypot(dx, dz) or 1.0; ux, uz = dx / d, dz / d
         step = min(FM_BOUND_M, max(10.0, dcp - FM_ASSAULT_M + 10.0))
         px, pz = frm[0] + ux * step, frm[1] + uz * step
+        if self._crossing(cp, px, pz): self.ctx.inc("fmreal_cross"); self._cov = False; return (px, pz), 0.0   # s8t506 FMREAL (2): over first (rush)
         T = self._threat(t, cp, now, (lx, lz)); spots = getattr(getattr(self.cmd, "holds", None), "spots", None)
         try: kn = [(e[0], e[1]) for e in self.cmd.crew.known_enemies(t, now)] if FM_RUSH and vn is not None else []
         except Exception: kn = []
@@ -129,6 +193,7 @@ class SquadFM:
             for lat in (-15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0):
                 x, z = px + ux * along - uz * lat, pz + uz * along + ux * lat
                 if not self._open(x, z) or self.cmd.nav.dist(cp, x, z) is None: continue
+                if self._wet(x, z) or self._crossing(cp, x, z): self.ctx.inc("fmdry_skip"); continue   # s8t493 FMDRY, s8t506 FMREAL
                 if le_ and any(abs(ex_ - x) < FM_LINK_CLEAR_M and abs(ez_ - z) < FM_LINK_CLEAR_M and math.hypot(ex_ - x, ez_ - z) < FM_LINK_CLEAR_M for ex_, ez_ in le_):
                     self.ctx.inc("fm_link_clear_skip"); continue   # v59z211: not in a bunker doorway / at its stair exit
                 if self._choke(x, z): self.ctx.inc("fm_gate_clear_skip"); continue   # v59z218: not in the opening of a blown gate
@@ -149,7 +214,7 @@ class SquadFM:
                 if spots is not None and hasattr(spots, "near") and next(iter(spots.near(x, z, 10.0)), None) is not None: sc += 1.5   # building / bunker spot
                 if kz_ >= 3: cov = False   # v59z214: nobody stops in a kill zone - the squad runs on (its walk goes round it)
                 if best is None or sc > best[0]: best = (sc, x, z, cov)
-        if best is None: self._cov = not self._choke(px, pz); return (px, pz), 0.0   # v59z218: every candidate at a blown gate -> no halt (rush)
+        if best is None: self._cov = not self._choke(px, pz) and not self._wet(px, pz); return (px, pz), 0.0   # v59z218: every candidate at a blown gate -> no halt (rush)
         self._cov = best[3] or not FM_RUSH; return (best[1], best[2]), best[0]
 
     # ---------- per bot ----------
@@ -161,7 +226,9 @@ class SquadFM:
         if not S or S.get("phase") != "fm": return None
         s = self.cmd.sq[k[0]].get(k[1])
         if not s or i not in s["members"]: return None
-        tm = self.team_of(s, i); c = S["ctr"][tm]; cp = s["task"][1]
+        tm = self.team_of(s, i); cp = s["task"][1]
+        if tm is None: self.ctx.inc("fmreal_far"); return None   # s8t506 FMREAL (1): not with the squad - he walks to the point
+        c = S["ctr"][tm]
         T = self._threat(k[0], cp, now, self._cp(cp))
         vn = getattr(self.cmd.crew, "vn", None); y = vn.height(c[0], c[1]) if vn else 0.0
         return (c[0], c[1], y, math.degrees(math.atan2(T[0] - c[0], T[1] - c[1])),
@@ -224,6 +291,11 @@ class SquadFM:
             return
         if not self.fm_on: return
         ref = cm._ref(s)
+        if FMREAL_ON:   # s8t506 (1)
+            core = self._core(s, foot)
+            if S["phase"] in ("approach", "fm"):
+                foot = core
+                if core: ref = (sum(cm.ctx.bots[m]["x"] for m in core) / len(core), sum(cm.ctx.bots[m]["z"] for m in core) / len(core))
         pt_ = self._push(t, c, ref) if (TANK_PUSH and len(foot) >= 2 and S["phase"] in ("approach", "fm", "rush")) else None   # v59z84
         if pt_ is not None:
             dref_ = math.hypot(ref[0] - c[0], ref[1] - c[1]); new_ = S.get("push") != pt_[0]["root"] or now - S.get("push_t", -1e9) > TANK_PUSH_KEEP_S
@@ -240,6 +312,9 @@ class SquadFM:
         if S["phase"] == "approach":
             if ref is None or len(foot) < FM_MIN_FOOT or math.hypot(ref[0] - c[0], ref[1] - c[1]) > FM_START_M: return
             if self._choke(ref[0], ref[1]): self.ctx.inc("fm_gate_no_start"); return   # v59z218: the squad is queued at a blown gate - walk on, no halt
+            if FMREAL_ON and self._quiet(t, cp, ref[0], ref[1], now): self.ctx.inc("fmreal_quiet"); return   # s8t506 (3)
+            if FMREAL_ON and self._crossing(cp, ref[0], ref[1]): self.ctx.inc("fmreal_no_start"); return   # s8t506 (2)
+            if self._wet(ref[0], ref[1]): self.ctx.inc("fmdry_no_start"); return   # s8t493 FMDRY: the squad's middle is over deep water - walk on, nobody covers from there
             d = math.hypot(c[0] - ref[0], c[1] - ref[1]) or 1.0; u = ((c[0] - ref[0]) / d, (c[1] - ref[1]) / d)
             same = sorted(q["id"] for q in cm.sq[t].values() if q.get("task") and q["task"][0] == "attack" and q["task"][1] == cp)
             j = same.index(s["id"]) if s["id"] in same else 0
@@ -251,9 +326,10 @@ class SquadFM:
             self.ctx.log(f"FM t{t} sq{s['id']} starts fire and movement on {cp}: {len(foot)} on foot, {math.hypot(ref[0] - c[0], ref[1] - c[1]):.0f} m out, lane offset {off:+.0f} m,"
                          f" team A overwatch at ({ref[0]:.0f},{ref[1]:.0f}), team B moves to ({S['ctr']['B'][0]:.0f},{S['ctr']['B'][1]:.0f}) cover score {sc:.1f}")
             return
+        hu_ = _td496.haste(self.ctx, t); asl_ = FM_ASSAULT_M + 45.0 * hu_   # s8t496 HASTE: a bleeding team storms from farther out and bounds faster
         if S["phase"] == "rush":   # v59z78: nobody halts on open ground
             if ref is None or len(foot) < 2: S["phase"] = "approach"; return
-            if math.hypot(ref[0] - c[0], ref[1] - c[1]) <= FM_ASSAULT_M:
+            if math.hypot(ref[0] - c[0], ref[1] - c[1]) <= asl_:
                 S["phase"] = "assault"; self.ctx.inc("fm_assault"); self.ctx.log(f"FM t{t} sq{s['id']} ASSAULT {cp}: {math.hypot(ref[0] - c[0], ref[1] - c[1]):.0f} m from the point after a rush of {now - S['rush_t']:.0f} s"); return
             if now - S.get("rush_chk", 0.0) < FM_RUSH_CHECK_S or now - S["rush_t"] < FM_RUSH_MIN_S: return
             if now - S.get("push_t", -1e9) < TANK_PUSH_KEEP_S: self.ctx.inc("fm_push_keep"); return   # v59z84: behind a tank that pushes on the point - no return to bounds
@@ -267,9 +343,12 @@ class SquadFM:
             S["phase"] = "approach"; self.ctx.inc("fm_gate_release"); self._release(s, None, "gate"); return
         if len(foot) < 2:
             S["phase"] = "approach"; self._release(s, None, "too few"); return
+        if FMREAL_ON:   # s8t506 (3): nobody left to cover against
+            if not self._quiet(t, cp, ref[0], ref[1], now): S["quiet_t"] = now
+            elif now - S.setdefault("quiet_t", now) > FM_QUIET_S: S["phase"] = "approach"; S.pop("quiet_t", None); self.ctx.inc("fmreal_end"); self._release(s, None, "quiet"); return
         front = min(S["ctr"].values(), key=lambda q: math.hypot(q[0] - c[0], q[1] - c[1]))
-        if math.hypot(front[0] - c[0], front[1] - c[1]) <= FM_ASSAULT_M:
-            S["phase"] = "assault"; n_ = self._release(s, None, "assault"); self.ctx.inc("fm_assault")
+        if math.hypot(front[0] - c[0], front[1] - c[1]) <= asl_:
+            S["phase"] = "assault"; n_ = self._release(s, None, "assault"); self.ctx.inc("fm_assault")   # (front team at the point)
             self.ctx.log(f"FM t{t} sq{s['id']} ASSAULT {cp}: front team {math.hypot(front[0] - c[0], front[1] - c[1]):.0f} m from the point after {S['swaps']} bounds ({n_} holders released)")
             return
         mv = S["mover"]; tgt = S["ctr"][mv]
@@ -280,7 +359,7 @@ class SquadFM:
         near = sum(1 for m in mem if math.hypot(cm.ctx.bots[m]["x"] - tgt[0], cm.ctx.bots[m]["z"] - tgt[1]) <= FM_SLOT_R + FM_ARRIVE_M
                    and (self.ctx.plan.get(m) or {}).get("state") in ("OBJHOLD", "FIGHT", "HOLD"))
         arrived = mem and near >= max(1, math.ceil(FM_ARRIVE_FRAC * len(mem)))
-        if arrived or now - S["t_swap"] > FM_BOUND_MAX_S:
+        if arrived or now - S["t_swap"] > FM_BOUND_MAX_S * (1.0 - 0.5 * hu_):
             other = "A" if mv == "B" else "B"
             nxt, sc = self._bound(t, s, S, front, now)
             if not self._cov: return self._rush(t, s, S, now, sc, f"after {S['swaps']} bounds")
@@ -419,6 +498,9 @@ class SquadFM:
             g = (c[0] - ux * back - uz * side, c[1] - uz * back + ux * side)
             if not self._open(g[0], g[1]): g = (c[0] - ux * back, c[1] - uz * back)
             vs = crew.vstate(v); old = self.__dict__.setdefault("_tg", {}).get(v["root"])
+            if FMNOBACK_ON and cpx is not c and math.hypot(g[0] - cpx[0], g[1] - cpx[1]) > dvp + TANK_BEHIND_OK_M:   # s8t490 FMNOBACK
+                if vs.get("cmd_goal_src") == "tankfm": vs.pop("cmd_goal", None)
+                self._tg.pop(v["root"], None); self.ctx.inc("tankfm_noback"); continue
             if hasattr(crew, "goal_bad") and crew.goal_bad(vs, g, now):   # v59z51: the planner found that spot unreachable -> the team's own position, then halfway
                 alt = [q for q in ((c[0], c[1]), ((c[0] + v["x"]) / 2.0, (c[1] + v["z"]) / 2.0)) if self._open(q[0], q[1]) and not crew.goal_bad(vs, q, now)]
                 self.ctx.inc("tankfm_goal_bad")

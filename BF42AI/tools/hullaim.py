@@ -12,7 +12,7 @@ RULES [D]: geom_files() = template name -> mesh file. aim(): a vehicle's silhoue
 up / down SIG_Y) touch the most worth, the middle of the heights within 3 % of the best; aim_p = that share. ground_y = the lowest point of any part."""
 import os, sys, math, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import smparse, lzo
+import smparse, lzo, objfiles
 
 SIG_X, SIG_Y, GRID, YAWS = 0.55, 0.40, 0.1, 12
 WT = {'hull': 1.0, 'turn': 0.9, 'soft': 0.5}
@@ -22,11 +22,11 @@ SKIP = ('soldier', 'supplydepot', 'spawnpoint', 'firearms', 'projectile', 'camer
 def geom_files(objdir):
     """{GeometryTemplate name: mesh file base name}, lower case (the name itself when no file line)"""
     G = {}
-    for dp, _, fs in os.walk(objdir):
+    for dp, _, fs in objfiles.walk(objdir):   # s8t487: a map's objects.pack too (tools/levelveh.py)
         for f in fs:
             if not f.lower().endswith(('.con', '.inc')): continue
             cur = None
-            for l in open(os.path.join(dp, f), encoding='latin1'):
+            for l in objfiles.open_(os.path.join(dp, f)):
                 p = l.split()
                 if len(p) >= 3 and p[0].lower() == 'geometrytemplate.create': cur = p[2].lower(); G.setdefault(cur, cur)
                 elif len(p) >= 2 and p[0].lower() == 'geometrytemplate.file' and cur: G[cur] = re.split(r'[\\/]', p[1])[-1].lower()

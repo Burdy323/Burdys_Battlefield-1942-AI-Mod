@@ -29,6 +29,14 @@ MAX_DETOUR, DETOUR_ADD_M = 2.2, 40.0   # v48z8: was 1.6, 20
 LANE_SPREAD_M = 40.0   # v58 (USER 2026-11-02 s7t23: infantry bunched up, 5+ killed by one artillery shell - spread out, take more routes): was 25
 MAIN_EXTRA_M = 140.0   # v48z8: was 30 (t96p: main 134 / left 82 / right 74 - 96 of 150 logged mains were 'field(s) pending'); v58m (USER 2026-11-02 s7t36: use all the open ground around the hill points; main 338 / flanks 146): 90 -> 140
 VIA_REACH_M = 4.0
+# s8t490 VIALAST. FACTS [V ORBITSTOP / CIRCLE lines of the Foy round 12-21 04:23-04:28, code]: bot17 ran round (777.7,875.0) for 24 s at 5 m/s (+1963 deg) and straight through it at least twice, bot63 round (857.7,1062.0); one unchanged
+# target, 0 route points. It is the side slot (5-20 m beside) of the LAST point of a flank path: that point was passed only within 2 m of the point itself or, as a slot, with a next point on the path; since s8t473 the slot stays
+# for 20 s, the mover said 'arrived' at every pass and nobody listened. RULE [D]: a man at his slot of the last point has done the path - on to the objective. Switch vialast
+from . import switches as _sw490l, ticketdrive as _td496
+VIALAST_ON = _sw490l.flag("vialast", True)
+def last_done(b, sp_tg, vp, pass_m):
+    """True when the man b stands at his side slot sp_tg = ((x, z), waypoint) of the only point left of his flank path vp"""
+    return VIALAST_ON and len(vp) == 1 and sp_tg is not None and sp_tg[1] == (vp[0][0], vp[0][1]) and math.hypot(sp_tg[0][0] - b["x"], sp_tg[0][1] - b["z"]) < pass_m
 # v48z9 (USER 2026-10-31: "consider all areas up to the map's out-of-bounds edge for flanking, not an arbitrary distance"): WIDE flank vias = open
 # cells on a LATTICE_M lattice over the whole ACTIVE COMBAT AREA (Maps/<Level>/map.json 'combat_area' [x, z, w, h] from the level's Init.con
 # 'game.setActiveCombatArea'; [U] argument order read as min x, min z, size x, size z), inset CA_INSET_M. Route cost = walking cost bot -> via (a
@@ -75,8 +83,19 @@ JOIN_TRY = 60   # v49q [D]: chain cells (nearest first) tested for line of sight
 # then the candidates in order of that part, the crowd and cover costs (both >= 0) added one by one until the next candidate's cheap part alone
 # reaches the best total - none after it can win. The cover test's budget of new cells (COVER_NEW_MAX) now goes to the best candidates first.
 
+# s8t506 BRIDGELANE (USER 2026-12-23 Amiens: 'quickly going across the main non-flank bridge would have been quicker and easier'). FACTS [V replay / log 00:59-01:11]: 24 of the 26 French
+# who swam the river were on a flank lane; the start field that prices the way to a flank point is made on the block graph, which has no links - and the main bridge is a link there (as on
+# 35 maps), so for a flanker the river was the only way over. RULE [D] (switch bridgelane): the price of the way to a flank point is the cheaper of the block graph's own way and the way
+# over one bridge that is a link (nav.bridges(): start -> bridge -> point, both from block fields); such a lane's path ends at the bridge (self.bridge: link, near cell, far cell),
+# bf42brain walks the bridge as any link and plans the rest on the far side. 0 = as before
+try:
+    from . import switches as _sw506; BRIDGELANE_ON = _sw506.flag("bridgelane", True)
+except Exception: BRIDGELANE_ON = True
+BR_GAIN, BR_FAR = 100, 1 << 28   # [D] 0.1 m: a bridge has to save 10 m
+
 class Lanes:
     def __init__(self, ctx, nav, hits):
+        self.bridge = {}; self._brl = None; self._brc = {}   # s8t506 BRIDGELANE: bot -> (link, near cell, far cell) of the lane last chosen; the bridges; start cell -> priced field
         self.expo = {}; self.eyes = {}; self.cps = None; self._cb = 0
         self.rim = set()   # v59z96: deck-rim cells (blocked on the walking map so nobody steps off a bridge) - no cover: a man on a deck is seen across them
         try:
@@ -208,9 +227,10 @@ class Lanes:
         if j is None: self.ctx.inc("lane_join_none"); return None
         ch = [kb] + ch[j:]
         out = []; a = 0
+        ws = nv.wet_sum(ch)   # s8t506 DRYPRUNE
         while a < len(ch) - 1:
             b_ = len(ch) - 1
-            while b_ > a + 1 and not nv._los(ch[a], ch[b_]): b_ -= 1
+            while b_ > a + 1 and not nv._los_dry(ch, a, b_, ws): b_ -= 1
             out.append((nv.x0 + ch[b_] % w + 0.5, nv.z0 + ch[b_] // w + 0.5)); a = b_
         return out
 
@@ -230,12 +250,69 @@ class Lanes:
             if not sp: self.ctx.inc("lane_splice_fail"); return None
             self.ctx.inc("lane_splice"); cells.extend(nv._k(x, z) for x, z in sp)
             if cells[-1] != b_: cells.append(b_)
+        ws = nv.wet_sum(cells)   # s8t506 DRYPRUNE (rule in nav.py)
         out = []; a = 0   # forward line-of-sight pruning: from cell a extend while the next cell is still in sight (linear in the chain length)
         while a < len(cells) - 1:
             b_ = a + 1
-            while b_ + 1 < len(cells) and nv._los(cells[a], cells[b_ + 1]): b_ += 1
+            while b_ + 1 < len(cells) and nv._los_dry(cells, a, b_ + 1, ws): b_ += 1
             out.append((nv.x0 + cells[b_] % w + 0.5, nv.z0 + cells[b_] // w + 0.5)); a = b_
         return out
+
+    def _bridges(self):
+        nv = self.nav
+        if not BRIDGELANE_ON or np is None or not COARSE or not getattr(nv, "bridge_li", None): return ()
+        key = (len(nv.link_bad), getattr(nv, "grid_ver", 0), id(nv.links))
+        if self._brl is None or self._brl[0] != key: self._brl = (key, nv.bridges()); self._brc.clear()
+        return self._brl[1]
+    def _bridged(self, fs, ks):
+        """s8t506 BRIDGELANE: (the start field fs with the ways over a bridge in it, (index per node or -1, [(link, near cell, far cell)])) - (fs, None) without one"""
+        L = self._bridges()
+        if not L: return fs, None
+        c = self._brc.get(ks)
+        if c is not None and c[0] is fs: return c[1], c[2]
+        nv = self.nav; F = np.frombuffer(fs, dtype=np.uint16); cur = np.where(F == INF, BR_FAR, F.astype(np.int32)); at = None; E = []; pend = False
+        for li, a, b, c_ in L:
+            for p, q in ((a, b), (b, a)):
+                np_, nq = nv.ck(p), nv.ck(q)
+                if np_ < 0 or nq < 0 or fs[np_] == INF: continue
+                t0 = int(fs[np_]) + c_
+                if t0 + BR_GAIN >= cur[nq]: continue   # no gain at its own far end: none behind it
+                fq = nv.coarse_field(q)
+                if fq is None: pend = True; continue
+                Q = np.frombuffer(fq, dtype=np.uint16)
+                if len(Q) != len(cur): continue
+                t = np.where(Q == INF, BR_FAR, Q.astype(np.int32) + t0); m = t + BR_GAIN < cur
+                if at is None: at = np.full(len(cur), -1, dtype=np.int16)
+                cur[m] = t[m]; at[m] = len(E); E.append((li, p, q))
+        r = (fs, None) if at is None else (np.minimum(cur, INF).astype(np.uint16), (at, E))
+        if pend: self.ctx.inc("lane_bridge_pend"); return r
+        if len(self._brc) > 60: self._brc.clear()
+        self._brc[ks] = (fs,) + r; return r
+    def _way_to(self, i, fs, br, k, kb):
+        """the walk path bot -> flank cell k on the start field fs; over a bridge: to the bridge, the bridge itself in self.bridge"""
+        s = int(br[0][self.nav.ck(k)]) if br is not None else -1
+        if s < 0: return self._cchain(fs, k, kb)
+        e = br[1][s]; p = self._cchain(fs, e[1], kb); self.ctx.inc("lane_bridge")
+        if p is not None: self.bridge[i] = e
+        return p
+    def bridge_to(self, b, k):
+        """s8t506 BRIDGELANE: the bridge worth taking on the way b -> cell k -> (link, near cell, far cell), None = none, 'wait' = a field is being made"""
+        L = self._bridges()
+        if not L: return None
+        nv = self.nav; kb = nv.open_k(b["x"], b["z"]); n = nv.ck(kb) if kb is not None else -1
+        if n < 0: return None
+        fv = nv.coarse_field(k)
+        if fv is None: return "wait"
+        if n >= len(fv): return None
+        best = fv[n] - BR_GAIN if fv[n] != INF else BR_FAR; r = None
+        for li, a, b_, c in L:
+            for p, q in ((a, b_), (b_, a)):
+                nq = nv.ck(q)
+                if nq < 0 or nq >= len(fv) or fv[nq] == INF or c + fv[nq] >= best: continue
+                fp = nv.coarse_field(p)
+                if fp is None: return "wait"
+                if n < len(fp) and fp[n] != INF and fp[n] + c + fv[nq] < best: best = fp[n] + c + fv[nq]; r = (li, p, q)
+        return r
 
     def _route_brg(self, cp, k):
         """bearing (deg, from the point centre) where the field route from cell k first comes within the via ring."""
@@ -332,6 +409,9 @@ class Lanes:
 
     def choose(self, i, b, cp, team):
         """-> (lane name, via (x, z, k) or None, info str). v59z214: a lane through a spot where the team keeps losing men is replaced (killzone.py)"""
+        self.bridge.pop(i, None)   # s8t506 BRIDGELANE
+        r = self._round(i, b, cp, team)   # s8t490 CMDFRONT: to a point behind another enemy point: round that one
+        if r is not None: return r
         r = self._choose(i, b, cp, team); kz = getattr(self, "kz", None)
         if kz is None or not kz.on or team not in (1, 2) or not kz.zones(team, kz.now) or r[2].startswith(("off-field", "near")): return r
         try: return kz.check(self, i, b, cp, team, *r)
@@ -340,6 +420,21 @@ class Lanes:
             if self.ctx.rn("kz_exc") <= 3: self.ctx.log(f"KILLZONE exception bot{i} {cp}: {e_!r}")
             return r
 
+    def _round(self, i, b, cp, team):
+        fr = getattr(self.ctx, "cmd_front", None)
+        if fr is None: return None
+        v = fr.lane(b, cp, team, self.nav)
+        if v is None: return None
+        nv = self.nav; kb = nv.open_k(b["x"], b["z"]); f = nv.field[cp]; ks = self.start_cell(b)
+        if kb is None or f[kb] == INF or f[v[2]] == INF: return None
+        if ks is None or f[ks] == INF: ks = kb
+        fs = nv.coarse_field(ks)
+        if fs is None: self.ctx.inc("lane_field_pending"); return "main", None, f"round, direct {f[kb] / 10.0:.0f} m, start field pending"
+        f0_ = fs; fs, br_ = self._bridged(fs, ks)   # s8t506 BRIDGELANE
+        if fs[nv.ck(v[2])] == INF: self.ctx.inc("lane_round_noway"); return None
+        cx, cz, _r = nv.cps[cp]; brg = self._route_brg(cp, kb) or 0.0; a = (math.degrees(math.atan2(v[0] - cx, v[1] - cz)) - brg + 180.0) % 360.0 - 180.0
+        self.paths[i] = self._way_to(i, f0_, br_, v[2], kb); self.meta[i] = (brg, a); self.ctx.inc("lane_round")
+        return ("left" if a < 0 else "right"), v, f"round the point in the way: {(fs[nv.ck(v[2])] + f[v[2]]) / 10.0:.0f} m, direct {f[kb] / 10.0:.0f} m"
     def _choose(self, i, b, cp, team):
         nv = self.nav; f = nv.field[cp]; kb = nv.open_k(b["x"], b["z"])
         if kb is None or f[kb] == INF: return "main", None, "off-field"
@@ -355,7 +450,9 @@ class Lanes:
         if kz_ is not None and kz_.on and team in (1, 2):
             zs_ = kz_.zones_for(team, cp, b["x"], b["z"])
             if zs_: mf_ = kz_.main_field(team, cp); km_ = kz_.cost(zs_, kz_.descent(mf_ if mf_[kb] != INF else f, kb)); km_ = 0.0 if kz_.linked else km_
-        cands = [("main", None, direct, direct + km_ + MAIN_EXTRA_M + LANE_SPREAD_M * load.get("main", 0))]
+        s9_ = _td496.stale(self.ctx)   # s8t496 STALEMATE (rule 3 at brainlib/ticketdrive.py): the straight way costs more, a way round may be longer
+        if s9_ > 0: self.ctx.inc("tdrive_lane_wide")
+        cands = [("main", None, direct, direct + km_ + MAIN_EXTRA_M + 160.0 * s9_ + LANE_SPREAD_M * load.get("main", 0))]
         pend = 0
         eye = None; ex_main = 0.0; expo = {"main": 0.0}; self._cb = COVER_NEW_MAX
         if COVER_ON and WIDE:
@@ -373,12 +470,13 @@ class Lanes:
             if ks is None or f[ks] == INF: ks = kb
             fs = nv.coarse_field(ks) if COARSE else nv.point_field(ks)
             if fs is None: self.ctx.inc("lane_field_pending"); return "main", None, f"route brg {brg:.0f}, direct {direct:.0f} m, start field pending"
-            cx, cz, rad = nv.cps[cp]; cap = MAX_DETOUR * direct + DETOUR_ADD_M
+            f0_ = fs; fs, br_ = self._bridged(fs, ks)   # s8t506 BRIDGELANE
+            cx, cz, rad = nv.cps[cp]; cap = (MAX_DETOUR + 0.8 * s9_) * direct + DETOUR_ADD_M + 120.0 * s9_
             # v58l (USER 2026-11-02 s7t34: Allied infantry funnel up the road although there is room to flank the hill points; FACT s7t34: the chosen
             # flank vias for hillbase_2 (573,571) were (552,552) / (602,562) = 25-30 m from the point - the score is route cost, so the nearest via
             # that passes the angle test wins and the walk to it follows the road) -> a via at least VIA_FRAC x the direct distance from the point
             # (clamped VIA_MIN_M .. VIA_MAX_M) so the flank leg leaves the road early [D]
-            vmin_ = max(rad + VIA_MIN_OUT_M, min(VIA_MAX_M, max(VIA_MIN_M, VIA_FRAC * direct)))
+            vmin_ = max(rad + VIA_MIN_OUT_M, min(VIA_MAX_M + 70.0 * s9_, max(VIA_MIN_M, VIA_FRAC * direct)))
             others = [pj["via"] for j, pj in self.ctx.plan.items() if j != i and pj.get("via") and pj.get("cp") == cp and self.hits.team.get(j) == team]
             best = None; cl_, order_ = self._wide_cands(f, fs, cx, cz, vmin_, brg, cap, load); nc = len(cl_); nsc_ = 0
             for q_ in order_:   # v59z193: cheapest first; crowd and cover only add, so stop once the cheap part alone reaches the best total
@@ -395,7 +493,7 @@ class Lanes:
             self.ctx.inc("lane_wide_cands", nc); self.ctx.inc("lane_wide_scored", nsc_)
             if best: cands.append((best[1], best[2], best[3], best[0])); expo[best[1]] = best[5]
             pick = min(cands, key=lambda c_: c_[3] * random.uniform(1.0 - LANE_JITTER, 1.0 + LANE_JITTER))   # v59z55 (USER s8t107 #4): less predictable lanes
-            if pick[1]: self.paths[i] = self._cchain(fs, pick[1][2], kb) if COARSE else self._chain(fs, pick[1][2], kb)
+            if pick[1]: self.paths[i] = self._way_to(i, f0_, br_, pick[1][2], kb) if COARSE else self._chain(fs, pick[1][2], kb)
             self.meta[i] = (brg, (math.degrees(math.atan2(pick[1][0] - cx, pick[1][1] - cz)) - brg + 180.0) % 360.0 - 180.0 if pick[1] else 0.0)
             info = f"wide: route brg {brg:.0f}, direct {direct:.0f} m, {nc} via cells, " + ", ".join(f"{c_[0]} {c_[2]:.0f}/{c_[3]:.0f}" for c_ in cands)
             if best and best[4] and pick[1] is best[2]: self.ctx.inc("lane_slope_pick"); info += " | SLOPE via (opened ground)"
@@ -411,7 +509,7 @@ class Lanes:
             a, c = vf[kb], f[v[2]]
             if a == INF or c == INF: self.ctx.inc("lane_unreachable"); continue
             tot = (a + c) / 10.0
-            if tot > MAX_DETOUR * direct + DETOUR_ADD_M: self.ctx.inc("lane_too_long"); continue
+            if tot > (MAX_DETOUR + 0.8 * s9_) * direct + DETOUR_ADD_M + 120.0 * s9_: self.ctx.inc("lane_too_long"); continue
             cands.append((name, v, tot, tot + LANE_SPREAD_M * load.get(name, 0)))
         best = min(cands, key=lambda c_: c_[3] * random.uniform(1.0 - LANE_JITTER, 1.0 + LANE_JITTER))   # v59z55
         info = f"route brg {brg:.0f}, direct {direct:.0f} m, " + ", ".join(f"{c_[0]} {c_[2]:.0f}/{c_[3]:.0f}" for c_ in cands) + (f", {pend} field(s) pending" if pend else "")

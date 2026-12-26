@@ -10,8 +10,10 @@ Every number below is [D]."""
 import math, time
 from . import switches as _sw   # s8t361 BEACHHEAD switch
 from .core import occupied   # s8t347 (DLL v105s pcrew)
+from . import cmdfront as _CF   # s8t490 CMDFRONT
+KZATTACK_ON = _CF._sw490.flag("kzattack", True)   # s8t490 (rule at _plan)
 from .core import wrap   # v59z45
-from .cmdsupport import CommanderSupport, HELP_S   # v59z42 phase 2 + player orders
+from .cmdsupport import CommanderSupport, HELP_S, RAIDHELP_ON   # v59z42 phase 2 + player orders
 
 CMD_S = 5.0                      # re-plan period per team
 SQUAD_MIN, SQUAD_MAX, SQUAD_TGT = 5, 8, 6.5
@@ -70,6 +72,27 @@ DEF_OVER_MIN = 0.8
 # take: own points get squads only under immediate threat (known enemies within CP_NEAR_M: need = their number / ENEMY_PER_SQUAD, at least 1),
 # no garrisons, no quiet front defence, a defend task is not kept by MIN_TASK_S once the threat is gone
 ATTACKER_DECIDE_S = 60.0
+# s8t490 LASTSTAGE (switch laststage; soak round 2, FH Goodwood 12-21 02:49-03:03, Allies 27 : 380 dead, 0 : 768 tickets. FACTS [V log]: they took escoville 02:51:01 = their only point and only spawn but the HQ; the
+# 'objective captured' plan of the same second sent all 5 squads to three other points; 1-3 Allies stood within 60 m of it 02:52-02:54, 'reinforce' came 02:53:52 with 4 known enemies within 50 m and 10-16 within 150 m,
+# lost 02:55:17; from then on 240 of the 380 died within 45 m of (195,825), the way out of the HQ). RULE [D]: while an all-out attacker (not one landing from the sea) with LAST_SQUADS squads or more owns exactly ONE point
+# the enemy can take, and took it itself, one squad holds it (the garrison rules: men on foot stay) and the enemies known within DEF_THREAT_M are its threat (up to LAST_NEED squads); all others attack
+LASTSTAGE_ON, LAST_SQUADS, LAST_NEED = _CF._sw490.flag("laststage", True), 4, 3.0
+# s8t497 TRUEFOES / LASTNEED (USER 'Trace BroAxis'; FH Alpenfestung, the Allies hold the Lumbermill as their only point and bleed 17 tickets/min until they hold broaxis, 284 m further on, too). FACTS [V soak rounds 12-21
+# 22:16 / 23:06, the USER's round 16:03 with its exact replay]: 61 % of the Allied squad time after the capture went to 'defend / reinforce Lumbermill' (4 of 5 squads), practically nobody came within 100 m of broaxis. (1) The
+# counts were too high: a tank was 2 (vehicle) + 1 for each man in it, planes overhead 2 each (16:12:16: 1 man + 4 vehicles = 'enemies 0/15'); (2) LASTSTAGE asked for enemies / 4 squads whoever stood there already (23:13:41:
+# 'enemies 0/15 ... friends 15' = 4 squads told to defend); (3) even with 'need 1.0' three squads stayed (16:06:57): the penalty for a squad too many (PRESS_DEF_PEN) never applied to an attacker. In the USER's round four
+# squads went on to broaxis at 16:08-16:10: 5-12 Allies round it from then on, NO enemy came within 150 m of the mill any more, broaxis fell at 16:19:39. RULE [D]:
+#   truefoes: each enemy counts once - a crewed vehicle VEH_ENEMY_W or its known crew if that is more, its men not again; a plane holds nothing and counts nothing;
+#   lastneed: the only point calls for more than its garrison when the enemies known round it (DEF_THREAT_M) outnumber the men who stand there (everybody on foot within DEF_THREAT_M, also those on their way), by
+#   ENEMY_PER_SQUAD a squad, or 2 squads when more enemies than own men are at the flag; the call stands LAST_KEEP_S; every squad beyond that number goes on to the attack
+# s8t497 FLANKKEEP. FACTS [V the same rounds + the one of 23:36, 'CMD t2 sqN' lines]: the squad CMDFRONT sends round the mill to broaxis (1123 m, 4-5 min on foot) kept that order 35, 36, 41, 75, 98 and 171 s: a raid ends with
+# RAID_DROP_N known enemies at its point (broaxis is the enemy's forward spawn: always), and the next raid went to the squad NEAREST to it, not to the one on its way (23:39:48: sq2 called back after 171 s, sq5 sent instead,
+# called back 41 s later). No flank was ever finished, one or two of five squads were always between the points. RULE [D]: the squad on its way round keeps the order for the time the way takes (FLANK_WAY_F x the shortest
+# way at FLANK_MPS + FLANK_GO_S, FLANK_MAX_S at most), whatever is known at the point, unless that attack stalled; a raid goes to the squad that is already on its way there first
+# OFF since the first server rounds with it [V ROSTER, Alpenfestung 23:47 and 00:06]: the orders held 6 min, but no Ally came nearer than 243 / 279 m to broaxis (they die between the base and the mill), and one of five
+# squads was missing at the mill all that time, which did not fall in either round. A longer order alone does not make a flank: the way itself has to be survivable first
+FLANKKEEP_ON, FLANK_WAY_F, FLANK_MPS, FLANK_GO_S, FLANK_MAX_S = _CF._sw490.flag("flankkeep", False), 1.4, 3.5, 60.0, 360.0
+TRUEFOES_ON, LASTNEED_ON, LAST_KEEP_S = _CF._sw490.flag("truefoes", True), _CF._sw490.flag("lastneed", True), 30.0
 # v59z197 (USER Anzio 2026-11-28, playing the Axis: 'Look at the player log to see how I pretty much single handedly won the game for the Italians
 # with my long flank'). FACTS [V bf42brain.log 11:18-11:25, replay_20261128-111801; session scratchpad rep_human.py / rep_near.py / atkpost.py]:
 # the player spawned at OpenSpawnPoint_radiobunker (Axis since 11:19:42), drove its Kubelwagen 500 m down the east bank of the harbour channel in
@@ -138,6 +161,21 @@ TKPUSH_F, TKPUSH_OFF_F, LASTCAP_PRIO = 0.6, 0.75, 2.0
 # off test held TKP_OFF_HOLD_S without a break, and never while the team's share of its start tickets is below TKP_KEEP_R x the enemy's
 # (counters cmd_tkpush_hold / cmd_tkpush_keep). 0 = as before.
 TKHYST_ON = _sw.flag("tkhyst", True)
+# s8t506 TICKETCALM (audit of 37 logs). FACTS [V]: TICKET PUSH started with the first lost ticket in 17 of 17 rounds (Goodwood 22:34:03: '799 vs 800, run out in 785.7 vs inf min' - the enemy had lost
+# none, so his time was 'inf'): quiet own points emptied, LAST POINT on with a neutral point still free (22:34:13 two squads bound for neutral troarn pulled to escoville, troarn neutral 2 min);
+# on / off / on / off within 3 min (Hastings). BLEEDING flickered 15-27 times a round (Goodwood 5 x in 38 s), each flip changes the attack weights. RULES [D] (switch ticketcalm): (1) a
+# ticket push starts only TKP_BEHIND behind the enemy's share; (2) no LAST POINT while a neutral point can be taken; (3) the bleeding state changes after BLEED_ON_S / BLEED_OFF_S on end. 0 = as before
+TICKETCALM_ON = _sw.flag("ticketcalm", True)
+# s8t506 RAIDSAME. FACT [V audit]: in 22 of 48 raids another squad was on its way to that point already, 7 times two squads swapped their targets in the same second (g527 03:40:04 sq5 emieville -> troarn, sq3 troarn -> emieville): the raid goes
+# to the nearest free squad at each plan. RULE [D] (switch raidsame): first to the one that has the order for it (FLANK_MAX_S at most); it is not kept longer (that was FLANKKEEP, no gain)
+# GARKEEP. FACT [V audit]: the garrison was handed on 90 times in 9 rounds, 53 times although the old squad still had the point, 13 times to one more than 50 m away (up to 1132 m): fewer than 2 men on foot for a moment (dead, not yet
+# spawned) was enough. RULE [D] (switch garkeep): at a point without known enemies the squad stays its garrison until it had too few men for GARKEEP_S
+# LASTBASE. FACT [V audit; k523 03:00:37]: 'LAST POINT' asks whether the enemy holds a point we cannot take, in a list that has only points we can take: all squads went for RUSSIAN_CITY while RUSSIAN_BASE stood. RULE (switch lastbase): his base counts
+RAIDSAME_ON, GARKEEP_ON, GARKEEP_S, LASTBASE_ON = _sw.flag("raidsame", True), _sw.flag("garkeep", True), 30.0, _sw.flag("lastbase", True)
+TKP_BEHIND, BLEED_ON_S, BLEED_OFF_S = 0.95, 8.0, 30.0
+# s8t506 GATEGRP (audit): FH Crete's flying Ju-52 has a spawn group; its place counted as a 'home' of CMDFRONT - the points 'behind' another changed as it flew, all 5 squads were sent to other
+# points up to 3 km away three times in a minute (16:44:48, 16:45:18, 16:45:48). RULE [D] (switch gategrp): a transport plane's group is no home (as in spawnsel). 0 = as before
+GATEGRP_ON = _sw.flag("gategrp", True)
 TKP_OFF_HOLD_S, TKP_KEEP_R = 45.0, 0.6
 DEF_SHARE_M, DEF_CAP_SHARE, DEF_CAP_HOT, DEF_CAP_PEN = 300.0, 0.5, 6.0, 1.5
 MIN_TASK_S = 30.0               # a squad keeps a still-valid task at least this long
@@ -282,6 +320,7 @@ class Commander(CommanderSupport):
         self.of = {}                      # bot -> (team, squad id)
         self.next_id = {1: 1, 2: 1}
         self.t_plan = {1: -1e9, 2: -1e9}; self.active = {1: False, 2: False}
+        from .cmdsettle import Settle; self.settle = Settle(self.ctx)   # s8t490
         self.pic = {1: {}, 2: {}}; self.t_pic_log = -1e9
         self.wait = {}                    # bot -> [t0, until_cool] cohesion wait of a member
         self.chatq = []; self.t_chat = -1e9; self.announced = set()
@@ -299,6 +338,7 @@ class Commander(CommanderSupport):
         st = self.__dict__.setdefault("_atk", {}); t0 = self.__dict__.setdefault("_atk_t0", {}).setdefault(t, now); a = st.get(t)
         o0_ = self.__dict__.setdefault("_atk_own0", {})
         if t not in o0_: o0_[t] = (sum(1 for p in pic.values() if p["owner"] == t), sum(1 for p in pic.values() if p["owner"] == 3 - t))
+        self.__dict__.setdefault("_own0", {}).setdefault(t, frozenset(c for c, p in pic.items() if p["owner"] == t))   # s8t490 LASTSTAGE: the points it started with
         if a is None:
             if now - t0 > ATTACKER_DECIDE_S: st[t] = a = False
             else:
@@ -316,6 +356,18 @@ class Commander(CommanderSupport):
         before the first picture (bf42brain STG_ON: only that team waits at enemy doors / gates)"""
         o0_ = (self.__dict__.get("_atk_own0") or {}).get(t)
         return None if o0_ is None else o0_[0] < o0_[1]
+    def _gated(self, t, pic, att):
+        """s8t490 CMDFRONT: {point: (the enemy point in its way, the way round, metres)} for team t"""
+        if not _CF.ON or self.nav is None or len(att) < 2: return {}
+        try:
+            if self.__dict__.get("front") is None: self.front = _CF.Front(self.ctx, self.nav); self.ctx.cmd_front = self.front
+            grp = getattr(getattr(self, "spawnsel", None), "groups", None) or {}
+            tg_ = self.spawnsel._tgroups() if GATEGRP_ON and grp and hasattr(self.spawnsel, "_tgroups") else ()   # s8t506 GATEGRP
+            return self.front.gated(t, pic, att, [(q[0], q[2]) for n_, g in grp.items() if g["team"] == t and n_ not in tg_ for q in g["pts"]])
+        except Exception as e_:
+            self.ctx.inc("cmdfront_exc")
+            if self.ctx.rn("cmdfront_exc") <= 3: self.ctx.log(f"CMDFRONT exception t{t}: {e_!r}")
+            return {}
     def bleeding(self, t):
         """v59z52 (USER s8t97: 'Do commanders account for ticket counts and ticket bleed? ... ticket bleed should encourage more aggressive pushes and
         spawns'). v59z53 (USER s8t98: live tickets 'similar to how it knows who controls what point instantaneously' / 'on all maps and mods'):
@@ -333,10 +385,23 @@ class Commander(CommanderSupport):
         else:
             b = mine < theirs; why = f"points {mine} vs {theirs} (no live tickets yet)"
         pv = self.__dict__.setdefault("_bleed", {})
+        if TICKETCALM_ON and pv.get(t) is not None:   # s8t506 TICKETCALM (3)
+            bt_ = self.__dict__.setdefault("_bleed_t", {})
+            if pv[t] == b: bt_.pop(t, None)
+            elif time.time() - bt_.setdefault(t, time.time()) < (BLEED_ON_S if b else BLEED_OFF_S): self.ctx.inc("cmd_bleed_calm"); return pv[t]
+            else: bt_.pop(t, None)
         if pv.get(t) != b:
             pv[t] = b; self.ctx.log(f"CMD t{t} {'BLEEDING' if b else 'not bleeding'}: {why} -> attacks x{BLEED_ATT_F if b else 1.0}, ship / plane / boat spawns +{150 if b else 0} m")
         return b
 
+    def _gar_stays(self, q, c, pic, now):
+        """has the squad the men to hold point c -> bool (s8t506 GARKEEP, rule at GARKEEP_ON)"""
+        if sum(1 for m in q["members"] if self._foot(m)) >= GARRISON_FOOT_MIN: q.pop("gar_low", None); return True
+        if not GARKEEP_ON or not q["task"] or q["task"][1] != c or q["task"][0] == "attack" or pic[c]["enemy_w"] > 0: return False
+        if (q.get("gar_low") or (None,))[0] != c: q["gar_low"] = (c, now)
+        ok = now - q["gar_low"][1] < GARKEEP_S
+        if ok: self.ctx.inc("cmd_garrison_kept")
+        return ok
     def is_siege(self, t, cp):
         """v59z48 (USER s8t91: 'Maybe re-add attacking points that cannot be captured for the AI (i.e. - the japanese attacking the beach point on
         Iwo Jima) ... it can entrap the enemy in said point'): an enemy-owned point only the enemy can take (vehicles.json cp_only_team)"""
@@ -450,12 +515,19 @@ class Commander(CommanderSupport):
         own = {c: self.cps.owned_by(c) for c in caps if c in cpd}
         if not own or any(v is None for v in own.values()): return None
         mem = (self.perc.mem.get(t) or {}) if self.perc is not None else {}
-        foes = [(v[0], v[2], 1.0) for v in mem.values() if now - v[3] < MEM_S]
+        foes = []; inv_ = set()   # inv_: the men already counted with their vehicle
         try:
             for v in (self.veh.known_for(t, now) if self.veh is not None else []):
                 ot = self.crew.own_team(v) if self.crew is not None else None
-                if ot not in (None, 0, t) and occupied(v): foes.append((v["x"], v["z"], VEH_ENEMY_W))
+                if ot in (None, 0, t) or not occupied(v): continue
+                w_ = VEH_ENEMY_W
+                if TRUEFOES_ON:   # s8t497 TRUEFOES
+                    cr_ = [i for i in v.get("crew") or () if i in mem and i not in inv_ and now - mem[i][3] < MEM_S]; inv_.update(cr_)
+                    if v.get("vtype") in BACKCAP_VTS[:4]: self.ctx.inc("cmd_truefoes_plane"); continue
+                    w_ = max(VEH_ENEMY_W, float(len(cr_))); self.ctx.inc("cmd_truefoes_crew", len(cr_))
+                foes.append((v["x"], v["z"], w_))
         except Exception: pass
+        foes += [(v[0], v[2], 1.0) for e, v in mem.items() if now - v[3] < MEM_S and e not in inv_]
         friends = [(self.ctx.bots[i]["x"], self.ctx.bots[i]["z"]) for i in self._roster(t) if self._foot(i)]
         air_ = []   # v59z197: own crewed aircraft (RAID_AIR_OBS_M)
         try:
@@ -469,7 +541,7 @@ class Commander(CommanderSupport):
             e = sum(w for fx, fz, w in foes if math.hypot(fx - x, fz - z) < CP_NEAR_M)
             ew = sum(w for fx, fz, w in foes if math.hypot(fx - x, fz - z) < DEF_THREAT_M)
             f = sum(1 for fx, fz in friends if math.hypot(fx - x, fz - z) < CP_NEAR_M)
-            pic[c] = dict(owner=o, x=x, z=z, enemy=e, enemy_w=ew, friend=f, est=float(e))
+            pic[c] = dict(owner=o, x=x, z=z, enemy=e, enemy_w=ew, friend=f, est=float(e), friend_w=sum(1 for fx, fz in friends if math.hypot(fx - x, fz - z) < DEF_THREAT_M))
             if any(math.hypot(fx - x, fz - z) < RAID_OBS_M for fx, fz in friends) or any(math.hypot(ax - x, az - z) < RAID_AIR_OBS_M for ax, az in air_):
                 ob_.setdefault(t, {})[c] = now   # v59z197: the team has looked at this point (RAID_OBS_S)
         ow_ = [c for c, p in pic.items() if p["owner"] == t]   # v59z214 DEFENCE BALANCE
@@ -542,6 +614,7 @@ class Commander(CommanderSupport):
             if tk is not None and tk.ready():
                 za, ze = tk.ttz(t), tk.ttz(3 - t); fa, fe = tk.frac(t), tk.frac(3 - t)
                 on = za < float("inf") and fa is not None and fe is not None and fa < fe and za < (TKPUSH_OFF_F if pv else TKPUSH_F) * ze
+                if TICKETCALM_ON and on and not pv and fa >= TKP_BEHIND * fe: on = False; self.ctx.inc("cmd_tkpush_level")   # s8t506 TICKETCALM (1)
                 why = f"tickets {tk.tickets(t)} vs {tk.tickets(3 - t)}, run out in {za:.1f} vs {ze:.1f} min"
                 if TKHYST_ON and pv and not on:   # s8t369 TKHYST (rules at TKHYST_ON): no off on one noisy estimate
                     ot_ = self.__dict__.setdefault("_tkp_off", {}); t0_ = ot_.setdefault(t, time.time())
@@ -809,6 +882,9 @@ class Commander(CommanderSupport):
                 for sp, ux, uz in aps:
                     if not fe.run_ok(sp, (bx, bz), deep_, free_): continue
                     if callable(gen_) and not gen_(bx, bz, -ux, -uz): continue   # = ferry._pick: no quay / cliff
+                    if getattr(fe, "reef_better", None) is not None:   # s8t506 REEFCOST (rule at ferry.REEFCOST_ON): = ferry.pick_beach
+                        try: r_ = fe.reef_better(dict(pv, x=sx, z=sz, root=pv.get("root")), dict(cp=None, beach=(bx, bz), app=sp), (cx, cz), walk=False); b_ = r_["beach"]; return b_[0], b_[1], math.hypot(b_[0] - cx, b_[1] - cz), r_["app"]
+                        except Exception: self.ctx.inc("ferry_reef_exc")
                     return bx, bz, walk, sp
         return None
     def _bh_trips(self, t, cp):
@@ -981,13 +1057,17 @@ class Commander(CommanderSupport):
                 bh_ = None; self.ctx.inc("cmd_beachhead_exc")
                 if self.ctx.rn("cmd_beachhead_exc") <= 3: self.ctx.log(f"CMD t{t} BEACHHEAD failed {e_!r} - the old rules")
             self.__dict__.setdefault("_bh_cur", {})[t] = bh_
-        self.ctx.__dict__.setdefault("kz_off", {})[t] = bool(atk_)   # v59z214 (killzone.py)
+        if bh_ is not None: self.__dict__.setdefault("_bh_ever", set()).add(t)
+        self.ctx.__dict__.setdefault("cmd_atk", {})[t] = bool(atk_)   # s8t490 TDFRONT (crew.py)
+        # s8t490 KZATTACK (soak round 12-21 03:03 FH Foy [V]: 151 of 220 Allied dead in one 40 x 40 m patch, the Allies 'ATTACKER' - their kill zones did not count): only an attacker that lands from the sea goes without them
+        self.ctx.__dict__.setdefault("kz_off", {})[t] = bool(atk_) and (not KZATTACK_ON or t in self.__dict__.get("_bh_ever", ()))   # v59z214 (killzone.py)
+        gat_ = self._gated(t, pic, [c for c in att if c not in sieg]) if bh_ is None else {}   # s8t490 CMDFRONT (rules in cmdfront.py): the points behind another enemy point
         lost_ = self.__dict__.setdefault("_lost", {1: {}, 2: {}}); po_ = self.__dict__.setdefault("_prev_own", {1: {}, 2: {}})   # v59z60 counterattack memory
         for c, p in pic.items():
             if po_[t].get(c) == t and p["owner"] != t: lost_[t][c] = now; self.ctx.log(f"CMD t{t} LOST {c} - counterattack for {COUNTER_S:.0f} s")
             po_[t][c] = p["owner"]
         fm_ = getattr(self, "fm", None)   # v59z47 cmdaxes: a stalled attack point goes to the back of the order (the squads take another point = a flank)
-        for r, c in enumerate(sorted(att, key=lambda c: (bool(fm_ and fm_.stalled(t, c, now)), pic[c]["d_own"]))):   # attack: nearest to our holdings first; need = squads it takes
+        for r, c in enumerate(sorted(att, key=lambda c: (c in gat_, bool(fm_ and fm_.stalled(t, c, now)), pic[c]["d_own"]))):   # attack: nearest to our holdings first; need = squads it takes
             prio[c] = ATT_PRIO[min(r, len(ATT_PRIO) - 1)] * self._k(t, "att_w", 1.0) * (self.learn.att_mul(t, c) if self.learn else 1.0); need[c] = 1.0 + pic[c]["enemy"] / ENEMY_PER_SQUAD
             hs_ = self.__dict__.get("hstrat")   # v59z86: the points the human players capture (first) weigh more (brainlib/hstrat.py)
             if hs_ is not None:
@@ -1022,7 +1102,9 @@ class Commander(CommanderSupport):
                     self.ctx.log(f"CMD t{t} ARMOUR PUSH on {c}: own {tk_[1].get('name')} {tk_[0]:.0f} m from it -> prio {prio[c]:.2f}, {need[c]:.0f} squads")
         bl_ = self.bleeding(t)   # v59z52 ticket-bleed proxy: fewer points than the enemy -> attacks weigh more (USER s8t97: bleed should encourage aggressive pushes)
         tkp_ = TKPUSH_ON and self.tkpush(t)   # s8t364 TICKET PUSH (rules at TKPUSH_ON)
-        press_ = (self.press(t, bl_) or tkp_) and not atk_   # v59z214; s8t364: also while the tickets run out first
+        td_ = getattr(self, "td", None); tw_ = None   # s8t496 TICKETDRIVE (rules at brainlib/ticketdrive.py)
+        press_ = (self.press(t, bl_) or tkp_ or (td_ is not None and td_.haste(t) >= 0.6)) and not atk_   # v59z214; s8t364: also while the tickets run out first
+        if td_ is not None and bh_ is None: tw_ = td_.weigh(t, prio, [c for c in att if c not in sieg and c not in gat_])   # the points that stop / start a bleed
         if bl_:
             for c in att: prio[c] *= BLEED_ATT_F
             # v59z55 BLEED FOCUS (USER s8t107 '1-5 at once', #1 the US attack). FACT [V overnight s8t105, TICKETS vs points held, r2 / r3]: the US lost
@@ -1031,20 +1113,21 @@ class Commander(CommanderSupport):
             # stayed neutral for 9 of 13 min: a bleeding team concentrates on its FOCUS_N best attack points (the rest x FOCUS_REST_F) [D; knob focus_n]
             fn_ = int(round(self._k(t, "focus_n", FOCUS_N)))
             if fn_ >= 1 and len(att) > fn_ and bh_ is None:   # s8t361 BEACHHEAD: the beachhead replaces the focus
-                top_ = sorted(att, key=lambda c: -prio[c])[:fn_]
+                top_ = sorted((c for c in att if c not in gat_), key=lambda c: -prio[c])[:fn_]
                 for c in att:
                     if c not in top_: prio[c] *= FOCUS_REST_F
                 if self.__dict__.setdefault("_focus_log", {}).get(t) != tuple(top_):
                     self._focus_log[t] = tuple(top_); self.ctx.inc("cmd_bleed_focus"); self.ctx.log(f"CMD t{t} BLEED FOCUS on {', '.join(top_)} (other attack points x{FOCUS_REST_F})")
+        for c in gat_: prio[c] = _CF.GATED_PRIO; need[c] = 0.0   # s8t490 CMDFRONT
         mn_ = self.__dict__.setdefault("_main", {}); main_ = None   # v59z214 MAIN EFFORT
-        ac_ = [c for c in att if c not in sieg]
+        ac_ = [c for c in att if c not in sieg and c not in gat_]
         if bh_ is not None and bh_ in ac_:   # s8t361 BEACHHEAD: the landing objective is the main effort (also for the ATTACKER posture)
             pmax_ = max(prio[c] for c in ac_)
             for c in ac_:
                 if c != bh_: prio[c] *= BH_REST_F
             prio[bh_] = pmax_; main_ = bh_
             if mn_.get(t) is None or mn_[t][0] != bh_: mn_[t] = (bh_, now); self.ctx.inc("cmd_main_new"); self.ctx.inc("cmd_beachhead_main")
-        elif MAIN_ON and bl_ and not atk_ and len(ac_) >= 2:
+        elif MAIN_ON and (bl_ or tw_) and not atk_ and len(ac_) >= 2:
             sqs_ = [q for q in S.values() if q["members"]]; refs_ = [r for r in (self._ref(q) for q in sqs_) if r]
             foot_n_ = sum(1 for q in sqs_ for m in q["members"] if self._foot(m)); A_ = max(3.0, MAIN_SHARE * foot_n_)
             tm_ = self._tickets_min(t); md_ = MAIN_DIST_M if tm_ is None else max(400.0, min(MAIN_DIST_M, RAID_MPS * 60.0 * tm_))
@@ -1052,7 +1135,7 @@ class Commander(CommanderSupport):
                 ds_ = sorted(d for d in (self.nav.dist(c, r[0], r[1]) for r in refs_) if d is not None)
                 if not ds_: return -9.0
                 d_ = ds_[min(len(ds_) - 1, len(ds_) // 2)]   # the middle squad's walk
-                return A_ / (A_ + WEAK_NEED_F * pic[c]["est"]) - d_ / md_ - (0.25 if fm_ and fm_.stalled(t, c, now) else 0.0)
+                return A_ / (A_ + WEAK_NEED_F * pic[c]["est"]) - d_ / md_ - (0.25 if fm_ and fm_.stalled(t, c, now) else 0.0) + (0.3 if tw_ and c in tw_[1] else 0.0)   # s8t496
             sc_ = {c: _msc(c) for c in ac_}; main_ = max(ac_, key=lambda c: sc_[c]); o_ = mn_.get(t)
             if o_ is not None and o_[0] in ac_ and o_[0] != main_ and (now - o_[1] < MAIN_KEEP_S or sc_[main_] < sc_[o_[0]] + MAIN_BETTER) and sc_[o_[0]] > -9.0: main_ = o_[0]
             if sc_[main_] <= -9.0: main_ = None
@@ -1071,10 +1154,12 @@ class Commander(CommanderSupport):
             # BigBASE alone): the enemy point with the fewest known defenders (within DEF_THREAT_M) - not the nearest one - gets at least
             # FLANK_F x the top attack value and one squad [D; doctrine knob flank_w]
             main = max(att, key=lambda c: prio[c])
-            cand = [c for c in att if c != main]
-            f = min(cand, key=lambda c: (round(pic[c]["est"]), pic[c]["d_own"])) if WEAK_ON and not atk_ else min(cand, key=lambda c: (pic[c]["enemy_w"], pic[c]["d_own"]))
-            if pic[f]["enemy_w"] < pic[main]["enemy_w"] or pic[main]["enemy_w"] >= FLANK_MAIN_W or (WEAK_ON and not atk_ and pic[f]["est"] < pic[main]["est"]):
+            cand = [c for c in att if c != main and c not in gat_]
+            f = None if not cand else min(cand, key=lambda c: (round(pic[c]["est"]), pic[c]["d_own"])) if WEAK_ON and not atk_ else min(cand, key=lambda c: (pic[c]["enemy_w"], pic[c]["d_own"]))
+            s9_ = td_.stale if td_ is not None else 0.0   # s8t496 STALEMATE
+            if f is not None and (s9_ > 0 or pic[f]["enemy_w"] < pic[main]["enemy_w"] or pic[main]["enemy_w"] >= FLANK_MAIN_W or (WEAK_ON and not atk_ and pic[f]["est"] < pic[main]["est"])):
                 prio[f] = max(prio[f], prio[main] * self._k(t, "flank_w", FLANK_F)); need[f] = min(need[f], 1.0)
+                if s9_ >= 0.7 and len([q for q in S.values() if q["members"]]) >= 5: need[f] = 2.0; self.ctx.inc("tdrive_flank2")   # s8t496: a second squad goes round
                 if RAID_ON and (pic[f]["enemy_w"] <= 0 or (WEAK_ON and not atk_ and pic[f]["est"] <= RAID_EST)):
                     if now - (self.__dict__.get("_obs") or {}).get(t, {}).get(f, -1e9) < RAID_OBS_S: raid_ = f
                     elif WEAK_ON and not atk_ and pic[f]["est"] <= RAID_EST: raid_ = f; self.ctx.inc("cmd_raid_est")   # v59z214: nobody looked, but most of the enemy is accounted for elsewhere
@@ -1082,6 +1167,13 @@ class Commander(CommanderSupport):
                 if self.__dict__.setdefault("_flank_log", {}).get(t) != f:
                     self._flank_log[t] = f; self.ctx.inc("cmd_flank")
                     self.ctx.log(f"CMD t{t} FLANK {f}: {pic[f]['enemy_w']:.0f} known enemies near it vs {pic[main]['enemy_w']:.0f} at {main} -> prio {prio[f]:.2f}, 1 squad")
+        flk_ = None   # s8t497 FLANKKEEP: the point one squad goes round to
+        if gat_:   # s8t490 CMDFRONT: everybody on the points in the way, one squad round them
+            nsq_ = len([q for q in S.values() if q["members"]]); fr_ = [c for c in ac_ if pic[c]["owner"] == 3 - t]; fl_ = None if raid_ is not None else self.front.flank(t, now, nsq_)
+            if fl_ is not None and fr_:
+                prio[fl_] = max(prio[c] for c in fr_) * self._k(t, "flank_w", FLANK_F); need[fl_] = 1.0; self.ctx.inc("cmd_front_flank"); flk_ = fl_
+                if pic[fl_]["enemy_w"] < RAID_DROP_N: raid_ = fl_
+            if len(fr_) == 1: need[fr_[0]] = max(need[fr_[0]], float(nsq_ - (1 if fl_ is not None else 0))); self.ctx.inc("cmd_front_all")
         for c in sieg:   # v59z48: a siege takes UNCAP_NEED squads at the doctrine's priority (learned per point like an attack)
             prio[c] = self._k(t, "uncap_prio", UNCAP_PRIO) * (self.learn.att_mul(t, c) if self.learn else 1.0); need[c] = UNCAP_NEED
         att = att + sieg
@@ -1135,6 +1227,10 @@ class Commander(CommanderSupport):
             if press_ and gar_ and (self._tickets_min(t) or 99.0) < PRESS_ALL_MIN: gar_ = set(); self.ctx.inc("cmd_press_all")   # v59z214: the last tickets - everybody attacks
             if sea_only_ and len(gar_) < len([c for c in rear_ if c not in self._uncap]): self.ctx.inc("cmd_garrison_inland_skip")
             if tr_ and gar_: self.ctx.inc("cmd_garrison_vs_transport")
+        last_ = dfd[0] if (LASTSTAGE_ON and atk_ and len(dfd) == 1 and dfd[0] not in self.__dict__.get("_own0", {}).get(t, ()) and n_sq_ >= LAST_SQUADS and t not in self.__dict__.get("_bh_ever", ())) else None   # s8t490 LASTSTAGE
+        if last_ is not None:
+            gar_ = set(gar_) | {last_}; self.ctx.inc("cmd_laststage")
+            if self.__dict__.setdefault("_ls_log", {}).get(t) != last_: self._ls_log[t] = last_; self.ctx.log(f"CMD t{t} {last_} is the attacker's only point the enemy can take back: one squad holds it, enemies within {DEF_THREAT_M:.0f} m call for more; the others attack")
         self.__dict__.setdefault("_gar", {})[t] = gar_
         for c in dfd:   # defence: the front points (nearest the enemy side) and threatened points; quiet rear points get nothing (v59z59: garrisons above)
             if press_:   # v59z214 PRESS: a garrison or an immediate threat, nothing else
@@ -1142,6 +1238,14 @@ class Commander(CommanderSupport):
                 elif pic[c]["enemy"] > 0: prio[c] = (FRONT_PRIO + THREAT_PRIO * min(1.0, pic[c]["enemy"] / ENEMY_PER_SQUAD)) * self._k(t, "def_w", 1.0); need[c] = max(1.0, min(2.0, pic[c]["enemy"] / ENEMY_PER_SQUAD)); self.ctx.inc("cmd_press_threat")
                 else: prio[c] = REAR_PRIO; need[c] = 0.0; self.ctx.inc("cmd_press_nodef")
                 continue
+            if atk_ and c == last_:   # s8t490 LASTSTAGE
+                w_ = max(pic[c]["enemy"], pic[c]["enemy_w"]) / ENEMY_PER_SQUAD
+                if LASTNEED_ON:   # s8t497 LASTNEED (rules at TRUEFOES_ON)
+                    n_ = w_; w_ = max(0.0, w_ - pic[c].get("friend_w", 0) / ENEMY_PER_SQUAD)
+                    if pic[c]["enemy"] > pic[c]["friend"]: w_ = max(w_, 2.0)
+                    h_ = self.__dict__.setdefault("_ln", {}).setdefault((t, c), []); h_.append((now, w_)); h_[:] = [q for q in h_ if now - q[0] <= LAST_KEEP_S]; w_ = max(q[1] for q in h_)
+                    if n_ >= 1.5 > w_: self.ctx.inc("cmd_lastneed_enough")   # the old rule tied squads down here
+                prio[c] = (GARRISON_PRIO + THREAT_PRIO * min(1.0, w_)) * self._k(t, "def_w", 1.0); need[c] = max(1.0, min(LAST_NEED, w_)); continue
             if atk_:   # v59z145 ATTACKER: only an immediate threat pulls squads back
                 if pic[c]["enemy"] > 0:
                     prio[c] = (FRONT_PRIO + THREAT_PRIO * min(1.0, pic[c]["enemy"] / ENEMY_PER_SQUAD)) * self._k(t, "def_w", 1.0); need[c] = max(1.0, pic[c]["enemy"] / ENEMY_PER_SQUAD)
@@ -1156,6 +1260,8 @@ class Commander(CommanderSupport):
         if tkp_:   # s8t364 LAST POINT (rules at TKPUSH_ON): the enemy's only spawn point -> every squad on it, quiet own points none
             en_caps_ = [c for c in att if pic[c]["owner"] == 3 - t and c in prio]
             en_other_ = [c for c, p in pic.items() if p["owner"] == 3 - t and c not in att]   # an enemy point this team cannot take keeps its spawns
+            if TICKETCALM_ON and any(pic[c]["owner"] not in (1, 2) and c in prio for c in att): en_other_ = en_other_ or [None]; self.ctx.inc("cmd_lastcap_neutral")   # s8t506 TICKETCALM (2)
+            if LASTBASE_ON and not en_other_ and any(self.cps.owned_by(c) == 3 - t for c in self.__dict__.get("_uncap") or ()): en_other_ = [None]; self.ctx.inc("cmd_lastcap_base")   # s8t506 LASTBASE
             if len(en_caps_) == 1 and not en_other_:
                 c_ = en_caps_[0]; prio[c_] = max(list(prio.values()) + [0.0]) + LASTCAP_PRIO; need[c_] = float(max(1, n_sq_))
                 for o_ in dfd:
@@ -1170,13 +1276,25 @@ class Commander(CommanderSupport):
         for s in S.values():   # v59z219: a squad with nobody alive keeps its point until its men are back; it covers no need
             tk = s["task"]
             if s["members"] and tk and tk[1] in rem and tk[1] in pic and ((tk[0] == "attack") == (pic[tk[1]]["owner"] != t)) and not any(self._up(m) for m in s["members"]): dead_out_[s["id"]] = tk[1]
+        if FLANKKEEP_ON and flk_ is not None and flk_ in rem:   # s8t497 FLANKKEEP: the squad on its way round goes on
+            on_way_ = [s for s in todo if s["task"] and s["task"] == ("attack", flk_) and not (getattr(self, "fm", None) is not None and self.fm.stalled(t, flk_, now))]
+            for s in sorted(on_way_, key=lambda s: s["t_task"])[:1]:
+                q_ = s.get("flk")
+                if q_ is None or q_[0] != (flk_, s["t_task"]):
+                    r_ = self._ref(s); d_ = (self.nav.dist(flk_, r_[0], r_[1]) if r_ else None) or 0.0
+                    q_ = s["flk"] = ((flk_, s["t_task"]), min(FLANK_MAX_S, FLANK_WAY_F * d_ / FLANK_MPS + FLANK_GO_S)); self.ctx.inc("cmd_flankkeep_new")
+                if now - s["t_task"] < q_[1]:
+                    out[s["id"]] = flk_; rem[flk_] -= 1.0; todo.remove(s); self.ctx.inc("cmd_flankkeep")
+                    if pic[flk_]["enemy_w"] >= RAID_DROP_N: self.ctx.inc("cmd_flankkeep_held")   # the old rule called it back here
         for s in list(todo):   # minimum task time: a still-valid task is kept (and counts against its point's need)
             tk = s["task"]
             keep_s = HELP_S if (s.get("help") and now - s["help"][1] < HELP_S) else MIN_TASK_S   # v59z42: a squad sent to help keeps that task HELP_S
+            hd_ = s.get("helped")   # s8t506 RAIDHELP (rule in cmdsupport.py)
+            if RAIDHELP_ON and hd_ and tk and tk[1] == hd_[0] and now - hd_[1] < HELP_S and now - s["t_task"] >= keep_s: keep_s = now - s["t_task"] + 1.0; self.ctx.inc("cmd_helped_stays")
             rk_ = s.get("raid")   # v59z197: a raid squad keeps its raid RAID_KEEP_S while the point is not ours and fewer than RAID_DROP_N known enemies hold it
             if rk_ and tk and tk[1] == rk_[0] and tk[1] in pic and pic[tk[1]]["owner"] != t and pic[tk[1]]["enemy_w"] < RAID_DROP_N and now - rk_[1] < (rk_[2] if len(rk_) > 2 else RAID_KEEP_S):
                 keep_s = max(keep_s, rk_[2] if len(rk_) > 2 else RAID_KEEP_S)
-            if tk and tk[1] in pic and tk[1] in rem and now - s["t_task"] < keep_s and why in ("periodic", "objective captured") and ((tk[0] == "attack") == (pic[tk[1]]["owner"] != t)) \
+            if tk and tk[1] in pic and tk[1] in rem and now - s["t_task"] < keep_s and (why in ("periodic", "objective captured") or (RAIDHELP_ON and why == "attack stalled" and not (getattr(self, "fm", None) is not None and self.fm.stalled(t, tk[1], now)))) and ((tk[0] == "attack") == (pic[tk[1]]["owner"] != t)) \
                     and not ((atk_ or press_) and tk[0] != "attack" and tk[1] not in gar_ and pic[tk[1]]["enemy"] <= 0):   # v59z145: the attacker does not sit on a quiet own point
                 out[s["id"]] = tk[1]; rem[tk[1]] -= 1.0; todo.remove(s); self.ctx.inc("cmd_task_kept_min")
             elif (tk and tk[0] == "attack" and tk[1] in pic and pic[tk[1]]["owner"] != t and why == "periodic" and now - s["t_task"] < DECK_KEEP_S
@@ -1195,21 +1313,21 @@ class Commander(CommanderSupport):
             if r and all(dist[(s["id"], c)] is None for c in need):   # squad off the walking map (on ships, in the water): straight distance
                 for c in need: dist[(s["id"], c)] = math.hypot(pic[c]["x"] - r[0], pic[c]["z"] - r[1])
         for c in sorted(gar_):   # v59z80: one squad per garrison point first - the one already there, else the nearest free one
-            have_ = [q for q in S.values() if q["members"] and out.get(q["id"]) == c and sum(1 for m in q["members"] if self._foot(m)) >= GARRISON_FOOT_MIN]   # v59z82: + men on foot
+            have_ = [q for q in S.values() if q["members"] and out.get(q["id"]) == c and self._gar_stays(q, c, pic, now)]   # v59z82: + men on foot
             if have_: continue
             # v59z82 (USER Iwo test s8t154: 'the airfield was not defended nearly hard enough'. FACTS [V s8t154 CMD t1]: the BigBASE garrison went
             # to sq2 '5 bots, 1 on foot' at 00:36:42 (sq4, 7 bots 6 on foot, also had the task and left for BUNKERS); the picture showed BigBASE
             # 'own f0' / 'f1' until it fell 00:38:07 - the men in tanks / planes do not hold the point): the garrison squad is the one with the
             # most men ON FOOT (among those with the task, else by walk distance with GARRISON_FOOT_M per missing man on foot)
             foot_ = {q["id"]: sum(1 for m in q["members"] if self._foot(m)) for q in todo}
-            cur_ = [q for q in todo if q["task"] and q["task"][1] == c and q["task"][0] != "attack" and foot_.get(q["id"], 0) >= GARRISON_FOOT_MIN]
+            cur_ = [q for q in todo if q["task"] and q["task"][1] == c and q["task"][0] != "attack" and self._gar_stays(q, c, pic, now)]
             cand_ = [(-foot_.get(q["id"], 0), q) for q in cur_] or [(dist[(q["id"], c)] + GARRISON_FOOT_M * max(0, len(q["members"]) - foot_.get(q["id"], 0)), q) for q in todo if dist.get((q["id"], c)) is not None]
             if not cand_: continue
             d_, q_ = min(cand_, key=lambda e: e[0]); d_ = 0.0 if q_ in cur_ else dist[(q_["id"], c)]; out[q_["id"]] = c; rem[c] -= 1.0; todo.remove(q_); self.ctx.inc("cmd_garrison_bound")
             if foot_.get(q_["id"], 0) < GARRISON_FOOT_MIN: self.ctx.inc("cmd_garrison_fewfoot")
             if self.__dict__.setdefault("_gar_log", {}).get((t, c)) != q_["id"]:
                 self._gar_log[(t, c)] = q_["id"]; self.ctx.log(f"CMD t{t} GARRISON {c} -> sq{q_['id']} ({len(q_['members'])} bots, {foot_.get(q_['id'], 0)} on foot, {d_:.0f} m away): holds on the point, not counted for the front")
-        free_ = [c for c in att if c not in sieg and pic[c]["enemy_w"] <= 0 and pic[c]["owner"] == 0]   # neutral points only (an enemy point with no KNOWN enemy may still be held)
+        free_ = [c for c in att if c not in sieg and c not in gat_ and pic[c]["enemy_w"] <= 0 and pic[c]["owner"] == 0]   # neutral points only (an enemy point with no KNOWN enemy may still be held)
         if bh_ is not None: free_ = [c for c in free_ if c == bh_]   # s8t361 BEACHHEAD: a free capture only of the beachhead
         if FREECAP_ON and free_ and len([q for q in S.values() if q["members"]]) >= 2 and not any(out.get(q["id"]) in free_ for q in S.values()):
             # v59z53c (USER s8t101: 'the airfield neutralized but neither side seemed to cap it'. FACT [V s8t101 log]: BigBASE neutral 01:11:42 to the end
@@ -1224,6 +1342,7 @@ class Commander(CommanderSupport):
                 and not any(q.get("raid") and out.get(q["id"]) == q["raid"][0] for q in S.values()) and not any(out.get(q["id"]) == raid_ for q in S.values()):
             # v59z197 RAID (see RAID_ON): the empty flank point gets the nearest free squad now
             cand_ = [(dist[(q["id"], raid_)], q) for q in todo if dist.get((q["id"], raid_)) is not None]
+            if FLANKKEEP_ON or RAIDSAME_ON: cand_ = [e for e in cand_ if (FLANKKEEP_ON or now - e[1]["t_task"] < FLANK_MAX_S) and e[1]["task"] and e[1]["task"] == ("attack", raid_)] or cand_   # s8t497: the squad already on its way there
             if cand_:
                 d_, q_ = min(cand_, key=lambda e: e[0]); out[q_["id"]] = raid_; rem[raid_] -= 1.0; todo.remove(q_); self.ctx.inc("cmd_raid")
                 if not (q_.get("raid") and q_["raid"][0] == raid_): q_["raid"] = (raid_, now, max(RAID_KEEP_S, d_ / RAID_MPS + 60.0))   # v59z214: long enough for the walk
@@ -1238,6 +1357,7 @@ class Commander(CommanderSupport):
             mneed_ = float(n_at_) if (bh_ is not None and main_ == bh_) else float(min(math.ceil(MAIN_SHARE * n_at_), 1 + math.ceil(MAIN_EST_F * max(pic[main_]["est"], pic[main_]["enemy"]) / MAIN_SQ_MEN)))   # s8t361 BEACHHEAD: every squad not tied down
             rem[main_] += max(0.0, mneed_ - need[main_]); need[main_] = max(need[main_], mneed_)
         cap_ = max(2, int(DEF_CAP_SHARE * n_sq_)) if len(dfd) >= 2 else 99   # v59z214 DEFENCE BALANCE
+        greedy_ = {s["id"] for s in todo}   # s8t490 CMDSETTLE: the squads the loop below places
         while todo:
             best = None; on_ = {}
             for c_ in out.values(): on_[c_] = on_.get(c_, 0) + 1
@@ -1248,11 +1368,15 @@ class Commander(CommanderSupport):
                     op_ = self._k(t, "over_pen", OVER_PEN)
                     if self.spread.get(t) and c in att and c not in sieg: op_ = max(op_, SPREAD_OVER_PEN) * (1.0 - min(0.0, rem[c]))   # v59z69: each further squad on a covered attack point costs more
                     if c not in att: op_ = max(op_, DEF_OVER_MIN) * (1.0 - min(0.0, rem[c]))   # v59z144: extra squads on a covered OWN point (see DEF_OVER_MIN)
-                    v = prio[c] - d / DIST_NORM_M + (KEEP_BONUS if (s["task"] and s["task"][1] == c and (rem[c] > 0.0 or pic[c]["enemy_w"] > 0) and (bh_ is None or c == bh_ or c not in att)) else 0.0) -(0.0 if rem[c] > 0.0 else (op_ + (UNCAP_OVER_PEN if c in sieg else 0.0))) - (DEF_CAP_PEN if (c not in att and on_.get(c, 0) >= cap_ + (1 if pic[c]["enemy"] >= DEF_CAP_HOT else 0)) else 0.0) - (PRESS_DEF_PEN if (press_ and c not in att and on_.get(c, 0) >= max(1, math.ceil(pic[c]["enemy"] / ENEMY_PER_SQUAD))) else 0.0)  # v59z215: pressing, a covered own point gets no second squad ([V Anzio 12:50:23-12:52:58]: sq1 + sq2, 14 men, 'defend axis_BASE', nobody near it); v59z60: keep bonus only where still needed / threatened
+                    v = prio[c] - d / DIST_NORM_M + (KEEP_BONUS if (s["task"] and s["task"][1] == c and (rem[c] > 0.0 or pic[c]["enemy_w"] > 0) and (bh_ is None or c == bh_ or c not in att)) else 0.0) -(0.0 if rem[c] > 0.0 else (op_ + (UNCAP_OVER_PEN if c in sieg else 0.0))) - (DEF_CAP_PEN if (c not in att and on_.get(c, 0) >= cap_ + (1 if pic[c]["enemy"] >= DEF_CAP_HOT else 0)) else 0.0) - (PRESS_DEF_PEN if (press_ and c not in att and on_.get(c, 0) >= max(1, math.ceil(pic[c]["enemy"] / ENEMY_PER_SQUAD))) or (LASTNEED_ON and c == last_ and on_.get(c, 0) >= int(need[c] + 0.5)) else 0.0)  # v59z215: pressing, a covered own point gets no second squad ([V Anzio 12:50:23-12:52:58]: sq1 + sq2, 14 men, 'defend axis_BASE', nobody near it); v59z60: keep bonus only where still needed / threatened
                     if best is None or v > best[0]: best = (v, s, c)
             if best is None: break
             _, s, c = best; out[s["id"]] = c; rem[c] -= 1.0; todo.remove(s)
         for sid_, c_ in dead_out_.items(): out.setdefault(sid_, c_)
+        try: self.settle.apply(t, now, S, out, greedy_, need, prio, pic, dist, bool(atk_ or press_), gar_, bh_, sieg, cap_, lambda c, t=t: getattr(self, "fm", None) is not None and self.fm.stalled(t, c, now))   # s8t490 CMDSETTLE (cmdsettle.py)
+        except Exception as e_:
+            self.ctx.inc("cmd_settle_exc")
+            if self.ctx.stats.get("cmd_settle_exc", 0) <= 3: self.ctx.log(f"CMDSETTLE failed {e_!r}")
         for s in S.values():
             c = out.get(s["id"])
             if c is None: nt = None
@@ -1261,7 +1385,7 @@ class Commander(CommanderSupport):
             if nt != s["task"]:
                 old = s["task"]; s["task"] = nt; self.ctx.inc("cmd_task_change")
                 moved = not old or not nt or old[1] != nt[1] or (old[0] == "attack") != (nt[0] == "attack")   # defend <-> reinforce = same order
-                if moved: s["t_task"] = now
+                if moved: s["t_task"] = now; s["way"] = ((nt[1], now), dist.get((s["id"], nt[1]))) if nt else None   # s8t506 GOWAY (cmdsettle.py)
                 al = sum(1 for m in s["members"] if self._foot(m))
                 self.ctx.log(f"CMD t{t} sq{s['id']} ({len(s['members'])} bots, {al} on foot, leader bot{s['leader']}) -> "
                              f"{nt[0] + ' ' + nt[1] if nt else 'no task'}" + (f" (prio {prio[c]:.1f} need {need[c]:.1f}, enemies {pic[c]['enemy']:.0f}/{pic[c]['enemy_w']:.0f} within {CP_NEAR_M:.0f}/{DEF_THREAT_M:.0f} m, friends {pic[c]['friend']})" if c else "")
@@ -1313,6 +1437,8 @@ class Commander(CommanderSupport):
     def tick(self, now):
         for t in (1, 2):
             if now - self.t_plan[t] >= CMD_S: self._plan(t, now)
+        if self.__dict__.get("front") is not None: self.front.tick()   # s8t490 CMDFRONT
+        if getattr(self, "td", None) is not None and now - self.__dict__.get("_td_t", -1e9) >= 1.0: self._td_t = now; self.td.tick(now)   # s8t496
         self.human_tick(now); self.follow_tick(now)   # v59z42: the player's radio commands, following squads
         if getattr(self, "fm", None) is not None: self.fm.tick(now)   # v59z47 fire and movement / tank support / stalled attacks
         if now - self.__dict__.get("_say_t", -1e9) >= 1.0: self._say_t = now; self._squad_says(now)
@@ -1659,6 +1785,7 @@ class Commander(CommanderSupport):
     def hold(self, i, b, pl, now):
         """True = this travelling bot waits this tick (loose cohesion): a member far ahead of its leader, or a leader before an attack point
         waiting for half of its squad. Only for bots whose OBJ point is the squad task."""
+        if SQUAD_LOOSE and not REGROUP_ON: return False   # s8t506: both waits are off since v59z72 / v59z52 - every way below ends in False (11-42 thousand calls a round)
         s = self.squad_of(i)
         if not s or not s["task"] or pl.get("cp") != s["task"][1] or not self.active.get(self.of[i][0]): return False
         if getattr(self, "fm", None) is not None and self.fm.role(i) is not None: return False   # v59z47: fire and movement sets the pace

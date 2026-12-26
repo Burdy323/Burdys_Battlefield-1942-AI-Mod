@@ -18,6 +18,7 @@ the target itself (a bot walking to a vehicle to board / repair / place charges,
 footprint walks out the shortest way that is not away from its target."""
 import math, os, json
 from .core import person_row   # s8t347
+from . import legsight   # s8t493
 
 SOLDIER_R = 0.5          # [D] soldier body radius added to the wire footprint [U real collision radius]
 WIRE_STOP_M = 0.7        # [D] v59z200: a goal inside barbed wire -> the bot stops this far beyond the footprint + SOLDIER_R, on its side
@@ -35,6 +36,7 @@ try:
     SQUEEZE_ON = _sw432.flag("vehsqueeze", True)
 except Exception: SQUEEZE_ON = True
 SQ_S, SQ_GAP_S, SQ_KEEP_S, SQ_WIN_M, SQ_CELL, SQ_M, SQ_GAIN_M = 1.5, 2.0, 1.5, 9.0, 0.5, 0.05, 1.5
+SQ_THIN_M = 0.33   # [D] s8t490 ANYSQUEEZE: the second look, a man's bare body
 SIDE_KEEP_S = 2.0        # [D] keep the chosen side this long (no dithering left/right)
 ABOVE_M = 2.5            # [D] a bot this far above a wire / vehicle (upper floor, roof) ignores it
 SWIM_EXIT_S = 55.0       # [D] v57: a soldier this long in deep water heads for the nearest land (game data: WaterDamageDelay 90 s, then
@@ -165,7 +167,91 @@ def wires_from_static(text):
 # meshes, children offset / yawed), read from the running mod's Objects + StandardMesh archives and the level's own archives at brain start,
 # cached in Maps/<key>/hazards.json (_ver 3, rebuilt once on every map that has the old cache).
 FENCE_WORDS = ("fence",)
-HAZ_VER = 5   # v59z221: 5 = pitch / roll (wires_from_static, fences_from_static, template parts); v59z199: 4 = 'Object.Rotation' read case-blind (FH levels: every wire / fence was yaw 0) + FH wire footprint
+# s8t444 SPIKES (USER 2026-12-14 Charlie Don't Surf, pic 3: 'bots should recognize the pointed bamboo sticks as barbed wire - a few of them died to it this round
+# standing still and losing health'). FACTS [V EoD archives, scratchpad t444 punji.py / punjimat.py]: punji1_m1 / punji2_m1 are 'Obstacle' templates built like
+# stebarbwire_m1 (collision physics, an AI 'Physical' plugin) and every collision face of their meshes is material 110 - the stock barbed wire's material
+# (stebarbwire_m1 / stebarbwire2_m1: 110 only); boxes x -2.48..2.17 z -5.88..6.30 / x -2.09..2.17 z -4.05..5.47. [V replay_20261214-205457 'a' rows] a soldier
+# inside a punji field loses 5 of 30 hp per touch with no attacker (as FH wire), 330 hp lost in the round; the worst field (1067,850) lies beside the
+# stilt hut men were jammed at. Only 'barb' templates were wire, so the stakes were no hazard. RULE [D] (switch spikewire): every StaticObjects template
+# (not a bundle, not 'barb' / fence) whose soldier collision faces are SPIKE_SHARE or more of the wire templates' materials (read from the wire templates
+# of the mod chain, else SPIKE_MATS_DEF) is a wire hazard: footprint = its collision box in the object's frame (tilted like a wire), name '<template>|spike'
+# (breach / gate lanes / navrules keep taking only 'barb' coils - stakes are not blown). The guard keeps moves out, a goal inside stops outside, a man
+# standing still inside walks out (Hazards.still_tick). Cached in hazards.json 'spikes' (HAZ_VER 6). 0 = as before.
+# s8t506 UNDERWIRE. FACTS [V audit, Broodseinde server round, 12 aud1 maps]: six coils lie level on the rim of a hollow at (921,831), their base 1.1-1.8 m over its floor (terrain 74.2-74.3, coils at y 75.5-76.0). The only way out of the hollow leads
+# under them; this module took its first way point for 'inside barbed wire', stopped the man in the shadow of the next coil and sent him back out of that: six men turned on 1.7 m for 47-245 s (767 s together), haz_wire_goal_out 28342.
+# bot1 stood 'in the wire' for 4 minutes without losing health - a coil over his chest does not touch him. Coils that lie on a slope: 1.18 m (p90) between the middle and the ground at their ends - the same thing.
+# RULE [D] (switch underwire): a coil laid level (tilt up to 3 deg) whose base is UNDERWIRE_M or more over the ground AT THE POINT ASKED FOR is not there for a man on that ground. 0 = as before
+try:
+    from . import switches as _sw506u; UNDERWIRE_ON = _sw506u.flag("underwire", True)
+except Exception: UNDERWIRE_ON = True
+UNDERWIRE_M = 1.0
+try:
+    from . import switches as _sw444; SPIKE_ON = _sw444.flag("spikewire", True)
+except Exception: SPIKE_ON = True
+SPIKE_TAG, SPIKE_SHARE, SPIKE_MATS_DEF = "|spike", 0.5, (110,)
+STILL_TICK_S, STILL_S, STILL_M = 0.5, 1.5, 0.4   # [D] s8t444: checked twice a second; standing = moved < 0.4 m in 1.5 s (wire / stakes hurt ~1 per s)
+# s8t490 FENCEFIT. FACT [V FH_Omaha 12-21 06:14-06:22, scratchpad p3 wire1.py / fen.py]: three men circled up to minutes before the fence eu_fence_m1 (1105.8,1453.4), rotation -130/-83/-38: it lies on the ground, and the box of its tilted corners in
+# its YAW frame is 13.5 x 11 m (its neighbours: 16 x 1 m) - ground the walking map calls open and the guard forbade. 29 fences on 12 maps were 2-16 times too big (Gold Beach 11, Mimoyecques 3, Stalingrad 3). RULE [D]: a leaning fence = the
+# narrowest TURNED rectangle over its shadow (fit_rect); one that lies flat (its up axis under FENCE_FLAT) is no obstacle: the game's own walking map leaves it open, a man steps or jumps over it. Switch fencefit (the cache version follows it)
+try:
+    from . import switches as _sw490; FENCEFIT_ON, ANYSQ_ON = _sw490.flag("fencefit", True), _sw490.flag("anysqueeze", True)
+except Exception: FENCEFIT_ON = ANYSQ_ON = True
+FENCE_FLAT = 0.5   # cos 60 deg
+def fit_rect(fp, rot, y1):
+    """rectangle fp (x0, x1, z0, z1), y1 high, leaning by rot (yaw, pitch, roll) -> (yaw rad, rectangle): the narrowest box over its shadow; None = it lies flat"""
+    O = _objrot(); M = O.mat(0.0, rot[1], rot[2])
+    if abs(O.app(M, (0.0, 1.0, 0.0))[1]) < FENCE_FLAT: return None
+    P = [O.app(M, (lx, ly, lz)) for lx in fp[:2] for lz in fp[2:4] for ly in (0.0, y1)]; best = None
+    for a in range(-45, 45):   # the box turned by a deg in the yaw frame: world = (c*lx + s*lz, -s*lx + c*lz)
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); X = [c * p[0] - s * p[2] for p in P]; Z = [s * p[0] + c * p[2] for p in P]; r = (min(X), max(X), min(Z), max(Z))
+        k = (r[1] - r[0]) * (r[3] - r[2]) + 0.001 * abs(a)
+        if best is None or k < best[0]: best = (k, a, r)
+    return math.radians(rot[0] + best[1]), tuple(round(q, 3) for q in best[2])
+HAZ_VER = (9 if FENCEFIT_ON else 8) if SPIKE_ON else 5   # s8t500: 8 / 9 = harm_mats (were 6 / 7); s8t490: 7 = FENCEFIT; s8t444: 6 = spikes; v59z221: 5 = pitch / roll (wires_from_static, fences_from_static, template parts); v59z199: 4 = 'Object.Rotation' read case-blind (FH levels: every wire / fence was yaw 0) + FH wire footprint
+def hurts(name):
+    """s8t444: a wire entry that damages a man standing in it (barbed wire / stakes), not a fence"""
+    return "barb" in name or name.endswith(SPIKE_TAG)
+
+def harm_mats(sets):
+    """the materials that hurt, of the material sets of the wire templates: the stock wire's own when a template has it, else what all of them share, else all (s8t500: the wooden posts of a mod's
+    wire counted too, and EoD_Men_of_Valor's planks, crates and truck beds were 'stakes' nobody walked on)"""
+    sets = [s for s in sets if s]; al = set().union(*sets) if sets else set()
+    if not al or al & set(SPIKE_MATS_DEF): return set(SPIKE_MATS_DEF)
+    return set.intersection(*sets) or al
+
+
+def spikes_from_static(static, here, cons, log=print):
+    """s8t444 SPIKES -> ([(x, z, c, s, fp, name|spike, y, (pitch, roll))], {template: box}) for the stake objects of a StaticObjects.con text"""
+    import smparse
+    O = _objrot(); st_ = list(O.statics(static))
+    names = {t for t, _, _ in st_ if "barb" not in t and not any(w_ in t for w_ in FENCE_WORDS)}
+    wnames = {t for t, _, _ in st_ if "barb" in t} | set(WIRE_FP)
+    parts, sm, types = _tpl_meshes(names | wnames, here, cons, log)
+    def faces(n):
+        out = []
+        for mf, off, Rm in parts.get(n, []):
+            b_ = sm.get(mf + ".sm")
+            if b_ is None: continue
+            try: cm = smparse.colmeshes(b_)
+            except Exception: continue
+            if cm and cm[-1][1]: out.append((cm[-1][0], cm[-1][1], off, Rm))
+        return out
+    wm = harm_mats([{f[3] for V, F, off, Rm in faces(n) for f in F} for n in sorted(wnames)]); box = {}
+    for n in names:
+        if types.get(n) == "bundle": continue
+        fl_ = faces(n); nf = sum(len(F) for V, F, _, _ in fl_)
+        if not nf or sum(1 for V, F, _, _ in fl_ for f in F if f[3] in wm) < SPIKE_SHARE * nf: continue
+        xs, zs = [], []
+        for V, F, off, Rm in fl_:
+            for v in V: p_ = O.add(off, O.app(Rm, v)); xs.append(p_[0]); zs.append(p_[2])
+        box[n] = (round(min(xs), 3), round(max(xs), 3), round(min(zs), 3), round(max(zs), 3))
+    out = []
+    for t, pos, rot in st_:
+        if t not in box: continue
+        y = math.radians(rot[0]); fp = box[t]
+        if O.tilted(rot): fp = tuple(round(q, 3) for q in O.tilt_rect(fp, rot, 0.0, WIRE_TOP_M))
+        out.append((pos[0], pos[2], math.cos(y), math.sin(y), fp, t + SPIKE_TAG, pos[1], (rot[1], rot[2])))
+    return out, box
 FENCE_CELL, FENCE_MAX_RECTS = 0.5, 40   # [D] raster cell of a fence footprint / most strips per template (more = not a fence: skipped)
 
 def _fence_footprints(names, here, cons, log=print):
@@ -200,8 +286,8 @@ def _tpl_meshes(names, here, cons, log=print):
             elif c == "objecttemplate.activesafe" and len(p) >= 3: cur = OT.get(p[2].lower())
             elif cur is not None and c == "objecttemplate.geometry" and len(p) >= 2: cur["geom"] = p[1].lower()
             elif cur is not None and c == "objecttemplate.addtemplate" and len(p) >= 2: cur["kids"].append([p[1].lower(), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)])
-            elif cur is not None and c == "objecttemplate.setposition" and cur["kids"]: cur["kids"][-1][1] = tuple(fl(v) for v in p[1].split("/"))
-            elif cur is not None and c == "objecttemplate.setrotation" and cur["kids"]: cur["kids"][-1][2] = tuple(fl(v) for v in p[1].split("/"))
+            elif cur is not None and c == "objecttemplate.setposition" and len(p) >= 2 and cur["kids"]: cur["kids"][-1][1] = tuple(fl(v) for v in p[1].split("/"))   # s8t456 BARELINE (tools/tplres.py)
+            elif cur is not None and c == "objecttemplate.setrotation" and len(p) >= 2 and cur["kids"]: cur["kids"][-1][2] = tuple(fl(v) for v in p[1].split("/"))
             elif c == "geometrytemplate.create" and len(p) >= 3: curg = {"type": p[1].lower(), "file": None}; GT[p[2].lower()] = curg
             elif curg is not None and c == "geometrytemplate.file" and len(p) >= 2: curg["file"] = p[1].replace("\\", "/").split("/")[-1].lower()
     for f in gamefs.object_archives(chain):   # Objects.rfa ~1.3 MB (base game): every .con, mod load order
@@ -347,6 +433,45 @@ def _level_terrain(files):
     return h
 
 def _tpl_points(parts, sm, band=OBST_BAND, cell=OBST_CELL):
+    """_tpl_points_loop with numpy (s8t441: 19 s -> 2 s on Broodseinde, the same cells in the same order); without numpy the loops"""
+    try: import numpy as np
+    except ImportError: return _tpl_points_loop(parts, sm, band, cell)
+    import smparse
+    names = list(parts); TR, TI, BAD = [], [], set(); mesh = {}
+    for ti, n in enumerate(names):
+        for mf, off, Rm in parts[n]:
+            if mf not in mesh:
+                b = sm.get(mf + ".sm"); cm = None
+                if b is not None:
+                    try: cm = smparse.colmeshes(b)
+                    except Exception: cm = None
+                mesh[mf] = (np.array([v[:3] for v in cm[-1][0]], float), np.array([f_[:3] for f_ in cm[-1][1]], np.int64).reshape(-1, 3)) if cm and cm[-1][0] else None
+            if mesh[mf] is None: continue
+            V, F = mesh[mf]; F = F[(F < len(V)).all(1)]; W = np.stack([off[q] + (Rm[q][0] * V[:, 0] + Rm[q][1] * V[:, 1] + Rm[q][2] * V[:, 2]) for q in range(3)], 1); TR.append(W[F]); TI.append(np.full(len(F), ti))
+    if not TR: return {}
+    T, I = np.concatenate(TR), np.concatenate(TI); a, b_, c3 = T[:, 0], T[:, 1], T[:, 2]; u, v = (b_ - a).T, (c3 - a).T
+    nx, ny, nz = u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]; nn = np.sqrt(nx * nx + ny * ny + nz * nz); ok = nn > 1e-9; ny = ny / np.where(ok, nn, 1.0); y0, y1 = T[:, :, 1].min(1), T[:, :, 1].max(1)
+    isf = ok & (ny > OBST_FLAT) & (y1 <= OBST_FLOOR_Y[1]) & (y0 >= OBST_FLOOR_Y[0]); use = isf | (ok & ~(np.abs(ny) > OBST_FLAT) & (True if band is None else ~((y1 < band[0]) | (y0 > band[1])))); lo, hi = (band if band is not None else (-1e9, 1e9))
+    f = np.flatnonzero(use); L = np.sqrt(np.max([((T[f][:, q] - T[f][:, q - 1]) ** 2).sum(1) for q in range(3)], axis=0)) if len(f) else np.zeros(0); ks = np.clip((L / (cell * 0.5)).astype(int), 1, 400); o = np.argsort(ks, kind="stable"); R = []
+    for g in np.split(o, np.flatnonzero(np.diff(ks[o])) + 1) if len(o) else []:
+        k = int(ks[g[0]]); uu, ww = np.meshgrid(np.arange(k + 1), np.arange(k + 1), indexing="ij"); m = uu + ww <= k; t1, t2 = uu[m] / k, ww[m] / k; t0 = 1.0 - t1 - t2
+        for s in range(0, len(g), max(1, 200_000 // len(t0))):
+            q = f[g[s:s + max(1, 200_000 // len(t0))]]; P = [t0 * T[q, 0, e][:, None] + t1 * T[q, 1, e][:, None] + t2 * T[q, 2, e][:, None] for e in range(3)]; fl = isf[q][:, None]; r, c = np.nonzero((P[1] >= np.where(fl, -9.0, lo)) & (P[1] <= np.where(fl, 9.0, hi)))
+            if not len(r): continue
+            py = P[1][r, c]; R.append(_cells_of(np, I[q[r]] * 2 + isf[q[r]], np.floor(P[0][r, c] / cell).astype(np.int64), np.floor(P[2][r, c] / cell).astype(np.int64), q[r] * (1 << 17) + c, py, py))
+    out = {}
+    if not R: return out
+    t, x, z, o, a, b = _cells_of(np, *(np.concatenate([r[q] for r in R]) for q in range(6))); s = np.lexsort((o, t)); t, x, z, a, b = t[s], x[s], z[s], a[s], b[s]
+    for ti, n in enumerate(names):
+        i, j, k = np.searchsorted(t, (2 * ti, 2 * ti + 1, 2 * ti + 2))
+        if i == j: continue
+        out[n] = (dict(zip(zip(x[i:j].tolist(), z[i:j].tolist()), map(list, zip(a[i:j].tolist(), b[i:j].tolist())))), max(int(x[i:j].max() - x[i:j].min()) + 1, int(z[i:j].max() - z[i:j].min()) + 1) * cell, set(zip(x[j:k].tolist(), z[j:k].tolist())))
+    return out
+def _cells_of(np, t, x, z, o, a, b):
+    """one entry per (t, x, z): first o, lowest a, highest b"""
+    x0, z0 = int(x.min()), int(z.min()); w = int(z.max()) - z0 + 1; code = (t * (int(x.max()) - x0 + 1) + x - x0) * w + z - z0; s = np.argsort(code); c = code[s]; f = np.flatnonzero(np.r_[True, c[1:] != c[:-1]]); k = s[f]
+    return t[k], x[k], z[k], np.minimum.reduceat(o[s], f), np.minimum.reduceat(a[s], f), np.maximum.reduceat(b[s], f)
+def _tpl_points_loop(parts, sm, band=OBST_BAND, cell=OBST_CELL):
     """{template: ({local OBST_CELL sub-cell (ix, iz): [wall y min, wall y max]}, max extent m, floor sub-cells)} - v59z200: every wall (steeper
     than OBST_FLAT) with its height range in the template's frame; band=None keeps all heights (the terrain test is per placed object)"""
     import smparse
@@ -568,6 +693,11 @@ def fences_from_static(text, fps):
     for t, pos, rot in O.statics(text):
         if t not in fps: continue
         y = math.radians(rot[0]); tl_ = O.tilted(rot)
+        if tl_ and FENCEFIT_ON:   # s8t490
+            for r in fps[t]:
+                q_ = fit_rect(r, rot, FENCE_TOP_M)
+                if q_: out.append((pos[0], pos[2], math.cos(q_[0]), math.sin(q_[0]), q_[1], t, pos[1], (rot[1], rot[2])))
+            continue
         for r in fps[t]:   # one entry per strip (v59z221: the strip of a leaning fence = the shadow of FENCE_TOP_M of it)
             out.append((pos[0], pos[2], math.cos(y), math.sin(y), tuple(round(q, 3) for q in O.tilt_rect(r, rot, 0.0, FENCE_TOP_M)) if tl_ else tuple(r), t, pos[1], (rot[1], rot[2])))
     return out
@@ -577,7 +707,7 @@ def load_wires(here, level, log=print):
     fp = os.path.join(here, "Maps", level, "hazards.json")
     try:
         d = json.load(open(fp))
-        if d.get("_ver") == HAZ_VER: return [tuple(w) for w in d.get("wires", [])] + [tuple(w) for w in d.get("fences", [])]
+        if d.get("_ver") == HAZ_VER: return [tuple(w) for w in d.get("wires", [])] + [tuple(w) for w in d.get("fences", [])] + [tuple(w) for w in d.get("spikes", [])]
     except (OSError, ValueError): pass
     try:
         from .supplyauto import level_texts
@@ -594,19 +724,23 @@ def load_wires(here, level, log=print):
             miss = sorted(names - set(fps))
             if miss: log(f"HAZARDS {level}: no collision mesh found for fence templates {miss} - not avoided")
     except Exception as e: log(f"HAZARDS {level}: fence data failed {e!r}")
+    sp, spb = [], {}
+    if SPIKE_ON:   # s8t444 SPIKES
+        try: sp, spb = spikes_from_static(static, here, cons_, log)
+        except Exception as e: log(f"HAZARDS {level}: stake data failed {e!r}")
     try:
         os.makedirs(os.path.dirname(fp), exist_ok=True)
-        json.dump({"_ver": HAZ_VER, "_source": f"brainlib/hazards.py (v54 wires, v59z17 fences) from {[os.path.basename(f) for f in files]}", "wires": [list(w) for w in ws],
-                   "fences": [list(w) for w in fs], "fence_footprints": fps}, open(fp, "w"))
+        json.dump({"_ver": HAZ_VER, "_source": f"brainlib/hazards.py (v54 wires, v59z17 fences, s8t444 stakes) from {[os.path.basename(f) for f in files]}", "wires": [list(w) for w in ws],
+                   "fences": [list(w) for w in fs], "fence_footprints": fps, "spikes": [list(w) for w in sp], "spike_boxes": spb}, open(fp, "w"))
     except OSError: pass
-    log(f"HAZARDS {level}: {len(ws)} barbed-wire objects, {len(fs)} fence objects ({len(fps)} templates) from the level archives -> {fp}")
-    return ws + fs
+    log(f"HAZARDS {level}: {len(ws)} barbed-wire objects, {len(fs)} fence objects ({len(fps)} templates), {len(sp)} stake objects ({sorted(spb)}: wire material) from the level archives -> {fp}")
+    return ws + fs + sp
 
 
 class Hazards:
     def __init__(self, ctx, veh, nav, wires, vdata):
         self.ctx, self.veh, self.nav = ctx, veh, nav
-        self.wires = wires; self.side = {}; self.n_log = 0; self.y = None; self.log_t = {}; self.swim = {}
+        self.wires = wires; self.side = {}; self.hfn = None; self.n_log = 0; self.y = None; self.log_t = {}; self.swim = {}
         self.fp = {k: tuple(v["footprint"]) for k, v in (vdata or {}).items() if v.get("footprint")}
         self.cell = {}
         for wi, w in enumerate(wires):   # 8 m buckets: a wire / fence is listed in every bucket its footprint can reach (v59z17: fences up to 30 m)
@@ -614,7 +748,9 @@ class Hazards:
             for dx in range(-k_, k_ + 1):
                 for dz in range(-k_, k_ + 1): self.cell.setdefault((int(w[0] // 8) + dx, int(w[1] // 8) + dz), set()).add(wi)
         self.pfp = {}; self._af = None   # s8t410 PLANEFP: plane footprints by template (lazy)
-        ctx.log(f"HAZARDS {sum(1 for w in wires if 'fence' not in w[5])} barbed-wire + {sum(1 for w in wires if 'fence' in w[5])} fence objects, {len(self.fp)} vehicle footprints from game data")
+        from .hullgoal import HullGoal; self.hgoal = HullGoal(self)   # s8t490 HULLGOAL
+        ctx.log(f"HAZARDS {sum(1 for w in wires if 'barb' in w[5] and 'fence' not in w[5])} barbed-wire + {sum(1 for w in wires if w[5].endswith(SPIKE_TAG))} stake + {sum(1 for w in wires if 'fence' in w[5])} fence objects, {len(self.fp)} vehicle footprints from game data")
+        self.still = {}   # s8t444 SPIKES: man -> (x, z, since) while he stands in barbed wire / stakes
     # ---- geometry ----
     @staticmethod
     def _in_rect(px, pz, ox, oz, c, s, fp, m):
@@ -655,11 +791,17 @@ class Hazards:
         for wi in self.cell.get((int(x // 8), int(z // 8)), ()):
             w = self.wires[wi]
             if self.y is not None and len(w) > 6 and self.y - w[6] > ABOVE_M: continue
-            if self._in_rect(x, z, w[0], w[1], w[2], w[3], w[4], SOLDIER_R): return ("w", wi)
+            if self._in_rect(x, z, w[0], w[1], w[2], w[3], w[4], SOLDIER_R):
+                if UNDERWIRE_ON and self.hfn is not None and self._over_him(w, x, z): self.ctx.inc("haz_wire_over"); continue
+                return ("w", wi)
         return None
-    def _vehs(self, i, x, z, gx, gz, now):
-        """[(key, x, z, c, s, fp)] vehicle rectangles to avoid near the bot (moving ones twice: now and predicted)"""
-        out = []
+    def _over_him(self, w, x, z):
+        """s8t506 UNDERWIRE (rule at UNDERWIRE_ON): the level coil w hangs UNDERWIRE_M or more over the ground at (x, z)"""
+        if len(w) < 8 or not hurts(w[5]) or "barb" not in w[5] or max(abs(w[7][0]), abs(w[7][1])) > 3.0: return False
+        try: return w[6] - self.hfn(x, z) >= UNDERWIRE_M
+        except Exception: self.ctx.inc("haz_underwire_exc"); return False
+    def _vlist(self):
+        """[(key, row, sin, cos, footprint, reach)] of every vehicle, once per state packet"""
         # v59z175 (sim profile: 48365 calls, 1.8 s of 65 s): the per-vehicle part (alive, heading, footprint) once per state packet; position tests per call
         s_ = getattr(self.ctx, "s_seq", None) if getattr(self, "ctx", None) is not None else None; vc_ = self.__dict__.get("_vh_c")
         if vc_ is None or s_ is None or vc_[0] != s_:
@@ -674,12 +816,16 @@ class Hazards:
                 fr_ = max(abs(q) for r in (fp if isinstance(fp[0], (tuple, list)) else (fp,)) for q in r)
                 L_.append((r_, v, fx / n_, fz / n_, fp, fr_))   # heading (sin, cos), reach
             vc_ = self._vh_c = (s_, L_)
+        return vc_
+    def _vehs(self, i, x, z, gx, gz, now):
+        """[(key, x, z, c, s, fp)] vehicle rectangles to avoid near the bot (moving ones twice: now and predicted)"""
+        out = []; vc_ = self._vlist(); fo_ = self.hgoal.foreign if getattr(self, "hgoal", None) is not None else ()
         for r_, v, s, c, fp, fr_ in vc_[1]:
             w_ = LOOK_M + max(15.0, fr_ + VEH_MARGIN_M + 1.0)   # s8t410: a bomber's wing reaches beyond 15 m
             if abs(v["x"] - x) > w_ or abs(v["z"] - z) > w_: continue
             if self.y is not None and self.y - v.get("y", self.y) > ABOVE_M: continue
             if self.y is not None and isinstance(fp[0], (tuple, list)) and v.get("y", self.y) - self.y > PLANE_ABOVE_M: continue   # s8t410: a plane overhead
-            if self._in_fp(gx, gz, v["x"], v["z"], c, s, fp, TARGET_SKIP_M): continue   # the bot is going TO this vehicle
+            if r_ not in fo_ and self._in_fp(gx, gz, v["x"], v["z"], c, s, fp, TARGET_SKIP_M): continue   # the bot is going TO this vehicle (s8t490 HULLGOAL: not when it only stands on his way)
             out.append((r_, v["x"], v["z"], c, s, fp))
             if v.get("speed", 0.0) > VEH_MIN_SPD: out.append((r_, v["x"] + v.get("vx", 0.0) * VEH_PREDICT_S, v["z"] + v.get("vz", 0.0) * VEH_PREDICT_S, c, s, fp))
         return out
@@ -703,22 +849,25 @@ class Hazards:
             if k is None or nv.grid[k]: return False
         return True
     # ---- s8t432 VEHSQUEEZE (rule at SQUEEZE_ON) ----
-    def _tight(self, px, pz, vs):
+    def _tight(self, px, pz, vs, m=SOLDIER_R + SQ_M):
         """may a man stand here, right beside a hull?"""
         k = self.nav._k(px, pz)
         if k is None or self.nav.grid[k] or self._wire_at(px, pz): return False
-        return not any(self._in_fp(px, pz, vv[1], vv[2], vv[3], vv[4], vv[5], SOLDIER_R + SQ_M) for vv in vs)
+        return not any(self._in_fp(px, pz, vv[1], vv[2], vv[3], vv[4], vv[5], m) for vv in vs)
     def _squeeze(self, i, x, z, gx, gz, now, root, vs):
         """the same parked vehicle blocks the way for SQ_S: -> the next point of a way close past it, else None"""
         D = self.__dict__.setdefault("sq", {}); q = D.get(i)
-        if self.nav is None or (self.veh.v.get(root) or {}).get("speed", 0.0) > VEH_MIN_SPD: D.pop(i, None); return None
+        if self.nav is None or (not isinstance(root, tuple) and (self.veh.v.get(root) or {}).get("speed", 0.0) > VEH_MIN_SPD): D.pop(i, None); return None
+        if ANYSQ_ON and q is not None and 0.0 <= now - q["last"] < SQ_GAP_S: q["root"] = root   # s8t490 ANYSQUEEZE: two hulls (or a hull and a fence) in turn = one place he does not get past
         if q is None or q["root"] != root or not 0.0 <= now - q["last"] < SQ_GAP_S: q = D[i] = dict(root=root, t0=now, last=now, at=-1e9, path=None)
         q["last"] = now
         if now - q["t0"] < SQ_S: return None
         if now - q["at"] > SQ_KEEP_S or (q["path"] and math.hypot(q["g"][0] - gx, q["g"][1] - gz) > 2.0):
-            q["at"] = now; q["g"] = (gx, gz); had_ = bool(q["path"]); q["path"] = self._squeeze_path(x, z, gx, gz, vs)
+            q["at"] = now; q["g"] = (gx, gz); had_ = bool(q["path"]); q["path"] = self._squeeze_path(x, z, gx, gz, vs); q["m"] = SOLDIER_R + SQ_M
+            if ANYSQ_ON and not q["path"]: q["path"] = self._squeeze_path(x, z, gx, gz, vs, SQ_THIN_M); q["m"] = SQ_THIN_M   # s8t490: between two hulls 1.4 m apart
+            if ANYSQ_ON and not q["path"]: q["at"] = now + SQ_KEEP_S   # nothing: the next look 3 s from now
             self.ctx.inc("haz_squeeze_path" if q["path"] else "haz_squeeze_none")
-            if q["path"] and not had_: self._log(i, now, f"HAZARD bot{i} squeezes past parked {(self.veh.v.get(root) or {}).get('name')} at ({x:.1f},{z:.1f}): {len(q['path'])} points to ({q['path'][-1][0]:.1f},{q['path'][-1][1]:.1f})")
+            if q["path"] and not had_: self._log(i, now, f"HAZARD bot{i} squeezes past {'the ' + self.wires[root[1]][5] if isinstance(root, tuple) else 'parked ' + str((self.veh.v.get(root) or {}).get('name'))} at ({x:.1f},{z:.1f}): {len(q['path'])} points to ({q['path'][-1][0]:.1f},{q['path'][-1][1]:.1f})")
         pth = q["path"]
         if not pth: return None
         n = min(range(len(pth)), key=lambda k: (pth[k][0] - x) ** 2 + (pth[k][1] - z) ** 2)
@@ -726,23 +875,35 @@ class Hazards:
         best = pth[min(1, len(pth) - 1)]
         for k in range(min(len(pth) - 1, 8), 1, -1):   # the farthest point in a straight, free line
             ax, az = pth[k]; d = math.hypot(ax - x, az - z); m = max(1, int(d / 0.25))
-            if all(self._tight(x + (ax - x) * t / m, z + (az - z) * t / m, vs) for t in range(1, m + 1)): best = pth[k]; break
+            if all(self._tight(x + (ax - x) * t / m, z + (az - z) * t / m, vs, q["m"]) for t in range(1, m + 1)): best = pth[k]; break
         if math.hypot(best[0] - x, best[1] - z) < 0.3: q["path"] = None; return None
         self.ctx.inc("haz_squeeze_ticks"); return best
-    def _squeeze_path(self, x, z, gx, gz, vs):
+    def _squeeze_path(self, x, z, gx, gz, vs, body=SOLDIER_R + SQ_M):
         import heapq
         n = int(SQ_WIN_M / SQ_CELL); ok = {}
         def free(c):
             r = ok.get(c)
-            if r is None: r = ok[c] = self._tight(x + c[0] * SQ_CELL, z + c[1] * SQ_CELL, vs)
+            if r is None: r = ok[c] = self._tight(x + c[0] * SQ_CELL, z + c[1] * SQ_CELL, vs, body)
             return r
-        G = {(0, 0): 0.0}; P = {}; H = [(0.0, (0, 0))]; done = set(); best = None
+        G = {(0, 0): 0.0}; P = {}; H = [(0.0, (0, 0))]; done = set(); best = None; ex, ez = (gx - x) / SQ_CELL, (gz - z) / SQ_CELL
+        near_ = math.hypot(ex, ez) - SQ_GAIN_M / SQ_CELL
+        def clear(c):   # s8t490 ANYSQUEEZE: the straight line on from this cell to the goal is free: all of it in the window; from a cell nearer to the goal than the man LOOK_M of it (what comes later is the next look's)
+            dx, dz = ex - c[0], ez - c[1]; m = max(1, int(math.hypot(dx, dz) + 0.999)); look = LOOK_M / SQ_CELL if m <= near_ else 1e9
+            for t in range(1, m + 1):
+                if t > look: return True
+                e = (int(round(c[0] + dx * t / m)), int(round(c[1] + dz * t / m)))
+                if abs(e[0]) > n or abs(e[1]) > n: return True
+                if not free(e) and math.hypot(ex - e[0], ez - e[1]) > 1.0: return False   # the goal's own cell may lie close to the hull
+            return True
         while H:
             g, c = heapq.heappop(H)
             if c in done: continue
             done.add(c); dg = math.hypot(gx - x - c[0] * SQ_CELL, gz - z - c[1] * SQ_CELL); f = g + 2.0 * dg
-            if best is None or f < best[0]: best = (f, c, dg)
-            if dg < SQ_CELL: break
+            if ANYSQ_ON:   # the shortest way to a spot with the goal in clear walk (the old measure, way + 2 x rest, took no way round longer than twice the straight line: a truck between the man and a point close behind it)
+                if best is not None and g >= best[0]: break
+                if c != (0, 0) and (best is None or g + dg < best[0]) and clear(c): best = (g + dg, c, dg)
+            elif best is None or f < best[0]: best = (f, c, dg)
+            if dg < SQ_CELL and (not ANYSQ_ON or best is not None): break
             for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
                 e = (c[0] + dx, c[1] + dz)
                 if e in done or abs(e[0]) > n or abs(e[1]) > n or not free(e): continue
@@ -750,17 +911,24 @@ class Hazards:
                 ng = g + SQ_CELL * math.hypot(dx, dz)
                 if ng < G.get(e, 1e9): G[e] = ng; P[e] = c; heapq.heappush(H, (ng, e))
         d0 = math.hypot(gx - x, gz - z)
-        if best is None or best[2] > max(SQ_CELL, d0 - SQ_GAIN_M): return None   # no nearer to the goal: no way past
+        if best is None or (not ANYSQ_ON and best[2] > max(SQ_CELL, d0 - SQ_GAIN_M)): return None   # no nearer to the goal: no way past
         c = best[1]; out = []
         while c != (0, 0): out.append((x + c[0] * SQ_CELL, z + c[1] * SQ_CELL)); c = P[c]
         return out[::-1]
     # ---- the guard ----
-    def guard(self, i, x, z, gx, gz, now, y=None):
-        """-> (gx, gz) unchanged, or a detour point for this tick (y = the bot's height: wires / vehicles far below it are ignored)"""
-        self.y = y; d = math.hypot(gx - x, gz - z)
+    def guard(self, i, x, z, gx, gz, now, y=None, pl=None):
+        """-> (gx, gz) unchanged, or a detour point for this tick (y = the bot's height: wires / vehicles far below it are ignored; pl = his plan)"""
+        self.y = y
+        if pl is not None and self.veh is not None:   # s8t490 HULLGOAL (rules in hullgoal.py)
+            try: gx, gz = self.hgoal.fix(i, x, z, gx, gz, now, pl, self._vlist()[1])
+            except Exception as e_:
+                self.hgoal.foreign = (); self.hgoal.stand = None; self.ctx.inc("haz_hullgoal_exc"); self._log(i, now, f"HAZARD bot{i} hullgoal exception {e_!r}")
+            if self.hgoal.stand == i: return x, z
+        else: self.hgoal.foreign = (); self.hgoal.stand = None
+        d = math.hypot(gx - x, gz - z)
         if d < 0.3: return gx, gz
         skip_w = self._wire_at(gx, gz)   # target inside wire: that wire is the destination
-        if skip_w and "barb" in self.wires[skip_w[1]][5]:
+        if skip_w and hurts(self.wires[skip_w[1]][5]):   # s8t444 SPIKES: stakes too
             # v59z200 (USER Omaha test 3: 'Bots still routinely kill themselves on barbed wire'. FACT [V replay 155540 + log]: bot28's OBJHOLD slot
             # (970.9,1078.0) lay inside coil 37 - it walked in, stood and died of wire hits 2 s after arriving; a goal inside barbed wire was
             # 'the destination' and never avoided): the bot stops WIRE_STOP_M outside the coil on its own side - no goal is worth standing in wire
@@ -786,7 +954,7 @@ class Hazards:
                         if best is None or r < best[0]: best = (r, px, pz)
                         break
             if best:
-                self.ctx.inc("haz_wire_out"); self._log(i, now, f"HAZARD bot{i} standing on {'fence' if 'fence' in w[5] else 'barbed wire'} {w[5]} at ({x:.1f},{z:.1f}) -> out to ({best[1]:.1f},{best[2]:.1f})")
+                self.ctx.inc("haz_wire_out"); self._log(i, now, f"HAZARD bot{i} standing on {'fence' if 'fence' in w[5] else ('stakes' if w[5].endswith(SPIKE_TAG) else 'barbed wire')} {w[5]} at ({x:.1f},{z:.1f}) -> out to ({best[1]:.1f},{best[2]:.1f})")
                 return best[1] + (best[1] - x) * 0.5, best[2] + (best[2] - z) * 0.5
         # v54b (s7t20: haz_no_detour 15977 ticks - a bot standing within a hull + margin of a vehicle (spawned / dismounted next to it) found every
         # leg 'blocked' from its first sample and was told to stand, again every tick) -> such vehicles only forbid legs toward their centre
@@ -794,6 +962,9 @@ class Hazards:
         if inside: vs = [vv for vv in vs if vv not in inside]; self.ctx.inc("haz_veh_inside")
         h = self._hit(x, z, x + ux * L, z + uz * L, vs, skip_w, inside)
         sq_ = h[1] if h is not None and h[0] == "v" else None
+        # s8t490 ANYSQUEEZE. FACT [V same Omaha round, Foy 06:44-06:54]: 41 of 48 / 11 of 16 ORBITSTOP men steered at a detour point that jumped from side to side: before wire and fences the 4 m legs were the only way (7130 ticks on Omaha),
+        # two trucks side by side started the 1.5 s of VEHSQUEEZE anew in turn, and its search refused a way round longer than twice the straight line (bot9 26 s behind an Opel Blitz, his point 0.9 m from its other side: wire2.py). RULE [D]: the small search also for wire / fences / stakes, the time runs on while any of them is in the way. Switch anysqueeze; counters haz_squeeze_*
+        if ANYSQ_ON and h is not None and h[0] == "w" and skip_w is None: sq_ = h
         if h is None and SQUEEZE_ON and inside:   # half way past the hull the straight leg looks free: the way past is walked to its end
             o_ = self.__dict__.get("sq", {}).get(i)
             if o_ and o_["path"] and 0.0 <= now - o_["last"] < SQ_GAP_S and any(vv[0] == o_["root"] for vv in inside): sq_ = o_["root"]
@@ -809,7 +980,7 @@ class Hazards:
             for sg in sides + ((-sides[0],) if len(sides) == 1 and da >= 80 else ()):
                 a = math.radians(base + sg * da); L2 = min(DETOUR_M, max(d, 1.5))
                 px, pz = x + math.sin(a) * L2, z + math.cos(a) * L2
-                if self._hit(x, z, px, pz, vs, skip_w, inside) is None and self._open(x, z, px, pz):
+                if self._hit(x, z, px, pz, vs, skip_w, inside) is None and self._open(x, z, px, pz) and not (self.nav is not None and legsight.under_line(self.nav, x, z, px, pz, self.y)):   # s8t493 LIPYIELD
                     self.side[i] = (sg, now); self.ctx.inc("haz_wire_detour" if h[0] == "w" else "haz_veh_detour")
                     what = self.wires[h[1]][5] if h[0] == "w" else ((self.veh.v.get(h[1]) or {}).get("name"))
                     self._log(i, now, f"HAZARD bot{i} {'obstacle ' if h[0] == 'w' else 'vehicle '}{what} on its way at ({x:.1f},{z:.1f}) -> detour {sg * da:+d} deg")
@@ -829,8 +1000,42 @@ class Hazards:
         import time as _t
         return self.guard(i, b["x"], b["z"], gx, gz, _t.time(), b.get("y"))
     # ---- v57 swimming (USER 2026-11-02: bots should sometimes swim; get out before the water damages them)
+    def still_tick(self, now):
+        """s8t444 SPIKES (rule at SPIKE_ON): a man on foot standing (moved less than STILL_M in STILL_S) in barbed wire / stakes -> a MOVE plan to the
+        nearest spot outside every wire that is open on the walking map (counter haz_still_out)"""
+        if now - self.__dict__.get("st_t", -1e9) < STILL_TICK_S: return
+        self.st_t = now
+        for i, b in self.ctx.bots.items():
+            if b.get("kind") != 2 or person_row(i, b) or b.get("veh") not in (None, "0x00000000", "0") or b.get("x") is None: self.still.pop(i, None); continue
+            self.y = b.get("y"); w_ = self._wire_at(b["x"], b["z"])
+            if not w_ or not hurts(self.wires[w_[1]][5]) or self.wires[w_[1]][5].endswith("_wreck"): self.still.pop(i, None); continue   # (a blown coil's wreck: breach's lane rules)
+            r_ = self.still.get(i)
+            if r_ is None or math.hypot(b["x"] - r_[0], b["z"] - r_[1]) > STILL_M: self.still[i] = (b["x"], b["z"], now); continue
+            if now - r_[2] < STILL_S: continue
+            pl = self.ctx.plan.get(i)
+            if pl and (pl.get("wire_out") or pl.get("state") == "BOARD"): continue
+            out = self._out_pt(b["x"], b["z"])
+            self.still[i] = (b["x"], b["z"], now)
+            if out is None: self.ctx.inc("haz_still_noway"); continue
+            self.ctx.plan[i] = dict(state="MOVE", target=out, t0=now, why=f"out of {self.wires[w_[1]][5]} (standing in it)", wire_out=True)
+            self.ctx.inc("haz_still_out"); self._log(i, now, f"HAZARD bot{i} stands in {self.wires[w_[1]][5]} at ({b['x']:.1f},{b['z']:.1f}) {now - r_[2]:.1f} s -> out to ({out[0]:.1f},{out[1]:.1f})")
+    def _out_pt(self, x, z):
+        """s8t444: the nearest point (rings of 0.5 m, 20 deg steps, to 6 m) outside every wire footprint + SOLDIER_R, on an open walking-map cell"""
+        nv = self.nav
+        for r in [0.5 * k for k in range(1, 13)]:
+            for a in range(0, 360, 20):
+                px, pz = x + math.sin(math.radians(a)) * r, z + math.cos(math.radians(a)) * r
+                if self._wire_at(px, pz): continue
+                if nv is not None and getattr(nv, "grid", None) is not None:
+                    k = nv._k(px, pz)
+                    if k is None or nv.grid[k]: continue
+                return (px, pz)
+        return None
     def tick(self, now):
         """per brain loop: deep-water timer per soldier on foot; > SWIM_EXIT_S -> a MOVE plan to the nearest land (tools/navwater.py layer)"""
+        if SPIKE_ON:   # s8t444 SPIKES: men standing in barbed wire / stakes walk out
+            try: self.still_tick(now)
+            except Exception: self.ctx.inc("haz_still_exc")
         nv = self.nav
         if nv is None or getattr(nv, "water", None) is None: return
         for i, b in self.ctx.bots.items():
@@ -846,6 +1051,7 @@ class Hazards:
                     self.ctx.inc("haz_swim_exit_boarding")   # v59z166: a swimmer on its way into a landing craft (crew.swim_board, sized to arrive before SWIM_DMG_S) keeps going
                 elif dur > SWIM_EXIT_S and dur < SWIM_DMG_S - 5.0 and getattr(self.ctx, "pocket", None) is not None and self.ctx.pocket.swims(i, b, now):
                     self.ctx.inc("haz_swim_pocket")   # v59z219: swims round a dead end (brainlib/pocket.py) - the way was measured (SWIM_M)
+                elif dur > SWIM_EXIT_S and pl and pl.get("trail") and dur < SWIM_DMG_S - 15.0: self.ctx.inc("haz_swim_trail")   # s8t436 FOLLOWSWIM: behind the player through the water
                 elif dur > SWIM_EXIT_S and not (pl and pl.get("swim_exit")):
                     # v59z130 (USER 2026-11-18 pic 3: 'bots running in and out of the water'. FACT [V log 22:37:27-22:38:54 + replay]: bot29's
                     # HAZARD swim exit went to (369.5,525.5) 3 m away every 10 s for 90 s - JUMPSTUCK 'knee ray hit 0.95 m' (a step at the bank),

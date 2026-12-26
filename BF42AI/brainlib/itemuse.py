@@ -129,6 +129,17 @@ def window(info):
     return (lo, hi)
 
 
+# s8t506 KITGREN. FACTS [V 14 server rounds, audit]: BF1918's hand grenades (GrenadeGer, F1Gren, MillsBomb: AI strength armour 7.5, infantry 4) hurt armour a little, so they are 'at_grenade' here and made 212 of its 491 kits 'at':
+# 'KITSEL learned Frz_Soldier / Frz_Support / Ger_Soldier / Ger_Support = at' in every round. The riflemen and light machine gunners fell under the small AT share, the only 'assault' kit left was the officer (pistol, 55 m): 280 of
+# 516 French and 143 of 378 German lives on Amiens, 0.07 hits a minute against 0.32 (rifle) and 0.74 (scout). RULE [D] (switch kitgren): a grenade the game's AI also throws at men (infantry strength KITGREN_INF or more; true
+# anti-tank grenades have 1.0) does not make a KIT anti-tank. Throwing it at a vehicle stays as it is. 0 = as before
+try:
+    from . import switches as _sw506i
+    KITGREN_ON = _sw506i.flag("kitgren", True)
+except Exception: KITGREN_ON = True
+KITGREN_INF = 3.0
+
+
 class ItemUse:
     """item classes for one (vehicle data, weapon data) pair; item_info is memoised per lower-case name (static data)"""
     def __init__(self, veh, weapons=None):
@@ -317,6 +328,7 @@ class ItemUse:
         """kitsel role 'at' (s8t332): an AT launcher / AT grenade, or a timed charge whose blast passes the armour test (satchels, Type 99 magnetic)"""
         inf = self.item_info(name)
         if not inf: return False
+        if KITGREN_ON and inf["cls"] == "at_grenade" and (inf.get("str_inf") or 0.0) >= KITGREN_INF: self.kitgren = getattr(self, "kitgren", 0) + 1; return False   # s8t506 KITGREN
         return inf["cls"] in AT_CLASSES or (inf["cls"] == "timed_charge" and bool(inf["at"]))
 
     def window(self, name):

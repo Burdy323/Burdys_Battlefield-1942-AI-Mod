@@ -1,9 +1,14 @@
 {
- "_footprint_source": "tools/vehsize.py (v54; v59z28 hull_y; s8t434 mesh file names, aim_y / aim_p / ground_y / body_y by tools/hullaim.py): union of the template tree collision meshes (standardMesh.rfa)",
+ "_footprint_source": "tools/vehsize.py (v54; v59z28 hull_y; s8t434 mesh file names, aim_y / aim_p / ground_y / body_y by tools/hullaim.py; s8t487 random variants, all land drivers): union of the template tree collision meshes (standardMesh.rfa)",
+ "_no_armor": [],
+ "_no_footprint": [],
  "_source": "tools/modgen.py (v56) vehdata.build_game from ['Objects.rfa', 'objects.rfa', 'Game.rfa', 'game.rfa']",
- "_source_armor": "tools/armorfaces.py (v53k): hull collision faces by normal -> materials per sector (front/side/rear/top/bottom)",
+ "_source_armor": "tools/armorfaces.py (v53k; s8t488 largest hull part where the folder rule finds none / a small part): hull collision faces by normal -> materials per sector (front/side/rear/top/bottom)",
  "_source_crew": "tools/vehcrew.py (v53): drive / seats / entry_pts / ai_mobile from Objects.rfa",
  "_source_phys": "tools/vehphys.py (v59): air / sea controls + physics from the object files (per mod, automatic in modgen)",
+ "att_damage": {
+  "-1": null
+ },
  "damage": {
   "0": {
    "0": 0.0,
@@ -14871,9 +14876,10 @@
   "18pdr_france": {
    "ai_max_speed": 14.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "18pdr_AI",
    "aim_p": 0.38,
    "aim_y": -0.05,
    "amphibious": false,
@@ -14935,10 +14941,10 @@
     }
    ],
    "footprint": [
-    -1.68,
-    1.49,
+    -0.86,
+    0.85,
     -2.23,
-    2.33
+    2.31
    ],
    "ground_y": -1.12,
    "hp": 50.0,
@@ -14982,6 +14988,7 @@
       0.56
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "18pdr_franceCannonBase",
       "max": 12.0,
       "max_speed": 10.0,
@@ -15014,6 +15021,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.54,
+    "lock": 60.0,
+    "radius": 1.85,
+    "wheelbase": 3.21
+   },
    "vtype": "VTArtillery"
   },
   "18pdr_francegunner": {
@@ -15022,6 +15035,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "18pdr_AICannon",
    "aim_p": 0.08,
    "aim_y": 0.65,
    "amphibious": false,
@@ -15060,6 +15074,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "18pdr_franceCannonBase",
       "max": 12.0,
       "max_speed": 10.0,
@@ -15097,9 +15112,10 @@
   "18pdr_neareast": {
    "ai_max_speed": 14.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "18pdr_AI",
    "aim_p": 0.38,
    "aim_y": -0.05,
    "amphibious": false,
@@ -15161,10 +15177,10 @@
     }
    ],
    "footprint": [
-    -1.68,
-    1.49,
+    -0.86,
+    0.85,
     -2.23,
-    2.33
+    2.31
    ],
    "ground_y": -1.12,
    "hp": 50.0,
@@ -15208,6 +15224,7 @@
       0.56
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "18pdr_neareastCannonBase",
       "max": 12.0,
       "max_speed": 10.0,
@@ -15240,6 +15257,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.54,
+    "lock": 60.0,
+    "radius": 1.85,
+    "wheelbase": 3.21
+   },
    "vtype": "VTArtillery"
   },
   "18pdr_neareastgunner": {
@@ -15248,6 +15271,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "18pdr_AICannon",
    "aim_p": 0.08,
    "aim_y": 0.65,
    "amphibious": false,
@@ -15286,6 +15310,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "18pdr_neareastCannonBase",
       "max": 12.0,
       "max_speed": 10.0,
@@ -15326,6 +15351,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_21cmMrs",
    "aim_p": 0.81,
    "aim_y": 1.15,
    "amphibious": false,
@@ -15372,6 +15398,7 @@
       0.0
      ],
      "pitch": {
+      "base": -6.0,
       "bundle": "21cmMrsCannonBase",
       "max": 0.0,
       "max_speed": 2.0,
@@ -15411,6 +15438,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.47,
    "aim_y": 0.4,
    "amphibious": false,
@@ -15434,16 +15462,16 @@
     }
    ],
    "footprint": [
-    -4.25,
-    3.99,
+    -3.88,
+    3.87,
     -0.89,
     2.18
    ],
    "ground_y": 0.0,
    "hp": 90.0,
    "hull_y": [
-    -0.02,
-    1.25
+    0.22,
+    1.05
    ],
    "material": 46,
    "name": "3erFlyingPig",
@@ -15457,6 +15485,7 @@
       0.0
      ],
      "pitch": {
+      "base": -60.0,
       "bundle": "3erFlyingPigCannonBase",
       "max": 15.0,
       "max_speed": 15.0,
@@ -15569,6 +15598,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_3erFrz75er",
    "aim_p": 0.64,
    "aim_y": 0.85,
    "amphibious": false,
@@ -15592,15 +15622,15 @@
     }
    ],
    "footprint": [
-    -4.57,
+    -4.41,
     4.37,
-    -3.32,
-    3.28
+    -2.63,
+    2.08
    ],
    "ground_y": 0.03,
    "hp": 90.0,
    "hull_y": [
-    -0.9,
+    0.06,
     1.78
    ],
    "material": 46,
@@ -15682,6 +15712,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_3erGer77er",
    "aim_p": 0.59,
    "aim_y": -0.15,
    "amphibious": false,
@@ -15795,6 +15826,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_3erRus76er",
    "aim_p": 0.75,
    "aim_y": -0.25,
    "amphibious": false,
@@ -15908,6 +15940,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "3erStokesAI",
    "aim_p": 0.08,
    "aim_y": 0.5,
    "amphibious": false,
@@ -15954,10 +15987,12 @@
       0.0
      ],
      "pitch": {
+      "base": 30.0,
       "bundle": "3erStokesCannonBase",
       "max": 0.0,
       "max_speed": 15.0,
-      "min": -20.0
+      "min": -20.0,
+      "mount": -90.0
      },
      "role": "driver",
      "weapons": [
@@ -16066,6 +16101,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "3erWerfer16ai",
    "aim_p": 0.19,
    "aim_y": 0.1,
    "amphibious": false,
@@ -16115,7 +16151,8 @@
       "bundle": "3erWerfer16CannonBase",
       "max": 14.0,
       "max_speed": 15.0,
-      "min": -50.0
+      "min": -50.0,
+      "mount": -37.0
      },
      "role": "driver",
      "weapons": [
@@ -16182,6 +16219,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_5erFrz75er",
    "aim_p": 0.65,
    "aim_y": 0.85,
    "amphibious": false,
@@ -16205,15 +16243,15 @@
     }
    ],
    "footprint": [
-    -7.77,
+    -7.61,
     7.57,
-    -3.32,
-    3.28
+    -2.63,
+    2.08
    ],
    "ground_y": 0.03,
    "hp": 120.0,
    "hull_y": [
-    -0.9,
+    0.06,
     1.78
    ],
    "material": 46,
@@ -16323,6 +16361,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_5erGer77er",
    "aim_p": 0.59,
    "aim_y": -0.15,
    "amphibious": false,
@@ -16464,6 +16503,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "5erStokesAI",
    "aim_p": 0.09,
    "aim_y": 0.5,
    "amphibious": false,
@@ -16510,10 +16550,12 @@
       0.0
      ],
      "pitch": {
+      "base": 30.0,
       "bundle": "5erStokesCannonBase",
       "max": 0.0,
       "max_speed": 15.0,
-      "min": -20.0
+      "min": -20.0,
+      "mount": -90.0
      },
      "role": "driver",
      "weapons": [
@@ -16680,6 +16722,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "5erWerfer16ai",
    "aim_p": 0.19,
    "aim_y": 0.1,
    "amphibious": false,
@@ -16729,7 +16772,8 @@
       "bundle": "5erWerfer16CannonBase",
       "max": 14.0,
       "max_speed": 15.0,
-      "min": -50.0
+      "min": -50.0,
+      "mount": -37.0
      },
      "role": "driver",
      "weapons": [
@@ -16826,6 +16870,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_6in26cwt",
    "aim_p": 0.79,
    "aim_y": 0.85,
    "amphibious": false,
@@ -16872,6 +16917,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "6in26cwtCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -16911,6 +16957,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_6in26cwt_Battery",
    "aim_p": 0.8,
    "aim_y": -0.15,
    "amphibious": false,
@@ -16943,7 +16990,7 @@
    "hp": 120.0,
    "hull_y": [
     -1.05,
-    1.69
+    0.85
    ],
    "material": 46,
    "name": "6in26cwt_Batterie",
@@ -16957,6 +17004,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "6in26cwt_BatterieCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -17052,6 +17100,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_6in26cwt_Battery",
    "aim_p": 0.8,
    "aim_y": -0.15,
    "amphibious": false,
@@ -17084,7 +17133,7 @@
    "hp": 90.0,
    "hull_y": [
     -1.05,
-    1.69
+    0.85
    ],
    "material": 46,
    "name": "6in26cwt_Halbbatterie",
@@ -17098,6 +17147,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "6in26cwt_HalbbatterieCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -17165,6 +17215,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_77er_Flak",
    "aim_p": 0.29,
    "aim_y": 0.1,
    "amphibious": false,
@@ -17251,6 +17302,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "A7V",
    "aim_p": 1.0,
    "aim_y": 0.55,
    "amphibious": false,
@@ -17321,16 +17373,16 @@
     }
    ],
    "footprint": [
-    -1.66,
+    -1.37,
     1.32,
-    -4.06,
-    3.51
+    -3.88,
+    3.3
    ],
    "ground_y": -1.08,
    "hp": 100.0,
    "hull_y": [
-    -0.94,
-    2.08
+    -0.55,
+    2.06
    ],
    "material": 47,
    "name": "A7V",
@@ -17693,6 +17745,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "A7VMG5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -17791,6 +17844,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "A7VMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -17866,6 +17920,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "A7VMG2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -17941,6 +17996,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "A7VMG3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -18016,6 +18072,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "A7VMG4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -18091,6 +18148,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "AA_Allies",
    "aim_p": 0.18,
    "aim_y": 1.05,
    "amphibious": false,
@@ -18181,6 +18239,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "drive": null,
@@ -18247,6 +18306,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "AichiVal",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -18551,6 +18611,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Aichival-T",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -18855,6 +18916,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Aichival-TMGAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -18927,6 +18989,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "AichivalMGAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -18996,9 +19059,10 @@
   "aircodh2": {
    "ai_max_speed": 45.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 18.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_AircoDH2",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -19275,9 +19339,10 @@
   "aircodh4_brit": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_AircoDH4Brit",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -19537,6 +19602,7 @@
       -0.73
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AircoDH4BritRearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -19573,9 +19639,10 @@
   "aircodh4_us": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_AircoDH4US",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -19835,6 +19902,7 @@
       -0.73
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AircoDH4USRearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -19874,6 +19942,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_AircoDH4Brit_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -19901,6 +19970,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AircoDH4BritRearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -19940,6 +20010,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_AircoDH4US_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -19967,6 +20038,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AircoDH4USRearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -20006,6 +20078,7 @@
     "turn_radius": 20.0,
     "vehicle_number": 1
    },
+   "ai_template": "AlbatrossAI",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -20237,9 +20310,10 @@
   "albatrossc3": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_AlbatrossC3",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -20499,6 +20573,7 @@
       -0.05
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AlbatrossC3RearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -20552,6 +20627,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_AlbatrossC3_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -20579,6 +20655,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AlbatrossC3RearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -20629,9 +20706,10 @@
   "albatrossc3turk": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_AlbatrossC3",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -20891,6 +20969,7 @@
       -0.05
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AlbatrossC3TurkRearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -20944,6 +21023,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_AlbatrossC3_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -20971,6 +21051,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "AlbatrossC3TurkRearBrowningRotation",
       "max": 5.0,
       "max_speed": 90.0,
@@ -21021,9 +21102,10 @@
   "armouredtrain_gili": {
    "ai_max_speed": 10.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 13.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_ArmouredTrain_Driver",
    "aim_p": 1.0,
    "aim_y": 0.45,
    "amphibious": false,
@@ -21151,6 +21233,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainGunCar_Pos5",
    "aim_p": 0.18,
    "aim_y": 0.15,
    "amphibious": false,
@@ -21234,6 +21317,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainGunCar_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -21309,6 +21393,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainGunCar_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -21384,6 +21469,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainGunCar_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -21459,6 +21545,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainGunCar_Pos1",
    "aim_p": 1.0,
    "aim_y": 0.9,
    "amphibious": false,
@@ -21780,6 +21867,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainInfCar_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -21855,6 +21943,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainInfCar_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -21930,6 +22019,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainInfCar_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -22005,6 +22095,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainInfCar_Pos5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -22080,6 +22171,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainInfCar_Pos1",
    "aim_p": 1.0,
    "aim_y": 0.75,
    "amphibious": false,
@@ -22409,6 +22501,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_ArmouredTrainInfCar_Pos1",
    "aim_p": 1.0,
    "aim_y": 0.75,
    "amphibious": false,
@@ -22735,9 +22828,10 @@
   "austin": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_austin_Driver",
    "aim_p": 0.97,
    "aim_y": 1.0,
    "amphibious": false,
@@ -23021,14 +23115,21 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.152,
+    "lock": 30.0,
+    "radius": 6.58,
+    "wheelbase": 3.8
+   },
    "vtype": "VTArmoredCar"
   },
   "austin2s": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_austin2s_Driver",
    "aim_p": 0.95,
    "aim_y": 0.5,
    "amphibious": false,
@@ -23345,6 +23446,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.129,
+    "lock": 25.0,
+    "radius": 7.73,
+    "wheelbase": 3.6
+   },
    "vtype": "VTArmoredCar"
   },
   "austin2sleftgun": {
@@ -23353,6 +23460,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_austin2s_Pos2",
    "aim_p": 0.19,
    "aim_y": 0.25,
    "amphibious": false,
@@ -23467,6 +23575,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_austin2s_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -23516,6 +23625,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_austin2s_Pos3",
    "aim_p": 0.19,
    "aim_y": 0.25,
    "amphibious": false,
@@ -23627,9 +23737,10 @@
   "austin_kegresse": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_Austin_Kegresse_Driver",
    "aim_p": 0.97,
    "aim_y": 0.55,
    "amphibious": false,
@@ -23956,6 +24067,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.143,
+    "lock": 25.0,
+    "radius": 7.01,
+    "wheelbase": 3.27
+   },
    "vtype": "VTArmoredCar"
   },
   "austin_kegressebackpassenger": {
@@ -23964,6 +24081,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Austin_Kegresse_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -24036,6 +24154,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Austin_Kegresse_Pos5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -24085,6 +24204,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Austin_Kegresse_Pos2",
    "aim_p": 0.2,
    "aim_y": 0.25,
    "amphibious": false,
@@ -24185,6 +24305,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Austin_Kegresse_Pos3",
    "aim_p": 0.2,
    "aim_y": 0.25,
    "amphibious": false,
@@ -24285,6 +24406,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_austin_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -24382,6 +24504,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_austin_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -24479,6 +24602,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "autocarmg",
    "aim_p": 0.89,
    "aim_y": 0.55,
    "amphibious": false,
@@ -24711,6 +24835,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.136,
+    "lock": 20.0,
+    "radius": 7.36,
+    "wheelbase": 2.68
+   },
    "vtype": "VTApc"
   },
   "autocarmg_mgleft": {
@@ -24719,6 +24849,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "autocarmgGunner2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -24794,6 +24925,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "autocarmgGunner1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -24866,9 +24998,10 @@
   "autocarsup": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_autocarsup_Driver",
    "aim_p": 0.89,
    "aim_y": 0.55,
    "amphibious": false,
@@ -25080,6 +25213,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.136,
+    "lock": 20.0,
+    "radius": 7.36,
+    "wheelbase": 2.68
+   },
    "vtype": "VTApc"
   },
   "autocarsuppassengerpco1": {
@@ -25088,6 +25227,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_autocarsup_Passenger1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -25137,6 +25277,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_autocarsup_Passenger2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -25186,6 +25327,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_autocarsup_Passenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -25235,6 +25377,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.45,
    "aim_y": 0.9,
    "amphibious": false,
@@ -25309,6 +25452,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "armor": {
     "area": {
@@ -25379,6 +25523,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "B17",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 4.0,
@@ -25755,6 +25900,7 @@
       -3.015
      ],
      "pitch": {
+      "base": 12.0,
       "bundle": "B17_MG2",
       "max": 50.0,
       "max_speed": 80.0,
@@ -25794,6 +25940,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "B17MG",
    "aim_p": 0.16,
    "aim_y": 0.25,
    "amphibious": false,
@@ -25877,6 +26024,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "B17MG",
    "aim_p": 0.2,
    "aim_y": -0.05,
    "amphibious": false,
@@ -25929,6 +26077,7 @@
       0.0
      ],
      "pitch": {
+      "base": 12.0,
       "bundle": "B17_MG2",
       "max": 50.0,
       "max_speed": 80.0,
@@ -25968,6 +26117,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 1
    },
+   "ai_template": "BalloonAI",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 0.0,
@@ -26148,6 +26298,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "drive": null,
@@ -26180,6 +26331,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Barkasse_GunnerAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -26269,6 +26421,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "BarkassePassenger2",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -26340,6 +26493,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "BarkassePassenger3",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -26411,6 +26565,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "BarkassePassenger4",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -26479,9 +26634,10 @@
   "barkassemg": {
    "ai_max_speed": 14.5,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 30.0,
+    "vehicle_number": 3
    },
+   "ai_template": "Barkasse",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -26522,6 +26678,14 @@
     }
    ],
    "hp": 150.0,
+   "hull_box": [
+    -1.17,
+    1.17,
+    -3.19,
+    3.54,
+    1.47,
+    2.54
+   ],
    "material": 137,
    "name": "BarkasseMG",
    "phys": {
@@ -26727,9 +26891,10 @@
   "barkasseteam1_spawner": {
    "ai_max_speed": 14.5,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 30.0,
+    "vehicle_number": 3
    },
+   "ai_template": "Barkasse",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -26770,6 +26935,14 @@
     }
    ],
    "hp": 150.0,
+   "hull_box": [
+    -1.17,
+    1.17,
+    -3.19,
+    3.54,
+    1.47,
+    2.54
+   ],
    "material": 137,
    "name": "BarkasseTeam1_Spawner",
    "phys": {
@@ -27035,9 +27208,10 @@
   "barkasseteam2_spawner": {
    "ai_max_speed": 14.5,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 30.0,
+    "vehicle_number": 3
    },
+   "ai_template": "Barkasse",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -27078,6 +27252,14 @@
     }
    ],
    "hp": 150.0,
+   "hull_box": [
+    -1.17,
+    1.17,
+    -3.19,
+    3.54,
+    1.47,
+    2.54
+   ],
    "material": 137,
    "name": "BarkasseTeam2_Spawner",
    "phys": {
@@ -27343,9 +27525,10 @@
   "barkassetransport": {
    "ai_max_speed": 14.5,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 30.0,
+    "vehicle_number": 3
    },
+   "ai_template": "Barkasse",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -27386,6 +27569,14 @@
     }
    ],
    "hp": 150.0,
+   "hull_box": [
+    -1.17,
+    1.17,
+    -3.19,
+    3.54,
+    1.47,
+    2.54
+   ],
    "material": 137,
    "name": "BarkasseTransport",
    "phys": {
@@ -27654,6 +27845,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_bb",
    "aim_p": 0.81,
    "aim_y": 1.05,
    "amphibious": false,
@@ -27702,6 +27894,7 @@
       0.0
      ],
      "pitch": {
+      "base": -20.0,
       "bundle": "bb_GunBase",
       "max": 20.0,
       "max_speed": 5.0,
@@ -27758,6 +27951,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_bbCraner",
    "aim_p": 0.11,
    "aim_y": 2.6,
    "amphibious": false,
@@ -27816,6 +28010,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Bel120er",
    "aim_p": 0.45,
    "aim_y": 0.7,
    "amphibious": false,
@@ -27862,6 +28057,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Bel120erCannonBase",
       "max": 8.0,
       "max_speed": 2.0,
@@ -27901,6 +28097,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "BF109",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -28150,6 +28347,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "bicycle_albelt",
    "aim_p": 0.07,
    "aim_y": 0.15,
    "amphibious": false,
@@ -28301,6 +28499,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 1.155,
+    "lock": 60.0,
+    "radius": 0.87,
+    "wheelbase": 1.5
+   },
    "vtype": "VTScoutCar"
   },
   "bicycle_albelt_pass": {
@@ -28309,6 +28513,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "bicycle_albelt_pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -28350,6 +28555,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "BlackMedal",
    "aim_p": 0.31,
    "aim_y": 0.35,
    "amphibious": false,
@@ -28423,10 +28629,10 @@
     }
    ],
    "footprint": [
-    -0.64,
+    -0.63,
     0.65,
-    -2.0,
-    1.05
+    -1.85,
+    1.02
    ],
    "ground_y": -0.55,
    "hp": 50.0,
@@ -28499,6 +28705,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.275,
+    "lock": 30.0,
+    "radius": 3.64,
+    "wheelbase": 2.1
+   },
    "vtype": "VTScoutCar"
   },
   "blackmedalpassengerpco": {
@@ -28507,6 +28719,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "BlackMedalPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -28556,6 +28769,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "BleriotXI",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -28846,6 +29060,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "BleriotXIBomb",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -29063,9 +29278,10 @@
   "breguet14": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Breguet14",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -29325,6 +29541,7 @@
       0.096
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "Breguet14RearBrowningRotation",
       "max": 15.0,
       "max_speed": 90.0,
@@ -29375,9 +29592,10 @@
   "breguet14blank": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Breguet14",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -29637,6 +29855,7 @@
       0.096
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "Breguet14BlankRearBrowningRotation",
       "max": 15.0,
       "max_speed": 90.0,
@@ -29690,6 +29909,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Breguet14_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -29717,6 +29937,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "Breguet14BlankRearBrowningRotation",
       "max": 15.0,
       "max_speed": 90.0,
@@ -29770,6 +29991,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Breguet14_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -29797,6 +30019,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "Breguet14RearBrowningRotation",
       "max": 15.0,
       "max_speed": 90.0,
@@ -29850,6 +30073,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "IronBridgeAI",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 0.0,
@@ -29893,6 +30117,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Brit60",
    "aim_p": 0.76,
    "aim_y": 0.85,
    "amphibious": false,
@@ -29978,6 +30203,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.37,
    "aim_y": 0.05,
    "amphibious": false,
@@ -30029,9 +30255,10 @@
   "caudron": {
    "ai_max_speed": 45.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Caudron",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -30340,6 +30567,7 @@
       2.5
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "CaudronRearBrowningRotation",
       "max": 25.0,
       "max_speed": 90.0,
@@ -30379,6 +30607,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": true,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -30765,6 +30994,7 @@
       2.5
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "CaudronRearBrowningRotation",
       "max": 25.0,
       "max_speed": 90.0,
@@ -30804,6 +31034,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Caudron_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -30831,6 +31062,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "CaudronRearBrowningRotation",
       "max": 25.0,
       "max_speed": 90.0,
@@ -30867,12 +31099,43 @@
   "cavalry_berthier": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -30982,12 +31245,43 @@
   "cavalry_carcano": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31097,12 +31391,43 @@
   "cavalry_k88": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31212,12 +31537,43 @@
   "cavalry_lee-m": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31327,12 +31683,43 @@
   "cavalry_m89": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31442,12 +31829,43 @@
   "cavalry_m93": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31557,12 +31975,43 @@
   "cavalry_mannlicher": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31672,12 +32121,43 @@
   "cavalry_mosin": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31787,12 +32267,43 @@
   "cavalry_nagantrevolver": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -31902,12 +32413,43 @@
   "cavalry_p08": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -32017,12 +32559,43 @@
   "cavalry_smle": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -32132,12 +32705,43 @@
   "cavalry_winchesterm1895": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Horse_Cavalry",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
+   "armor": {
+    "area": {
+     "front": {
+      "40": 0.14,
+      "41": 0.3,
+      "43": 0.12
+     },
+     "rear": {
+      "41": 0.09,
+      "43": 0.15
+     },
+     "side": {
+      "40": 0.44,
+      "41": 2.55,
+      "43": 3.43
+     },
+     "top": {
+      "40": 0.24,
+      "41": 1.39,
+      "43": 0.66
+     }
+    },
+    "dominant": {
+     "front": 41,
+     "rear": 43,
+     "side": 43,
+     "top": 41
+    },
+    "hull": "Horse_Hull_dummy_m1"
+   },
    "body_y": [
     0.6,
     1.4
@@ -32250,6 +32854,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "Chamond",
    "aim_p": 0.99,
    "aim_y": 0.6,
    "amphibious": false,
@@ -32329,14 +32934,14 @@
    "footprint": [
     -1.59,
     1.5,
-    -4.07,
+    -4.06,
     4.15
    ],
    "ground_y": -1.03,
    "hp": 80.0,
    "hull_y": [
     -0.75,
-    1.79
+    1.61
    ],
    "material": 47,
    "name": "Chamond",
@@ -32619,6 +33224,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ChamondMG1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -32694,6 +33300,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ChamondMG2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -32769,6 +33376,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ChamondMG3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -32844,6 +33452,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ChamondMG4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -32919,6 +33528,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "CharronAI",
    "aim_p": 0.94,
    "aim_y": 0.35,
    "amphibious": false,
@@ -32997,15 +33607,15 @@
     }
    ],
    "footprint": [
-    -1.09,
-    1.13,
+    -1.08,
+    1.06,
     -2.93,
-    2.31
+    2.2
    ],
    "ground_y": -1.1,
    "hp": 75.0,
    "hull_y": [
-    -0.77,
+    -0.53,
     1.95
    ],
    "material": 46,
@@ -33122,6 +33732,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.148,
+    "lock": 25.0,
+    "radius": 6.74,
+    "wheelbase": 3.14
+   },
    "vtype": "VTArmoredCar"
   },
   "charron_frontmg": {
@@ -33130,6 +33746,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -33200,6 +33817,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "CharronPassengerAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -33284,6 +33902,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Chi-ha",
    "aim_p": 0.97,
    "aim_y": 0.1,
    "amphibious": false,
@@ -33366,13 +33985,13 @@
    "footprint": [
     -1.18,
     1.18,
-    -2.69,
-    2.8
+    -2.63,
+    2.78
    ],
    "ground_y": -1.0,
    "hp": 100.0,
    "hull_y": [
-    -0.83,
+    -0.59,
     1.42
    ],
    "material": 50,
@@ -33515,6 +34134,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Chi-ha_TopMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -33598,6 +34218,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RadarTower",
    "aim_p": 1.0,
    "aim_y": 1.95,
    "amphibious": false,
@@ -33703,6 +34324,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "CoastalGunAI",
    "aim_p": 0.9,
    "aim_y": 1.4,
    "amphibious": false,
@@ -33727,7 +34349,7 @@
     -2.06,
     2.11,
     -4.73,
-    5.72
+    3.65
    ],
    "ground_y": -0.0,
    "hp": 200.0,
@@ -33787,6 +34409,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "CoastalGun_BAI",
    "aim_p": 0.9,
    "aim_y": 1.4,
    "amphibious": false,
@@ -33811,7 +34434,7 @@
     -2.06,
     2.11,
     -4.73,
-    5.72
+    3.65
    ],
    "ground_y": -0.0,
    "hp": 200.0,
@@ -33871,6 +34494,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "drive": null,
@@ -33912,6 +34536,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "drive": null,
@@ -33953,6 +34578,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "drive": null,
@@ -33994,6 +34620,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Corsair",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -34243,6 +34870,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "CricketAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 10.0,
@@ -34275,6 +34903,14 @@
     }
    ],
    "hp": 350.0,
+   "hull_box": [
+    -5.59,
+    5.59,
+    -37.14,
+    37.28,
+    -1.24,
+    23.11
+   ],
    "material": 55,
    "name": "Cricket",
    "phys": {
@@ -34555,6 +35191,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "CricketRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -34650,6 +35287,7 @@
     "turn_radius": 10.0,
     "vehicle_number": 1
    },
+   "ai_template": "d7A",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -34899,6 +35537,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "Daihatsu",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -34939,6 +35578,14 @@
     }
    ],
    "hp": 150.0,
+   "hull_box": [
+    -1.8,
+    1.8,
+    -6.82,
+    7.41,
+    -1.62,
+    1.8
+   ],
    "material": 45,
    "name": "Daihatsu",
    "phys": {
@@ -35248,6 +35895,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DaihatsuMG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -35337,6 +35985,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DaihatsuPassanger3",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -35392,6 +36041,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DaihatsuPassanger4",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -35447,6 +36097,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DaihatsuPassanger5",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -35502,6 +36153,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DaihatsuPassanger6",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -35554,9 +36206,10 @@
   "daimler_truck": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_DaimlerTruck_Driver",
    "aim_p": 0.89,
    "aim_y": 0.55,
    "amphibious": false,
@@ -35752,17 +36405,51 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.178,
+    "lock": 25.0,
+    "radius": 5.63,
+    "wheelbase": 2.62
+   },
    "vtype": "VTApc"
   },
   "daimler_truck_aa": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_DaimlerTruck_Driver",
    "aim_p": 0.89,
    "aim_y": 0.55,
    "amphibious": false,
+   "armor": {
+    "area": {
+     "bottom": {
+      "50": 8.86
+     },
+     "front": {
+      "50": 3.44
+     },
+     "rear": {
+      "50": 8.59
+     },
+     "side": {
+      "50": 34.62
+     },
+     "top": {
+      "50": 30.85
+     }
+    },
+    "dominant": {
+     "bottom": 50,
+     "front": 50,
+     "rear": 50,
+     "side": 50,
+     "top": 50
+    },
+    "hull": "Daimler_Truck_Hull"
+   },
    "body_y": [
     -0.4,
     2.1
@@ -35931,6 +36618,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.178,
+    "lock": 25.0,
+    "radius": 5.63,
+    "wheelbase": 2.62
+   },
    "vtype": "VTApc"
   },
   "daimler_truck_aapassengerpco1": {
@@ -35939,6 +36632,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_DaimlerTruck_AAGunner",
    "aim_p": 0.02,
    "aim_y": 1.35,
    "amphibious": false,
@@ -36036,12 +36730,40 @@
   "daimler_truck_inf": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_DaimlerTruck_InfDriver",
    "aim_p": 0.91,
    "aim_y": 0.55,
    "amphibious": false,
+   "armor": {
+    "area": {
+     "bottom": {
+      "50": 8.86
+     },
+     "front": {
+      "50": 3.44
+     },
+     "rear": {
+      "50": 8.59
+     },
+     "side": {
+      "50": 34.62
+     },
+     "top": {
+      "50": 30.85
+     }
+    },
+    "dominant": {
+     "bottom": 50,
+     "front": 50,
+     "rear": 50,
+     "side": 50,
+     "top": 50
+    },
+    "hull": "Daimler_Truck_Hull"
+   },
    "body_y": [
     -0.4,
     2.1
@@ -36176,6 +36898,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.178,
+    "lock": 25.0,
+    "radius": 5.63,
+    "wheelbase": 2.62
+   },
    "vtype": "VTApc"
   },
   "daimler_truckpassengerpco": {
@@ -36184,6 +36912,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_DaimlerTruck_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -36225,6 +36954,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_DaimlerTruck_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -36274,6 +37004,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_DaimlerTruck_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -36323,6 +37054,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DefGun",
    "aim_p": 0.9,
    "aim_y": 6.5,
    "amphibious": false,
@@ -36353,13 +37085,13 @@
    "footprint": [
     -2.3,
     2.28,
-    -3.56,
+    -2.91,
     5.2
    ],
    "ground_y": 5.14,
    "hp": 50.0,
    "hull_y": [
-    5.07,
+    5.14,
     7.98
    ],
    "material": 50,
@@ -36410,9 +37142,10 @@
   "dennis": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_dennis_Driver",
    "aim_p": 0.46,
    "aim_y": 0.35,
    "amphibious": false,
@@ -36615,6 +37348,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.11,
+    "lock": 25.0,
+    "radius": 9.11,
+    "wheelbase": 4.25
+   },
    "vtype": "VTApc"
   },
   "dennisbackseat": {
@@ -36623,6 +37362,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_dennis_Passenger4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -36664,6 +37404,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_dennis_Passenger1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -36705,6 +37446,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_dennis_Passenger2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -36746,6 +37488,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_dennis_Passenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -36787,6 +37530,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.13,
    "aim_y": 0.15,
    "amphibious": false,
@@ -36808,10 +37552,10 @@
     }
    ],
    "footprint": [
-    -0.34,
-    0.33,
+    -0.26,
+    0.26,
     -0.37,
-    0.33
+    0.25
    ],
    "ground_y": 0.0,
    "hp": 50.0,
@@ -36896,6 +37640,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.06,
    "aim_y": 0.5,
    "amphibious": false,
@@ -36917,10 +37662,10 @@
     }
    ],
    "footprint": [
-    -0.34,
+    -0.32,
     0.33,
     -0.19,
-    0.76
+    0.75
    ],
    "ground_y": 0.05,
    "hp": 50.0,
@@ -36940,10 +37685,12 @@
       0.0
      ],
      "pitch": {
+      "base": 30.0,
       "bundle": "StokesCannonBase",
       "max": 0.0,
       "max_speed": 15.0,
-      "min": -20.0
+      "min": -20.0,
+      "mount": -90.0
      },
      "role": "driver",
      "weapons": [
@@ -36994,6 +37741,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.17,
    "aim_y": 0.15,
    "amphibious": false,
@@ -37015,10 +37763,10 @@
     }
    ],
    "footprint": [
-    -0.78,
-    0.76,
-    -0.61,
-    0.57
+    -0.71,
+    0.69,
+    -0.59,
+    0.46
    ],
    "ground_y": 0.0,
    "hp": 50.0,
@@ -37041,7 +37789,8 @@
       "bundle": "Werfer16CannonBase",
       "max": 14.0,
       "max_speed": 15.0,
-      "min": -50.0
+      "min": -50.0,
+      "mount": -37.0
      },
      "role": "driver",
      "weapons": [
@@ -37078,6 +37827,7 @@
     "turn_radius": 50.0,
     "vehicle_number": 3
    },
+   "ai_template": "DepthChargebootAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -37110,6 +37860,14 @@
     }
    ],
    "hp": 300.0,
+   "hull_box": [
+    -4.46,
+    4.46,
+    -32.42,
+    34.79,
+    -2.36,
+    25.24
+   ],
    "material": 55,
    "name": "DepthChargeboot",
    "phys": {
@@ -37350,6 +38108,7 @@
       -15.84
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "DepthChargeboot_MG_Holder",
       "max": 1.0,
       "max_speed": 90.0,
@@ -37406,6 +38165,7 @@
       -15.84
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "DepthChargeboot_MG_Holder1",
       "max": 1.0,
       "max_speed": 90.0,
@@ -37454,6 +38214,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DepthChargebootMG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -37494,6 +38255,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "DepthChargeboot_MG_Holder",
       "max": 1.0,
       "max_speed": 90.0,
@@ -37542,6 +38304,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DepthChargebootMG2",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -37582,6 +38345,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "DepthChargeboot_MG_Holder1",
       "max": 1.0,
       "max_speed": 90.0,
@@ -37630,6 +38394,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DepthChargebootRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -37690,6 +38455,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RadarTower",
    "aim_p": 1.0,
    "aim_y": 1.95,
    "amphibious": false,
@@ -37792,34 +38558,44 @@
   "ehrhardt": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_Ehrhardt_Driver",
    "aim_p": 0.49,
    "aim_y": 0.55,
    "amphibious": false,
    "armor": {
     "area": {
+     "bottom": {
+      "45": 13.16,
+      "46": 12.88
+     },
      "front": {
-      "45": 1.15
+      "45": 4.7,
+      "46": 1.61
      },
      "rear": {
-      "45": 1.15
+      "45": 4.8,
+      "46": 8.67
      },
      "side": {
-      "45": 2.3
+      "45": 28.63,
+      "46": 21.95
      },
      "top": {
-      "45": 2.37
+      "45": 11.64,
+      "46": 7.97
      }
     },
     "dominant": {
+     "bottom": 45,
      "front": 45,
-     "rear": 45,
+     "rear": 46,
      "side": 45,
      "top": 45
     },
-    "hull": "Ehrhardt_Turm_M1"
+    "hull": "Ehrhardt_Hull_M1"
    },
    "body_y": [
     -1.0,
@@ -37864,8 +38640,8 @@
     }
    ],
    "footprint": [
-    -1.15,
-    1.09,
+    -1.13,
+    1.08,
     -3.22,
     2.9
    ],
@@ -38170,6 +38946,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.125,
+    "lock": 30.0,
+    "radius": 7.99,
+    "wheelbase": 4.61
+   },
    "vtype": "VTArmoredCar"
   },
   "ehrhardt_sidemg1": {
@@ -38178,6 +38960,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Ehrhardt_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -38253,6 +39036,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Ehrhardt_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -38328,6 +39112,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Ehrhardt_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -38403,6 +39188,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Ehrhardt_Pos5",
    "aim_p": 0.32,
    "aim_y": 0.0,
    "amphibious": false,
@@ -38509,6 +39295,7 @@
     "turn_radius": 10.0,
     "vehicle_number": -1
    },
+   "ai_template": "Eindekker",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -38727,9 +39514,10 @@
   "elco80": {
    "ai_max_speed": null,
    "ai_mobile": {
-    "turn_radius": null,
+    "turn_radius": 30.0,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 40.0,
@@ -38785,7 +39573,18 @@
      "radius": 4.0
     }
    ],
+   "estimated": {
+    "turn_radius": "its length"
+   },
    "hp": 500.0,
+   "hull_box": [
+    -2.87,
+    2.87,
+    -9.23,
+    8.92,
+    1.11,
+    3.55
+   ],
    "material": 45,
    "name": "Elco80",
    "phys": {
@@ -39088,6 +39887,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Elco80MG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -39198,9 +39998,10 @@
   "elco80raft": {
    "ai_max_speed": null,
    "ai_mobile": {
-    "turn_radius": null,
+    "turn_radius": 30.0,
     "vehicle_number": null
    },
+   "ai_template": "PTRaftAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 0.75,
@@ -39240,7 +40041,18 @@
      "radius": 6.0
     }
    ],
+   "estimated": {
+    "turn_radius": "its length"
+   },
    "hp": 35.0,
+   "hull_box": [
+    -0.69,
+    0.69,
+    -1.47,
+    1.45,
+    -0.14,
+    0.26
+   ],
    "material": 45,
    "name": "Elco80Raft",
    "phys": {
@@ -39408,6 +40220,7 @@
     "turn_radius": 100.0,
     "vehicle_number": 2
    },
+   "ai_template": "Enterprise",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -39440,6 +40253,14 @@
     }
    ],
    "hp": 600.0,
+   "hull_box": [
+    -16.36,
+    17.08,
+    -144.05,
+    137.87,
+    -7.14,
+    60.8
+   ],
    "material": 55,
    "name": "Enterprise",
    "phys": {
@@ -39807,6 +40628,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "EnterpriseAA2",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -39886,6 +40708,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "EnterpriseAA3",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -39965,6 +40788,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "EnterpriseAA4",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -40044,6 +40868,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "EnterpriseAA5",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -40123,6 +40948,7 @@
     "turn_radius": 4.0,
     "vehicle_number": 0
    },
+   "ai_template": "ErzatzPW",
    "aim_p": 0.98,
    "aim_y": 0.9,
    "amphibious": false,
@@ -40363,6 +41189,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.122,
+    "lock": 25.0,
+    "radius": 8.17,
+    "wheelbase": 3.81
+   },
    "vtype": "VTArmoredCar"
   },
   "erzatzpw_topmg": {
@@ -40371,6 +41203,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ErzatzPWGunner",
    "aim_p": 0.09,
    "aim_y": 0.4,
    "amphibious": false,
@@ -40457,6 +41290,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ErzatzPWPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -40506,6 +41340,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ErzatzPWPassenger2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -40555,6 +41390,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Exploding_Steel_Barrel",
    "amphibious": false,
    "category": null,
    "crit_loss": 1.0,
@@ -40586,9 +41422,10 @@
   "felixstowe_blau": {
    "ai_max_speed": 55.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_FelixStowe",
    "amphibious": true,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -41056,6 +41893,7 @@
       4.83
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -41215,6 +42053,7 @@
       -1.15
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -41684,6 +42523,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -41711,6 +42551,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -41862,6 +42703,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FelixstoweFrontMGAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -41889,6 +42731,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -42040,6 +42883,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGRearLeft",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -42218,6 +43062,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGRearRight",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -42393,9 +43238,10 @@
   "felixstowe_braun": {
    "ai_max_speed": 55.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_FelixStowe",
    "amphibious": true,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -42863,6 +43709,7 @@
       4.83
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -43022,6 +43869,7 @@
       -1.15
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -43491,6 +44339,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -43518,6 +44367,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -43669,6 +44519,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FelixstoweFrontMGAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -43696,6 +44547,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -43847,6 +44699,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGRearLeft",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -44025,6 +44878,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGRearRight",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -44203,6 +45057,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RadarTower",
    "aim_p": 1.0,
    "aim_y": 1.95,
    "amphibious": false,
@@ -44305,9 +45160,10 @@
   "felixstowe_rot": {
    "ai_max_speed": 55.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_FelixStowe",
    "amphibious": true,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -44760,6 +45616,7 @@
       4.83
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -44919,6 +45776,7 @@
       -1.15
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -45388,6 +46246,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -45415,6 +46274,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -45566,6 +46426,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FelixstoweFrontMGAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -45593,6 +46454,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "FelixstoweLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -45744,6 +46606,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGRearLeft",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -45922,6 +46785,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FelixStowe_MGRearRight",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -46100,6 +46964,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "critical": 3.0,
@@ -46133,6 +46998,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Flak38",
    "aim_p": 0.33,
    "aim_y": 0.4,
    "amphibious": false,
@@ -46216,6 +47082,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FlammenbunkerAI",
    "aim_p": 0.67,
    "aim_y": 0.35,
    "amphibious": false,
@@ -46310,6 +47177,7 @@
     "turn_radius": 50.0,
     "vehicle_number": 2
    },
+   "ai_template": "FletcherAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -46350,6 +47218,14 @@
     }
    ],
    "hp": 300.0,
+   "hull_box": [
+    -5.51,
+    5.67,
+    -58.05,
+    56.85,
+    -3.28,
+    30.98
+   ],
    "material": 55,
    "name": "Fletcher",
    "phys": {
@@ -46768,9 +47644,10 @@
   "fletcher2": {
    "ai_max_speed": null,
    "ai_mobile": {
-    "turn_radius": null,
+    "turn_radius": 46.0,
     "vehicle_number": null
    },
+   "ai_template": "FletcherStaticAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -46810,7 +47687,18 @@
      "radius": 2.0
     }
    ],
+   "estimated": {
+    "turn_radius": "its length"
+   },
    "hp": 200.0,
+   "hull_box": [
+    -5.51,
+    5.67,
+    -58.05,
+    56.85,
+    -3.28,
+    30.98
+   ],
    "material": 55,
    "name": "Fletcher2",
    "phys": {
@@ -47232,6 +48120,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FletcherRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -47327,6 +48216,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FletcherMG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -47415,6 +48305,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FletcherStaticAI",
    "amphibious": false,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -47726,6 +48617,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.41,
    "aim_y": 0.4,
    "amphibious": false,
@@ -47750,14 +48642,14 @@
    ],
    "footprint": [
     -0.88,
-    0.88,
+    0.87,
     -0.89,
     2.18
    ],
    "ground_y": 0.0,
    "hp": 60.0,
    "hull_y": [
-    -0.02,
+    0.22,
     1.05
    ],
    "material": 46,
@@ -47772,6 +48664,7 @@
       0.0
      ],
      "pitch": {
+      "base": -60.0,
       "bundle": "FlyingPigCannonBase",
       "max": 15.0,
       "max_speed": 15.0,
@@ -47823,9 +48716,10 @@
   "fokker": {
    "ai_max_speed": 45.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 18.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Fokker",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -48072,9 +48966,10 @@
   "fokkerkempf": {
    "ai_max_speed": 45.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 18.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Fokker",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -48321,9 +49216,10 @@
   "fokkerred": {
    "ai_max_speed": 45.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 18.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Fokker",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -48570,9 +49466,10 @@
   "fokkerstreifen": {
    "ai_max_speed": 45.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 18.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Fokker",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -48822,6 +49719,7 @@
     "turn_radius": 4.0,
     "vehicle_number": 0
    },
+   "ai_template": "FordT",
    "aim_p": 0.8,
    "aim_y": 0.2,
    "amphibious": false,
@@ -48896,15 +49794,15 @@
    ],
    "footprint": [
     -0.95,
-    1.34,
-    -2.28,
-    1.73
+    0.95,
+    -2.2,
+    1.69
    ],
    "ground_y": -0.79,
    "hp": 40.0,
    "hull_y": [
-    -0.8,
-    1.32
+    -0.79,
+    1.25
    ],
    "material": 50,
    "name": "FordT",
@@ -48971,14 +49869,21 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.197,
+    "lock": 30.0,
+    "radius": 5.06,
+    "wheelbase": 2.92
+   },
    "vtype": "VTScoutCar"
   },
   "fordt_med": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_FordT_Med_Driver",
    "aim_p": 0.91,
    "aim_y": 0.7,
    "amphibious": false,
@@ -49135,6 +50040,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.172,
+    "lock": 25.0,
+    "radius": 5.81,
+    "wheelbase": 2.71
+   },
    "vtype": "VTApc"
   },
   "fordt_medpassengerpco1": {
@@ -49143,6 +50054,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FordT_Med_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -49184,6 +50096,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FordT_Med_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -49222,12 +50135,40 @@
   "fordt_support": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "FordT",
    "aim_p": 0.76,
    "aim_y": 0.1,
    "amphibious": false,
+   "armor": {
+    "area": {
+     "bottom": {
+      "50": 20.06
+     },
+     "front": {
+      "50": 2.95
+     },
+     "rear": {
+      "50": 4.7
+     },
+     "side": {
+      "50": 14.34
+     },
+     "top": {
+      "50": 10.49
+     }
+    },
+    "dominant": {
+     "bottom": 50,
+     "front": 50,
+     "rear": 50,
+     "side": 50,
+     "top": 50
+    },
+    "hull": "FordT_Hull_M1"
+   },
    "body_y": [
     -0.7,
     0.7
@@ -49272,15 +50213,15 @@
    ],
    "footprint": [
     -0.95,
-    1.34,
-    -2.28,
-    1.73
+    0.95,
+    -2.2,
+    1.69
    ],
    "ground_y": -0.79,
    "hp": 50.0,
    "hull_y": [
-    -0.8,
-    1.32
+    -0.79,
+    0.82
    ],
    "material": 50,
    "name": "FordT_Support",
@@ -49347,6 +50288,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.197,
+    "lock": 30.0,
+    "radius": 5.06,
+    "wheelbase": 2.92
+   },
    "vtype": "VTScoutCar"
   },
   "fordtpassengerpco": {
@@ -49355,6 +50302,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "FordTPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -49404,6 +50352,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Frz155er",
    "aim_p": 0.75,
    "aim_y": 0.95,
    "amphibious": false,
@@ -49427,15 +50376,15 @@
     }
    ],
    "footprint": [
-    -2.82,
-    2.69,
+    -1.25,
+    1.15,
     -5.32,
-    3.99
+    2.53
    ],
    "ground_y": -0.01,
    "hp": 60.0,
    "hull_y": [
-    -0.49,
+    -0.01,
     2.64
    ],
    "material": 46,
@@ -49450,6 +50399,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Frz155erCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -49489,6 +50439,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Frz155er",
    "aim_p": 0.79,
    "aim_y": 0.95,
    "amphibious": false,
@@ -49512,15 +50463,15 @@
     }
    ],
    "footprint": [
-    -10.82,
-    10.69,
+    -9.25,
+    9.15,
     -6.32,
-    3.99
+    2.53
    ],
    "ground_y": -0.01,
    "hp": 120.0,
    "hull_y": [
-    -0.49,
+    -0.01,
     2.64
    ],
    "material": 46,
@@ -49535,6 +50486,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Frz155er_BatterieCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -49630,6 +50582,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Frz155er",
    "aim_p": 0.79,
    "aim_y": 0.95,
    "amphibious": false,
@@ -49653,15 +50606,15 @@
     }
    ],
    "footprint": [
-    -6.82,
-    6.69,
+    -5.25,
+    5.15,
     -6.32,
-    3.99
+    2.53
    ],
    "ground_y": -0.01,
    "hp": 90.0,
    "hull_y": [
-    -0.49,
+    -0.01,
     2.64
    ],
    "material": 46,
@@ -49676,6 +50629,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Frz155er_HalbbatterieCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -49743,6 +50697,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Frz37Inf",
    "aim_p": 0.19,
    "aim_y": 0.35,
    "amphibious": false,
@@ -49826,9 +50781,10 @@
   "frz75er": {
    "ai_max_speed": 14.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Frz75erAI",
    "aim_p": 0.51,
    "aim_y": -0.2,
    "amphibious": false,
@@ -49898,10 +50854,10 @@
     }
    ],
    "footprint": [
-    -1.27,
+    -1.11,
     1.17,
     -2.43,
-    3.28
+    2.08
    ],
    "ground_y": -1.16,
    "hp": 50.0,
@@ -49985,6 +50941,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.47,
+    "lock": 60.0,
+    "radius": 2.13,
+    "wheelbase": 3.69
+   },
    "vtype": "VTArtillery"
   },
   "frz75ergunner": {
@@ -49993,6 +50955,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Frz75erAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -50065,9 +51028,10 @@
   "frz_bus": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_FrzBus_Driver",
    "aim_p": 0.85,
    "aim_y": 0.7,
    "amphibious": false,
@@ -50341,6 +51305,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.125,
+    "lock": 20.0,
+    "radius": 7.99,
+    "wheelbase": 2.91
+   },
    "vtype": "VTApc"
   },
   "frz_buspassengerpco1": {
@@ -50349,6 +51319,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FrzBus_Passenger1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -50398,6 +51369,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FrzBus_Passenger2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -50447,6 +51419,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FrzBus_Passenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -50496,6 +51469,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FrzBus_Passenger4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -50545,6 +51519,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_FrzBus_Passenger5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -50594,6 +51569,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "FT17",
    "aim_p": 0.96,
    "aim_y": 0.75,
    "amphibious": false,
@@ -50662,15 +51638,15 @@
     }
    ],
    "footprint": [
-    -0.97,
-    0.97,
+    -0.9,
+    0.9,
     -3.53,
     2.17
    ],
    "ground_y": -0.32,
    "hp": 60.0,
    "hull_y": [
-    -0.22,
+    0.18,
     2.37
    ],
    "material": 47,
@@ -50725,6 +51701,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "FT17_Beute",
    "aim_p": 0.96,
    "aim_y": 0.75,
    "amphibious": false,
@@ -50793,15 +51770,15 @@
     }
    ],
    "footprint": [
-    -0.97,
-    0.97,
+    -0.9,
+    0.9,
     -3.53,
     2.17
    ],
    "ground_y": -0.32,
    "hp": 60.0,
    "hull_y": [
-    -0.22,
+    0.18,
     2.37
    ],
    "material": 47,
@@ -50853,9 +51830,10 @@
   "ft17mg": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "FT17MG",
    "aim_p": 0.96,
    "aim_y": 0.75,
    "amphibious": false,
@@ -50924,15 +51902,15 @@
     }
    ],
    "footprint": [
-    -0.97,
-    0.97,
+    -0.9,
+    0.9,
     -3.53,
     2.17
    ],
    "ground_y": -0.32,
    "hp": 60.0,
    "hull_y": [
-    -0.22,
+    0.18,
     2.37
    ],
    "material": 47,
@@ -50992,9 +51970,10 @@
   "ft17mg_beute": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "FT17_BeuteMG",
    "aim_p": 0.96,
    "aim_y": 0.75,
    "amphibious": false,
@@ -51063,15 +52042,15 @@
     }
    ],
    "footprint": [
-    -0.97,
-    0.97,
+    -0.9,
+    0.9,
     -3.53,
     2.17
    ],
    "ground_y": -0.32,
    "hp": 60.0,
    "hull_y": [
-    -0.22,
+    0.18,
     2.37
    ],
    "material": 47,
@@ -51131,9 +52110,10 @@
   "garford_putilov": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_Garford_Putilov_Driver",
    "aim_p": 0.98,
    "aim_y": 1.1,
    "amphibious": false,
@@ -51217,13 +52197,13 @@
    "footprint": [
     -1.29,
     1.28,
-    -3.41,
-    3.32
+    -3.17,
+    3.15
    ],
    "ground_y": -0.54,
    "hp": 100.0,
    "hull_y": [
-    -0.33,
+    0.03,
     2.48
    ],
    "material": 46,
@@ -51558,6 +52538,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.126,
+    "lock": 25.0,
+    "radius": 7.93,
+    "wheelbase": 3.7
+   },
    "vtype": "VTArmoredCar"
   },
   "garford_putilovbackmg": {
@@ -51566,6 +52552,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Garford_Putilov_Pos6",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -51649,6 +52636,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Garford_Putilov_Pos5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -51713,6 +52701,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Garford_Putilov_Pos2",
    "aim_p": 0.43,
    "aim_y": 0.35,
    "amphibious": false,
@@ -51871,6 +52860,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Garford_Putilov_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -51954,6 +52944,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Garford_Putilov_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -52037,6 +53028,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "crit_loss": 0.08,
@@ -52071,6 +53063,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "critical": 60.0,
@@ -52104,6 +53097,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": null,
    "critical": 25.0,
@@ -52137,6 +53131,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GasTrenchMortarAI",
    "aim_p": 0.66,
    "aim_y": 0.35,
    "amphibious": false,
@@ -52298,6 +53293,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GasTrenchMortarAI",
    "aim_p": 0.66,
    "aim_y": 0.35,
    "amphibious": false,
@@ -52456,9 +53452,10 @@
   "gato": {
    "ai_max_speed": null,
    "ai_mobile": {
-    "turn_radius": null,
+    "turn_radius": 39.0,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -52514,7 +53511,18 @@
      "radius": 8.0
     }
    ],
+   "estimated": {
+    "turn_radius": "its length"
+   },
    "hp": 200.0,
+   "hull_box": [
+    -4.33,
+    4.33,
+    -39.34,
+    58.4,
+    -6.66,
+    10.25
+   ],
    "material": 57,
    "name": "Gato",
    "phys": {
@@ -52751,6 +53759,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Ger150er",
    "aim_p": 0.53,
    "aim_y": 0.95,
    "amphibious": false,
@@ -52797,6 +53806,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Ger150erCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -52836,6 +53846,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Ger150er",
    "aim_p": 0.65,
    "aim_y": 0.95,
    "amphibious": false,
@@ -52882,6 +53893,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Ger150er_BatterieCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -52977,6 +53989,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Ger150er",
    "aim_p": 0.62,
    "aim_y": 0.95,
    "amphibious": false,
@@ -53023,6 +54036,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Ger150er_HalbbatterieCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -53087,9 +54101,10 @@
   "ger77er": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Ger77erAI",
    "aim_p": 0.59,
    "aim_y": -0.15,
    "amphibious": false,
@@ -53234,6 +54249,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.671,
+    "lock": 60.0,
+    "radius": 1.49,
+    "wheelbase": 2.58
+   },
    "vtype": "VTArtillery"
   },
   "ger77ergunner": {
@@ -53242,6 +54263,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Ger77erAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -53306,9 +54328,10 @@
   "german75": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Ger75erAI",
    "aim_p": 0.46,
    "aim_y": -0.55,
    "amphibious": false,
@@ -53453,6 +54476,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.668,
+    "lock": 60.0,
+    "radius": 1.5,
+    "wheelbase": 2.59
+   },
    "vtype": "VTArtillery"
   },
   "german75gunner": {
@@ -53461,6 +54490,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Ger75erAICannon",
    "aim_p": 0.05,
    "aim_y": -0.25,
    "amphibious": false,
@@ -53535,6 +54565,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "GnatAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 10.0,
@@ -53567,6 +54598,14 @@
     }
    ],
    "hp": 350.0,
+   "hull_box": [
+    -5.59,
+    5.59,
+    -37.14,
+    37.28,
+    -1.24,
+    23.11
+   ],
    "material": 55,
    "name": "Gnat",
    "phys": {
@@ -53915,6 +54954,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GnatRearGun1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -53995,6 +55035,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GnatRearGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -54075,6 +55116,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GnatRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -54155,6 +55197,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "GneisenauAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -54195,6 +55238,14 @@
     }
    ],
    "hp": 500.0,
+   "hull_box": [
+    -12.76,
+    12.82,
+    -87.75,
+    92.38,
+    -7.87,
+    62.42
+   ],
    "material": 58,
    "name": "Gneisenau",
    "phys": {
@@ -54771,6 +55822,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GneisenauRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -54874,6 +55926,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GneisenauRearGun1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -54977,6 +56030,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GneisenauRearGun4AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -55080,6 +56134,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GneisenauRearGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -55183,6 +56238,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GneisenauRearGun3AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -55283,9 +56339,10 @@
   "gotha": {
    "ai_max_speed": 55.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Gotha",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 3.0,
@@ -55636,6 +56693,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": true,
    "category": "VCAir",
    "crit_loss": 3.0,
@@ -56055,6 +57113,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Gotha_MGFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -56121,6 +57180,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Gotha_MGRear",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -56187,6 +57247,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -56285,6 +57346,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "GunboatAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 10.0,
@@ -56349,6 +57411,14 @@
     }
    ],
    "hp": 130.0,
+   "hull_box": [
+    -3.46,
+    3.54,
+    -13.96,
+    14.04,
+    0.0,
+    13.98
+   ],
    "material": 55,
    "name": "Gunboat",
    "phys": {
@@ -56624,6 +57694,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GunboatFlakGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -56712,6 +57783,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GunboatFlakGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -56800,6 +57872,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "GunCarrierAI",
    "aim_p": 1.0,
    "aim_y": 1.25,
    "amphibious": false,
@@ -56920,6 +57993,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "GunCarrierCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -56959,6 +58033,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "GunCarrier_AICannon",
    "amphibious": false,
    "category": null,
    "drive": null,
@@ -56994,6 +58069,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "GunCarrierCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -57030,9 +58106,10 @@
   "halberstadt": {
    "ai_max_speed": 50.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 15.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Halberstadt",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -57279,9 +58356,10 @@
   "halberstadtger_blau": {
    "ai_max_speed": 50.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 15.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Halberstadt",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -57528,9 +58606,10 @@
   "halberstadtger_bunt": {
    "ai_max_speed": 50.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 15.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Halberstadt",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -57777,9 +58856,10 @@
   "halberstadtger_camo": {
    "ai_max_speed": 50.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 15.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Halberstadt",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -58026,9 +59106,10 @@
   "handleypage": {
    "ai_max_speed": 65.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 35.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_HandleyPage",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 3.0,
@@ -58323,6 +59404,7 @@
       5.356
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "HandleyPageLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -58370,6 +59452,7 @@
       -2.7
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "HandleyPageLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -58409,6 +59492,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_HandleyPage_MGFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -58436,6 +59520,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "HandleyPageLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -58475,6 +59560,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_HandleyPage_MGRear",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -58502,6 +59588,7 @@
       0.0
      ],
      "pitch": {
+      "base": -15.0,
       "bundle": "HandleyPageLewisRotation",
       "max": 20.0,
       "max_speed": 90.0,
@@ -58541,6 +59628,7 @@
     "turn_radius": 25.0,
     "vehicle_number": 0
    },
+   "ai_template": "Hanomag",
    "aim_p": 0.49,
    "aim_y": 0.4,
    "amphibious": false,
@@ -58807,6 +59895,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.19,
+    "lock": 30.0,
+    "radius": 5.26,
+    "wheelbase": 3.04
+   },
    "vtype": "VTApc"
   },
   "hanomag_mg42_pco1": {
@@ -58815,6 +59909,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagTopMG",
    "aim_p": 0.03,
    "aim_y": 1.35,
    "amphibious": false,
@@ -58915,6 +60010,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagPassenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -58956,6 +60052,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagPassenger4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -58997,6 +60094,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagPassenger5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -59038,6 +60136,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagPassenger6",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -59079,6 +60178,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 1
    },
+   "ai_template": "HansaW29",
    "amphibious": true,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -59412,6 +60512,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HansaW29MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -59478,6 +60579,7 @@
     "turn_radius": 50.0,
     "vehicle_number": 2
    },
+   "ai_template": "HatsuzukiAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 10.0,
@@ -59510,6 +60612,14 @@
     }
    ],
    "hp": 300.0,
+   "hull_box": [
+    -5.96,
+    6.07,
+    -71.44,
+    60.73,
+    -0.34,
+    25.35
+   ],
    "material": 55,
    "name": "Hatsuzuki",
    "phys": {
@@ -59913,9 +61023,10 @@
   "hatsuzuki2": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 50.0,
+    "vehicle_number": 2
    },
+   "ai_template": "HatsuzukiAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 10.0,
@@ -59948,6 +61059,14 @@
     }
    ],
    "hp": 200.0,
+   "hull_box": [
+    -5.96,
+    6.07,
+    -71.44,
+    60.73,
+    -0.34,
+    25.35
+   ],
    "material": 55,
    "name": "Hatsuzuki2",
    "phys": {
@@ -60354,6 +61473,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HatsuzukiMG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -60442,6 +61562,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HatsuzukiRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -60534,16 +61655,47 @@
   "ho-ha": {
    "ai_max_speed": 5.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Hanomag",
    "aim_p": 0.48,
    "aim_y": 0.2,
    "amphibious": false,
    "armor": {
-    "area": {},
-    "dominant": {},
-    "hull": "HoHa_Hull_L1"
+    "area": {
+     "bottom": {
+      "46": 15.25,
+      "47": 11.14
+     },
+     "front": {
+      "46": 7.92,
+      "47": 1.88,
+      "51": 0.5
+     },
+     "rear": {
+      "46": 3.44,
+      "47": 2.62,
+      "51": 0.65
+     },
+     "side": {
+      "46": 29.38,
+      "47": 11.48,
+      "51": 10.63
+     },
+     "top": {
+      "46": 10.29,
+      "47": 12.9
+     }
+    },
+    "dominant": {
+     "bottom": 46,
+     "front": 46,
+     "rear": 46,
+     "side": 46,
+     "top": 47
+    },
+    "hull": "HoHa_Hull_M1"
    },
    "body_y": [
     -0.9,
@@ -60825,6 +61977,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.197,
+    "lock": 30.0,
+    "radius": 5.07,
+    "wheelbase": 2.93
+   },
    "vtype": "VTApc"
   },
   "hoha_mg42_pco1": {
@@ -60833,6 +61991,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagTopMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -60916,6 +62075,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagTopMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -60999,6 +62159,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagPassenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -61040,6 +62201,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagPassenger4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -61081,6 +62243,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HanomagPassenger5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -61122,6 +62285,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Horse",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
@@ -61256,6 +62420,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "horse_spear_ai",
    "aim_p": 0.5,
    "aim_y": 1.0,
    "amphibious": true,
@@ -61400,6 +62565,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.15,
    "aim_y": 0.15,
    "amphibious": false,
@@ -61511,6 +62677,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.15,
    "aim_y": 0.15,
    "amphibious": false,
@@ -61622,6 +62789,7 @@
     "turn_radius": 4.0,
     "vehicle_number": 0
    },
+   "ai_template": "HotchMit",
    "aim_p": 0.81,
    "aim_y": 0.35,
    "amphibious": false,
@@ -61847,6 +63015,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.153,
+    "lock": 25.0,
+    "radius": 6.54,
+    "wheelbase": 3.05
+   },
    "vtype": "VTArmoredCar"
   },
   "hotchmit_topmg": {
@@ -61855,6 +63029,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HotchMitGunner",
    "aim_p": 0.2,
    "aim_y": 0.3,
    "amphibious": false,
@@ -61961,6 +63136,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "HotchMitPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -62010,6 +63186,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Ilyushin",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -62310,6 +63487,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "IlyushinMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -62381,9 +63559,10 @@
   "ita75er": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Ita75erAI",
    "aim_p": 0.79,
    "aim_y": -0.15,
    "amphibious": false,
@@ -62532,6 +63711,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.671,
+    "lock": 60.0,
+    "radius": 1.49,
+    "wheelbase": 2.58
+   },
    "vtype": "VTArtillery"
   },
   "ita75ergunner": {
@@ -62540,6 +63725,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Ita75erAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -62607,6 +63793,7 @@
     "turn_radius": 4.0,
     "vehicle_number": 0
    },
+   "ai_template": "junovicz_AI",
    "aim_p": 0.97,
    "aim_y": 0.4,
    "amphibious": false,
@@ -62920,6 +64107,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.101,
+    "lock": 25.0,
+    "radius": 9.87,
+    "wheelbase": 4.6
+   },
    "vtype": "VTArmoredCar"
   },
   "junovicz_backmg": {
@@ -62928,6 +64121,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "junovicz_MG3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -63003,6 +64197,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "junovicz_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -63078,6 +64273,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "junovicz_MG2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -63153,6 +64349,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KanonenbunkerAI",
    "aim_p": 0.49,
    "aim_y": 0.25,
    "amphibious": false,
@@ -63239,6 +64436,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Kanonenwaggon_Pos1",
    "aim_p": 0.99,
    "aim_y": 1.3,
    "amphibious": false,
@@ -63504,6 +64702,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Kanonenwaggon_Pos2",
    "aim_p": 0.09,
    "aim_y": 0.15,
    "amphibious": false,
@@ -63595,6 +64794,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Kanonenwaggon_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -63670,6 +64870,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Kanonenwaggon_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -63745,6 +64946,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 0
    },
+   "ai_template": "Katyusha",
    "aim_p": 0.47,
    "aim_y": 0.35,
    "amphibious": false,
@@ -63819,14 +65021,14 @@
    ],
    "footprint": [
     -1.51,
-    1.71,
+    1.51,
     -3.73,
     3.55
    ],
    "ground_y": -1.04,
    "hp": 50.0,
    "hull_y": [
-    -0.98,
+    -0.39,
     1.9
    ],
    "material": 45,
@@ -63896,6 +65098,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.187,
+    "lock": 40.0,
+    "radius": 5.36,
+    "wheelbase": 4.5
+   },
    "vtype": "VTArtillery"
   },
   "katyusha_pco1": {
@@ -63904,6 +65112,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KatyushaCannon",
    "aim_p": 0.4,
    "aim_y": 0.7,
    "amphibious": false,
@@ -63987,6 +65196,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "KettenKrad",
    "aim_p": 0.76,
    "aim_y": 0.3,
    "amphibious": false,
@@ -64170,6 +65380,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.494,
+    "lock": 40.0,
+    "radius": 2.02,
+    "wheelbase": 1.7
+   },
    "vtype": "VTScoutCar"
   },
   "kettenkrad_mg42_pco1": {
@@ -64178,6 +65394,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KettenKradPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -64261,6 +65478,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "Kolossal",
    "aim_p": 1.0,
    "aim_y": 0.55,
    "amphibious": false,
@@ -64716,6 +65934,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalCannonLeftBack",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -64783,6 +66002,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalCannonLeftFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -64850,6 +66070,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalCannonRightBack",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -64917,6 +66138,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalCannonRightFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -64984,6 +66206,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalCommander",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -65037,9 +66260,10 @@
   "kolossalmggunnerextra": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 0
    },
+   "ai_template": "KolossalMgObjectDriver",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 1.0,
@@ -65356,6 +66580,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalMgLeftCenter",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -65431,6 +66656,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalMgRightCenter",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -65506,6 +66732,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalMgLeftFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -65581,6 +66808,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalMgRightFront",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -65656,6 +66884,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalMgLeftBack",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -65731,6 +66960,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KolossalMgRightBack",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -65803,9 +67033,10 @@
   "kolossalspawn": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Kolossal",
    "aim_p": 1.0,
    "aim_y": 0.55,
    "amphibious": false,
@@ -66261,6 +67492,7 @@
     "turn_radius": 25.0,
     "vehicle_number": 0
    },
+   "ai_template": "Kubelwagen",
    "aim_p": 0.35,
    "aim_y": 0.2,
    "amphibious": false,
@@ -66338,14 +67570,14 @@
    ],
    "footprint": [
     -0.8,
-    0.83,
+    0.82,
     -1.92,
     1.68
    ],
    "ground_y": -0.77,
    "hp": 50.0,
    "hull_y": [
-    -0.45,
+    -0.36,
     0.86
    ],
    "material": 45,
@@ -66398,6 +67630,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.238,
+    "lock": 30.0,
+    "radius": 4.21,
+    "wheelbase": 2.43
+   },
    "vtype": "VTScoutCar"
   },
   "kubelwagenpassangerseat": {
@@ -66406,6 +67644,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "KubelwagenPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -66455,6 +67694,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Kuk150er",
    "aim_p": 0.79,
    "aim_y": 1.05,
    "amphibious": false,
@@ -66486,7 +67726,7 @@
    "ground_y": 0.08,
    "hp": 60.0,
    "hull_y": [
-    0.1,
+    0.17,
     2.16
    ],
    "material": 46,
@@ -66501,6 +67741,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Kuk150erCannonBase",
       "max": 5.0,
       "max_speed": 2.0,
@@ -66540,6 +67781,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Kuk150er_Beute",
    "aim_p": 0.79,
    "aim_y": 0.95,
    "amphibious": false,
@@ -66615,9 +67857,10 @@
   "kuk75er": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Kuk75erAI",
    "aim_p": 0.79,
    "aim_y": -0.25,
    "amphibious": false,
@@ -66766,6 +68009,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.671,
+    "lock": 60.0,
+    "radius": 1.49,
+    "wheelbase": 2.58
+   },
    "vtype": "VTArtillery"
   },
   "kuk75ergunner": {
@@ -66774,6 +68023,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Kuk75erAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -66841,6 +68091,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Kuk_MortarAI",
    "aim_p": 0.15,
    "aim_y": 0.4,
    "amphibious": false,
@@ -66890,7 +68141,8 @@
       "bundle": "Kuk_mortarCannonBase",
       "max": 10.0,
       "max_speed": 18.0,
-      "min": -42.0
+      "min": -42.0,
+      "mount": -36.79
      },
      "role": "driver",
      "weapons": [
@@ -66941,6 +68193,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "L24FahrpanzerAI",
    "aim_p": 0.94,
    "aim_y": 1.0,
    "amphibious": false,
@@ -67027,6 +68280,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "LanciaIZAI",
    "aim_p": 0.95,
    "aim_y": 0.2,
    "amphibious": false,
@@ -67249,6 +68503,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.084,
+    "lock": 20.0,
+    "radius": 11.91,
+    "wheelbase": 4.33
+   },
    "vtype": "VTArmoredCar"
   },
   "lanciaiz_topmg": {
@@ -67257,6 +68517,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LanciaIZPassengerAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -67329,9 +68590,10 @@
   "latil": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_Latil_Driver",
    "aim_p": 0.9,
    "aim_y": 0.75,
    "amphibious": false,
@@ -67511,17 +68773,51 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.175,
+    "lock": 25.0,
+    "radius": 5.71,
+    "wheelbase": 2.66
+   },
    "vtype": "VTApc"
   },
   "latil_mg": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_Latil_Driver",
    "aim_p": 0.89,
    "aim_y": 0.6,
    "amphibious": false,
+   "armor": {
+    "area": {
+     "bottom": {
+      "45": 9.37
+     },
+     "front": {
+      "45": 5.75
+     },
+     "rear": {
+      "45": 13.99
+     },
+     "side": {
+      "45": 29.89
+     },
+     "top": {
+      "45": 40.45
+     }
+    },
+    "dominant": {
+     "bottom": 45,
+     "front": 45,
+     "rear": 45,
+     "side": 45,
+     "top": 45
+    },
+    "hull": "Latil_Hull"
+   },
    "body_y": [
     -0.2,
     1.8
@@ -67699,6 +68995,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.175,
+    "lock": 25.0,
+    "radius": 5.71,
+    "wheelbase": 2.66
+   },
    "vtype": "VTApc"
   },
   "latil_mgpassengerpco": {
@@ -67707,6 +69009,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Latil_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -67745,12 +69048,40 @@
   "latil_support": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_Latil_Driver",
    "aim_p": 0.89,
    "aim_y": 0.6,
    "amphibious": false,
+   "armor": {
+    "area": {
+     "bottom": {
+      "45": 9.37
+     },
+     "front": {
+      "45": 5.75
+     },
+     "rear": {
+      "45": 13.99
+     },
+     "side": {
+      "45": 29.89
+     },
+     "top": {
+      "45": 40.45
+     }
+    },
+    "dominant": {
+     "bottom": 45,
+     "front": 45,
+     "rear": 45,
+     "side": 45,
+     "top": 45
+    },
+    "hull": "Latil_Hull"
+   },
    "body_y": [
     -0.2,
     1.8
@@ -67854,6 +69185,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.175,
+    "lock": 25.0,
+    "radius": 5.71,
+    "wheelbase": 2.66
+   },
    "vtype": "VTApc"
   },
   "latil_supportpassengerpco": {
@@ -67862,6 +69199,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Latil_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -67903,6 +69241,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_LatilGunner",
    "aim_p": 0.07,
    "aim_y": 0.15,
    "amphibious": false,
@@ -68012,6 +69351,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Latil_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -68053,6 +69393,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Latil_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -68094,6 +69435,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Latil_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -68135,6 +69477,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "LcvpAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -68175,6 +69518,14 @@
     }
    ],
    "hp": 150.0,
+   "hull_box": [
+    -1.72,
+    1.72,
+    -5.82,
+    5.05,
+    0.44,
+    3.33
+   ],
    "material": 45,
    "name": "Lcvp",
    "phys": {
@@ -68473,6 +69824,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LcvpMG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -68562,6 +69914,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LcvpPassanger3",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -68617,6 +69970,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LcvpPassanger4",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -68672,6 +70026,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LcvpPassanger5",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -68727,6 +70082,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LcvpPassanger6",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -68782,6 +70138,7 @@
     "turn_radius": 25.0,
     "vehicle_number": 1
    },
+   "ai_template": "LebaudyAI",
    "amphibious": true,
    "category": "VCLand",
    "crit_loss": 1.0,
@@ -69092,6 +70449,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LebaudyAristrikeAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -69228,6 +70586,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LebaudyMG1_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -69300,6 +70659,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LebaudyMG2_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -69372,6 +70732,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LePrieurRaketenBaseAI",
    "aim_p": 0.43,
    "aim_y": 0.5,
    "amphibious": false,
@@ -69448,6 +70809,7 @@
     "turn_radius": 10.0,
     "vehicle_number": 3
    },
+   "ai_template": "LM7AI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 20.0,
@@ -69512,6 +70874,14 @@
     }
    ],
    "hp": 150.0,
+   "hull_box": [
+    -2.29,
+    2.71,
+    -11.86,
+    12.07,
+    1.62,
+    4.89
+   ],
    "material": 45,
    "name": "LM7",
    "phys": {
@@ -69728,6 +71098,7 @@
       -7.93
      ],
      "pitch": {
+      "base": 2.0,
       "bundle": "LM7_MG_Holder",
       "max": 1.0,
       "max_speed": 90.0,
@@ -69776,6 +71147,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LM7MGAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -69817,6 +71189,7 @@
       0.0
      ],
      "pitch": {
+      "base": 2.0,
       "bundle": "LM7_MG_Holder",
       "max": 1.0,
       "max_speed": 90.0,
@@ -69865,6 +71238,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Lynx",
    "aim_p": 0.58,
    "aim_y": 0.5,
    "amphibious": false,
@@ -70011,6 +71385,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.303,
+    "lock": 35.0,
+    "radius": 3.3,
+    "wheelbase": 2.31
+   },
    "vtype": "VTScoutCar"
   },
   "lynxpassengerpco": {
@@ -70019,6 +71399,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "LynxPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -70068,6 +71449,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "M10",
    "aim_p": 0.99,
    "aim_y": 0.45,
    "amphibious": false,
@@ -70148,12 +71530,12 @@
     -1.43,
     1.48,
     -3.01,
-    3.08
+    2.88
    ],
    "ground_y": -0.98,
    "hp": 100.0,
    "hull_y": [
-    -0.62,
+    -0.38,
     1.85
    ],
    "material": 50,
@@ -70230,6 +71612,7 @@
     "turn_radius": 50.0,
     "vehicle_number": 2
    },
+   "ai_template": "M1ubootAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -70286,6 +71669,14 @@
     }
    ],
    "hp": 200.0,
+   "hull_box": [
+    -4.33,
+    4.33,
+    -39.34,
+    57.16,
+    -6.66,
+    8.26
+   ],
    "material": 57,
    "name": "M1uboot",
    "phys": {
@@ -70535,7 +71926,8 @@
       "bundle": "M1uboot_cannon_rot",
       "max": 1.0,
       "max_speed": 5.0,
-      "min": -60.0
+      "min": -60.0,
+      "mount": 1.27
      },
      "role": "gunner",
      "weapons": [
@@ -70567,6 +71959,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "M1ubootDeckgunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -70610,7 +72003,8 @@
       "bundle": "M1uboot_cannon_rot",
       "max": 1.0,
       "max_speed": 5.0,
-      "min": -60.0
+      "min": -60.0,
+      "mount": 1.27
      },
      "role": "driver",
      "weapons": [
@@ -70642,6 +72036,7 @@
     "turn_radius": 25.0,
     "vehicle_number": 0
    },
+   "ai_template": "M3A1",
    "aim_p": 0.99,
    "aim_y": 0.05,
    "amphibious": false,
@@ -70730,7 +72125,7 @@
    "ground_y": -1.63,
    "hp": 100.0,
    "hull_y": [
-    -1.26,
+    -0.75,
     1.3
    ],
    "material": 45,
@@ -70909,6 +72304,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.208,
+    "lock": 40.0,
+    "radius": 4.81,
+    "wheelbase": 4.03
+   },
    "vtype": "VTApc"
   },
   "m3a1_passanger_pco2": {
@@ -70917,6 +72318,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "M3A1Passenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -70958,6 +72360,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "M3A1Passenger4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -70999,6 +72402,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "M3A1Passenger5",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -71040,6 +72444,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "M3A1Passenger6",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -71081,6 +72486,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "M3A1TopMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -71164,6 +72570,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "Mark4",
    "aim_p": 0.99,
    "aim_y": 0.35,
    "amphibious": false,
@@ -71521,6 +72928,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "Mark4_beute",
    "aim_p": 0.99,
    "aim_y": 0.35,
    "amphibious": false,
@@ -71878,6 +73286,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4_beuteMainGunLeft",
    "aim_p": 0.14,
    "aim_y": 0.0,
    "amphibious": false,
@@ -71962,6 +73371,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4_beuteLeftMg",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -72037,6 +73447,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4_beuteMainGunRight",
    "aim_p": 0.14,
    "aim_y": 0.0,
    "amphibious": false,
@@ -72121,6 +73532,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4_beuteRightMg",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -72196,6 +73608,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.99,
    "aim_y": 0.35,
    "amphibious": false,
@@ -72452,6 +73865,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.14,
    "aim_y": 0.0,
    "amphibious": false,
@@ -72535,6 +73949,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.14,
    "aim_y": 0.0,
    "amphibious": false,
@@ -72618,6 +74033,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -72693,6 +74109,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4MainGunLeft",
    "aim_p": 0.14,
    "aim_y": 0.0,
    "amphibious": false,
@@ -72777,6 +74194,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4LeftMg",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -72852,6 +74270,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4MainGunRight",
    "aim_p": 0.14,
    "aim_y": 0.0,
    "amphibious": false,
@@ -72936,6 +74355,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark4RightMg",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -73011,6 +74431,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "Mark8",
    "aim_p": 1.0,
    "aim_y": 0.35,
    "amphibious": false,
@@ -73405,6 +74826,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark8LeftMg",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -73475,6 +74897,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark8MainGunLeft",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -73542,6 +74965,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark8LeftMg",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -73612,6 +75036,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark8MainGunRight",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -73679,6 +75104,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mark8RightMg",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -73749,6 +75175,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkIHowitzer",
    "aim_p": 0.87,
    "aim_y": -0.7,
    "amphibious": false,
@@ -73853,6 +75280,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkIHowitzerCraner",
    "aim_p": 0.1,
    "aim_y": 1.65,
    "amphibious": false,
@@ -73911,6 +75339,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "MarkISupply",
    "aim_p": 1.0,
    "aim_y": 1.25,
    "amphibious": false,
@@ -74107,6 +75536,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "MarkISupplyMG",
    "aim_p": 1.0,
    "aim_y": 1.25,
    "amphibious": false,
@@ -74329,6 +75759,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkISupplyMG_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74378,6 +75809,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkISupplyMG_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74424,9 +75856,10 @@
   "markisupplymgspawn": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "MarkISupplyMG",
    "aim_p": 1.0,
    "aim_y": 1.25,
    "amphibious": false,
@@ -74649,6 +76082,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkISupplyMG_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74698,6 +76132,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkISupplyMG_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74747,6 +76182,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MarkISupplyMGGunner",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74822,6 +76258,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MarkISupplyMGGunner",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74897,6 +76334,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkISupply_Pos2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74946,6 +76384,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkISupply_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -74995,6 +76434,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_MarkISupply_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -75044,6 +76484,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Maxima_M1910",
    "aim_p": 0.05,
    "aim_y": 0.65,
    "amphibious": false,
@@ -75132,6 +76573,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Maxima_M1910_Graben",
    "aim_p": 0.05,
    "aim_y": 0.65,
    "amphibious": false,
@@ -75220,6 +76662,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "MendelejevAI",
    "aim_p": 1.0,
    "aim_y": 0.95,
    "amphibious": false,
@@ -75567,6 +77010,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Mendelejev_AICannon",
    "aim_p": 0.09,
    "aim_y": 1.25,
    "amphibious": false,
@@ -75642,12 +77086,40 @@
   "mendelejevspawn": {
    "ai_max_speed": 20.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "MendelejevAI",
    "aim_p": 1.0,
    "aim_y": 0.95,
    "amphibious": false,
+   "armor": {
+    "area": {
+     "bottom": {
+      "47": 79.83
+     },
+     "front": {
+      "47": 23.02
+     },
+     "rear": {
+      "47": 23.35
+     },
+     "side": {
+      "47": 131.03
+     },
+     "top": {
+      "47": 80.46
+     }
+    },
+    "dominant": {
+     "bottom": 47,
+     "front": 47,
+     "rear": 47,
+     "side": 47,
+     "top": 47
+    },
+    "hull": "Mendelejev_main_m1"
+   },
    "body_y": [
     -0.5,
     2.4
@@ -75965,6 +77437,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MendelejevMg",
    "aim_p": 0.17,
    "aim_y": 3.05,
    "amphibious": false,
@@ -76079,6 +77552,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MendelejevPistol1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -76151,6 +77625,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MendelejevPistol2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -76220,9 +77695,10 @@
   "mercedes": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_mercedes_Driver",
    "aim_p": 0.8,
    "aim_y": 0.3,
    "amphibious": false,
@@ -76410,14 +77886,21 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.199,
+    "lock": 30.0,
+    "radius": 5.02,
+    "wheelbase": 2.9
+   },
    "vtype": "VTScoutCar"
   },
   "mercedesmg": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_mercedesMG_Driver",
    "aim_p": 0.77,
    "aim_y": 0.25,
    "amphibious": false,
@@ -76650,6 +78133,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.199,
+    "lock": 30.0,
+    "radius": 5.02,
+    "wheelbase": 2.9
+   },
    "vtype": "VTScoutCar"
   },
   "mercedesmggunner1": {
@@ -76658,6 +78147,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_mercedes_Gunner1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -76733,6 +78223,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_mercedes_Gunner2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -76808,6 +78299,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_mercedes_Passenger1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -76849,6 +78341,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_mercedes_Passenger2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -76890,6 +78383,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_mercedes_Passenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -76931,6 +78425,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.19,
    "aim_y": 0.6,
    "amphibious": false,
@@ -77025,6 +78520,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 0.0,
@@ -77102,6 +78598,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.19,
    "aim_y": 0.6,
    "amphibious": false,
@@ -77196,6 +78693,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.16,
    "aim_y": 0.35,
    "amphibious": false,
@@ -77290,6 +78788,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.16,
    "aim_y": 0.35,
    "amphibious": false,
@@ -77379,6 +78878,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MG_BunkerAI",
    "aim_p": 0.67,
    "aim_y": 0.35,
    "amphibious": false,
@@ -77473,6 +78973,7 @@
     "turn_radius": 50.0,
     "vehicle_number": 3
    },
+   "ai_template": "MinensuchbootAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -77505,6 +79006,14 @@
     }
    ],
    "hp": 300.0,
+   "hull_box": [
+    -4.46,
+    4.46,
+    -32.42,
+    34.79,
+    -2.36,
+    25.24
+   ],
    "material": 55,
    "name": "Minensuchboot",
    "phys": {
@@ -77745,6 +79254,7 @@
       -15.84
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "Minensuchboot_MG_Holder",
       "max": 1.0,
       "max_speed": 90.0,
@@ -77801,6 +79311,7 @@
       -15.84
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "Minensuchboot_MG_Holder1",
       "max": 1.0,
       "max_speed": 90.0,
@@ -77849,6 +79360,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MinensuchbootMG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -77889,6 +79401,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "Minensuchboot_MG_Holder",
       "max": 1.0,
       "max_speed": 90.0,
@@ -77937,6 +79450,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MinensuchbootMG2",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -77977,6 +79491,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.99,
       "bundle": "Minensuchboot_MG_Holder1",
       "max": 1.0,
       "max_speed": 90.0,
@@ -78025,6 +79540,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MinensuchbootRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -78085,6 +79601,7 @@
     "turn_radius": 4.0,
     "vehicle_number": 0
    },
+   "ai_template": "Minerva",
    "aim_p": 0.91,
    "aim_y": -0.05,
    "amphibious": false,
@@ -78267,6 +79784,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.139,
+    "lock": 25.0,
+    "radius": 7.21,
+    "wheelbase": 3.36
+   },
    "vtype": "VTArmoredCar"
   },
   "minerva_topmg": {
@@ -78275,6 +79798,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "MinervaGunner",
    "aim_p": 0.16,
    "aim_y": 0.1,
    "amphibious": false,
@@ -78367,6 +79891,7 @@
     "turn_radius": 10.0,
     "vehicle_number": -1
    },
+   "ai_template": "MoraneG",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -78588,6 +80113,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Mustang",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -78834,9 +80360,10 @@
   "neuport11": {
    "ai_max_speed": 45.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 18.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_neuport11",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -79071,6 +80598,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveHangar_AI",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 2.0,
@@ -79105,6 +80633,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveHangar_AI",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 2.0,
@@ -79148,6 +80677,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveMast_AI",
    "aim_p": 0.44,
    "aim_y": -9.52,
    "amphibious": false,
@@ -79199,6 +80729,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveMast_AI",
    "aim_p": 0.44,
    "aim_y": -9.52,
    "amphibious": false,
@@ -79259,6 +80790,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveMastTeam2_AI",
    "aim_p": 0.03,
    "aim_y": -9.52,
    "amphibious": false,
@@ -79310,6 +80842,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveMastTeam2_AI",
    "aim_p": 0.03,
    "aim_y": -9.52,
    "amphibious": false,
@@ -79361,6 +80894,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveZeppelin_AI",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 2.0,
@@ -79395,6 +80929,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ObjectiveZeppelin_AI",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 2.0,
@@ -79438,6 +80973,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "PanzerIV",
    "aim_p": 0.99,
    "aim_y": 0.55,
    "amphibious": false,
@@ -79516,15 +81052,15 @@
     }
    ],
    "footprint": [
-    -1.56,
-    1.53,
-    -3.11,
-    3.04
+    -1.47,
+    1.46,
+    -3.05,
+    2.92
    ],
    "ground_y": -0.92,
    "hp": 100.0,
    "hull_y": [
-    -0.48,
+    -0.35,
     2.16
    ],
    "material": 50,
@@ -79667,6 +81203,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "PanzerIVTopMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -79750,6 +81287,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 0.0,
@@ -79824,9 +81362,10 @@
   "pompom": {
    "ai_max_speed": 12.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 5.0,
+    "vehicle_number": 0
    },
+   "ai_template": "PomPomAI",
    "aim_p": 0.38,
    "aim_y": -0.25,
    "amphibious": false,
@@ -79979,6 +81518,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.803,
+    "lock": 60.0,
+    "radius": 1.24,
+    "wheelbase": 2.16
+   },
    "vtype": "VTArtillery"
   },
   "pompom_static": {
@@ -79987,6 +81532,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "PomPom_StaticAI",
    "aim_p": 0.07,
    "aim_y": -0.3,
    "amphibious": false,
@@ -80081,6 +81627,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "PomPomAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -80156,6 +81703,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Priest",
    "aim_p": 0.99,
    "aim_y": 0.4,
    "amphibious": false,
@@ -80235,15 +81783,15 @@
     }
    ],
    "footprint": [
-    -1.29,
+    -1.27,
     1.33,
-    -3.02,
+    -3.01,
     2.88
    ],
    "ground_y": -0.98,
    "hp": 50.0,
    "hull_y": [
-    -0.61,
+    -0.54,
     2.17
    ],
    "material": 45,
@@ -80321,6 +81869,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "PriestCannon",
    "aim_p": 0.14,
    "aim_y": 2.4,
    "amphibious": false,
@@ -80404,6 +81953,7 @@
     "turn_radius": 75.0,
     "vehicle_number": 2
    },
+   "ai_template": "PrinceOWAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -80436,6 +81986,14 @@
     }
    ],
    "hp": 500.0,
+   "hull_box": [
+    -15.95,
+    15.61,
+    -115.63,
+    117.89,
+    -3.9,
+    56.06
+   ],
    "material": 55,
    "name": "PrinceOW",
    "phys": {
@@ -80889,6 +82447,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "PrinceOWAALeftAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -81014,6 +82573,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "PrinceOWAARightAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -81139,6 +82699,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "PrinceOWRearAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -81219,6 +82780,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DingyPassenger5",
    "amphibious": false,
    "category": "Sea",
    "drive": null,
@@ -81279,9 +82841,10 @@
   "puggy": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_puggy_Driver",
    "aim_p": 0.94,
    "aim_y": 0.65,
    "amphibious": false,
@@ -81534,14 +83097,21 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.125,
+    "lock": 25.0,
+    "radius": 7.98,
+    "wheelbase": 3.72
+   },
    "vtype": "VTApc"
   },
   "puggy37": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_puggy37_Driver",
    "aim_p": 0.94,
    "aim_y": 0.65,
    "amphibious": false,
@@ -81769,6 +83339,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.125,
+    "lock": 25.0,
+    "radius": 7.98,
+    "wheelbase": 3.72
+   },
    "vtype": "VTApc"
   },
   "puggy37gun": {
@@ -81777,6 +83353,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_puggy37_Pos2",
    "aim_p": 0.09,
    "aim_y": 1.95,
    "amphibious": false,
@@ -81869,6 +83446,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_puggy37_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -81901,6 +83479,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_puggy37_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -81950,6 +83529,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_puggy_Pos2",
    "aim_p": 0.07,
    "aim_y": 2.05,
    "amphibious": false,
@@ -82050,6 +83630,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_puggy_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -82099,6 +83680,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_puggy_Pos4",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -82148,6 +83730,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.5,
    "aim_y": 4.35,
    "amphibious": false,
@@ -82222,6 +83805,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.25,
    "aim_y": 3.45,
    "amphibious": false,
@@ -82300,6 +83884,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.25,
    "aim_y": 2.4,
    "amphibious": false,
@@ -82378,6 +83963,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.25,
    "aim_y": 2.4,
    "amphibious": false,
@@ -82456,6 +84042,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.47,
    "aim_y": 0.8,
    "amphibious": false,
@@ -82536,6 +84123,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.5,
    "aim_y": 1.45,
    "amphibious": false,
@@ -82614,6 +84202,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RadarTower",
    "aim_p": 1.0,
    "aim_y": 1.95,
    "amphibious": false,
@@ -82716,9 +84305,10 @@
   "rapier": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_rapier_Driver",
    "aim_p": 0.79,
    "aim_y": 0.3,
    "amphibious": false,
@@ -82906,14 +84496,21 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.124,
+    "lock": 20.0,
+    "radius": 8.08,
+    "wheelbase": 2.94
+   },
    "vtype": "VTScoutCar"
   },
   "rapiermg": {
    "ai_max_speed": 18.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_rapierMG_Driver",
    "aim_p": 0.79,
    "aim_y": 0.25,
    "amphibious": false,
@@ -83146,6 +84743,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.124,
+    "lock": 20.0,
+    "radius": 8.08,
+    "wheelbase": 2.94
+   },
    "vtype": "VTScoutCar"
   },
   "rapiermggunner1": {
@@ -83154,6 +84757,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_rapier_Gunner1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -83229,6 +84833,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_rapier_Gunner1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -83304,6 +84909,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_rapier_Passenger1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -83345,6 +84951,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_rapier_Passenger2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -83386,6 +84993,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_rapier_Passenger3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -83427,6 +85035,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "RenaultTaxiAI",
    "aim_p": 0.84,
    "aim_y": 0.65,
    "amphibious": false,
@@ -83576,6 +85185,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.146,
+    "lock": 20.0,
+    "radius": 6.83,
+    "wheelbase": 2.49
+   },
    "vtype": "VTScoutCar"
   },
   "renaulttaxipassengerpco": {
@@ -83584,6 +85199,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RenaultTaxiPassengerAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -83633,6 +85249,7 @@
     "turn_radius": 4.0,
     "vehicle_number": 0
    },
+   "ai_template": "RollsRoyceAI",
    "aim_p": 0.89,
    "aim_y": 0.15,
    "amphibious": false,
@@ -83855,6 +85472,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.139,
+    "lock": 30.0,
+    "radius": 7.17,
+    "wheelbase": 4.14
+   },
    "vtype": "VTArmoredCar"
   },
   "rollsroyce_topmg": {
@@ -83863,6 +85486,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RollsRoycePassengerAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -83952,6 +85576,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_RollsRoyce_Pos3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -84001,6 +85626,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Rus152er",
    "aim_p": 0.75,
    "aim_y": 0.9,
    "amphibious": false,
@@ -84027,12 +85653,12 @@
     -0.63,
     0.64,
     -2.17,
-    1.35
+    1.12
    ],
    "ground_y": 0.02,
    "hp": 50.0,
    "hull_y": [
-    0.09,
+    0.11,
     2.02
    ],
    "material": 46,
@@ -84047,6 +85673,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Rus152erCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -84086,6 +85713,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Rus152er",
    "aim_p": 0.79,
    "aim_y": 0.95,
    "amphibious": false,
@@ -84117,7 +85745,7 @@
    "ground_y": 0.07,
    "hp": 90.0,
    "hull_y": [
-    0.09,
+    0.16,
     2.07
    ],
    "material": 46,
@@ -84132,6 +85760,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Rus152er_HalbbatterieCannonBase",
       "max": 6.0,
       "max_speed": 2.0,
@@ -84196,9 +85825,10 @@
   "rus1909": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "rus1909AI",
    "aim_p": 0.55,
    "aim_y": -0.2,
    "amphibious": false,
@@ -84347,6 +85977,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.67,
+    "lock": 60.0,
+    "radius": 1.49,
+    "wheelbase": 2.58
+   },
    "vtype": "VTArtillery"
   },
   "rus1909gunner": {
@@ -84355,6 +85991,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "rus1909AICannon",
    "aim_p": 0.07,
    "aim_y": 0.05,
    "amphibious": false,
@@ -84430,9 +86067,10 @@
   "rus76er": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Rus76erAI",
    "aim_p": 0.76,
    "aim_y": -0.25,
    "amphibious": false,
@@ -84581,6 +86219,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.674,
+    "lock": 60.0,
+    "radius": 1.48,
+    "wheelbase": 2.57
+   },
    "vtype": "VTArtillery"
   },
   "rus76ergunner": {
@@ -84589,6 +86233,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Rus76erAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -84656,6 +86301,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Rus_MortarAI",
    "aim_p": 0.22,
    "aim_y": 0.35,
    "amphibious": false,
@@ -84687,7 +86333,7 @@
    "ground_y": -0.02,
    "hp": 60.0,
    "hull_y": [
-    -0.21,
+    -0.02,
     0.87
    ],
    "material": 45,
@@ -84705,7 +86351,8 @@
       "bundle": "Rus_MortarCannonBase",
       "max": 2.0,
       "max_speed": 15.0,
-      "min": -43.0
+      "min": -43.0,
+      "mount": -35.2
      },
      "role": "driver",
      "weapons": [
@@ -84756,6 +86403,7 @@
     "turn_radius": 4.0,
     "vehicle_number": 0
    },
+   "ai_template": "RussoBalt_AI",
    "aim_p": 0.95,
    "aim_y": 0.6,
    "amphibious": false,
@@ -85012,6 +86660,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.17,
+    "lock": 30.0,
+    "radius": 5.89,
+    "wheelbase": 3.4
+   },
    "vtype": "VTArmoredCar"
   },
   "russobalt_backmg": {
@@ -85020,6 +86674,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RussoBalt_MG3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -85095,6 +86750,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RussoBalt_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -85170,6 +86826,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "SBD",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -85482,6 +87139,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "SBD-T",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -85794,6 +87452,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SBD-TMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -85860,6 +87519,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SBDMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -85926,6 +87586,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "ScarabAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 10.0,
@@ -85958,6 +87619,14 @@
     }
    ],
    "hp": 350.0,
+   "hull_box": [
+    -5.59,
+    5.59,
+    -37.14,
+    37.28,
+    -1.24,
+    23.11
+   ],
    "material": 55,
    "name": "Scarab",
    "phys": {
@@ -86238,6 +87907,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ScarabRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -86333,6 +88003,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "ScharnhorstAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -86373,6 +88044,14 @@
     }
    ],
    "hp": 500.0,
+   "hull_box": [
+    -12.76,
+    12.82,
+    -87.75,
+    92.38,
+    -7.87,
+    62.42
+   ],
    "material": 58,
    "name": "Scharnhorst",
    "phys": {
@@ -86949,6 +88628,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ScharnhorstRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -87052,6 +88732,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ScharnhorstRearGun1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -87155,6 +88836,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ScharnhorstRearGun4AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -87258,6 +88940,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ScharnhorstRearGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -87361,6 +89044,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ScharnhorstRearGun3AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -87464,6 +89148,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ScherenfernrohrAI",
    "aim_p": 0.08,
    "aim_y": 0.85,
    "amphibious": false,
@@ -87547,6 +89232,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Schneider120mm",
    "aim_p": 0.79,
    "aim_y": 0.95,
    "amphibious": false,
@@ -87578,7 +89264,7 @@
    "ground_y": 0.07,
    "hp": 50.0,
    "hull_y": [
-    0.0,
+    0.07,
     1.95
    ],
    "material": 46,
@@ -87632,6 +89318,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Schneider120mm",
    "aim_p": 0.82,
    "aim_y": 0.95,
    "amphibious": false,
@@ -87663,7 +89350,7 @@
    "ground_y": 0.07,
    "hp": 120.0,
    "hull_y": [
-    0.0,
+    0.07,
     1.95
    ],
    "material": 46,
@@ -87770,9 +89457,10 @@
   "schneider1907": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Schneider1907AI",
    "aim_p": 0.77,
    "aim_y": -0.25,
    "amphibious": false,
@@ -87843,15 +89531,15 @@
     }
    ],
    "footprint": [
-    -1.14,
-    1.93,
+    -0.93,
+    0.94,
     -2.08,
-    2.28
+    1.35
    ],
    "ground_y": -1.2,
    "hp": 50.0,
    "hull_y": [
-    -1.06,
+    -0.95,
     0.76
    ],
    "material": 46,
@@ -87922,6 +89610,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.671,
+    "lock": 60.0,
+    "radius": 1.49,
+    "wheelbase": 2.58
+   },
    "vtype": "VTArtillery"
   },
   "schneider1907gunner": {
@@ -87930,6 +89624,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Schneider1907AICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -87994,9 +89689,10 @@
   "schneider1913er": {
    "ai_max_speed": 14.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Schneider1913erAI",
    "aim_p": 0.74,
    "aim_y": -0.15,
    "amphibious": false,
@@ -88149,6 +89845,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.382,
+    "lock": 60.0,
+    "radius": 2.62,
+    "wheelbase": 4.54
+   },
    "vtype": "VTArtillery"
   },
   "schneider1913ergunner": {
@@ -88157,6 +89859,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Schneider1913erAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -88232,6 +89935,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Schneider1913erNoEngine",
    "aim_p": 0.67,
    "aim_y": 0.85,
    "amphibious": false,
@@ -88278,6 +89982,7 @@
       0.0
      ],
      "pitch": {
+      "base": -10.0,
       "bundle": "Schneider1913erNoEngineCannonBase",
       "max": 5.0,
       "max_speed": 2.0,
@@ -88317,6 +90022,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "Schneider_ca1",
    "aim_p": 0.98,
    "aim_y": 0.75,
    "amphibious": false,
@@ -88392,13 +90098,13 @@
    "footprint": [
     -1.24,
     1.24,
-    -3.63,
+    -3.04,
     3.58
    ],
    "ground_y": -1.08,
    "hp": 80.0,
    "hull_y": [
-    -1.1,
+    -0.75,
     1.45
    ],
    "material": 47,
@@ -88568,6 +90274,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Schneider_ca1MG1",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -88643,6 +90350,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Schneider_ca1MG2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -88718,6 +90426,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "aim_p": 0.12,
    "aim_y": 0.25,
    "amphibious": false,
@@ -88743,7 +90452,7 @@
    "footprint": [
     -0.18,
     0.18,
-    -4.63,
+    -2.61,
     3.02
    ],
    "ground_y": -0.88,
@@ -88778,6 +90487,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SchwarzloseTripodAI",
    "aim_p": 0.12,
    "aim_y": 0.25,
    "amphibious": false,
@@ -88872,6 +90582,7 @@
     "turn_radius": 10.0,
     "vehicle_number": 1
    },
+   "ai_template": "se5",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -89151,6 +90862,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": "VCSea",
    "crit_loss": 2.0,
@@ -89356,6 +91068,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -89444,6 +91157,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -89532,6 +91246,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Sexton",
    "aim_p": 0.99,
    "aim_y": 0.35,
    "amphibious": false,
@@ -89675,6 +91390,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Sherman",
    "aim_p": 0.99,
    "aim_y": 0.25,
    "amphibious": false,
@@ -89753,16 +91469,16 @@
     }
    ],
    "footprint": [
-    -1.71,
-    1.28,
-    -3.01,
+    -1.2,
+    1.22,
+    -2.93,
     2.76
    ],
    "ground_y": -0.98,
    "hp": 100.0,
    "hull_y": [
-    -0.56,
-    1.73
+    -0.52,
+    1.71
    ],
    "material": 50,
    "name": "Sherman",
@@ -89904,6 +91620,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ShermanTopMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -89987,6 +91704,7 @@
     "turn_radius": 100.0,
     "vehicle_number": 2
    },
+   "ai_template": "Shokaku",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -90019,6 +91737,14 @@
     }
    ],
    "hp": 600.0,
+   "hull_box": [
+    -19.42,
+    20.9,
+    -133.37,
+    134.91,
+    -9.29,
+    36.99
+   ],
    "material": 55,
    "name": "Shokaku",
    "phys": {
@@ -90386,6 +92112,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ShokakuAA2",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -90465,6 +92192,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ShokakuAA3",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -90544,6 +92272,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ShokakuAA4",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -90623,6 +92352,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ShokakuAA5",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -90702,6 +92432,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Simplex",
    "aim_p": 0.69,
    "aim_y": 0.1,
    "amphibious": false,
@@ -90851,6 +92582,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.186,
+    "lock": 25.0,
+    "radius": 5.39,
+    "wheelbase": 2.51
+   },
    "vtype": "VTScoutCar"
   },
   "simplexpassengerpco": {
@@ -90859,6 +92596,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SimplexPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -90908,6 +92646,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_SkodaHowitzer",
    "aim_p": 0.42,
    "aim_y": 0.85,
    "amphibious": false,
@@ -90990,9 +92729,10 @@
   "smsdresden": {
    "ai_max_speed": 13.5,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 30.0,
+    "vehicle_number": 3
    },
+   "ai_template": "DresdenAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -91025,6 +92765,14 @@
     }
    ],
    "hp": 350.0,
+   "hull_box": [
+    -7.13,
+    6.93,
+    -62.7,
+    57.75,
+    -1.44,
+    23.75
+   ],
    "material": 55,
    "name": "SMSDresden",
    "phys": {
@@ -91571,6 +93319,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DresdenRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -91666,6 +93415,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_dresden_Ausguck",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -91745,6 +93495,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DresdenPort1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -91885,6 +93636,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DresdenPort2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -92025,6 +93777,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "SMSEmdenAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -92057,6 +93810,14 @@
     }
    ],
    "hp": 350.0,
+   "hull_box": [
+    -7.13,
+    6.93,
+    -62.7,
+    57.75,
+    -1.44,
+    23.75
+   ],
    "material": 55,
    "name": "SMSEMDEN",
    "phys": {
@@ -92623,6 +94384,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SMSEmdenRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -92718,6 +94480,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SMSEmdenRearGun4AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -92798,6 +94561,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SMSEmdenRearGun1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -92923,6 +94687,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SMSEmdenRearGun3AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -93003,6 +94768,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SMSEmdenRearGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -93125,9 +94891,10 @@
   "sopwith": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Sopwith",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -93389,9 +95156,10 @@
   "sopwith_gruen": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Sopwith",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -93653,9 +95421,10 @@
   "sopwith_igel": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Sopwith",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -93917,9 +95686,10 @@
   "sopwith_roy": {
    "ai_max_speed": 60.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Sopwith",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -94181,9 +95951,10 @@
   "spad7": {
    "ai_max_speed": 65.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 20.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ai_Spad7",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 0.5,
@@ -94433,6 +96204,7 @@
     "turn_radius": 20.0,
     "vehicle_number": 1
    },
+   "ai_template": "Spad7_RocketAI",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 0.5,
@@ -94682,6 +96454,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Spitfire",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -94931,6 +96704,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "SSRiverClydeAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -94971,6 +96745,14 @@
     }
    ],
    "hp": 500.0,
+   "hull_box": [
+    -8.53,
+    7.33,
+    -50.12,
+    40.59,
+    -2.64,
+    21.48
+   ],
    "material": 58,
    "name": "SSRiverClyde",
    "phys": {
@@ -95356,6 +97138,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SSRiverClydeRearGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -95435,6 +97218,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SSRiverClydeRearGun3AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -95514,6 +97298,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SSRiverClydeRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -95602,6 +97387,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SSRiverClydeRearGun1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -95690,6 +97476,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Browning",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -95765,6 +97552,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Hotchkiss",
    "aim_p": 0.02,
    "aim_y": -0.7,
    "amphibious": false,
@@ -95870,6 +97658,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Hotchkiss",
    "aim_p": 0.02,
    "aim_y": -0.7,
    "amphibious": false,
@@ -95975,6 +97764,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_LewisAI",
    "aim_p": 0.02,
    "aim_y": -0.7,
    "amphibious": false,
@@ -96063,6 +97853,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Maxim",
    "aim_p": 0.02,
    "aim_y": -0.7,
    "amphibious": false,
@@ -96151,6 +97942,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15AI",
    "aim_p": 0.03,
    "aim_y": -0.75,
    "amphibious": false,
@@ -96239,6 +98031,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_mg42",
    "aim_p": 0.02,
    "aim_y": -0.6,
    "amphibious": false,
@@ -96325,6 +98118,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Parabellum",
    "aim_p": 0.02,
    "aim_y": -0.7,
    "amphibious": false,
@@ -96413,6 +98207,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_HotchkissUnit_Stationary_Rifleshild_eng2",
    "aim_p": 0.33,
    "aim_y": -0.05,
    "amphibious": false,
@@ -96491,6 +98286,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Hotchkiss",
    "aim_p": 0.33,
    "aim_y": -0.05,
    "amphibious": false,
@@ -96569,6 +98365,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Hotchkiss",
    "aim_p": 0.33,
    "aim_y": -0.05,
    "amphibious": false,
@@ -96647,6 +98444,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Hotchkiss",
    "aim_p": 0.33,
    "aim_y": -0.05,
    "amphibious": false,
@@ -96725,6 +98523,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_SchwarzloseAI",
    "aim_p": 0.02,
    "aim_y": -0.7,
    "amphibious": false,
@@ -96813,6 +98612,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_Villar_PerosaAI",
    "aim_p": 0.02,
    "aim_y": -0.7,
    "amphibious": false,
@@ -96899,6 +98699,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "StationaryAA_LewisAI",
    "aim_p": 0.03,
    "aim_y": 0.85,
    "amphibious": false,
@@ -96945,6 +98746,7 @@
       0.0
      ],
      "pitch": {
+      "base": -60.0,
       "bundle": "StationaryAA_LewisPointRotation",
       "max": 55.0,
       "max_speed": 50.0,
@@ -96993,6 +98795,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "StationaryAA_Parabellum",
    "aim_p": 0.03,
    "aim_y": 0.85,
    "amphibious": false,
@@ -97039,6 +98842,7 @@
       0.0
      ],
      "pitch": {
+      "base": -60.0,
       "bundle": "StationaryAAParabellumPointRotation",
       "max": 55.0,
       "max_speed": 30.0,
@@ -97087,6 +98891,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "SteamSchoonerAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -97119,6 +98924,14 @@
     }
    ],
    "hp": 350.0,
+   "hull_box": [
+    -4.34,
+    4.44,
+    -20.58,
+    20.89,
+    -2.93,
+    5.71
+   ],
    "material": 55,
    "name": "SteamSchooner",
    "phys": {
@@ -97266,6 +99079,7 @@
       -5.22
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder1",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97322,6 +99136,7 @@
       -5.22
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder2",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97378,6 +99193,7 @@
       12.19
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder3",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97434,6 +99250,7 @@
       12.19
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder4",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97482,6 +99299,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SteamSchoonerRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -97522,6 +99340,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder1",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97570,6 +99389,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SteamSchoonerRearGun1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -97610,6 +99430,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder2",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97658,6 +99479,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SteamSchoonerRearGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -97698,6 +99520,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder3",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97746,6 +99569,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "SteamSchoonerRearGun3AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -97786,6 +99610,7 @@
       0.0
      ],
      "pitch": {
+      "base": 1.98,
       "bundle": "SteamSchooner_MG_Holder4",
       "max": 1.0,
       "max_speed": 90.0,
@@ -97834,6 +99659,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "StokesAI",
    "aim_p": 0.06,
    "aim_y": 0.5,
    "amphibious": false,
@@ -97880,10 +99706,12 @@
       0.0
      ],
      "pitch": {
+      "base": 30.0,
       "bundle": "StokesCannonBase",
       "max": 0.0,
       "max_speed": 15.0,
-      "min": -20.0
+      "min": -20.0,
+      "mount": -90.0
      },
      "role": "driver",
      "weapons": [
@@ -97934,6 +99762,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Stuka",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -98238,6 +100067,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "StukaMGAI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -98307,9 +100137,10 @@
   "sub7c": {
    "ai_max_speed": null,
    "ai_mobile": {
-    "turn_radius": null,
+    "turn_radius": 30.0,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 1.5,
@@ -98365,7 +100196,18 @@
      "radius": 8.0
     }
    ],
+   "estimated": {
+    "turn_radius": "its length"
+   },
    "hp": 200.0,
+   "hull_box": [
+    -2.73,
+    2.8,
+    -33.6,
+    34.65,
+    -3.92,
+    5.85
+   ],
    "material": 57,
    "name": "Sub7C",
    "phys": {
@@ -98614,9 +100456,10 @@
   "suffren": {
    "ai_max_speed": 13.5,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 30.0,
+    "vehicle_number": 3
    },
+   "ai_template": "ai_Suffren_Fahrer",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -98665,6 +100508,14 @@
     }
    ],
    "hp": 500.0,
+   "hull_box": [
+    -12.33,
+    12.34,
+    -71.48,
+    69.26,
+    -6.53,
+    48.24
+   ],
    "material": 58,
    "name": "Suffren",
    "phys": {
@@ -99279,6 +101130,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Suffren_Flak",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -99398,6 +101250,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Suffren_Achtern",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -99501,6 +101354,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Suffren_Ausguck",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -99580,6 +101434,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Suffren_Backbord",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -99706,6 +101561,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_Suffren_Steuerbord",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -99829,9 +101685,10 @@
   "sulky": {
    "ai_max_speed": 14.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "18pdr_AI",
    "aim_p": 0.54,
    "aim_y": 0.15,
    "amphibious": false,
@@ -99897,15 +101754,15 @@
     }
    ],
    "footprint": [
-    -1.68,
-    1.49,
+    -0.79,
+    0.79,
     -9.23,
     3.98
    ],
    "ground_y": -1.02,
    "hp": 150.0,
    "hull_y": [
-    -1.11,
+    -1.02,
     1.24
    ],
    "material": 45,
@@ -99944,6 +101801,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "SulkyCannonBase",
       "max": 12.0,
       "max_speed": 15.0,
@@ -99989,6 +101847,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.171,
+    "lock": 60.0,
+    "radius": 5.83,
+    "wheelbase": 10.1
+   },
    "vtype": "VTArtillery"
   },
   "sulkygunner": {
@@ -99997,6 +101861,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "18pdr_AICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -100024,6 +101889,7 @@
       0.0
      ],
      "pitch": {
+      "base": -5.0,
       "bundle": "SulkyCannonBase",
       "max": 12.0,
       "max_speed": 15.0,
@@ -100077,6 +101943,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "T34",
    "aim_p": 0.98,
    "aim_y": 0.4,
    "amphibious": false,
@@ -100159,14 +102026,14 @@
    "footprint": [
     -1.59,
     1.6,
-    -3.05,
-    3.5
+    -2.99,
+    3.29
    ],
    "ground_y": -0.82,
    "hp": 100.0,
    "hull_y": [
-    -0.7,
-    1.98
+    -0.33,
+    1.96
    ],
    "material": 50,
    "name": "T34",
@@ -100242,6 +102109,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "T34-85",
    "aim_p": 0.98,
    "aim_y": 0.4,
    "amphibious": false,
@@ -100327,14 +102195,14 @@
    "footprint": [
     -1.59,
     1.6,
-    -3.05,
-    3.5
+    -2.99,
+    3.29
    ],
    "ground_y": -0.82,
    "hp": 100.0,
    "hull_y": [
-    -0.7,
-    1.98
+    -0.33,
+    1.96
    ],
    "material": 50,
    "name": "T34-85",
@@ -100476,6 +102344,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "T34-85TopMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -100559,6 +102428,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "taube",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -100898,6 +102768,7 @@
     "turn_radius": 25.0,
     "vehicle_number": 1
    },
+   "ai_template": "TaubeBomb",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.0,
@@ -101167,6 +103038,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "taubeMG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -101233,6 +103105,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Tiger",
    "aim_p": 0.99,
    "aim_y": 0.15,
    "amphibious": false,
@@ -101313,15 +103186,15 @@
     }
    ],
    "footprint": [
-    -1.83,
-    1.81,
+    -1.78,
+    1.79,
     -2.86,
-    4.28
+    3.03
    ],
    "ground_y": -1.37,
    "hp": 125.0,
    "hull_y": [
-    -1.14,
+    -0.78,
     1.64
    ],
    "material": 50,
@@ -101398,6 +103271,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": false,
    "armor": {
     "area": {
@@ -101461,6 +103335,7 @@
     "turn_radius": 3.0,
     "vehicle_number": 0
    },
+   "ai_template": "TreffAs",
    "aim_p": 0.99,
    "aim_y": -0.1,
    "amphibious": false,
@@ -101581,6 +103456,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.227,
+    "lock": 35.0,
+    "radius": 4.41,
+    "wheelbase": 3.09
+   },
    "vtype": "VTHeavyTank"
   },
   "trenchmortar": {
@@ -101589,6 +103470,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "trenchmortar",
    "aim_p": 0.34,
    "aim_y": 0.3,
    "amphibious": false,
@@ -101635,6 +103517,7 @@
       0.0
      ],
      "pitch": {
+      "base": -45.0,
       "bundle": "trenchmortar_gun",
       "max": 0.0,
       "max_speed": 10.0,
@@ -101686,9 +103569,10 @@
   "tsartank": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_TsarTank_Driver",
    "aim_p": 0.99,
    "aim_y": 0.45,
    "amphibious": false,
@@ -101770,13 +103654,13 @@
     -6.52,
     6.52,
     -7.99,
-    10.62
+    10.38
    ],
    "ground_y": -4.45,
    "hp": 230.0,
    "hull_y": [
     -4.45,
-    5.26
+    4.72
    ],
    "material": 48,
    "name": "TsarTank",
@@ -102081,6 +103965,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.064,
+    "lock": 40.0,
+    "radius": 15.72,
+    "wheelbase": 13.19
+   },
    "vtype": "VTHeavyTank"
   },
   "tsartank_belly_turret": {
@@ -102089,6 +103979,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_TsarTank_Pos4",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -102177,6 +104068,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_TsarTank_Pos6",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -102265,6 +104157,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_TsarTank_Pos5",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -102400,6 +104293,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_TsarTank_Pos2",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -102480,6 +104374,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ai_TsarTank_Pos3",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -102557,9 +104452,10 @@
   "tsartankspawn": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 3.0,
+    "vehicle_number": 0
    },
+   "ai_template": "ai_TsarTank_Driver",
    "aim_p": 0.99,
    "aim_y": 0.45,
    "amphibious": false,
@@ -102641,13 +104537,13 @@
     -6.52,
     6.52,
     -7.99,
-    10.62
+    10.38
    ],
    "ground_y": -4.45,
    "hp": 220.0,
    "hull_y": [
     -4.45,
-    5.26
+    4.72
    ],
    "material": 48,
    "name": "TsarTankSpawn",
@@ -102952,14 +104848,21 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.064,
+    "lock": 40.0,
+    "radius": 15.72,
+    "wheelbase": 13.19
+   },
    "vtype": "VTHeavyTank"
   },
   "type38": {
    "ai_max_speed": null,
    "ai_mobile": {
-    "turn_radius": null,
+    "turn_radius": 30.0,
     "vehicle_number": null
    },
+   "ai_template": null,
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 40.0,
@@ -103015,7 +104918,18 @@
      "radius": 4.0
     }
    ],
+   "estimated": {
+    "turn_radius": "its length"
+   },
    "hp": 500.0,
+   "hull_box": [
+    -2.87,
+    2.87,
+    -8.27,
+    9.03,
+    1.62,
+    4.05
+   ],
    "material": 45,
    "name": "Type38",
    "phys": {
@@ -103318,6 +105232,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Type38MG",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -103428,9 +105343,10 @@
   "type38fieldgunmobile": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 2.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Type38FieldGunMobileAI",
    "aim_p": 0.7,
    "aim_y": 0.0,
    "amphibious": false,
@@ -103498,7 +105414,7 @@
     -0.96,
     0.96,
     -4.23,
-    1.07
+    0.87
    ],
    "ground_y": -0.97,
    "hp": 50.0,
@@ -103574,6 +105490,12 @@
     }
    ],
    "str_type": "HeavyArmour",
+   "turn": {
+    "k": 0.417,
+    "lock": 60.0,
+    "radius": 2.4,
+    "wheelbase": 4.15
+   },
    "vtype": "VTArtillery"
   },
   "type38fieldgunmobilegunner": {
@@ -103582,6 +105504,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Type38FieldGunMobileAICannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -103646,9 +105569,10 @@
   "type38raft": {
    "ai_max_speed": null,
    "ai_mobile": {
-    "turn_radius": null,
+    "turn_radius": 30.0,
     "vehicle_number": null
    },
+   "ai_template": "Type38RaftAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 0.75,
@@ -103688,7 +105612,18 @@
      "radius": 6.0
     }
    ],
+   "estimated": {
+    "turn_radius": "its length"
+   },
    "hp": 35.0,
+   "hull_box": [
+    -0.69,
+    0.69,
+    -1.47,
+    1.45,
+    -0.14,
+    0.26
+   ],
    "material": 45,
    "name": "Type38Raft",
    "phys": {
@@ -103856,6 +105791,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "DingyPassenger5",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -103919,6 +105855,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.3,
    "aim_y": 0.25,
    "amphibious": false,
@@ -104013,6 +105950,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Stationary_MG15_MG",
    "aim_p": 0.3,
    "aim_y": 0.25,
    "amphibious": false,
@@ -104107,6 +106045,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Werfer16AI",
    "aim_p": 0.17,
    "aim_y": 0.15,
    "amphibious": false,
@@ -104156,7 +106095,8 @@
       "bundle": "Werfer16CannonBase",
       "max": 14.0,
       "max_speed": 15.0,
-      "min": -50.0
+      "min": -50.0,
+      "mount": -37.0
      },
      "role": "driver",
      "weapons": [
@@ -104193,6 +106133,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Wespe",
    "aim_p": 0.48,
    "aim_y": 0.05,
    "amphibious": false,
@@ -104274,12 +106215,12 @@
     -1.06,
     1.1,
     -2.69,
-    2.22
+    2.19
    ],
    "ground_y": -1.1,
    "hp": 50.0,
    "hull_y": [
-    -0.52,
+    -0.51,
     1.37
    ],
    "material": 45,
@@ -104357,6 +106298,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "WespeCannon",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -104423,6 +106365,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "RadarTower",
    "aim_p": 1.0,
    "aim_y": 1.95,
    "amphibious": false,
@@ -104525,9 +106468,10 @@
   "whippet_fire": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Whippet_AI",
    "aim_p": 0.97,
    "aim_y": 1.05,
    "amphibious": false,
@@ -104595,13 +106539,13 @@
    "footprint": [
     -1.36,
     1.36,
-    -3.14,
+    -3.12,
     3.13
    ],
    "ground_y": -0.21,
    "hp": 80.0,
    "hull_y": [
-    0.0,
+    0.27,
     2.61
    ],
    "material": 47,
@@ -104836,6 +106780,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Whippet_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -104911,6 +106856,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Whippet_MG2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -104986,6 +106932,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Whippet_MG3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -105058,9 +107005,10 @@
   "whippet_medic": {
    "ai_max_speed": 16.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 4.0,
+    "vehicle_number": 0
    },
+   "ai_template": "Whippet_AI",
    "aim_p": 0.97,
    "aim_y": 1.05,
    "amphibious": false,
@@ -105128,13 +107076,13 @@
    "footprint": [
     -1.36,
     1.36,
-    -3.14,
+    -3.12,
     3.13
    ],
    "ground_y": -0.21,
    "hp": 80.0,
    "hull_y": [
-    0.0,
+    0.27,
     2.61
    ],
    "material": 47,
@@ -105369,6 +107317,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Whippet_MG",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -105444,6 +107393,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Whippet_MG2",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -105519,6 +107469,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "Whippet_MG3",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -105594,6 +107545,7 @@
     "turn_radius": 30.0,
     "vehicle_number": 3
    },
+   "ai_template": "WickesAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -105626,6 +107578,14 @@
     }
    ],
    "hp": 350.0,
+   "hull_box": [
+    -5.2,
+    5.2,
+    -43.87,
+    57.61,
+    -3.82,
+    33.06
+   ],
    "material": 55,
    "name": "Wickes",
    "phys": {
@@ -105950,6 +107910,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "WickesRearGunAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -106030,6 +107991,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "WickesRearGun1AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -106118,6 +108080,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "WickesRearGun2AI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -106206,6 +108169,7 @@
     "turn_radius": 5.0,
     "vehicle_number": 0
    },
+   "ai_template": "Willy",
    "aim_p": 0.37,
    "aim_y": 0.5,
    "amphibious": false,
@@ -106280,14 +108244,14 @@
    ],
    "footprint": [
     -0.88,
-    0.85,
+    0.8,
     -2.43,
-    1.7
+    1.26
    ],
    "ground_y": -0.49,
    "hp": 50.0,
    "hull_y": [
-    -0.32,
+    -0.05,
     1.3
    ],
    "material": 45,
@@ -106340,6 +108304,12 @@
     }
    ],
    "str_type": "LightArmour",
+   "turn": {
+    "k": 0.261,
+    "lock": 30.0,
+    "radius": 3.83,
+    "wheelbase": 2.21
+   },
    "vtype": "VTScoutCar"
   },
   "willypassengerpco": {
@@ -106348,6 +108318,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "WillyPassenger",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -106397,6 +108368,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Yak9",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,
@@ -106646,6 +108618,7 @@
     "turn_radius": 80.0,
     "vehicle_number": 2
    },
+   "ai_template": "YamatoAI",
    "amphibious": true,
    "category": "VCSea",
    "crit_loss": 5.0,
@@ -106686,6 +108659,14 @@
     }
    ],
    "hp": 600.0,
+   "hull_box": [
+    -20.13,
+    19.83,
+    -133.68,
+    132.19,
+    -8.97,
+    51.1
+   ],
    "material": 55,
    "name": "Yamato",
    "phys": {
@@ -107185,6 +109166,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "YamatoAALeftAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -107315,6 +109297,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "YamatoRearAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -107417,6 +109400,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "YamatoAARightAI",
    "amphibious": false,
    "category": "VCSea",
    "drive": null,
@@ -107544,9 +109528,10 @@
   "zeppelinl30": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ZeppelinL30_Driver_AI",
    "aim_p": 0.03,
    "aim_y": 6.1,
    "amphibious": true,
@@ -107892,6 +109877,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ZeppelinL30_Bomber_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -107945,9 +109931,10 @@
   "zeppelinl30gunnerzusatz": {
    "ai_max_speed": 15.0,
    "ai_mobile": {
-    "turn_radius": null,
-    "vehicle_number": null
+    "turn_radius": 25.0,
+    "vehicle_number": 1
    },
+   "ai_template": "ZeppelinL30_ZusatzDriver_AI",
    "amphibious": false,
    "category": "VCLand",
    "crit_loss": 1.0,
@@ -108052,6 +110039,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ZeppelinL30_MGZusatz_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -108124,6 +110112,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ZeppelinL30_MG1_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -108196,6 +110185,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ZeppelinL30_MG2_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -108268,6 +110258,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ZeppelinL30_MG3_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -108340,6 +110331,7 @@
     "turn_radius": null,
     "vehicle_number": null
    },
+   "ai_template": "ZeppelinL30_MG4_AI",
    "amphibious": false,
    "category": "VCLand",
    "drive": null,
@@ -108412,6 +110404,7 @@
     "turn_radius": 25.0,
     "vehicle_number": -1
    },
+   "ai_template": "Zero",
    "amphibious": false,
    "category": "VCAir",
    "crit_loss": 1.5,

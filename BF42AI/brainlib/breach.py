@@ -40,7 +40,20 @@ from .core import CTL_MS, person_row   # s8t347 person_row
 from .move import WP_MS, WP_R
 
 DOOR_WORDS = ("door",)
-DOORS_VER = 2   # v59z221: 2 = a leaning door's pitch / roll (tools/objrot.py)
+DOORS_VER = 3   # v59z221: 2 = a leaning door's pitch / roll (tools/objrot.py); s8t459: 3 = + door-shaped breakables found by shape (BREAKFIND)
+# s8t459 BREAKFIND (USER 2026-12-17: 'the map generator should find every destroyable object'): a door was found only when its template NAME
+# holds 'door'. RULE [D]: build_doors(shape=True) (the map build's tools/bldseal.py; the brain's own start-up build stays name-only) also takes
+# a spawned object whose template in the mod's vehicle table (vehicles_<mod>.json) has hit points, no entry point, no weapon, no drive and no
+# 'wreck' / 'wire' in its name (wire coils are the wire gates' work), whose body reaches from BREAK_FOOT_M or less above its root to BREAK_TOP_M
+# or more, and whose collision footprint fits a doorway (short side <= BREAK_THIN_M, long side BREAK_W_M; FACT [V]: the Betio bunker door's
+# footprint is 2.00 x 1.50 m, Omaha_Bdoor's 2.0 x 0.15); bldseal keeps one only when its slab cuts building-map links (it stands in a passage -
+# a window pane or a barrel never does) and writes the list to Maps/<key>/doors.json (by 'shape' marks those).
+# Name-found doors come first (their numbers stay as before). Switch breakfind 0 = by name only.
+try:
+    from . import switches as _sw59b
+    BREAKFIND_ON = _sw59b.flag("breakfind", True)
+except Exception: BREAKFIND_ON = True
+BREAK_THIN_M, BREAK_W_M, BREAK_FOOT_M, BREAK_TOP_M = 1.6, (0.7, 5.0), 0.6, 1.6   # [D]
 DOOR_MID_H = 1.2                      # [D] door centre above the spawner point (Omaha_Bdoor: child y 1.21, box y +-1.1)
 OUT_CP_M = 60.0                       # [D] the door's own point this close decides which side is outside
 PROBE_S, PROBE_OUT_M, PROBE_LEN_M, PROBE_TOL_M = 3.0, 2.5, 5.0, 0.9   # [D] probe period / ray start outside the slab / length / slab hit band
@@ -92,6 +105,24 @@ try:
     from . import switches as _sw32b
     TIMED_ON = _sw32b.flag("timedcharge", True)
 except Exception: TIMED_ON = True
+# s8t459 REMOTEBREACH + OWNDOOR (USER 2026-12-17 after the fifth Tarawa test: 'that downstairs door should be marked as a destroyable object ...
+# bots should destroy said objects when beneficial to whatever they're trying to accomplish'). FACTS [V]: the command bunker's doors (Betio_Bdoor /
+# Bdoor2: PlayerControlObject, hp 50, material 30) are in doors.json as team 1 (Japanese) doors - found, but (1) only the OTHER team was ever sent
+# at a door, and (2) the Japanese engineer kit (5Jap_EngineerArisakaExpack) carries ExpPack: slot 4, fuse 720 s (it waits for the Detonator),
+# splash material 208 = 26 x damage to material 30 (satchel 36, Bangalore 13, vehicles_FH.json damage table) - itemuse classes it remote_charge
+# and charge_item took timed charges only. RULES [D]:
+#  - REMOTEBREACH: a remote_charge (slot >= 4) is a breaching charge when the kit also holds the Detonator. The breacher throws as before, runs
+#    until he stands the pack's radius + DET_SAFE_EXTRA_M (at least ESCAPE_M) from the door, takes the Detonator (AltFire with the pack in hand,
+#    as engineer.py's VEXP), waits DET_DRAW_S (a press in the tick it came up is lost [V v52s]), waits up to 2 x CLEAR_WAIT_S while friends stand
+#    within the radius, presses Fire; still standing after the check -> presses again (DET_PRESS_MAX) before another round. A pack leaves the hand
+#    at 2.9-3.1 m/s [V THROWLAUNCH], under CHARGE_V: a launch that slow counts only for a breacher with a remote charge. Switch remotebreach 0.
+#  - OWNDOOR: a team's own standing door (or nobody's) is wanted by that team too once nav3d.wished says OWNDOOR_N of its men (in OWNDOOR_WIN_S)
+#    planned a way OWNDOOR_GAIN_M+ shorter through it, or one man had no other way (rule at nav3d.OWNDOOR_ON). It is blown from its outside spot,
+#    by a man not inside a building (the throw spot is reached on the walking map). Not a staging target (stage_spots). Switch owndoor 0.
+try: REMOTE_ON = _sw32b.flag("remotebreach", True); OWNDOOR_ON = _sw32b.flag("owndoor", True)
+except Exception: REMOTE_ON = OWNDOOR_ON = True
+REMOTE_V_MIN, DET_DRAW_S, DET_ALT_S, DET_SEL_MAX_S, DET_PRESS_MAX, DET_SAFE_EXTRA_M = 2.0, 0.8, 1.2, 8.0, 3, 4.0   # [D] (engineer.py DRAW_S / DET_PRESS_MAX)
+OWNDOOR_N = 2   # [D] = nav3d.OWNDOOR_N
 from . import itemuse
 
 
@@ -239,8 +270,24 @@ def _objects(txt):
     return [tuple(o) for o in out if o[1] is not None and len(o[1]) == 3]
 
 
-def build_doors(here, level, log=print):
-    """-> list of door dicts from the level archives (see DESIGN)"""
+def _breakables(here, log=print):
+    """s8t459 BREAKFIND: lowercase templates of the mod's vehicle table that can be door-shaped breakables (see BREAKFIND_ON) -> {template: hp}"""
+    try:
+        from . import level as _lv
+        mod = (_lv.CURRENT or {}).get("mod")
+        v = json.load(open(os.path.join(here, f"vehicles_{mod}.json")))["vehicles"] if mod else {}
+    except Exception as e_: log(f"BREAKFIND no vehicle table ({e_!r}) - by name only"); return {}
+    out = {}
+    for k, e in v.items():
+        if not isinstance(e, dict) or (e.get("entries") or 0) > 0 or not (e.get("hp") or 0) > 0 or e.get("drive") or "wreck" in k.lower() or "wire" in k.lower(): continue
+        if any(s_.get("weapons") for s_ in e.get("seats") or []): continue
+        by = e.get("body_y") or e.get("hull_y")
+        if not by or by[0] > BREAK_FOOT_M or by[1] < BREAK_TOP_M: continue
+        out[k.lower()] = e.get("hp")
+    return out
+
+def build_doors(here, level, log=print, shape=False):
+    """-> list of door dicts from the level archives (see DESIGN); shape=True: + door-shaped breakables (BREAKFIND)"""
     from .supplyauto import level_texts
     from .hazards import _fence_footprints
     static, cons_, files = level_texts(here, level)
@@ -259,11 +306,15 @@ def build_doors(here, level, log=print):
         if len(p) >= 3 and p[0].lower() == "objecttemplate.create": cur = p[2].lower(); cpt[cur] = 0
         elif cur and len(p) >= 2 and p[0].lower() == "objecttemplate.team": cpt[cur] = int(_fl(p[1]))
     cps = [(n, pos, cpt.get(n, 0)) for n, pos, _, _, _ in _objects(tx.get(f"{mode}/controlpoints.con") or "")]
-    cand = []
+    cand = []; brk = _breakables(here, log) if (shape and BREAKFIND_ON) else {}; cand2 = []
     for name, pos, rot, team, osid in _objects(osp):
         t_ = spw.get(name) or {}
         dt_ = [(tm, tp) for tm, tp in t_.items() if any(w in tp for w in DOOR_WORDS)]
         if dt_: cand.append((name, pos, rot, team, osid, dt_))
+        elif brk:
+            st_ = [(tm, tp) for tm, tp in t_.items() if tp in brk]
+            if st_: cand2.append((name, pos, rot, team, osid, st_))
+    cand += cand2   # s8t459 BREAKFIND: after the named doors
     if not cand: return []
     names = {tp for c in cand for _, tp in c[5]}
     fps = _fence_footprints(names, here, cons_, log)
@@ -276,6 +327,11 @@ def build_doors(here, level, log=print):
         rects = [r for r in (fps.get(tpl) or []) if (r[1] - r[0]) * (r[3] - r[2]) >= 0.3 or max(r[1] - r[0], r[3] - r[2]) >= 0.9]
         if not rects: log(f"DOORS {level}: no collision footprint for {tpl} (spawner {name} at {pos}) - skipped"); continue
         x0, x1 = min(r[0] for r in rects), max(r[1] for r in rects); z0, z1 = min(r[2] for r in rects), max(r[3] for r in rects)
+        by_ = "shape" if not any(w in tpl for w in DOOR_WORDS) else None
+        if by_:   # s8t459 BREAKFIND: a slab or nothing
+            th_, wd_ = min(x1 - x0, z1 - z0), max(x1 - x0, z1 - z0)
+            if not (th_ <= BREAK_THIN_M and BREAK_W_M[0] <= wd_ <= BREAK_W_M[1]):
+                log(f"BREAKFIND {tpl} (spawner {name}) footprint {x1 - x0:.2f} x {z1 - z0:.2f} m is not a door slab - left out"); continue
         dy_ = 0.0
         if tl_:   # v59z221: a leaning door - the slab as it stands (its middle DOOR_MID_H up the leaning axis, its shadow in the yaw frame)
             m_ = O.app(O.mat(0.0, rot[1], rot[2]), ((x0 + x1) / 2.0, DOOR_MID_H, (z0 + z1) / 2.0)); dy_ = m_[1] - DOOR_MID_H; x0, x1, z0, z1 = O.tilt_rect((x0, x1, z0, z1), rot, 0.0, 2.0 * DOOR_MID_H)
@@ -291,6 +347,7 @@ def build_doors(here, level, log=print):
         else: cpn = None
         doors.append(dict(spawner=name, tpl=tpl, team=dteam, root=list(pos), c=[round(cx, 2), round(pos[1] + DOOR_MID_H + dy_, 2), round(cz, 2)],
                           n=[round(nx, 4), round(nz, 4)], w=[round(wx, 4), round(wz, 4)], hw=round(hw, 2), cp=cpn, mode=mode))
+        if by_: doors[-1]["by"] = by_
     return doors
 
 
@@ -643,10 +700,29 @@ class Breach:
 
     # ------------------------------------------------------------------ door state
     def standing(self, k): return self.st[k]["state"] == "up"
+    def n3_door(self, k, up):
+        """s8t459 DOORBLD (rules at nav3d.DOORBLD_ON): the door's slab on the building map, shut while it stands"""
+        n3 = getattr(self, "nav3d", None)
+        if n3 is None or getattr(n3, "pg", None) is None or not hasattr(n3, "door_block"): return 0
+        d = self.doors[k]
+        try:
+            prs = n3.door_slab(d["c"], d["n"], d["w"], d.get("hw", 1.0), d["c"][1] - DOOR_MID_H) if up else ()
+            r = n3.door_block(("d", k), prs, up, meta=(d["team"], d["c"][0], d["c"][2])); self.ctx.inc("door_bld_links", r)   # meta: OWNDOOR
+            if up and self.ctx.rn("door_bld_log") < 12: self.ctx.inc("door_bld_log"); self.ctx.log(f"DOORBLD door {k} {d['tpl']} at ({d['c'][0]:.0f},{d['c'][2]:.0f}) standing: {r} building-map links in its slab shut")
+            return r
+        except Exception as e_:
+            self.ctx.inc("door_bld_exc")
+            if self.ctx.rn("door_bld_exc") <= 3: self.ctx.log(f"DOORBLD exception door {k} {e_!r}")
+            return 0
+    def n3_sync(self, nav3d):
+        """s8t459 DOORBLD: the building map gets the doors' state now (bf42brain after both exist)"""
+        self.nav3d = nav3d; n = 0
+        for k in range(len(self.doors)): n += self.n3_door(k, self.standing(k))
+        return n
     def _set(self, k, up, why, now):
         s = self.st[k]; new = "up" if up else "open"
         if new != s["state"]:
-            d = self.doors[k]; s["state"] = new; s["why"] = why; self._block(("d", k), up); self.ctx.inc("door_" + new)
+            d = self.doors[k]; s["state"] = new; s["why"] = why; self._block(("d", k), up); self.ctx.inc("door_" + new); self.n3_door(k, up)   # s8t459 DOORBLD
             nr_ = 0
             if not up and self.nav is not None and hasattr(self.nav, "restore_links"):
                 try: nr_ = self.nav.restore_links(self.door_links.get(k) or ())
@@ -839,7 +915,9 @@ class Breach:
         return float(it.get("ttl") or CHARGE_FUSE_S)
     def on_round(self, r, proj):
         v = r["vel"]; spd = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-        if not CHARGE_V[0] <= spd <= CHARGE_V[1]: return
+        if not CHARGE_V[0] <= spd <= CHARGE_V[1]:
+            pl_ = self.ctx.plan.get(r.get("bot")) if (REMOTE_ON and r.get("bot") is not None) else None   # s8t459 REMOTEBREACH: a pack leaves at ~3 m/s
+            if not (pl_ and pl_.get("state") == "BREACH" and pl_.get("remote") and REMOTE_V_MIN <= spd < CHARGE_V[0]): return
         x, y, z = r["pos"]; tk = None; best = CHARGE_NEAR_M
         for k, d in enumerate(self.doors):
             dd = math.hypot(x - d["c"][0], z - d["c"][2])
@@ -933,7 +1011,7 @@ class Breach:
         """-> (slot, name, charges per life) of a Bangalore-like item in bot i's kit, or None. s8t332 (switch timedcharge): the first kit item
         itemuse classes timed_charge from slot >= 4 with a fuse of BREACH_MIN_FUSE_S or more; no item data -> the old 'bangalore' name rule"""
         if not TIMED_ON or self.veh is None: return self._charge_item_old(i)
-        iu = itemuse.get(self.veh, getattr(self, "weapons", None))
+        iu = itemuse.get(self.veh, getattr(self, "weapons", None)); rem = None
         for ix, n in (self.items.by_index(i) or {}).items():
             if not n: continue
             it = self.veh.item(n)
@@ -943,7 +1021,16 @@ class Breach:
             inf = iu.item_info(n)
             if inf and inf["cls"] == "timed_charge" and (inf.get("slot") or 0) >= 4 and (inf.get("fuse") or 0.0) >= BREACH_MIN_FUSE_S:
                 return ix, n, int(it.get("mag") or 3)
-        return None
+            if REMOTE_ON and rem is None and inf and inf["cls"] == "remote_charge" and (inf.get("slot") or 0) >= 4 and self._det_ix(i) is not None:
+                rem = (ix, n, int(it.get("mag") or 3), "remote")   # s8t459 REMOTEBREACH: a timed charge first, else this
+        return rem
+    def _det_ix(self, i):
+        """s8t459 REMOTEBREACH: the kit index of bot i's Detonator (the game looks the exact name up), or None"""
+        return next((ix for ix, n in (self.items.by_index(i) or {}).items() if n == "Detonator"), None)
+    def _radius(self, i):
+        ci = self.charge_item(i) if i is not None else None
+        it = (self.veh.item(ci[1]) if (ci and self.veh is not None) else None) or {}
+        return float(it.get("radius") or 12.0)
     def _charge_item_old(self, i):
         """the v59z198 rule (switch timedcharge 0)"""
         for ix, n in (self.items.by_index(i) or {}).items():
@@ -972,14 +1059,20 @@ class Breach:
         own = self.crew.cps.owner if (self.crew is not None and getattr(self.crew, "cps", None) is not None) else {}
         cap = getattr(self.crew, "capturable", None)
         return any(own.get(n) != t and (cap is None or n in cap) for n in cpd)
-    def _wanted(self, t):
-        """[(target key, throw spot (x, z), guards)] team t should breach now"""
-        out = []; own_g = []
+    def _wanted(self, t, own=True):
+        """[(target key, throw spot (x, z), guards)] team t should breach now; own=False: not its own doors (s8t459 OWNDOOR)"""
+        out = []; own_g = []; mine = []; n3 = getattr(self, "nav3d", None)
         for k, d in enumerate(self.doors):
-            if d["team"] in (0, t) or not self.standing(k): continue
+            if not self.standing(k): continue
+            if d["team"] in (0, t):
+                if own and OWNDOOR_ON and n3 is not None and hasattr(n3, "wished"):   # s8t459 OWNDOOR (rules at REMOTE_ON)
+                    n_, only = n3.wished(("d", k), t, time.time())
+                    if only or n_ >= OWNDOOR_N: mine.append((("d", k), self._pt(d, THROW_M), [f"own door: {n_} men want it open" + (" (their only way)" if only else "")]))
+                continue
             fp = self._foe_points_near(d, t)
             if fp: out.append((("d", k), self._pt(d, THROW_M), fp))
             else: own_g.append((("d", k), self._pt(d, THROW_M), []))
+        out += mine
         # v59z209 (sim s8t303: the Allies held west_bunker - its point circle touches the beach side - so door 1 was never wanted and the way inland through
         # that bunker stayed shut; every staged man went to door 0): a standing enemy door that guards an OWN point is still wanted (after those that guard
         # enemy points) while this team has enemy points left to take - it is the way on
@@ -996,7 +1089,7 @@ class Breach:
         straight distance + STAGE_LOAD_M per team-mate already waiting there (load: target key -> count). Doors first; a gate only when no enemy
         door of this team's waits (_wanted, v59z200)"""
         out = []; off0 = ((i * 7919) % 13 - 6) / 6.0 * STAGE_ALONG_M; nv = self.nav
-        for tk, spot, guards in self._wanted(t):
+        for tk, spot, guards in self._wanted(t, own=False):
             p_ = None
             for off_ in (off0, off0 * 0.5, 0.0):   # the spread spot, else nearer the door's axis (a bunker wall / cliff along the slab)
                 if tk[0] == "d":
@@ -1038,11 +1131,12 @@ class Breach:
         for t in (1, 2):
             for tk, spot, guards in self._wanted(t):
                 if tk in self.job: continue
-                best = []
+                mine_ = tk[0] == "d" and self.doors[tk[1]]["team"] in (0, t); n3_ = getattr(self, "nav3d", None); best = []
                 for i, b in bots.items():
                     if person_row(i, b) or self.team(i) != t or not self._alive_foot(i, b) or now < self.cool.get((i, tk), 0): continue   # s8t347: never a human player's row
                     pl = self.ctx.plan.get(i)
                     if (pl.get("state") if pl else None) not in FREE_STATES: continue
+                    if mine_ and n3_ is not None and i in getattr(n3_, "st", {}): continue   # s8t459 OWNDOOR: not a man inside a building
                     dd = math.hypot(spot[0] - b["x"], spot[1] - b["z"])
                     if dd > SEEK_M: continue
                     n_, ci = self.left(i, b)
@@ -1058,9 +1152,9 @@ class Breach:
                 if gk is None: self.ctx.inc("breach_nospot"); self.ctx.log(f"BREACH {tk}: no open walking-map cell at the throw spot ({spot[0]:.1f},{spot[1]:.1f})"); continue
                 tg = self._tgt(tk)
                 self.ctx.plan[i] = dict(state="BREACH", tk=tk, door=tk[1] if tk[0] == "d" else None, t0=now, phase="walk", gk=gk, spot=spot, pst={}, ix=ci[0], wname=ci[1],
-                                        throws=0, rounds=0, tph=now, crumbs=[(bots[i]["x"], bots[i]["z"])], launches=[])
+                                        throws=0, rounds=0, tph=now, crumbs=[(bots[i]["x"], bots[i]["z"])], launches=[], remote=len(ci) > 3, own=mine_)
                 self.job[tk] = i; self.ctx.inc("breach_start"); self.ctx.inc("breach_start_" + tg["kind"])
-                self.ctx.log(f"BREACH bot{i} t{t} -> {tg['name']} ({tg['c'][0]:.0f},{tg['c'][1]:.0f}) for {guards}: {dd:.0f} m, {ci[1]} x{self.left(i, bots[i])[0]} in slot {ci[0]}, {tg['want']} charge(s)")
+                self.ctx.log(f"BREACH bot{i} t{t} -> {tg['name']} ({tg['c'][0]:.0f},{tg['c'][1]:.0f}) for {guards}: {dd:.0f} m, {ci[1]} x{self.left(i, bots[i])[0]} in slot {ci[0]}{' + Detonator' if len(ci) > 3 else ''}, {tg['want']} charge(s){' - OWN door' if mine_ else ''}")
     def tick(self, now):
         if not self.doors and not self.gates and not self.w_cl: return
         for ch in list(self.charges):
@@ -1178,6 +1272,13 @@ class Breach:
                 if pl["throws"]: return self._go_away(i, b, pl, tg, now, f"charge #{pl['throws'] + 1} never left after {pl['press_n']} presses")
                 return self.end(i, pl, now, f"no charge left the hand after {pl['press_n']} presses", COOL_S)
             pl["phase"] = "fire"; pl["tph"] = now; self.ctx.send(f"ctl {i} 0 0 {CTL_MS} 1 0"); return True   # the next pulse
+        if ph == "away" and pl.get("remote"):   # s8t459 REMOTEBREACH: clear of the blast -> the Detonator (else the run below goes on)
+            dt = math.hypot(cx - b["x"], cz - b["z"]); rad_ = self._radius(i)
+            if dt >= max(ESCAPE_M, rad_ + DET_SAFE_EXTRA_M) or (now - pl["tph"] > ESC_MAX_S and dt >= rad_ + 1.0):
+                if self.ctx.__dict__.get("wp_on", {}).pop(i, None) is not None: self.ctx.send(f"wp {i} 0 0")
+                self._stop(i); pl["phase"] = "det"; pl["tph"] = now; pl["alt_t"] = 0.0
+                self.ctx.log(f"BREACH bot{i} {dt:.1f} m from {tg['name']} (pack radius {rad_:.0f} m) - takes the Detonator"); return True
+            if now - pl["tph"] > 3.0 * ESC_MAX_S: return self.end(i, pl, now, f"could not get {rad_ + 1.0:.0f} m clear of the packs", COOL_S)
         if ph == "away":
             last = (pl["launches"][-1] if pl["launches"] else pl["tph"]) + self._fuse(i)
             dt = math.hypot(cx - b["x"], cz - b["z"])
@@ -1187,7 +1288,7 @@ class Breach:
                 self.ctx.log(f"BREACH bot{i} after the blast: {dt:.1f} m from {tg['name']} ({'standing' if tg['up'] else 'OPEN'})")
                 if tk[0] == "d" and self.st[tk[1]]["pend"] is None: self._probe(tk[1], now)
                 return True
-            if dt >= ESCAPE_M or now - pl["tph"] > ESC_MAX_S:
+            if dt >= ESCAPE_M or (now - pl["tph"] > ESC_MAX_S and not pl.get("remote")):
                 if self.ctx.__dict__.get("wp_on", {}).pop(i, None) is not None: self.ctx.send(f"wp {i} 0 0")
                 self._stop(i); return True   # far enough (or out of time): wait for the blast here
             rt = pl.get("route") or []
@@ -1212,6 +1313,26 @@ class Breach:
                 if math.hypot(b["x"] - pg[1], b["z"] - pg[2]) < STALL_M and rt: rt.pop(0); self.ctx.inc("breach_escape_stall")
                 pl["prog"] = (now, b["x"], b["z"])
             self.ctx.inc("breach_escape_ticks"); return True
+        if ph == "det":   # s8t459 REMOTEBREACH: AltFire with the pack in hand selects the Detonator (soldier event 7, as engineer.py VEXP)
+            self._stop(i); det = self._det_ix(i); cur = self.items.current(i)
+            if det is not None and cur == det:
+                pl["phase"] = "detfire"; pl["tph"] = now; pl["det_t"] = now; self.ctx.inc("breach_det_selected"); return True
+            if cur == pl["ix"] or self.items.select(i, pl["ix"], now):
+                if now - pl.get("alt_t", 0.0) > DET_ALT_S: self.ctx.send(f"alt {i} 120"); pl["alt_t"] = now; self.ctx.inc("breach_det_alt")
+            if now - pl["tph"] > DET_SEL_MAX_S: return self.end(i, pl, now, f"Detonator not selected (holds {self.items.current_name(i)})", COOL_S)
+            return True
+        if ph == "detfire":
+            self._stop(i); rad_ = self._radius(i)
+            fr = [j for j, o in self.ctx.bots.items() if j != i and self.team(j) == tm and o.get("x") is not None and o.get("kind") == 2 and math.hypot(o["x"] - cx, o["z"] - cz) < rad_]
+            if fr and now - pl["tph"] < 2.0 * CLEAR_WAIT_S: self.ctx.inc("breach_det_wait_friends"); return True
+            if now - pl.get("det_t", now) < DET_DRAW_S: return True
+            pl["np_det"] = pl.get("np_det", 0) + 1; self.ctx.send(f"ctl {i} 0 0 150 1 0"); self.ctx.inc("breach_detonate")
+            for ch in self.charges:
+                if ch.get("bot") == i and ch["tb"] > now + 1.0: ch["tb"] = now + 0.1   # the blast is now, not at the pack's 720 s
+            self.ctx.log(f"BREACH bot{i} DETONATE {tg['name']} (press {pl['np_det']}) from {math.hypot(cx - b['x'], cz - b['z']):.1f} m, friends within {rad_:.0f} m: {len(fr)}")
+            pl["phase"] = "check"; pl["tph"] = now
+            if tk[0] == "d" and self.st[tk[1]]["pend"] is None: self._probe(tk[1], now)
+            return True
         if ph == "check":
             self._stop(i)
             if not tg["up"]:
@@ -1221,7 +1342,9 @@ class Breach:
                 if s["pend"] is None and now - s["t_probe"] > 0.3: self._probe(tk[1], now)   # probe back to back: a seen door needs OPEN_N clear probes
                 hit_again = s.get("t_up", -1e9) > pl["tph"] + 0.5   # a probe after the blasts hit the standing door
                 if now - pl["tph"] < CHECK_MAX_S and not hit_again: return True
-            pl["rounds"] += 1
+            if pl.get("remote") and pl.get("np_det", 0) < DET_PRESS_MAX and pl["launches"]:   # s8t459 REMOTEBREACH: press the Detonator again first
+                pl["phase"] = "det"; pl["tph"] = now; self.ctx.inc("breach_det_again"); return True
+            pl["rounds"] += 1; pl["np_det"] = 0
             if pl["rounds"] >= MAX_ROUNDS or self.left(i, b)[0] <= 0:
                 return self.end(i, pl, now, f"still standing after {pl['throws']} charges", COOL_S)
             pl["phase"] = "back"; pl["tph"] = now; pl["pst"] = {}; pl["launches"] = []; pl["throws"] = 0

@@ -6,13 +6,23 @@ One bot per gun; no team limit (v59z30): a free bot near the gun, attackers only
 then straight in pressing E every 1.1 s within 1.6 m (t98d/t98f: entered at 0.45-0.67 m). Gun data: Maps/<level>/guns.json + guns_<mod>.json
 (tools/guns.py). Thresholds [D]."""
 import math
+from . import wayin as _wi509   # s8t509 WAYIN
 from .core import occupied   # s8t347 (DLL v105s pcrew)
 from . import gunner as _G27   # v59z227: the AT gunner's landing-craft reach (AT_CRAFT_MAX_M)
 AT_GUN_MAX_M = 400.0                 # [D] v57: enemy vehicles this far from an AT gun make it worth manning (view distance caps sight anyway)
 EXPECT_ON, EXPECT_CP_M, EXPECT_MIN_M, EXPECT_MAX_M, EXPECT_WALK_M, GUN_FAIL_N, GUN_UNREACH_S = True, 200.0, 15.0, 250.0, 200.0, 3, 600.0   # v59z80; v59z81 GUN_FAIL_N 2 -> 3 (the 2nd try goes through the building map) [D] (Iwo: the two beach MGs at (880,966) / (938,977) are 167-171 m from BUNKERS, the beach flag 127-175 m from the five MGs that face it)
 GUN_MIN_M, GUN_MAX_M = 15.0, 120.0   # [D] known enemies at these distances from the gun, inside its yaw limits (5 deg pad)
 HOLD_CP_M, HOLD_WALK_M, NEAR_M = 40.0, 45.0, 25.0   # [D]
+# s8t506 GUNJOB. FACTS [V 11 server rounds, audit]: 160 men were spawned for a gun (spawnsel 'gun' job, the gun reserved for them): 53 took it, 34 boarded a vehicle beside the spawn point first (Goodwood gun 8: a Sherman, again and
+# again), 40 did nothing toward it - 'on his way to an objective: only for a gun with 2 known enemies in its arc' was asked of them as well. RULE [D] (switch gunjob): that question is not asked of the man spawned for the gun, and for
+# JOB_KEEP_S after his spawn he boards nothing else (crew.want_board) while the gun is free. 0 = as before
+from . import switches as _sw506j
+GUNJOB_ON, JOB_KEEP_S = _sw506j.flag("gunjob", True), 12.0
 SPAWN_GUN_M = 130.0   # [D] v59z52: a bot spawned for a gun (spawnsel 'gun' job) walks to it from this far
+# s8t506 GUNFLANK. FACTS [V 13 server rounds, audit]: 67 of 398 men left the gun at once ('flanked by ...' 34, 'hit with nothing seen inside the arc' 33), half within 13 s; in 47 cases the next man of the team was on his way
+# to the same gun within 15 s; a hit taken on the walk counted as a hit at the gun. RULE [D] (switch gunflank): such a gun gets nobody of that team for GUN_CONTEST_S; gunner.py counts hits since he mounted. 0 = as before
+from . import switches as _sw506g
+GUNFLANK_ON = _sw506g.flag("gunflank", True)
 GUN_CONTEST_S = 30.0                 # [D] v59z30: a gun whose walker met an enemy within 15 m is not assigned again for this long
 ATTACK_GUN_MIN = 3                   # [D] v59z30: known enemies in a gun's arc (score: soldier 1, vehicle / ship / plane 3) that draw an attacking bot off its objective
 ENEMY_MEM_S = 6.0                    # [D] team memory age that counts
@@ -33,6 +43,32 @@ try:
     from . import switches as _sw42
     GWSTILL_ON = _sw42.flag("gwstill", True)
 except Exception: GWSTILL_ON = True
+try: FOLLOWSWIM_ON = _sw42.flag("followswim", True)   # s8t436
+except Exception: FOLLOWSWIM_ON = True
+# s8t476 GUNNOENTRY (saved round 12-19 21:26 FH Alpenfestung, USER: 'bots run circles round a spot 1-2 m away'). FACTS [V bf42brain.log 21:34:36-21:34:57]:
+# bot57 walked to vehicle gun 17 (Pak40 at (1167,780)), pressed E from 0.67-1.1 m and got 'use 57 noentry' six times (the only entry listed 8.3 m off and
+# occupied) while the final approach (arrive 0.2 m) stepped round the entry - 1300 deg in 12 s within 1.2 m ('CIRCLE bot57', LookX 8, throttle 0) - until
+# 'final approach timeout' 21 s after; the 'noentry x ENTRY_NOENTRY_N within reach' rule covered map guns only. RULE: a vehicle gun answering 'noentry'
+# ENTRY_NOENTRY_N + 1 times is left as missing (GUN_MISSING_S) at once; within GUNHOLD_M of an entry in reach the man stands still and presses E [D]
+try: GUNNOENTRY_ON = _sw42.flag("gunnoentry", True)
+except Exception: GUNNOENTRY_ON = True
+try: WALKARR_ON = _sw42.flag("walkarr", True)   # s8t506 (rule in step)
+except Exception: WALKARR_ON = True
+try: GUNFIN_ON = _sw42.flag("gunfin", True)   # s8t494 (rule at _cut_off)
+except Exception: GUNFIN_ON = True
+GUNHOLD_M = 1.2
+# s8t498 GUNSTUCK. FACTS [V Broodseinde server round 2026-12-22 05:15]: 71 of 141 walks to a gun ended in a time-out or a stall (3700 bot-s of 11 min); bot40 took gun 1 (44 m off) and got stuck 38 times in 180 s: jump, free,
+# stuck again 3 m on - never still long enough for GWSTILL. Nine recorded rounds: of 322 men who got into their gun ONE had been stuck GUNSTUCK_N times within GUNSTUCK_M on the way, of the walks given up 26. RULE [D]: a walk with
+# GUNSTUCK_N new stuck reports (ctx.stuck_at) while the man stays within GUNSTUCK_M of one place is given up (booked as a walk stall) and his team sends nobody else there for a while (_team_block). Switch gunstuck
+GUNSTUCK_N, GUNSTUCK_M = 6, 10.0
+try: GUNSTUCK_ON = _sw42.flag("gunstuck", True)
+except Exception: GUNSTUCK_ON = True
+def stuck_walk(w, x, z, t_stuck, frozen=False):
+    """counts the stuck reports (t_stuck = time of the man's last one) of walk w while he stays within GUNSTUCK_M of one place -> True = give up"""
+    a = w.get("sg")
+    if a is None or frozen or math.hypot(x - a[0], z - a[1]) > GUNSTUCK_M: w["sg"] = [x, z, 0, t_stuck]; return False
+    if t_stuck is not None and t_stuck != a[3]: a[3] = t_stuck; a[2] += 1
+    return a[2] >= GUNSTUCK_N
 NOROUTE_S = 2.0                      # [D] v59z206: a 2D gun walk with no route on the walking map this long -> the building map (no building node: given up)
 NOROUTE_TEAM_S = 30.0                # [D] v59z206: after a no-route give-up the walker's TEAM sends nobody else to that gun this long (the next nearest man usually stands in the same cut-off area)
 # s8t365 NRGROW (USER 2026-12-07 Wake test: 'fix the six now' - Defgun (1117,747) no route). FACTS [V logs/bf42brain_20261207_221658_prev.log.gz
@@ -51,9 +87,35 @@ NRGROW_RESET_S, NRGROW_MAX_S = 300.0, 480.0   # review: the reset clock runs fro
 # distance + STOREY_PEN m per metre of height; no route through the building -> not this bot. The walk length is the pick distance (limits, order,
 # walk timeout) [D]
 STOREY_DY, STOREY_PEN = 2.5, 3.0
+GUN_LOST_MAX_S = 300.0; GUNLOST_ON = _sw42.flag("gunlost", True)   # s8t494 (rule at GunUse._miss)
 BOT_COOL_S, GUN_MISSING_S = 60.0, 60.0         # [D] a bot that left / gave up a gun; a gun that answered 'noentry' close up (destroyed / not spawned)
 BUSY = ("FIGHT", "FMOVE", "HUNT", "GREN", "HEAL", "WIN", "WINHOLD", "STEAL",   # states that keep their bot
         "VFIGHT", "VHUNT", "VCOVER", "REPAIR", "VEXP", "MINE", "DISARM", "HEALGO", "GFLANK")   # v52i (s6t5: gun use took bot48 out of a VFIGHT vs a T34-85)
+# s8t450 ATKGUN (USER Tarawa 2026-12-16: 'Allied Bots were getting on emplacements despite said emplacements facing the opposite direction of the
+# combat, and despite the fact that they needed to attack ... sitting on AA/Shore guns despite only friendly vehicles coming from the water, and
+# there being a low threat aircraft flying around whilst there tickets bled rapidly'). FACTS [V bf42brain.log 01:28-01:35, t2 = the attacker,
+# PRESS on, 12-17 tickets/min]: 25 Allied gun takes in 7.6 min, 1441 man-s walking to guns + 1946 man-s in them (~1/4 of the team); takes up to
+# 160 m behind the fight (COAST_NEAR_M 80 x2 on 'eager' guns, a coast / AA gun with 3+ - one enemy plane scores 3); the 25mmAA pair at
+# (790,627) / (827,687): 125-286 s per man with 0-11 firing lines. RULE [D]: while a team bleeds tickets (commander ATTACKER posture or
+# bleeding) its men walk to a gun only from NEAR_M (HOLD_WALK_M for a holder of the point it covers; no coast / AA reach, no 'eager' doubling,
+# no expected-approach walk; the support walk keeps its own rules), an enemy plane counts for an AA gun only when one of its crew fired within
+# ATK_PLANE_S, and a man in a gun that has seen no target for ATK_IDLE_S since he mounted / last saw one leaves it - that gun rests ATK_REST_S
+# for his team (bf42brain _gun_atk_idle). Switch atkgun (0 = as before)
+try: ATKGUN_ON = _sw32.flag("atkgun", True)
+except Exception: ATKGUN_ON = True
+# s8t461 MGNEST (USER 2026-12-18 Tarawa test: 'Make sure the bots use the emplacement MG's such as the Nambu 92. Not sure if they do'). FACTS [V
+# bf42brain.log 12:30-12:49 + replay_20261218-123054 + Maps/FH_Tarawa-1943/guns.json]: 25 map MG nests (8 Stationary_Nambu, 17 Stationary_Type99), all
+# Japanese; 158 gun takes / 89 mounts in 18 min but 0-1 of the Nambus and 2-3 of the Type 99s manned at any minute; per nest an Allied man / vehicle
+# was 15-250 m inside its 120-deg arc in 0-6 % of 2-s samples (3-12 % out to 500 m); 31 men left a nest after 'idle 25 s'. An MG nest is wanted
+# only for KNOWN enemy SOLDIERS 15-120 m in its arc - a loaded LVT / landing craft heading for its beach counted for coast / AT guns, never for an
+# MG nest, so the beach MGs were empty until the men were ashore. RULE [D] (switch mgnest): a map MG nest (kind 'mg') also counts each crewed
+# enemy craft afloat (landing craft, or a vehicle in the water: crew.veh_wet; not a ship) the team knows within NEST_CRAFT_M inside its arc as
+# ATTACK_GUN_MIN (a full reason: a spawn job, the pick); free men walk NEST_WALK_M to such a nest (ATKGUN's bleeding-team cap still applies) and
+# a man in it stays while such a craft is there (bf42brain _gun_watch). 0 = as before
+try: MGNEST_ON = _sw32.flag("mgnest", True)
+except Exception: MGNEST_ON = True
+NEST_CRAFT_M, NEST_WALK_M = 300.0, 60.0   # [D]
+ATK_PLANE_S, ATK_IDLE_S, ATK_REST_S = 30.0, 20.0, 120.0
 COAST_SEA_M, COAST_NEAR_M = 1200.0, 80.0   # [D] s8t50: enemy ships / landing craft this far make a coastal gun worth manning; free bots walk this far to one
 AA_AIR_M = 600.0                     # [D] s8t50: enemy planes this close make a spawned AA gun worth manning; v59z109 400 -> 600 (a walk of up to COAST_NEAR_M takes ~15 s, a plane covers 600 m in ~12 s)
 VGUN_SYNC_S = 5.0                    # [D] s8t50: how often the spawned stationary guns are re-read from the vehicle list
@@ -138,6 +200,14 @@ except Exception: VGM_ON = True
 try: FAILBOTH_ON = _sw32.flag("gunfailboth", True)
 except Exception: FAILBOTH_ON = True
 SUPPORT_WALK_M, SUP_SHARE, SUP_AHEAD, SUP_IDLE_S, SUP_COOL_S = 60.0, 0.25, 0.8, 150.0, 180.0   # [D]
+# s8t504 ARCWALK (USER 2026-12-22 Amiens: 'Allies didn't seem to use these artillery pieces in their base'). FACTS [V log + replay]: the Frz155er_Halbbatterie (three 155 mm barrels, 24 m blast, 187-600 m) stands at
+# (459,891), 135-150 m from the French spawn points: enemies lay in its arc and range the whole round, nobody was ever sent - a free man walks NEAR_M / HOLD_WALK_M (a bleeding team no more than that), a support
+# taker SUPPORT_WALK_M, a spawn job needs an own spawn within 120 m. The two howitzers nearer the spawn were manned all round. RULE [D] (switch arcwalk): an artillery piece (inf['arc']: its shells come down from
+# above, it fights from the rear) with ATTACK_GUN_MIN known enemies in its reach, or a support reason, draws a man from ARCWALK_M - one with no known enemy within ARCWALK_CALM_M, not farther forward than ARC_AHEAD x
+# the gun's distance from the attacked point; a team has ARC_SHARE of its men at most (two at least) in such guns or on the way
+try: ARCWALK_ON = _sw32.flag("arcwalk", True)
+except Exception: ARCWALK_ON = True
+ARCWALK_M, ARCWALK_CALM_M, ARC_AHEAD, ARC_SHARE = 260.0, 100.0, 0.5, 0.2
 TRAP_GUN_M = 1.5   # s8t337 [D] a gun this near a position traps.json lists 'shut' is that gun (brainlib/trapuse.py; set by bf42brain: GunUse.shut_pts)
 # s8t340 GUNS IN GROUND THE WALKING MAP SHUTS (USER 2026-12-04 'Yes fix the notes you'd change and apply them for every map's vehicles/emplacements').
 # FACTS [V Broodseinde round 2026-12-04 23:25-23:33 + Maps/bf1918_broodseinde/nav_*.bin; scratchpad t340 navpatch / navwide / navwhy]: the British
@@ -164,10 +234,53 @@ TRAP_GUN_M = 1.5   # s8t337 [D] a gun this near a position traps.json lists 'shu
 #  TRENCH  - the 'other floor' test (STOREY_DY) skipped the trench guns (Ger77er / Frz37Inf picks 'walking to the floor ... estimate'): a walker and
 #            a gun entry that both stand within TRENCH_UP_M above the terrain (down to TRENCH_DOWN_M below it - a trench or pit) are on the same
 #            ground; the height difference is the ground's, the 2D distance stands. Switch guntrench (0 = as before).
+# s8t441 GUNSPOT (USER Essen 2026-12-13 'Three bots couldn't reach one bunker gun near the Wasserfall'). FACTS [V bf42brain.log 21:43-21:48]: bots 35, 39 and 32 stood
+# at the bunker's south wall, 2.8-3.6 m from the entry of the gun vehicle on its roof, pushed into the wall until 'final approach timeout' and never pressed E (a
+# vehicle gun's E came only inside its own radius); bot39 then got in from 4.4 m away when the boarding code pressed E. RULES [D]: (1) a vehicle gun without open
+# ground at its entry but with a man's place in the building is walked to through the building; (2) a man who comes no nearer for GUNSPOT_STILL_S and stands
+# within GUNSPOT_E_M presses E from there. Switch gunspot
+GUNSPOT_E_M, GUNSPOT_STILL_S = 4.8, 0.8
+try: GUNSPOT_ON = _sw32.flag("gunspot", True)
+except Exception: GUNSPOT_ON = True
+# s8t490 GUNSIDE. FACT [V bf42brain.log soak 12-21 04:09 FH Goodwood]: bot9 came to a Howitzer105mm from the side away from its entry; the walk's goal, the rear point (1.5 m behind the entry), lay beyond the gun: he stood
+# 1.2 m from it, pushed against its body for 22 s ('knee 0.86 m' Crouch, no way ahead on the map: guns are not on it) and pressed no E, because E belongs to the final approach. RULE [D]: on the walk to a vehicle gun the
+# final approach begins inside its entry radius, or where the man comes no nearer for GUNSPOT_STILL_S within GUNSPOT_E_M of the entry (then gunspot presses E from there). Switch gunside
+try: GUNSIDE_ON = _sw32.flag("gunside", True)
+except Exception: GUNSIDE_ON = True
+# s8t490 GUNNEAR3. FACT [V 8 server rounds 12-21, scratch gfail.py]: every walk to gun 20 of Omaha (8 of 8, bunker Flak at (1140,1296)) and 6 of 6 to gun 11 of Alpenfestung (05:39-05:41) ended 'no route through the building map'
+# with the man standing 2.7 m / 1.1 m from the gun: the last leg of the building walk ends in the gun's own body, he stops against it, 'stall again - goal walk given up'. RULE [D]: a building walk that ends within the reach
+# of E (a vehicle gun GUNSPOT_E_M, a map gun its reach + GUNNEAR3_M) goes on as the final approach, once per walk. Switch gunnear3
+GUNNEAR3_M = 1.5
+try: GUNNEAR3_ON = _sw32.flag("gunnear3", True)
+except Exception: GUNNEAR3_ON = True
+def near_gun(w, inf, b, reach):
+    """the building walk w failed: does the man stand at the gun already? (says True once per walk)"""
+    if not GUNNEAR3_ON or w.get("near3"): return False
+    ex, ey, ez = inf["entry"]; ok = math.hypot(ex - b["x"], ez - b["z"]) < (GUNSPOT_E_M if inf.get("rad") else reach + GUNNEAR3_M) and abs(b["y"] - 1.0 - ey) < 1.6
+    if ok: w["near3"] = True
+    return ok
+def gun_side(w, inf, b, now):
+    """GUNSIDE: the walker is at the gun already (see above)"""
+    if not GUNSIDE_ON or not inf.get("rad"): return False
+    ex, ey, ez = inf["entry"]; d = math.hypot(ex - b["x"], ez - b["z"])
+    if d > GUNSPOT_E_M or abs(b["y"] - ey) > 2.0: w.pop("gsd", None); return False
+    if d < max(1.2, 0.7 * inf["rad"]): return True
+    s = w.get("gsd")
+    if s is None or math.hypot(b["x"] - s[0], b["z"] - s[1]) > 0.3: w["gsd"] = (b["x"], b["z"], now); return False
+    return now - s[2] > GUNSPOT_STILL_S
 try: REARFB_ON = _sw32.flag("gunrearfb", True); TRENCH_ON = _sw32.flag("guntrench", True)
 except Exception: REARFB_ON = TRENCH_ON = True
 REARFB_M, REARFB_FAR_M, REARFB_TIE_M, REARFB_SPD, REARFB_BLOCK_S = 80, 100, 4.0, 1.5, 300.0   # [D] review s8t340: 30 / 60 -> 80 / 100 (Stokes 75 m)
 REARFB_RADII = (8, 12, 16, 22, 30, 40, 50, 60, 70, 80, 90, 100)                              # [D] search rings (m)
+# s8t449 TOWERGUN (USER 2026-12-15 Broken Arrow test; FAILAUDIT "final approach" 0/6, 2/6, 0/4, 0/4 at the paired Stationary_Brownings (560,551) /
+# (561,549) / (520,505) / (520,507); the s8t447 round had (520,505/507) at 0/3 too). FACTS [V bf42brain 22:52:24-48]: bot9 took gun 14 "(52 m of
+# walking to its floor)", walked the 2D map to (518.1,506.9) - 2.2 m from the entry across the ground, 7.99 m in 3D: the gun stands on a tower -
+# and gave up "final approach timeout". A VEHICLE gun went through the building map only when the ground at its rear point was shut (REARFB) or
+# the man was inside it (GUNSPOT); under a tower that ground is open. RULE [D]: a gun whose entry stands TOWER_DY or more above the terrain under
+# it is walked to through the building map when it has a node there (no node: as before). Switch towergun
+try: TOWERGUN_ON = _sw32.flag("towergun", True)
+except Exception: TOWERGUN_ON = True
+TOWER_DY = 4.0
 TRENCH_UP_M, TRENCH_DOWN_M = 2.0, 4.0                                                       # [D]
 NAV_INF = 65535   # nav.INF: a walking field's 'no route' value
 # s8t368 SOLOSKIP (USER 2026-12-08 Wake quick test). FACTS [V bf42brain.log 01:36:10-01:36:20]: 'GUNUSE bot62 team 2 takes gun 8 at (898,853)' while bot62
@@ -184,6 +297,7 @@ except Exception: SOLOSKIP_ON = True
 try: GUNPITCH_ON = _sw32.flag("gunpitch", True)
 except Exception: GUNPITCH_ON = True
 GUN_PITCH_TGT_DY, GUN_PITCH_MOUNT_DY, GUN_PITCH_PAD = 1.0, 1.0, 0.5   # [D]
+from . import howitzer as _how   # s8t502 HOWITZER (rule there)
 def wrap(a): return (a + 180.0) % 360.0 - 180.0
 PLANEFIRST_M = 150.0   # s8t379 PLANEFIRST: no gun pick for a man with a free own plane this near (objfield.PLANEFIRST_ON sets ctx.plane_free_near)
 
@@ -208,11 +322,13 @@ class GunUse:
         # s8t339: listeners f(what, i, walk, outcome, why, now) - outcome pick / mounted / abandon / died (brainlib/vehlearn.py, failaudit.py); vlearn (arms,
         # multi-seat guns, data ranges), fa (failure-ledger remedies) and limits (learned entry reach) are set by bf42brain
         self.listeners = []; self.vlearn = None; self.fa = None; self.limits = None
+        self.atk_rest = {}; self._atkc = {}   # s8t450 ATKGUN: (team, gun) -> rest until / team -> (time, bleeding)
         self.support_fn = None; self.sup_by = {}; self.sup_cool = {}   # s8t344 SUPPORT: f(team, inf, now) -> (why, cp, x, z) / None (bf42brain); man -> gun; (team, gun) -> rest until
     def pitch_ok(self, inf, tx, tz, hfn):
         """s8t369 GUNPITCH (rules at GUNPITCH_ON): ground point (tx, tz) + GUN_PITCH_TGT_DY inside the gun's pitch range from its mount -> True / False;
         True when the rule is off, the limits / heights are not known or the gun's pitch data is not mostly upward. hfn(x, z) -> terrain height or None"""
         if not GUNPITCH_ON or not inf: return True
+        if inf.get("arc"): return True   # s8t502 HOWITZER: a shell that comes down from above - its range (rmin..rmax) decides, not the straight line
         pl_ = inf.get("plim"); pos = inf.get("pos")
         if not pl_ or not pos or len(pos) < 3 or hfn is None: return True
         try: pmin, pmax = float(pl_[0]), float(pl_[1])
@@ -232,6 +348,24 @@ class GunUse:
     def support_gun(self, inf):
         """s8t344 (SUPPORT_ON): a gun that can give an attack support fire - a land gun or a vehicle mortar (coast kind, no level fire)"""
         return self.land_gun(inf) or (bool(inf.get("veh")) and inf.get("kind") == "coast" and not inf.get("direct"))
+    def atk_team(self, team, now):
+        """s8t450 ATKGUN (rules at ATKGUN_ON): team bleeds tickets - the commander's ATTACKER posture or its bleeding test (cached 1 s)"""
+        c_ = self._atkc.get(team)
+        if c_ is not None and now - c_[0] < 1.0: return c_[1]
+        cmd_ = getattr(self.ctx, "cmd", None); r_ = False
+        if cmd_ is not None:
+            try: r_ = bool((cmd_.__dict__.get("_atk") or {}).get(team)) or bool(cmd_.bleeding(team))
+            except Exception: self.ctx.inc("gunuse_atk_exc"); r_ = False
+        self._atkc[team] = (now, r_); return r_
+    def _plane_fired(self, v, now):
+        """s8t450 ATKGUN: a crew member of plane v fired within ATK_PLANE_S (perception last_shot, wall-clock)"""
+        ls_ = getattr(self.perc, "last_shot", None) or {}; t_ = __import__("time").time()
+        return any(ls_.get(c) is not None and t_ - ls_[c] < ATK_PLANE_S for c in (v.get("crew") or []))
+    def gun_index(self, j):
+        """s8t450 ATKGUN: the map / vehicle gun row index man j sits in, else None"""
+        for gi in range(len(self.gunner.map)):
+            if self._in_gun(j, gi): return gi
+        return None
     def _in_gun(self, j, gi):
         """s8t344 review: man j sits in gun gi - a map gun by its row, a vehicle gun by its vehicle root (its row is made again every sync)"""
         s_ = self.gunner.st.get(j); sp_ = s_.get("sp") if s_ else None
@@ -247,6 +381,22 @@ class GunUse:
                 if self.hits.team.get(j) == team: n += 1
             else: self.sup_by.pop(j, None)
         return n
+    def job_reach(self, gi):
+        """s8t504 ARCWALK: a man may spawn this far from gun gi for it"""
+        t = (self.gunner.map or [])[gi] if ARCWALK_ON and 0 <= gi < len(self.gunner.map or []) else None
+        return ARCWALK_M - 20.0 if t is not None and any((self.info(gi, tm) or {}).get("arc") for tm in (1, 2)) else 0.0
+    def arc_far(self, team, j, b, now):
+        """s8t504 ARCWALK: man j may leave for an artillery piece far from him: nobody near him, not too many gone already"""
+        c = self.__dict__.setdefault("_arcn", {}).get(team)
+        if c is None or now - c[0] > 0.9:
+            n = sum(1 for w in self.walk.values() if (w.get("inf") or {}).get("arc") and w.get("team_") == team)
+            n += sum(1 for k in self.gunner.st if self.hits.team.get(k) == team and (lambda g: g is not None and (self.info(g, team) or {}).get("arc"))(self.gun_index(k)))
+            al = sum(1 for k, q in self.ctx.bots.items() if q.get("kind") == 2 and not q.get("person") and self.hits.team.get(k) == team and q.get("dying") in (0, None))
+            c = self._arcn[team] = [now, n, max(2, int(ARC_SHARE * al))]
+        if c[1] >= c[2]: self.ctx.inc("gunuse_arc_cap"); return False
+        for e, v in (self.perc.mem.get(team) or {}).items():
+            if not isinstance(e, tuple) and now - v[3] <= ENEMY_MEM_S and math.hypot(v[0] - b["x"], v[2] - b["z"]) < ARCWALK_CALM_M: self.ctx.inc("gunuse_arc_busy"); return False
+        return True
     def sup_cap(self, team):
         alive = sum(1 for j, b in self.ctx.bots.items() if b.get("kind") == 2 and not b.get("person") and self.hits.team.get(j) == team and b.get("dying") in (0, None))   # s8t347: brain soldiers only
         return max(1, int(SUP_SHARE * alive))
@@ -284,11 +434,12 @@ class GunUse:
                 if bp_: pl_ = (float(bp_[0]["min"][1]), float(bp_[0]["max"][1]))
             except (TypeError, ValueError, AttributeError): pl_ = None
         return dict(plim=pl_,pos=sp["pos"], yaw=sp["yaw"], entry=e["entry"], rear=e["rear"], lo=lo, hi=hi, kind=t.get("kind", "mg"), rad=e.get("rad"), veh=sp.get("veh"), erad=er_,
-                    full=full_, direct=bool(FULLARC_ON and t.get("direct")), rmin=(rng_[0] if rng_ else GUN_MIN_M), rmax=(rng_[1] if rng_ else GUN_MAX_M), arm=arm_, gk=gk_,
+                    full=full_, direct=bool(FULLARC_ON and t.get("direct")), rmin=(rng_[0] if rng_ else GUN_MIN_M), rmax=(rng_[1] if rng_ else GUN_MAX_M), arm=arm_, gk=gk_, arc=bool(t.get("arc")),
                     rcap=(rng_[2] if rng_ and len(rng_) > 2 else None))
     def land_gun(self, inf):
         """s8t332: a gun that is worth a man against land targets: mg / at, or a level-firing 'coast' / 'aa' vehicle gun (see FULLARC_ON)"""
         k_ = inf.get("kind", "mg")
+        if inf.get("arc"): return True   # s8t502 HOWITZER
         return k_ in ("mg", "at") or (k_ in ("coast", "aa") and bool(inf.get("direct")))
     def reach(self, inf):
         """s8t332: the 3D distance from the entry within which a walker presses E at a static map gun (see ERAD_ON); s8t339: or the learned entry
@@ -362,6 +513,12 @@ class GunUse:
                                                              "bundles": [{"name": y.get("bundle"), "min": [y.get("min", -70.0), 0, 0], "max": [y.get("max", 70.0), 0, 0]}],
                                                              "gravityModifier": gm_})
             if "pitch" not in tp_ and p_.get("min") is not None and p_.get("max") is not None: tp_["pitch"] = (float(p_["min"]), float(p_["max"])) if kind != "aa" or float(p_["max"]) < AAFLIP_DEG else (-float(p_["max"]), -float(p_["min"]))   # s8t369 GUNPITCH: the seat's pitch limits (s8t431: an up-positive flak gun's turned to up = negative)
+            if _G27.GUNMOUNT_ON and p_.get("mount") and kind != "coast" and vel >= _G27.GUNMOUNT_V_MIN and "pitch" in tp_ and not tp_.get("mount_done") and (kind != "aa" or float(p_.get("max") or 0.0) < AAFLIP_DEG):   # s8t468 GUNMOUNT: the barrel's reach, not the mount's
+                m_ = float(p_["mount"]); tp_["pitch"] = (tp_["pitch"][0] + m_, tp_["pitch"][1] + m_); tp_["mount_done"] = True; self.ctx.inc("gunuse_mount")
+            if _how.HOWITZER_ON and "arc" not in tp_:   # s8t502 HOWITZER: the barrel's true limits (its tilt on the mount)
+                h_ = _how.arc_gun(st, gvt_ if (self.gunner.crew.data(v) or {}).get("drive") is None else None) if getattr(self.gunner, "crew", None) is not None else _how.arc_gun(st); tp_["arc"] = h_ is not None; b_ = float(p_.get("base") or 0.0)
+                if h_ is not None: tp_["direct"] = dir_ = False; tp_["pitch"] = (-h_["hi"], -h_["lo"]); self.ctx.inc("gunuse_arc")
+                elif b_ and "pitch" in tp_ and kind != "aa": tp_["pitch"] = (tp_["pitch"][0] + b_, tp_["pitch"][1] + b_); tp_["direct"] = dir_ = tp_["pitch"][0] <= 0.0 <= tp_["pitch"][1]
             if vl_ is not None and "rng" not in tp_:   # s8t339 (vehlearn REACH): the soldier range from the data reach (mortars 30 m .. reach; flame guns .. their reach)
                 try: tp_["rng"] = vl_.range_of(v.get("name"))
                 except Exception: tp_["rng"] = None
@@ -373,7 +530,7 @@ class GunUse:
             idx[r] = len(self.gunner.map); self.gunner.map.append(row); self.ctx.inc("gunuse_vgun")
             fa_ = FULLARC_ON and y.get("min") is not None and y.get("max") is not None and (abs(y["max"] - y["min"]) < 0.5 or y["max"] - y["min"] >= 359.0)
             rg_ = (self.gunner.tpl.get(st.get("pco")) or {}).get("rng")
-            self.ctx.log(f"GUNUSE vehicle gun {idx[r]}: {v.get('name')} ({kind}, {vel:.0f} m/s, yaw {y.get('min')}..{y.get('max')}{' = arc 360' if fa_ else ''}{', level fire' if dir_ else ''}"
+            self.ctx.log(f"GUNUSE vehicle gun {idx[r]}: {v.get('name')} ({kind}, {vel:.0f} m/s, yaw {y.get('min')}..{y.get('max')}{' = arc 360' if fa_ else ''}{', level fire' if dir_ and not tp_.get('arc') else ''}{', ARC GUN: %.0f..%.0f deg up' % (-tp_['pitch'][1], -tp_['pitch'][0]) if tp_.get('arc') else ''}"
                          f"{', soldiers %.0f..%.0f m (data reach)' % (rg_[0], rg_[1]) if rg_ else ''}{', multi-seat' if multi_ else ''}) at ({v['x']:.0f},{v['z']:.0f}) teams {teams}")
         for r, gi in idx.items():
             v = veh.v.get(r)
@@ -405,15 +562,35 @@ class GunUse:
             D = self.gunner.dual_of(self.veh.v.get(inf["veh"]))
             return D is not None and self.gunner.dual_best(D, v)[0] is None
         except Exception: self.ctx.inc("gunuse_dual_exc"); return False
+    def nest_craft(self, inf, team, now):
+        """s8t461 MGNEST (rules at MGNEST_ON) -> how many crewed enemy craft afloat the team knows within NEST_CRAFT_M inside this MG nest's arc"""
+        if not (MGNEST_ON and inf and inf.get("kind") == "mg") or getattr(self, "veh", None) is None: return 0
+        c_ = self.__dict__.setdefault("_nestc", {}); k_ = (team, round(inf["pos"][0], 1), round(inf["pos"][2], 1)); h_ = c_.get(k_)
+        if h_ is not None and now - h_[0] < 1.0: return h_[1]
+        cr_ = getattr(self.gunner, "crew", None); nv_ = getattr(self.ctx, "naval", None); gx, gz = inf["pos"][0], inf["pos"][2]; n = 0
+        for v in self.veh.known_for(team, now):
+            if not self.veh.alive(v) or not occupied(v) or self.veh.vteam(v) in (team, None, 0) or v.get("x") is None: continue
+            d = math.hypot(v["x"] - gx, v["z"] - gz)
+            if not GUN_MIN_M <= d <= NEST_CRAFT_M: continue
+            if nv_ is not None and nv_.role(v) is not None: continue   # a ship: the coast guns' business
+            if not (v.get("vtype") == "VTLcvp" or (cr_ is not None and cr_.veh_wet(v))): continue
+            rel = wrap(math.degrees(math.atan2(v["x"] - gx, v["z"] - gz)) - inf["yaw"])
+            if inf["lo"] + 5.0 <= rel <= inf["hi"] - 5.0: n += 1
+        c_[k_] = (now, n); return n
     def arc_enemies(self, inf, team, now):
         n = 0; gx, gz = inf["pos"][0], inf["pos"][2]
-        if (inf.get("kind") == "at" or (inf.get("kind") in ("coast", "aa") and inf.get("direct"))) and getattr(self, "veh", None) is not None:   # v57: an AT gun is wanted for enemy vehicles the team knows in its arc; s8t332: + a level-firing cannon (the FH 88); review s8t332: 'aa' too, as the header / land_gun() say
+        inf["craft_n"] = 0
+        if MGNEST_ON and inf.get("kind") == "mg":   # s8t461 MGNEST (rules at MGNEST_ON): a loaded craft heading for its beach
+            nc_ = self.nest_craft(inf, team, now)
+            if nc_: inf["craft_n"] = nc_; n += ATTACK_GUN_MIN * nc_; self.ctx.inc("gunuse_nest_craft")
+        if (inf.get("kind") == "at" or (inf.get("kind") in ("coast", "aa") and (inf.get("direct") or inf.get("arc")))) and getattr(self, "veh", None) is not None:   # v57: an AT gun is wanted for enemy vehicles the team knows in its arc; s8t332: + a level-firing cannon (the FH 88); review s8t332: 'aa' too, as the header / land_gun() say
             for v in self.veh.known_for(team, now):
                 if self.veh.vteam(v) == team or not self.veh.alive(v): continue
                 if inf.get("kind") in ("coast", "aa") and (v.get("vtype") in PLANE_VTS + ("VTLcvp",) or not occupied(v) or (getattr(self.ctx, "naval", None) is not None and self.ctx.naval.role(v) is not None)): continue   # s8t332: crewed land targets only (ships / landing craft: the coast rule below); s8t347: + pcrew
                 if inf.get("kind") == "aa" and self.dual_skip(inf, v): self.ctx.inc("gunuse_dual_nohurt"); continue   # s8t431: no man for a Vierling because of a tank
                 d = math.hypot(v["x"] - gx, v["z"] - gz)
-                if not GUN_MIN_M <= d <= AT_GUN_MAX_M: continue
+                if inf.get("arc") and not inf["rmin"] <= d <= inf["rmax"]: continue   # s8t502 HOWITZER
+                if not inf.get("arc") and not GUN_MIN_M <= d <= AT_GUN_MAX_M: continue
                 if _G27.ATINF and v.get("vtype") in _G27.AT_CRAFT_VTS and d > _G27.AT_CRAFT_MAX_M: continue   # v59z227 (gunner AT_INF_V): the gunner does not fire at landing craft this far - no man for them
                 rel = wrap(math.degrees(math.atan2(v["x"] - gx, v["z"] - gz)) - inf["yaw"])
                 if inf["lo"] + 5.0 <= rel <= inf["hi"] - 5.0: n += 3
@@ -427,6 +604,7 @@ class GunUse:
                     tm = self.veh.vteam(v) if vt == "VTLcvp" else (c.own_team(v) if c is not None else None); rng = COAST_SEA_M
                 else:
                     if vt not in PLANE_VTS or (v.get("y") or 0.0) < inf["pos"][1] + 8.0: continue
+                    if ATKGUN_ON and self.atk_team(team, now) and not self._plane_fired(v, now): self.ctx.inc("gunuse_atk_plane_quiet"); continue   # s8t450 ATKGUN
                     tm = self.veh.vteam(v); rng = AA_AIR_M
                 if tm not in (1, 2) or tm == team: continue
                 d = math.hypot(v["x"] - gx, v["z"] - gz)
@@ -497,6 +675,7 @@ class GunUse:
             # knows enemies in that gun's arc (arc_enemies), the bot is free and close (holder of a control point the gun covers, or nearby), and
             # a bot on its way to an objective (OBJ) leaves its attack only for a gun with ATTACK_GUN_MIN or more known enemies in its arc [D]
             for gi in range(len(self.gunner.map)):
+                if ATKGUN_ON and now < self.atk_rest.get((team, gi), 0.0): self.ctx.inc("gunuse_atk_rest"); continue   # s8t450 ATKGUN: it saw nothing for the last man
                 if now < self.missing.get(gi, 0) or self._blocked(team, gi, now) or self.occupied(gi): continue   # v59z206: + a team's no-route block
                 inf = self.info(gi, team)
                 if not inf: continue
@@ -530,24 +709,32 @@ class GunUse:
                     # craft at the shore (crew.shore_craft plan, on foot or swimming) keeps that plan - the craft is its way across the water [D]
                     if pl.get("state") == "BOARD" and pl.get("shore_craft"): continue
                     cmd_ = getattr(self.ctx, "cmd", None)
+                    if FOLLOWSWIM_ON and cmd_ is not None and hasattr(cmd_, "following") and (cmd_.following(j, now) or cmd_.awaits_heli(j, now)): self.ctx.inc("gunuse_skip_follow"); continue   # s8t436 FOLLOWSWIM (rule at cmdsupport.FOLLOWSWIM_ON): the player's men stay with him
                     if cmd_ is not None and getattr(cmd_, "garrison_keep", None) and cmd_.garrison_keep(j, gx, gz): self.ctx.inc("gunuse_skip_garrison"); continue   # v59z83
                     pfn_ = getattr(self.ctx, "plane_free_near", None)   # s8t379 PLANEFIRST (rules at brainlib/objfield.py): a free plane near him comes before a gun
                     if pfn_ is not None and pfn_(j, b, team, now, PLANEFIRST_M, False) is not None: self.ctx.inc("gunuse_skip_plane"); continue
                     holder = pl.get("state") == "OBJHOLD" and pl.get("cp") in near_cps
                     d = math.hypot(inf["rear"][0] - b["x"], inf["rear"][1] - b["z"])
+                    if self.nav is not None: d = _wi509.walk_m(self.nav, b["x"], b["z"], inf["rear"][0], inf["rear"][1], d)   # s8t509 WAYIN (3)
                     jb_ = (self.ctx.__dict__.get("spawn_job") or {}).get(j)
-                    sj_ = bool(jb_ and jb_[2] == "gun" and jb_[0] == f"gun{gi}" and now - jb_[3] < 60.0 and d <= SPAWN_GUN_M)   # v59z52: spawned for this gun
-                    norm_ = ne > 0 and not (pl.get("state") == "OBJ" and ne < ATTACK_GUN_MIN - (1 if eag_ else 0))   # v59z30: attackers keep attacking unless the gun has a real field of fire; s8t339: one less on 'eager'
+                    sj_ = bool(jb_ and jb_[2] == "gun" and jb_[0] == f"gun{gi}" and now - jb_[3] < 60.0 and d <= (ARCWALK_M if ARCWALK_ON and inf.get("arc") else SPAWN_GUN_M))   # v59z52: spawned for this gun
+                    norm_ = ne > 0 and not (pl.get("state") == "OBJ" and not (sj_ and GUNJOB_ON) and ne < ATTACK_GUN_MIN - (1 if eag_ else 0))   # v59z30: attackers keep attacking unless the gun has a real field of fire; s8t339: one less on 'eager'
                     if norm_:
                         lim_ = max(HOLD_WALK_M if holder else NEAR_M, COAST_NEAR_M if inf.get("kind") in ("coast", "aa") and ne >= 3 else 0.0,   # v59z109: + AA guns (USER 2026-11-15; FACT [V replay 2vbg7sjgfc]: the best human took AA guns for 6 plane kills; [V s8t183]: gun_mount 2 all round)
-                                   EXPECT_WALK_M if (inf.get("exp") and pl.get("state") in ("HOLD", "OBJHOLD")) else 0.0) * (2.0 if eag_ else 1.0)   # s8t50: boats coming -> walk farther; v59z80: a defender walks EXPECT_WALK_M to a gun on the expected approach; s8t339: x2 on 'eager'
+                                   EXPECT_WALK_M if (inf.get("exp") and pl.get("state") in ("HOLD", "OBJHOLD")) else 0.0, NEST_WALK_M if (MGNEST_ON and inf.get("craft_n")) else 0.0) * (2.0 if eag_ else 1.0)   # s8t50: boats coming -> walk farther; v59z80: a defender walks EXPECT_WALK_M to a gun on the expected approach; s8t339: x2 on 'eager'
+                        if ATKGUN_ON and self.atk_team(team, now) and lim_ > (HOLD_WALK_M if holder else NEAR_M):   # s8t450 ATKGUN: a bleeding team walks to a gun only from near it
+                            lim_ = HOLD_WALK_M if holder else NEAR_M
+                            if d > lim_ and not sj_: self.ctx.inc("gunuse_atk_far")
+                        if ARCWALK_ON and inf.get("arc") and ne >= ATTACK_GUN_MIN and lim_ < d <= ARCWALK_M and not sj_ and self.arc_far(team, j, b, now): lim_ = ARCWALK_M; self.ctx.inc("gunuse_arc_walk")   # s8t504 ARCWALK
                         norm_ = sj_ or d <= lim_
                     sup_j = False
                     if not norm_:   # s8t344 (SUPPORT_ON): the support walk - its own reach, never back past the gun from nearer the point
                         if not sup_: continue
                         lim_ = SUPPORT_WALK_M * (2.0 if eag_ else 1.0)
+                        far_ = d > lim_ and ARCWALK_ON and inf.get("arc") and d <= ARCWALK_M and self.arc_far(team, j, b, now)   # s8t504 ARCWALK
+                        if far_: lim_ = ARCWALK_M
                         if d > lim_: continue
-                        if math.hypot(sup_[2] - b["x"], sup_[3] - b["z"]) < SUP_AHEAD * math.hypot(sup_[2] - gx, sup_[3] - gz): self.ctx.inc("gunuse_sup_ahead"); continue
+                        if math.hypot(sup_[2] - b["x"], sup_[3] - b["z"]) < (ARC_AHEAD if far_ else SUP_AHEAD) * math.hypot(sup_[2] - gx, sup_[3] - gz): self.ctx.inc("gunuse_sup_ahead"); continue
                         sup_j = True; holder = False
                     if rf_own_ is not None and not sup_j:   # s8t336 (PICK_OWN), after the cheap tests and the walk limit (review: reason_fn only for men in reach)
                         if not (jb_ and jb_[2] == "gun" and jb_[0] == f"gun{gi}" and now - jb_[3] < 60.0):   # a man spawned for this gun keeps his job
@@ -571,7 +758,7 @@ class GunUse:
                     if best is None or key < best[0]: best = (key, j, holder, d, d3_, sup_j)
                 if best:
                     _, j, holder, d, d3_, sup_j = best
-                    self.walk[j] = dict(gi=gi, t0=now, phase="2d", k=None, inf=inf, sol=self.ctx.bots[j].get("sol"), tu=0.0, tf=None, rear_ok=False, why="support" if sup_j else ("holder" if holder else "near"),
+                    self.__dict__.setdefault("_arcn", {}).pop(team, None); self.walk[j] = dict(gi=gi, team_=team, t0=now, phase="2d", k=None, inf=inf, sol=self.ctx.bots[j].get("sol"), tu=0.0, tf=None, rear_ok=False, why="support" if sup_j else ("holder" if holder else "near"),
                                         wt=max(WALK_TIMEOUT_S, d / 3.0 + 15.0) * (2.0 if "more_time" in fa_ else 1.0), fa=tuple(fa_))   # v59z81: a 170 m walk to a gun on the expected approach needs more than 40 s (sim: both first walkers timed out); s8t339: failaudit 'more_time' x2
                     if "entry_target" in fa_: self.walk[j]["rear_ok"] = True   # s8t339 (failaudit 'entry_target'): straight at the entry, no rear point first
                     if sup_j: self.sup_by[j] = gi; self.ctx.inc("gunuse_sup_pick")
@@ -580,6 +767,15 @@ class GunUse:
                     self.ctx.log(f"GUNUSE bot{j} team {team} takes gun {gi} at ({gx:.0f},{gz:.0f}) ({'holder of ' + ','.join(sorted(near_cps)) if holder else ('support' if sup_j else 'nearby')}, {d:.0f} m {'of walking to its floor' if d3_ is not None else 'to the rear point'}): {why_}")
                     if d3_ is not None: self.ctx.inc("gunuse_storey_pick")
                     if inf.get("exp") and not sup_j: self.ctx.inc("gunuse_expect_pick")
+    def _raised(self, inf):
+        """s8t449 TOWERGUN (rules at TOWERGUN_ON): the gun's entry stands TOWER_DY or more above the terrain under it (a tower / platform gun)"""
+        if not TOWERGUN_ON: return False
+        T = getattr(self.ctx, "terr", None); ent = inf.get("entry")
+        if T is None or not ent or len(ent) < 3: return False
+        try: he = T.h_in(ent[0], ent[2])
+        except Exception: return False
+        if he is None or float(ent[1]) - float(he) < TOWER_DY: return False
+        self.ctx.inc("gunuse_tower"); return True
     def _same_ground(self, b, ent):
         """s8t340 (TRENCH_ON): walker b and the gun entry ent (x, y, z) both at ground level - the entry TRENCH_DOWN_M below .. TRENCH_UP_M above the
         terrain under it, the walker's feet (position - 1 m) no more than TRENCH_UP_M above the terrain under him (ctx.terr = the vnav.bin heights;
@@ -603,6 +799,14 @@ class GunUse:
         kb = nv.open_k(bx, bz, 3)
         if kb is None: return None
         return tuple(sorted(n for n, f in fd.items() if f[kb] != NAV_INF)) or None
+    def _miss(self, gi, now):
+        """s8t494 GUNLOST: a gun that refuses every man near it (shot up, not respawned) is left alone twice as long each time, GUN_MISSING_S .. GUN_LOST_MAX_S, until somebody sits in it. FACT [V server round 12-21: gun 1 of the
+        Lumbermill shot up at 17:17, seven men sent into its room one after the other, every 60 s, each pressed E three times]. -> seconds"""
+        n = self.__dict__.setdefault("miss_n", {}); c = n[gi] = n.get(gi, 0) + 1 if GUNLOST_ON else 1
+        s = min(GUN_LOST_MAX_S, GUN_MISSING_S * 2 ** (c - 1)); self.missing[gi] = now + s; return s
+    def _cut_off(self, f, b):
+        """s8t494 GUNFIN: the open ground this man stands on (or beside) has no way to the point of field f: waypoint_f would start from the nearest cell that has one, through the wall between"""
+        k = self.nav.open_k(b["x"], b["z"]); return k is not None and f[k] == NAV_INF
     def _bnode_at(self, inf):
         """review s8t340: the building-map node at the gun's entry (bnode), None when there is no building map / node; kept per gun"""
         bn = getattr(self, "bnode", None)
@@ -619,6 +823,19 @@ class GunUse:
         if fl: return lambda kk: any(f[kk] != NAV_INF for f in fl)
         fa_ = getattr(nv, "fin_any", None)
         return fa_ if fa_ is not None else (lambda kk: True)
+    def _inside_gun(self, inf, b):
+        """s8t441 GUNSPOT: no open ground a walker reaches within 2 m of the gun's entry, but a building node people can get to within 1.6 m"""
+        ex, ey, ez = inf["entry"]; nd = self._bnode_at(inf)
+        if nd is None or math.dist((nd[0], nd[1] + 1.0, nd[2]), (ex, ey, ez)) > 1.7: return False
+        live_ = getattr(self, "bnode_live", None)
+        if live_ is not None and not live_(nd): return False
+        nv = self.nav; ok_ = self._reach_ok(self._reach_fields(b["x"], b["z"]))
+        for oz in range(-2, 3):
+            for ox in range(-2, 3):
+                kk = nv._k(ex + ox, ez + oz)
+                if kk is None or nv.grid[kk] or not ok_(kk): continue
+                if math.hypot(nv.x0 + kk % nv.w + 0.5 - ex, nv.z0 + kk // nv.w + 0.5 - ez) <= 2.0: return False   # open ground a man walks to, beside the entry
+        return True
     def _rear_open(self, rx, rz, fn_):
         """review s8t340 (FACT [V Broodseinde nav + fields_clean.bin]: Stokes (612,840)'s rear point (612.1,840.4) has open cell (611,847) within 7 m - a pocket
         no walking field reaches; the walks ended 'no route on the walking map', booked 'no route'): the open cell nearest the rear point within 7 m that
@@ -690,6 +907,11 @@ class GunUse:
                     if self.ctx.rn("gunuse_nrgrow_log") <= 20: self.ctx.log(f"GUNUSE t{tm_} gun {gi}: no route {n_} times in a row - team keeps off it {blk_:.0f} s")
             self.__dict__.setdefault("tblock", {})[(tm_, gi)] = now + blk_
     def _blocked(self, team, gi, now): return now < self.__dict__.get("tblock", {}).get((team, gi), 0.0)
+    def contested(self, i, now):
+        """s8t506 GUNFLANK (rule at GUNFLANK_ON): bot i just left his gun because of an enemy beside / behind it -> his team sends nobody there for GUN_CONTEST_S"""
+        gi = self.__dict__.get("last_gi", {}).pop(i, None); tm_ = self.hits.team.get(i) if self.hits is not None else None
+        if not GUNFLANK_ON or gi is None or tm_ not in (1, 2): return False
+        tb = self.__dict__.setdefault("tblock", {}); tb[(tm_, gi)] = max(tb.get((tm_, gi), 0.0), now + GUN_CONTEST_S); self.ctx.inc("gunuse_flank_block"); return True
     def _n3dwait(self, i):
         """s8t342 review: the building walker has him wait (a stair yield) or step aside (make-way) - no GWSTILL stall"""
         f_ = getattr(self, "n3dwait", None)
@@ -712,7 +934,8 @@ class GunUse:
         the walk ends, the E press that put him in is booked (limits GUN) and the listeners hear 'mounted' (failure ledger / vehicle learner)"""
         w = self.walk.pop(i, None)
         if w is None: return False
-        self.ctx.inc("gunuse_mounted"); self.ctx.log(f"GUNUSE bot{i} in gun {w['gi']} after {now - w['t0']:.0f} s")
+        self.__dict__.setdefault("last_gi", {})[i] = w["gi"]   # s8t506 GUNFLANK
+        self.__dict__.setdefault("miss_n", {}).pop(w["gi"], None); self.ctx.inc("gunuse_mounted"); self.ctx.log(f"GUNUSE bot{i} in gun {w['gi']} after {now - w['t0']:.0f} s")
         if NRGROW_ON and self.hits is not None: (self.__dict__.get("nrcount") or {}).pop((self.hits.team.get(i), w["gi"]), None)   # s8t365 NRGROW: a man got in - the count starts again
         if self.limits is not None and w.get("use_d") is not None and now - w.get("tu", -1e9) < 4.0:   # s8t339 (limits GUN): the E press that put him in
             try: self.limits.gun_entry(w["inf"].get("gk"), w["use_d"], True)
@@ -736,6 +959,8 @@ class GunUse:
                 # by other bots): the way to a gun with an enemy that close is contested -> nobody is sent to that gun for GUN_CONTEST_S [D]
                 self.missing[w["gi"]] = max(self.missing.get(w["gi"], 0), now + GUN_CONTEST_S); self.abandon(i, "enemy seen within 15 m", now); return False
         if now - w["t0"] > (w.get("wt", WALK_TIMEOUT_S) + WALK3D_TIMEOUT_S if w.get("b3") else w.get("wt", WALK_TIMEOUT_S) + FINAL_TIMEOUT_S) and w["phase"] != "final": self.abandon(i, "timeout", now); return False
+        if GUNSTUCK_ON and w["phase"] != "final" and stuck_walk(w, b["x"], b["z"], getattr(self.ctx, "stuck_at", {}).get(i), getattr(self.ctx, "frozen", False)):   # s8t498 GUNSTUCK
+            self.ctx.inc("gunuse_stuck_walk"); self._team_block(i, w["gi"], now); self.abandon(i, f"stood still, stuck {GUNSTUCK_N} times within {GUNSTUCK_M:.0f} m on the walk ({b['x']:.1f},{b['z']:.1f})", now); return False
         pl = w.setdefault("pl", dict(state="GUNWALK", target=None))
         # v59z81 INSIDE A BUNKER (USER 2026-11-12: 'why is that? If the MG is on the map it should be accessible'. FACTS [V s8t150 + map files]:
         # gun 8 at (874,1214) stands INSIDE the bunker at the Suribachi-bottom flag - its entry AND its rear point lie in blocked cells of the
@@ -753,8 +978,14 @@ class GunUse:
             # s8t340 (REARFB): a vehicle gun whose rear point has no open cell within 7 m too (review s8t340: one the old 2D start reached keeps it -
             # Iwo Defgun / AA guns have a blocked rear CELL, an open one within 7 m and a building node at the entry)
             rb_ = REARFB_ON and (kr is None or self.nav.grid[kr]) and self._rear_open(inf["rear"][0], inf["rear"][1], self._reach_fields(b["x"], b["z"])) is None
-            vok_ = not inf.get("veh") or rb_
-            if bn is not None and getattr(self, "bwalk", None) is not None and vok_ and (kr is None or self.nav.grid[kr] or self.fails(i, w["gi"]) >= 1):
+            rs_ = self._raised(inf)   # s8t449 TOWERGUN (rules at TOWERGUN_ON)
+            vok_ = not inf.get("veh") or rb_ or rs_
+            in_ = False
+            if GUNSPOT_ON and not vok_ and bn is not None:   # s8t441 GUNSPOT (rule at GUNSPOT_ON): a vehicle gun no open ground comes near, but a man's place in the building does
+                try: in_ = self._inside_gun(inf, b)
+                except Exception: self.ctx.inc("gunspot_exc")
+                vok_ = in_
+            if bn is not None and getattr(self, "bwalk", None) is not None and vok_ and (kr is None or self.nav.grid[kr] or in_ or rs_ or self.fails(i, w["gi"]) >= 1):
                 try: g3 = bn(*inf["entry"])
                 except Exception: g3 = None
                 if g3:
@@ -766,6 +997,7 @@ class GunUse:
                 if math.dist((ex_, ey_, ez_), (b["x"], b["y"], b["z"])) < self.reach(inf) and now - w["tu"] > 1.1:
                     w["tu"] = now; w["use_d"] = round(math.dist((ex_, ey_, ez_), (b["x"], b["y"], b["z"])), 2); self.ctx.send(f"use {i}"); self.ctx.inc("gunuse_use"); self.ctx.inc("gunuse_use_3d")
             r3 = self.bwalk(i, b, pl, now, w["b3"])
+            if r3 == "FAIL" and (pl.get("bw") or {}).get("noway"): r3 = "STALL"; w["st3s"] = 4.0; w["no_in"] = pl["bw"]["noway"] == "goal"; self.ctx.inc("gunuse_3d_noway")   # s8t509 OTHERWAY: no route; the gun is not marked
             if r3 not in ("DONE", "FAIL") and (pl.get("bw") or {}).get("phase", "2d") == "2d":   # v59z206: bwalk's street leg standing still (no route to the door either - gun 17's node is a door outside; a man spawned inside a bunker for a gun outside) gives up after STALL3D_S, not after 140 s; inside, nav3d rules
                 w.pop("ps3", None)   # s8t342: the inside stall clock starts again when the walk comes back in
                 p3 = w.get("p3")
@@ -776,6 +1008,13 @@ class GunUse:
                 if ps_ is None or w.get("gap_") or self._n3dwait(i) or math.hypot(b["x"] - ps_[0], b["z"] - ps_[1]) > GWSTILL_M or abs(b["y"] - ps_[2]) > 1.5 or getattr(self.ctx, "frozen", False): w["ps3"] = (b["x"], b["z"], b["y"], now)
                 elif now - ps_[3] > GWSTILL_S: r3 = "STALL"; w["st3s"] = GWSTILL_S; self.ctx.inc("gunuse_3d_still")
             if r3 == "DONE": w["phase"] = "final"; w["tf"] = now; self.ctx.inc("gunuse_3d_done")
+            elif r3 in ("FAIL", "STALL") and near_gun(w, inf, b, self.reach(inf)):
+                w["phase"] = "final"; w["tf"] = now; w["rear_ok"] = True; w["pl"] = dict(state="GUNWALK", target=None); self.ctx.inc("gunuse_near3")
+                if self.ctx.rn("gunuse_near3") <= 30: self.ctx.log(f"GUNNEAR bot{i} gun {w['gi']}: the building walk ends at the gun ({math.hypot(inf['entry'][0] - b['x'], inf['entry'][2] - b['z']):.1f} m from its entry) - in from here")
+                if getattr(self, "leave3d", None) is not None:
+                    try: self.leave3d(i, now, "gunnear3")
+                    except Exception: pass
+                self.stop(i); return True
             elif r3 in ("FAIL", "STALL"):
                 if w.get("rb3") and not w.get("via_no2d") and not w.get("rfb3"):
                     # final review s8t340 (REARFB): a walk sent through the building map because no reachable open cell lies within 7 m of the rear point
@@ -794,8 +1033,8 @@ class GunUse:
                 # walked for the Axis beach MG gun 1; a man spawned inside the west bunker for gun 0 outside), only frees the bot
                 if r3 == "FAIL" and not w.get("via_no2d"):
                     self.ctx.inc("gunuse_3d_fail"); self._fail(i, w["gi"], now)   # s8t332: per team (ERAD_ON)
-                if w.get("via_no2d"): self._team_block(i, w["gi"], now)
-                self.abandon(i, "no route through the building map" if r3 == "FAIL" else f"stood {w.get('st3s', STALL3D_S):.0f} s on the building-map walk", now); return False
+                if w.get("via_no2d") or w.get("no_in"): self._team_block(i, w["gi"], now)   # s8t509: + no way into its trench is known
+                self.abandon(i, "no route through the building map" if r3 == "FAIL" else f"stood {w.get('st3s', STALL3D_S):.0f} s on the building-map walk{' (no way in known)' if w.get('no_in') else ''} at ({b['x']:.0f},{b['z']:.0f})", now); return False
             else: return True
         if w["phase"] == "2d" and GWSTILL_ON:   # s8t342 GWSTILL (rule at GWSTILL_S)
             ps_ = w.get("ps")
@@ -844,13 +1083,21 @@ class GunUse:
                 if w["k"] >= 0: w["ax"] = self.nav.x0 + w["k"] % self.nav.w + 0.5; w["az"] = self.nav.z0 + w["k"] // self.nav.w + 0.5
             if math.hypot(w["ax"] - b["x"], w["az"] - b["z"]) < 2.5 or math.hypot(inf["rear"][0] - b["x"], inf["rear"][1] - b["z"]) < 1.0:
                 w["phase"] = "final"; w["tf"] = now
+            elif gun_side(w, inf, b, now):   # s8t490 (rule at gun_side)
+                w["phase"] = "final"; w["tf"] = now; self.ctx.inc("gunuse_side")
+                if self.ctx.rn("gunuse_side") <= 20: self.ctx.log(f"GUNSIDE bot{i} gun {w['gi']}: at the gun already ({math.hypot(inf['entry'][0] - b['x'], inf['entry'][2] - b['z']):.1f} m from its entry) - in from here")
             elif now - w["t0"] > w.get("wt", WALK_TIMEOUT_S): self.abandon(i, "walk timeout", now); return False
             else:
+                rx_ = getattr(self, "roomx", None)   # s8t494 ROOMEXIT (bf42brain.room_exit): out of a closed-off room by its door first
+                if rx_ is not None and rx_(i, b, now): w.pop("noroute_t0", None); return True
                 pr_ = self.nav.path_to(w, b["x"], b["z"], w["k"], now) if hasattr(self.nav, "path_to") else None   # v53h: coarse-field path instead of a 1 m point field
                 if pr_ == "wait": self.stop(i); return True
                 if pr_ is not None: wp = pr_[0]; pl["wp2d_pts"] = pr_[1]; self.ctx.inc("gunuse_path")
                 else:
-                    pl.pop("wp2d_pts", None); f = self.nav.point_field(w["k"]); wp = self.nav.waypoint_f(f, None, b["x"], b["z"]) if f is not None else None
+                    pl.pop("wp2d_pts", None); f = self.nav.point_field(w["k"])
+                    if GUNFIN_ON and f is not None and not inf.get("veh") and self._cut_off(f, b) and self._bnode_at(inf) is not None: f = None; self.ctx.inc("gunuse_cutoff")   # s8t494 GUNFIN
+                    elif rx_ is not None and f is not None and self._cut_off(f, b) and rx_(i, b, now, True): w.pop("pk", None); w.pop("pp", None); w.pop("noroute_t0", None); return True   # the gun stands outside, he is in the room
+                    wp = self.nav.waypoint_f(f, None, b["x"], b["z"]) if f is not None else None
                 if wp is None:
                     # v59z206 NO 2D ROUTE -> THE BUILDING MAP (USER 2026-11-29 03:31 Omaha: 'Axis bots suddenly didn't man the bunker MG's overlooking the
                     # beach?'. FACTS [V replays + brain logs, scratchpad rep_mgman.py / test_gunreach.py]: the bunkers' second MG42s, gun 4 (944,1131)
@@ -876,12 +1123,16 @@ class GunUse:
                         self._team_block(i, w["gi"], now); self.abandon(i, "no route on the walking map", now); return False
                     self.stop(i); return True
                 w.pop("noroute_t0", None)
-                pl.pop("arrive_m", None); pl["target"] = (wp[0], wp[1]); self.mover.step(i, b, pl, now); return True
+                # s8t506 WALKARR. FACT [V audit]: the mover calls 1.0 m 'there' and (ARRHOLD) stands the man still at a point he comes back to; the walk drops a point only within 0.8 m: 19 gun walks of 10 rounds ended 'stood still 30 s'
+                # 0.79-1.04 m from such a point, 478 man-seconds. RULE [D] (switch walkarr; also vehicles.steal_step): on such a walk a point is reached at 0.3 m - it is dropped before that
+                if WALKARR_ON: pl["arrive_m"] = 0.3
+                else: pl.pop("arrive_m", None)
+                pl["target"] = (wp[0], wp[1]); self.mover.step(i, b, pl, now); return True
         ex, ey, ez = inf["entry"]
         d = math.hypot(ex - b["x"], ez - b["z"]); d3 = math.dist((ex, ey, ez), (b["x"], b["y"], b["z"]))
         fa_ = w.get("fa") or (); ft_ = FINAL_TIMEOUT_S * (2.0 if "more_time" in fa_ else 1.0) + (w.get("fb_d") or 0.0) / REARFB_SPD   # s8t339 (failaudit 'more_time'); s8t340 (REARFB): + the straight walk from the open ground
         if now - w["tf"] > ft_:
-            if self.noentry.get(i, 0) >= 3 and d3 < 1.2: self.missing[w["gi"]] = now + GUN_MISSING_S; self.ctx.inc("gunuse_missing")
+            if self.noentry.get(i, 0) >= 3 and d3 < 1.2: self._miss(w["gi"], now); self.ctx.inc("gunuse_missing")
             if self._fail(i, w["gi"], now, both=d3 > self.reach(inf)):   # (stopped outside the entry reach = the ground; inside it the game refused = this team only)   # v59z80: gun 8 was walked to ten times in s8t150 and never entered; s8t332: per team; s8t361: both teams (FAILBOTH_ON)
                 self.ctx.log(f"GUNUSE gun {w['gi']}: entry not reached {GUN_FAIL_N} times ({d3:.2f} m short) - left alone for {GUN_UNREACH_S:.0f} s" + (f" by team {self.hits.team.get(i)}" if ERAD_ON else ""))
             self.abandon(i, f"final approach timeout ({d3:.2f} m from the entry)", now); return False
@@ -890,9 +1141,15 @@ class GunUse:
         # s8t339 (limits GUN EXPLORE): in the last half of the final approach E is also pressed from up to EXPLORE_M beyond the reach - an entry from there
         # teaches the template's real entry reach (brainlib/limits.py)
         expl_ = (not close and self.limits is not None and not inf.get("rad") and now - w["tf"] > 0.5 * ft_ and d3 < rch_ + ENTRY_EXPLORE_M)
+        if GUNSPOT_ON and not close and not expl_ and inf.get("rad"):   # s8t441 GUNSPOT: he can get no nearer - E from here (the game takes it from metres away)
+            fs_ = w.get("fs")
+            if fs_ is None or math.hypot(b["x"] - fs_[0], b["z"] - fs_[1]) > 0.3: w["fs"] = (b["x"], b["z"], now)
+            elif now - fs_[2] > GUNSPOT_STILL_S and d3 < GUNSPOT_E_M: expl_ = True; self.ctx.inc("gunspot_e")
         if (close or expl_) and now - w["tu"] > (1.1 if close else 2.0):
             w["tu"] = now; w["use_d"] = round(d3, 2); self.ctx.send(f"use {i}"); self.ctx.inc("gunuse_use")
             if expl_: self.ctx.inc("gunuse_use_explore")
+        if GUNNOENTRY_ON and close and d < GUNHOLD_M:   # s8t476 GUNNOENTRY: at the entry - stand and press E, no stepping round it
+            self.stop(i); self.ctx.inc("gunuse_close_hold"); return True
         tgt = (ex, ez)
         if not w["rear_ok"] and b.get("terr") is not None and (b["y"] - 1.0) - b["terr"] > 3.0 and abs((b["y"] - 1.0) - ey) < 1.2:
             w["rear_ok"] = True; self.ctx.inc("gunuse_raised_level")   # v59z173: up on a raised gun's platform (a ladder climbed) - its rear point is at the ladder below
@@ -959,6 +1216,11 @@ class GunUse:
             except Exception as e_:
                 self.ctx.inc("gunuse_vefix_exc")
                 if self.ctx.rn("gunuse_vefix_exc") <= 3: self.ctx.log(f"GUNUSE vehicle entry fix failed {e_!r}")
+        if GUNNOENTRY_ON and w is not None and w["inf"].get("rad") and "noentry" in d:   # s8t476 GUNNOENTRY: a vehicle gun that keeps refusing (taken / destroyed / not respawned)
+            w["ne_v"] = w.get("ne_v", 0) + 1
+            if w["ne_v"] > ENTRY_NOENTRY_N:
+                now_ = __import__("time").time(); ms_ = self._miss(w["gi"], now_); self.ctx.inc("gunuse_vnoentry_missing")
+                self.abandon(i, f"{w['ne_v']} x noentry at vehicle gun {w['gi']} (taken / destroyed / not respawned) - left for {ms_:.0f} s", now_); return
         if ERAD_ON and w is not None and not w["inf"].get("rad") and ("noentry" in d or "wrongteam" in d):   # s8t332: the game refuses this team's E within the gun's reach
             b = self.ctx.bots.get(i) or {}; ent_ = w["inf"].get("entry")
             try: d3_ = math.dist(tuple(ent_), (b["x"], b["y"], b["z"]))
@@ -978,8 +1240,8 @@ class GunUse:
                     # when the refusal is about the team ('wrongteam', no entry of this team in byTeam, or a teamLock naming the other team); else the old 60 s 'missing'
                     sp_ = self.gunner.map[w["gi"]] if 0 <= w["gi"] < len(self.gunner.map) else {}; by_ = sp_.get("byTeam") or {}; lk_ = sp_.get("teamLock")
                     if "wrongteam" not in d and str(tm_) in by_ and lk_ in (None, 0, "0", tm_, str(tm_)):
-                        now_ = __import__("time").time(); self.missing[w["gi"]] = now_ + GUN_MISSING_S; self.ctx.inc("gunuse_noentry_missing")
-                        self.abandon(i, f"{w['ne_in']} x noentry {d3_:.2f} m from the entry of gun {w['gi']} (destroyed / not respawned / taken) - left for {GUN_MISSING_S:.0f} s", now_)
+                        now_ = __import__("time").time(); ms_ = self._miss(w["gi"], now_); self.ctx.inc("gunuse_noentry_missing")
+                        self.abandon(i, f"{w['ne_in']} x noentry {d3_:.2f} m from the entry of gun {w['gi']} (destroyed / not respawned / taken) - left for {ms_:.0f} s", now_)
                         return
                     if tm_ in (1, 2): self.__dict__.setdefault("tblock", {})[(tm_, w["gi"])] = __import__("time").time() + GUN_UNREACH_S
                     self.ctx.inc("gunuse_team_refused")

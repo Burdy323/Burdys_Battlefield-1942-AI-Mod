@@ -31,7 +31,7 @@ Model (design choices, tunable; target size UNVERIFIED):
   preferred = largest r with ttk <= max(PREF_TTK, PREF_REL x the weapon's best ttk); maximum = largest r with ttk <= MAX_TTK, capped by speed*ttl and view distance
 High damage + accuracy with low rate of fire -> long ranges; low damage/accuracy with high rate of fire -> short (user rule 2026-10-26).
 """
-import json, math, os, struct
+import json, math, os, struct, time
 from .core import HERE, person_row
 from . import switches as _sw
 # s8t333 (USER FH Foy 03:06: 'bots in Forgotten Hope are not very accurate, nor do they engage at longer distances ... Weapons in Forgotten Hope
@@ -288,16 +288,18 @@ def steady_ok(w, r, extra, hh=HALF_H):
     if not w or w.get("spread_deg") is None: return True
     b = float(w["spread_deg"]); p0 = p_hit(r, b, hh)
     return p0 <= 0.0 or p_hit(r, b + max(0.0, extra), hh) >= STEADY_FRAC * p0
-def steady_x(r, b, hh=HALF_H):
-    """s8t333: the largest extra spread (deg) a shot at range r from a weapon of base spread b may carry and still pass steady_ok"""
+def steady_x(r, b, hh=HALF_H, frac=None):
+    """s8t333: the largest extra spread (deg) a shot at range r from a weapon of base spread b may carry and still pass steady_ok
+    (s8t444: frac = another share of the steady hit chance, e.g. the burst stop / resume of fight.burst_ok)"""
+    fr_ = STEADY_FRAC if frac is None else frac
     p0 = p_hit(r, b, hh)
     if p0 <= 0.0: return 0.0
     hi = max(1.0, 20.0 * b)
-    if p_hit(r, b + hi, hh) >= STEADY_FRAC * p0: return hi
+    if p_hit(r, b + hi, hh) >= fr_ * p0: return hi
     lo = 0.0
     for _ in range(18):
         mid = 0.5 * (lo + hi)
-        if p_hit(r, b + mid, hh) >= STEADY_FRAC * p0: lo = mid
+        if p_hit(r, b + mid, hh) >= fr_ * p0: lo = mid
         else: hi = mid
     return lo
 def steady_wait_s(w, r, pose=0, hh=HALF_H):
@@ -320,19 +322,37 @@ def settle_s(w):
     try: return float(sd[0]) / float(sd[3]) * TICK_S if sd and len(sd) > 3 and sd[3] else 0.0
     except (TypeError, ValueError): return 0.0
 
+# s8t444 BURSTTTK (USER 2026-12-14 Charlie Don't Surf: 'Bots don't seem to engage at far enough distances with these weapons in Eve of Destruction. For
+# example, I didn't notice infantry firing at each other over the bridge despite me having longer range kills. Bots instead just ran at me whilst getting
+# shot.'). FACTS [V weapons_EoD.json through ranges(w, 350) - session scratchpad eodrange.py]: (preferred, maximum) m standing / prone - M16 (100, 110) /
+# (105, 115), XM177 the same, AK47 (105, 120) / (120, 130), M60 / RPD (75, 120) / (165, 210); ttk prone at 200 m M16 23.6 s, AK47 16.9 s, at 300 m M16
+# inf - while M14_Singleshot / SKS / M1Garand (single shots, paced since s8t333) read (350, 350). ttk modelled an automatic weapon as one held trigger
+# (the fire term grows to its cap and every later round flies wide) but the bots fire it in bursts (fight.burst_ok: a burst stops when the hit chance
+# falls under BURST_STOP x the steady one and resumes at BURST_RESUME x) - the model left out the pauses that make an M16 hit at 200 m. With fight's
+# in_range / advance_m reading these maxima, an M16 bot 150 m from its target ran at it instead of firing. RULE [D] (switch burstttk): an automatic
+# weapon's ttk = the better of held fire and the burst rhythm (rounds until the hit chance is under TTK_BURST_STOP of the steady one, then the wait
+# until it is back at TTK_BURST_RESUME; = fight.BURST_STOP / BURST_RESUME). 0 = held fire only, as before.
+BURST_TTK_ON = _sw.flag("burstttk", True)
+TTK_BURST_STOP, TTK_BURST_RESUME = 0.4, 0.95   # = fight.BURST_STOP, BURST_RESUME
 def ttk(r, w, pose=0):
     """Expected seconds to kill at range r with sustained (held) fire from a still shooter in pose 0/1/2 (stand/crouch/prone)."""
     if w.get("rpm") is None or w.get("spread_deg") is None or w.get("damage") is None: return float("inf")   # v56b (s7t22: 81 exceptions - a mod weapon without minDev in its files reached ttk through fight.sidearm): unknown stats = no modelled kill
+    t_ = _ttk(r, w, pose)
+    if BURST_TTK_ON and w.get("single") is False: t_ = min(t_, _ttk(r, w, pose, burst=True))   # s8t444 BURSTTTK: an automatic weapon fired in bursts
+    return t_
+def _ttk(r, w, pose=0, burst=False):
     rof = w["rpm"] / 60.0; ticks = max(1, math.ceil(round(1.0 / (rof * TICK_S), 3))); dt = ticks * TICK_S; dmg = damage_at(w, r)
     cap, add, rec = (w.get("fire_dev") or [0.0, 0.0, 0.0])[:3]
     rec_tick = rec / (w.get("dev_mod") or (1.0, 1.0, 1.0))[pose]
     fire, done, t, mag = 0.0, 0.0, 0.0, w.get("mag") or 10**9
     xs = steady_x(r, w["spread_deg"]) if (PACED_TTK and w.get("single") and rec_tick > 0 and add) else None   # s8t333: paced single shots
+    xb = (steady_x(r, w["spread_deg"], frac=TTK_BURST_STOP), steady_x(r, w["spread_deg"], frac=TTK_BURST_RESUME)) if (burst and rec_tick > 0 and add) else None   # s8t444
     for n in range(MAX_SHOTS):
         done += shot_hits(r, w["spread_deg"] + fire, w) * dmg   # v59z130: pellets
         if done >= TARGET_HP: return t
         fire = min(cap, fire + add) if cap > 0 else fire
-        k = ticks if xs is None or fire <= xs else max(ticks, math.ceil((fire - xs) / rec_tick - 1e-9))   # s8t333: wait until the gate passes
+        if xb is not None: k = ticks if fire <= xb[0] else max(ticks, math.ceil((fire - xb[1]) / rec_tick - 1e-9))   # s8t444: burst over -> wait for the resume
+        else: k = ticks if xs is None or fire <= xs else max(ticks, math.ceil((fire - xs) / rec_tick - 1e-9))   # s8t333: wait until the gate passes
         t += k * TICK_S; fire = max(0.0, fire - rec_tick * k)
         if (n + 1) % mag == 0: t += w.get("reload") or 0.0; fire = 0.0   # reload >> recovery time for every weapon read
     return float("inf")
@@ -342,6 +362,7 @@ ENABLE_RANGES = True    # v18: user OK'd the numbers 2026-10-26 (stand/crouch/pr
 _RCACHE = {}   # v48s (step 3 profile t96d: ranges() = 61% of the brain's CPU, ~150 ttk() runs per call): pure function of (stats, view, pose)
 def _key(v): return tuple(v) if isinstance(v, list) else v
 
+REACH_KEEP_S = 2.0
 def ranges(w, view=None, pose=0):
     """-> (preferred, maximum) metres, or None if the stats needed are unknown (or ENABLE_RANGES is off). Memoised (same inputs = same result)."""
     if not ENABLE_RANGES: return None
@@ -350,6 +371,11 @@ def ranges(w, view=None, pose=0):
     if k not in _RCACHE: _RCACHE[k] = _ranges(w, view, pose)
     return _RCACHE[k]
 
+# s8t490 FOGREACH. FACTS [V soak 12-21 04:52-05:08, FH_Omaha_Charlie, fog -5..283 m = sight 139 m]: the reach is tried in steps of R_STEP, so every rifle ended at 135 m, while the MG crews fire at men to the full 139 m
+# (perception.CREW_SOLDIER_M): 171 of the first 171 Allied dead fell 136-138 m from their killer, 'TGTRANGE ... at 137 m is beyond the reach of every weapon it carries (135 m)', the Allies hit nobody in 6 minutes (0 : 171).
+# RULE: a weapon that still kills at the last step before the sight limit reaches the sight limit itself. Switch fogreach
+try: FOGREACH_ON = _sw.flag("fogreach", True)
+except Exception: FOGREACH_ON = True
 def _ranges(w, view=None, pose=0):
     if not w or any(w.get(k) is None for k in ("damage", "rpm", "spread_deg", "dev_mod")): return None
     cap = 2000.0
@@ -363,6 +389,9 @@ def _ranges(w, view=None, pose=0):
         if t <= pref_t: pref = r
         if t <= MAX_TTK: mx = r
         r += R_STEP
+    if FOGREACH_ON and view and cap == view and mx is not None and mx < cap < mx + R_STEP and ttk(cap, w, pose) <= MAX_TTK:
+        if pref == mx: pref = cap
+        mx = cap
     return (pref or R_MIN, mx or R_MIN)
 
 def model_inputs(raw):
@@ -391,6 +420,22 @@ def armour_defs(db):
     defs = {d for r in rows for d, c in r.items() if c}
     return {d for d in defs if sum(1 for r in rows if not r.get(d)) >= ARMOUR_ZERO_SHARE * len(rows)}
 
+# s8t498 DEVDEF. FACTS [V EoD objects/handweapons/svd, m40, m21: no setMinDev / setDevMod line; FH and BF1918 pistols (Colt, WalterP38, TT33, Webley ..): no setDevMod; the base game's K98Sniper / No4Sniper write neither and the live
+# read of the running game gave minDev 0, devMod 1/1/1, fireDev 0/0/0 = what the game takes for a missing line; Hue 12-22: 'sidearm SmithWessonModel12 at 33 m (ttk 0.9 s vs M40 inf s)', 'IDLE sees 6 at 82.7 m weapon=SVD', scouts
+# 'reach 45 m']: without these values ranges() / ttk() know nothing, so a sniper's reach was his pistol's (45 m): no fire beyond, and the pistol out at 40 m. RULE: a firearm (projectile of DEVDEF_V m/s and more, so no rocket, blade
+# or deploy kit) without the lines gets the game's defaults when the file is loaded. Switch devdef
+DEVDEF_V = 150.0
+try: DEVDEF_ON = _sw.flag("devdef", True)
+except Exception: DEVDEF_ON = True
+def dev_defaults(db):
+    """-> db, the firearms without accuracy lines filled with the game's defaults"""
+    if not DEVDEF_ON: return db
+    for q in db.values():
+        if not isinstance(q, dict) or not isinstance(q.get("velocity"), (int, float)) or q["velocity"] < DEVDEF_V or not q.get("soldierCells"): continue
+        for k, v in (("minDev", 0.0), ("devMod", [1, 1, 1]), ("fireDev", [0.0, 0.0, 0.0])):
+            if q.get(k) is None: q[k] = v if not isinstance(v, list) else list(v)
+    return db
+
 class Weapons:
     """Per-mod cache of weapon stats keyed by the weapon's template name (the join key between game memory and mod files).
     Template name per bot is resolved from memory with peeks (chain verified by weapdump v55):
@@ -398,7 +443,7 @@ class Weapons:
     def __init__(self, ctx, mod="bf1942"):
         self.ctx, self.mod = ctx, mod
         self.path = os.path.join(HERE, f"weapons_{mod}.json")
-        try: self.db = json.load(open(self.path))
+        try: self.db = dev_defaults(json.load(open(self.path)))
         except (OSError, ValueError): self.db = {}
         self.log_modes()
         self.view = None    # view distance of the running map (UNKNOWN until read from the game)
@@ -757,15 +802,22 @@ class Weapons:
         cur = self.template_of(i)
         if cur: names.add(cur)
         best = None
+        c_ = self.__dict__.setdefault("_rm", {}); now_ = time.monotonic()   # s8t506: a weapon's reach is kept REACH_KEEP_S (it was worked out for every man in every loop)
         for n in names:
-            w = self.db.get(n or "")
-            if not isinstance(w, dict) or not w.get("velocity"): continue
-            r = ranges(model_inputs(w), self.view)
-            if r is None: continue
-            m = r[1]; f_ = w.get("distToStartLoseDamage")
-            if smg_fire_m is not None and f_ and float(f_) >= (smg_min_falloff or 0.0): m = max(m, smg_fire_m)
-            best = m if best is None or m > best else best
+            k_ = (n, self.view, smg_fire_m, smg_min_falloff); q_ = c_.get(k_)
+            if q_ is None or now_ - q_[0] > REACH_KEEP_S or q_[1] is not self.db: q_ = c_[k_] = (now_, self.db, self._reach_of(n, smg_fire_m, smg_min_falloff))
+            m = q_[2]
+            if m is not None: best = m if best is None or m > best else best
         return best
+    def _reach_of(self, n, smg_fire_m, smg_min_falloff):
+        """reach_m() for one weapon name"""
+        w = self.db.get(n or "")
+        if not isinstance(w, dict) or not w.get("velocity"): return None
+        r = ranges(model_inputs(w), self.view)
+        if r is None: return None
+        m = r[1]; f_ = w.get("distToStartLoseDamage")
+        if smg_fire_m is not None and f_ and float(f_) >= (smg_min_falloff or 0.0): m = max(m, smg_fire_m)
+        return m
     def ranges(self, i, pose=0):
         """(preferred, maximum) for bot i firing from pose 0/1/2, or None while the weapon's stats are unknown (callers keep v12 behaviour)."""
         return ranges(self.stats(i), self.view, pose)

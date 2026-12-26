@@ -24,6 +24,15 @@ LAUNCH_CHECK, LAUNCH_CLEAR_M, LAUNCH_BLOCK_S, LAUNCH_BLOCK_M = True, 6.0, 30.0, 
 # Now from the same data, for every mod: a grenade is thrown at a vehicle only when its damage factor is at least the base game's
 # grenade-on-tank factor [D threshold] - base game unchanged, no FH tank or half-track, FH trucks still.
 GREN_VEH_MIN_MOD = 2.0
+# s8t447 GRENVEH2 (USER 2026-12-15 EoD: "Make sure allies use grenades against vehicles, NVA/VC use Molotov Cocktails, etcs"). FACTS [V vehicles_EoD.json]:
+# GrenadeAllies / GrenadeAxis / VietCong_JuiceGrenade vs Willy / Gaz69 3.0, M113 / BTR60 / M132 / M163 1.7, tanks / PT76 / BMP-1 / V-100 1.3-1.5 - under
+# GREN_VEH_MIN_MOD 2.0, so no hand grenade ever went at an APC or tank (gren_veh_weak 1986-4032 per round); the Molotov 2.0-8.0 passes every one.
+# RULE [D] (switch grenveh2): within GREN_VEH_CLOSE_M a grenade whose damageMod reaches GREN_VEH_CLOSE_MOD is thrown at the vehicle too
+# (the AT weapons still come first in VehFight.decide); farther out GREN_VEH_MIN_MOD stays
+from . import switches as _swg
+from . import vehalert as _va   # s8t494
+GRENVEH2_ON = _swg.flag("grenveh2", True)
+GREN_VEH_CLOSE_MOD = 1.3
 GREN_VEH_CLOSE_M = 35.0   # [D] v59z174: a damaging vehicle this close is thrown at even when exposed (see want_vehicle)
 GRENVEH_LOG_S = 20.0   # v59z122: a GRENVEH refusal line per bot and vehicle at most this often
 G = 9.81                     # fallback only; v59z28: solve() uses the measured world gravity (vehicles.rocket_g) - FACT [V Objects.rfa]: the
@@ -240,7 +249,7 @@ class Grenades:
         ix, nm, inf, st = c
         if st == "none_left": self.ctx.inc("gren_none_left"); return None
         if st == "reload": self.ctx.inc("gren_reload"); return None
-        lo, hi = itemuse.window(inf)
+        lo, hi = itemuse.window(inf); hi = _va.reach(inf, hi, target)   # s8t494 FAUSTREACH
         if not (lo <= d <= hi): self.ctx.inc("gren_range_far" if d > hi else "gren_range_near"); return None
         tm = self.team(i); safe_ = max(SAFE_M, SAFE_K * d)
         for j, o in self.ctx.bots.items():
@@ -323,7 +332,9 @@ class Grenades:
         x_ = f" [{nm} {(self.info(nm) or {}).get('cls', '?')}]" if pk_ else ""   # s8t332: GRENVEH lines name the item and its class
         dm = self.vdmg(nm, v)   # s8t332 (agent B): the hit side's armour when VehFight.want_at_item set it (vover), else veh.dmg as before
         if not dm: return why_("nodmg", f" ({nm} vs material {v.get('material')})" + x_)
-        if dm < self.vmin(nm, v): self.ctx.inc("gren_veh_weak"); return False   # v59z118
+        if dm < self.vmin(nm, v) and not (GRENVEH2_ON and d <= GREN_VEH_CLOSE_M and dm >= GREN_VEH_CLOSE_MOD and v.get("vtype") not in ("VTStationaryMG", "VTATGun")):   # v59z118; s8t447 GRENVEH2 (rule at GRENVEH2_ON)
+            self.ctx.inc("gren_veh_weak"); return False
+        if dm < self.vmin(nm, v): self.ctx.inc("gren_veh_close_weak")
         self.track(i, b, now)
         n0_ = dict(self.ctx.stats)
         c = self._common(i, b, now, (v["x"], v["y"], v["z"]), v)
@@ -474,7 +485,7 @@ class Grenades:
         dw_ = DRAW_S if (GRENBALL_ON and pl.get("draw")) else 0.0   # s8t332: a launcher's draw delay extends the time limits
         if now - pl["t0"] > AIM_MAX_S + 0.3 + dw_:
             ctx.inc("gren_not_ready"); ctx.log(f"GREN bot{i} not ready after {now - pl['t0']:.1f} s (item {self.items.current_name(i)}, pitch {pl.get('pitch')}, yaw err {pl.get('err')})")
-            ctx.send(f"aim {i} 0 0 0 0"); return False
+            ctx.send(f"aim {i} 0 0 0 0"); hasattr(self.items, "drop") and self.items.drop(i, pl["ix"]); return False
         want_p = -fm.PITCH_SIGN * pl["th"] / fm.GUN_PITCH_K
         dx, dz = t[0] - b["x"], t[2] - b["z"]
         ctx.send(f"aim {i} {dx:.3f} {dz:.3f} {want_p:.3f} {CTL_MS}"); ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0")
@@ -535,6 +546,8 @@ class Grenades:
         tw_ = time.time()
         # v52f MEASURED (s6t1 / s6t3 GRENLAUNCH): launch 1.41-1.76 s after the gheat for heat 0.52-0.67 = ~0.085 s per 0.03 heat step
         pl["aimcmd"] = f"aim {i} {dx:.3f} {dz:.3f} {want_p:.3f} {CTL_MS}"; pl["rel_t"] = tw_ + (QUICK_FIRE_S if pl.get("quick") else pl["heat"] / 0.03 * 0.09 + 0.3)
+        dwy_ = getattr(ctx, "deathwhy", None)   # s8t509: about where and when it bursts
+        if dwy_ is not None: dwy_.impact(str(pl.get("wname") or "grenade"), dwy_.hits.team.get(i), t[0], t[2], 8.0, pl["rel_t"] + pl["tof"] + 1.0)
         pl["after"] = pl["rel_t"] + pl["fd"] + 0.3   # [D] hold (<= 34 updates at >= 25/s) + fireDelay (data)
         w0_ = tw_
         if GRENBALL_ON and pl["rel_t"] - tw_ > LONG_CHARGE_S: w0_ = pl["rel_t"] - LONG_LEAD_S   # s8t332: a long charge launches after rounds.py's 2.5 s window from the press

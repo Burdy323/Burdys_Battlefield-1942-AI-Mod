@@ -51,6 +51,15 @@ def due(here, info, snap, deadline, status_fn, running_fn, auto=True):
     if snap["old_gen"] and not s.get("old_gen"): return "a newer map-data generator finished rebuilding the map after this brain loaded it"
     return None
 
+def mod_due(here, mod, t_load, deadline, locked_fn, auto=True):
+    """s8t456 MODGENBG (rules at brainlib/level.py): mod = the running mod whose data was still being made when this brain loaded it (t_load), else None -> reason text once
+    tools/modgen.py has finished it (its record modwork/<mod>/modgen.json is written last), None while it runs or when it failed"""
+    if not mod or deadline is not None or not auto: return None
+    try:
+        if locked_fn(here, mod) or os.path.getmtime(os.path.join(here, "modwork", mod, "modgen.json")) < t_load: return None
+    except Exception: return None
+    return f"the vehicle, weapon and gun data of the mod {mod} were finished after this brain loaded the map"
+
 def respawn(script, argv, here, log=print):
     """start a fresh brain (same interpreter, script, arguments), detached and windowless -> True when started"""
     args = [sys.executable, os.path.abspath(script)] + list(argv)

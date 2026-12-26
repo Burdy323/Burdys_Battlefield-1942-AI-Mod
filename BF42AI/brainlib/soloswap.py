@@ -96,9 +96,25 @@ PAXGUN_ON = _sw.flag("paxgun", True)
 PAXWHEEL_ON = _sw.flag("paxwheel", True)
 PAXGUN_ROLES = ("jeep", "apc", "tank", "td", "arty")
 PAXWHEEL_IDLE_S = 3.0   # [D]
+# s8t447 WETWHEEL (USER 2026-12-15 FH Tarawa: "Bots that spawned in the LVT4's sat still majority of the time as opposed to spawning and instantly
+# moving towards the shore"). FACTS [V replay 20261215-025521 + bf42brain 02:55 round]: 11 stretches of 21-51 s (322 s) with men aboard a still
+# LVT4, 10 at its spawner; LVT 1638: two men spawned into it at 03:00:22, its driver bot24 (killed 03:00:08) came back as its driver at 03:00:31,
+# then "load" held it 12 s more; PAXWHEEL and the lone back-swap both skipped a vehicle afloat (veh_wet - meant for a DRIVER leaving the
+# wheel). RULE [D] (switch wetwheel): a driverless vehicle afloat - the lowest-numbered bot aboard takes the wheel after WET_WHEEL_S, enemies
+# seen or not (WET_WHEEL_H_S when the human is aboard: he may be at the wheel)
+WETWHEEL_ON = _sw.flag("wetwheel", True)
+WET_WHEEL_S, WET_WHEEL_H_S = 1.5, 6.0
 SOLOLANE_NEAR_M = 20.0
 # s8t435 WHEELCALL (facts and rule at crew.WHEELCALL_ON): a man aboard takes the wheel of a vehicle that holds one of ours up
 WHEELCALL_ON = _sw.flag("wheelcall", True)
+# s8t436 SOLOGUNSEE (USER 2026-12-13, Op Hastings: 'I saw the occasional AI sitting around in the gunner seat of jeeps with no driver, away from
+# combat'). FACTS [V bf42brain.log + replay of that round]: bot56 sat 62 s on a Gaz69's gun at his own base: 'SOLOSWAP ... enemy 49 m', 0 shots, his
+# gunner saw nothing; want_gun and _stay_why counted every entry of crew.known_enemies within 250 m - parked empty vehicles, planes, helicopters and
+# men behind hills included - and 'known enemy' held him there as long as the entry was renewed. RULE [D] (switch sologunsee): empty vehicles never
+# count, aircraft and their crews only for a flak vehicle; a known enemy holds a gunner who has seen no target for at most SOLO_BLIND_S; a stint
+# without a seen target blocks the swap in this vehicle for SOLO_BLIND_BLOCK_S (an enemy within SOLO_CLOSE_M or a hull hit lifts it). 0 = as before.
+SOLOGUNSEE_ON = _sw.flag("sologunsee", True)
+SOLO_BLIND_S, SOLO_BLIND_BLOCK_S, SOLO_CLOSE_M = 10.0, 45.0, 40.0
 WHEELKEEP_S, WAY_LOOK_M, WAY_NEAR_M, WAY_LANE_M, WAY_WIDE_M = 15.0, 40.0, 3.0, 25.0, 12.0   # [D]
 IND_SEAT_EL, IND_SEAT_MIN_M, IND_REACH_F, IND_REACH_MAX = 20.0, 40.0, 0.9, 700.0
 MORT_SEED = {"m4a1": (180.0, 0.0, 25.0)}   # vehicle name -> (mount heading - hull heading, arc centre, arc half width) until the gunner measured it
@@ -238,9 +254,34 @@ class SoloSwap:
         J = self.jobs[i]; J["phase"] = "key"; J["pax"] = True; J["seat0"] = (b.get("veh"), b.get("gun")); self.ctx.inc("soloswap_pax_mortar"); return True
 
     def _log(self, msg):
-        if self.n_log < 300: self.n_log += 1; self.ctx.log(msg)
+        if self.n_log < 1200: self.n_log += 1; self.ctx.log(msg)
 
     # ---------- decisions ----------
+    def _foes(self, v, t, now, rng):
+        """distances (m) of the enemies within rng that are worth the gun seat (s8t436, rule at SOLOGUNSEE_ON)"""
+        out = []; c = self.crew; fl_ = None
+        for e in c.known_enemies(t, now, SOLO_SEEN_S):
+            d = math.hypot(e[0] - v["x"], e[1] - v["z"])
+            if d > rng: continue
+            if SOLOGUNSEE_ON:
+                ev = c.veh.v.get(e[3]) if e[2] == "vehicle" else (c.vehicle_of_bot(e[3]) if isinstance(e[3], int) else None)
+                if e[2] == "vehicle" and (ev is None or not occupied(ev)): self.ctx.inc("soloswap_foe_empty"); continue
+                if ev is not None and (ev.get("vtype") in _PLANE_VT or (c.data(ev).get("phys") or {}).get("heli")):
+                    if fl_ is None:
+                        try: fl_ = bool(c.flak_carrier((v.get("name") or "").lower()))
+                        except Exception: fl_ = False
+                    if not fl_: self.ctx.inc("soloswap_foe_air"); continue
+            out.append(d)
+        return out
+    def _blind(self, i, v, now, near):
+        """the last stint on this vehicle's gun saw nothing: no new one for SOLO_BLIND_BLOCK_S unless an enemy is close or the hull was hit"""
+        if not SOLOGUNSEE_ON or now >= self.seat_t.get(("blind", v["root"]), -1e9) or (near and min(near) <= SOLO_CLOSE_M): return False
+        hd_ = getattr(self.crew, "_hull_dmg", None)
+        if hd_ is not None:
+            try:
+                if now - hd_(v, now) < SOLO_HIT_S: return False
+            except Exception: self.ctx.inc("soloswap_hulldmg_exc")
+        return True
     def want_gun(self, i, b, v, st, t, role, now, in_pos=False):
         """crew.drive (driver tick): -> True when the driver starts a swap to the gun seat now"""
         if i in self.jobs or role not in SOLO_ROLES or now - self.last.get(i, -1e9) < SOLO_COOL_S or not self.alone(i, v): return False
@@ -300,8 +341,8 @@ class SoloSwap:
             if in_pos and not any(math.hypot(e[0] - v["x"], e[1] - v["z"]) < fm_ for e in self.crew.known_enemies(t, now)): why = "at its battery"
         else:
             rng = SOLO_ENGAGE_M if gb[0] >= 2 else 150.0
-            near = [math.hypot(e[0] - v["x"], e[1] - v["z"]) for e in self.crew.known_enemies(t, now, SOLO_SEEN_S)]
-            near = [d for d in near if d <= rng]
+            near = self._foes(v, t, now, rng)
+            if near and self._blind(i, v, now, near): self.ctx.inc("soloswap_blind_skip"); return False   # s8t436
             if near: why = f"enemy {min(near):.0f} m"
         if why is None: return False
         self._start(i, v, "gunner", why, now); return True
@@ -317,6 +358,12 @@ class SoloSwap:
         if PAXGUN_ON and self.crew.driver_of(v) is not None and self.pax_to_gun(i, b, v, now): return self.step(i, b, now)   # s8t423 PAXGUN
         role = self.crew.role(v)
         if role not in SOLO_ROLES or self.crew.driver_of(v) is not None or now - self.last.get(i, -1e9) < SOLO_COOL_S: return False
+        if WETWHEEL_ON and self.crew.veh_wet(v):   # s8t447 WETWHEEL (rule at WETWHEEL_ON)
+            cb_ = sorted(c for c in (v.get("crew") or []) if isinstance(c, int)); h_ = "H" in (v.get("crew") or [])
+            if not cb_ or cb_[0] != i or any(c in self.jobs for c in cb_) or self.crew.person_drives(v) or (h_ and (v.get("speed") or 0.0) > 0.5): return False
+            t0 = self.seat_t.setdefault((i, v["root"]), now)
+            if now - t0 < (WET_WHEEL_H_S if h_ else WET_WHEEL_S): return False
+            self.ctx.inc("soloswap_wetwheel"); self._start(i, v, "driver", f"afloat with no driver, {len(cb_)} aboard", now); return self.step(i, b, now)
         if not self.alone(i, v):
             # s8t423 PAXWHEEL (USER 2026-12-11: 'bots sitting idle in jeeps in the passenger seat. In those cases, they should get in the driver
             # seat or get out'): a driverless, stopped vehicle with several men aboard - the lowest-numbered bot takes the wheel by number key
@@ -331,7 +378,9 @@ class SoloSwap:
         why = None
         if role == "arty":
             stv = self.crew.vstate(v); t_ = self.crew.team(i)
-            if any(math.hypot(e[0] - v["x"], e[1] - v["z"]) < (60.0 if stv.get("arty_stand") else SOLO_ARTY_FLEE_M) for e in self.crew.known_enemies(t_, now)): why = "enemy close - drive off"
+            if any(math.hypot(e[0] - v["x"], e[1] - v["z"]) < (60.0 if stv.get("arty_stand") else SOLO_ARTY_FLEE_M) for e in self.crew.known_enemies(t_, now)):
+                if hasattr(self.crew, "arty_stays") and self.crew.arty_stays(v, t_, now): self.ctx.inc("soloswap_arty_stays"); return False   # s8t506 ARTYSTAYS (rule at crew.ARTYSTAYS_ON): nowhere to drive to
+                why = "enemy close - drive off"
             elif now - max(stv.get("gun_t", -1e9), t0) > SOLO_ARTY_IDLE_S: why = f"no shot for {SOLO_ARTY_IDLE_S:.0f} s"
         else:
             g = self.gunner; gs = (g.st.get(i) if g is not None and hasattr(g, "st") else None) or {}
@@ -340,6 +389,9 @@ class SoloSwap:
             elif SOLOSEAT_ON and self._stay_why(i, v, gs, now): self.ctx.inc("soloswap_stay_known"); return False   # s8t368 SOLOSEAT: want_gun's reason still holds
             elif now - max(gs.get("seen_t", -1e9), t0) > SOLO_IDLE_S: why = f"nothing seen for {SOLO_IDLE_S:.0f} s"
         if why is None: return False
+        if SOLOGUNSEE_ON and role != "arty":   # s8t436: a stint with nothing seen blocks the next one
+            sn_ = ((self.gunner.st.get(i) if self.gunner is not None and hasattr(self.gunner, "st") else None) or {}).get("seen_t", -1e9)
+            if sn_ < t0: self.seat_t[("blind", v["root"])] = now + SOLO_BLIND_BLOCK_S; self.ctx.inc("soloswap_blind")
         self._start(i, v, "driver", why, now); return self.step(i, b, now)
 
     def _apc_threat(self, v, t, now):
@@ -363,7 +415,9 @@ class SoloSwap:
         t_ = c.team(i); x, z = v["x"], v["z"]; lb = getattr(getattr(c, "vdrv", None), "lb", None)
         if not (lb is not None and lb.near(x, z, WAY_LANE_M)):   # in the open he may fight: the others drive round him, one that cannot calls (FACT [sim s435a]: a Gaz69 ahead of a T54 never left the wheel in 2 min)
             fx, fz = v.get("fx") or 0.0, v.get("fz"); fz = 1.0 if fz is None else fz
-            if lb is None or getattr(c, "vn", None) is None or sum(c.vdrv.span(x, z, fz, -fx, WAY_WIDE_M)) >= WAY_WIDE_M: return None
+            if lb is None or getattr(c, "vn", None) is None: return None
+            if c.vdrv.fine is None: c.vdrv.map_()   # s8t444 FACT [V bf42brain.log 20:56:01, 5 CREW TypeError 'NoneType' not subscriptable]: no 1 m map chosen yet
+            if sum(c.vdrv.span(x, z, fz, -fx, WAY_WIDE_M)) >= WAY_WIDE_M: return None
         for r_, ov in c.veh.v.items():
             if r_ == v.get("root") or ov.get("x") is None or abs(ov["x"] - x) > WAY_LOOK_M or abs(ov["z"] - z) > WAY_LOOK_M or not c.veh.alive(ov) or abs((ov.get("y") or 0.0) - (v.get("y") or 0.0)) > 5.0: continue
             dr_ = c.driver_of(ov)
@@ -399,7 +453,7 @@ class SoloSwap:
             if th_ is not None: self.ctx.inc("soloswap_stay_apcthreat"); return None
         if gs.get("tgt") is not None: return "target"
         gb = self.gun_better(v); rng = SOLO_ENGAGE_M if gb is not None and gb[0] >= 2 else 150.0
-        if any(math.hypot(e[0] - v["x"], e[1] - v["z"]) <= rng for e in self.crew.known_enemies(t_, now, SOLO_SEEN_S)): return "known enemy"
+        if not (SOLOGUNSEE_ON and now - max(gs.get("seen_t", -1e9), self.seat_t.get((i, v["root"]), now)) > SOLO_BLIND_S) and self._foes(v, t_, now, rng): return "known enemy"   # s8t436: at most SOLO_BLIND_S without a seen target
         hd_ = getattr(self.crew, "_hull_dmg", None)
         if hd_ is not None:
             try:
@@ -439,7 +493,7 @@ class SoloSwap:
             if r_ is not None and ENTER_FAIL_MAX and r_[0] >= ENTER_FAIL_MAX and now - r_[1] <= ENTER_FAIL_EXPIRE_S: return False
         elif ENTER_FAIL_MAX and (self.__dict__.get("enter_fail") or {}).get((v.get("name") or "").lower(), 0) >= ENTER_FAIL_MAX: return False
         rng = SOLO_ENGAGE_M if gb[0] >= 2 else 150.0
-        return any(math.hypot(e[0] - v["x"], e[1] - v["z"]) <= rng for e in self.crew.known_enemies(t, now, SOLO_SEEN_S))
+        near = self._foes(v, t, now, rng); return bool(near) and not self._blind(i, v, now, near)
     def busy(self, i, now):
         """bot i is in a running seat swap job started less than SOLO_BUSY_MAX_S ago (gunuse / spawnsel: no free man, not dead)"""
         J = self.jobs.get(i)

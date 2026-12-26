@@ -6,6 +6,9 @@ Planning = A* on the coarse grid, 8 neighbours, no corner cutting, run in SLICES
 the loop), cost per metre = 1 + the caller's extra cost per cell (mines, threat, flank rules: brainlib/crew.py). Values marked [D] are design.
 Stdlib only."""
 import json, math, os, struct, zlib, heapq, array, time
+from . import vunder as _vu   # s8t495
+from . import slowmove as _slow500   # s8t500 SLOWMOVE
+from . import passproof as _pp509   # s8t509 PASSPROOF
 # v53i (USER 2026-11-01 "lets do 1 & 3"; s7t5: the Priest stuck 9x at (2320-2335, 767) - its route ran through a 3-4 m gap between two blocked
 # blobs of the tank map (x 2315-2323, z 763-777) that the 4 m coarse grid called open) [D]:
 NEAR_MARGIN_M = 2      # a coarse cell is NEAR an obstacle when a blocked 1 m tank-map cell lies inside it or within this margin
@@ -90,6 +93,11 @@ COARSE_OPEN_F = 0.5   # as tools/vnavgen.py OPEN_FRAC
 # never cuts through one the search did not cross. Switches vposts, poleline.
 try: POSTS_ON = _sw424.flag("vposts", True); POLELINE_ON = _sw424.flag("poleline", True)
 except Exception: POSTS_ON = POLELINE_ON = True
+try: LOWPOSTS_ON = _sw424.flag("lowposts", True)   # s8t500: buildings.json's list 'posts' (2.5-4 m: street lamps) too - rule at bldheights.LOWPOST_H_M
+except Exception: LOWPOSTS_ON = True
+def post_rows(d):
+    """a buildings.json dict -> the rows for set_posts: the high things and the low posts"""
+    return list(d.get("rows") or []) + (list(d.get("posts") or []) if LOWPOSTS_ON else [])
 POST_HALF_M, POST_THIN_M, POST_H_M, POST_GROW_M, POST_KEEP_M = 1.5, 0.6, 2.5, 1.5, 2.5
 PLINE_TALL_M, PLINE_GAP_M, PLINE_TURN_DEG, PLINE_N, PLINE_EXTRA = 5.0, (12.0, 48.0), 50.0, 4, 8.0
 # s8t426 ROADS (USER 2026-12-11: 'Can you make the bots learn where roads are? This is pretty important and would help a lot with vehicle navigation.
@@ -112,6 +120,8 @@ except Exception: ROADS_ON = True
 SMOOTH_LOOK_N = 40
 try: AMPHROAD_ON = _sw424.flag("amphroad", True)
 except Exception: AMPHROAD_ON = True
+EXPO_SLACK = 6.0   # [D] s8t489 TANKPOS: a smoothed stretch may cost this much more in the enemy's sight than the searched one
+HILL_RISE = tuple(math.tan(math.radians(b_)) for b_ in (-5.0, 5.0, 10.0, 15.0, 20.0)); HILL_SLACK = 2.0   # s8t500 HILLSPEED: = brainlib/hillspeed.py RISE; metres a shortcut's climbs may cost over the searched route's [D]
 ROAD_OFF, ROAD_NEAR_F, ROAD_SLACK_M, ROAD_H, ROAD_MIN_HALF_M, ROAD_MID_M = 1.0, 0.35, 3.0, 1.2, 2.9, 2.1
 CLUTTER_EXTRA, CLUTTER_N = 2.0, 16   # [D]
 NEAR_EXTRA = 3.0       # extra cost per metre on a NEAR cell (the planner squeezes through gaps only when there is no open way round)
@@ -186,6 +196,68 @@ LEARN_WALL_N, LEARN_WALL_K = 3, 3   # [D] v59z188 load_learned: stuck events ove
 
 OUTSIDE_M, MESH_OPEN_F = 60.0, 0.3   # [D] s8t311: a point this far outside the box still has a nearest cell / share of the metal on open cells that says the level's tank map was made without its objects
 SLIP_NEAR, SLIP_CLOSE_N, SLIP_EXTRA, SLIP_RIM = 4, 6, 3.0, 2   # [D] v59z216 load_clear: coarse cells round a slip cell / slip cells (of 16) that close a cell opened by a player's driving / route cost per metre beside one
+# s8t454 VDECK (USER 2026-12-17 FH Tarawa pic 5: 'Axis vehicles seem unable to reach the pier despite being able to drive on it'; facts and the rule for what a deck is:
+# tools/vdeck.py). RULES [D] (switch vdeck): the 4 m cells holding a deck's centre cells are planner cells of their own - a step between two of them needs a way over the
+# deck's centre cells, a step between a deck and the ground is one of the deck's ends; every other step onto / off / under them is closed, for amphibious plans too (the
+# mesh vehicles meet is a solid box). 1 m map: centre cells open, the rest of the surface and one cell round it closed. on_vdeck / vdeck_off: the driver's edge guard.
+# s8t454 STARTPART (USER: idle tanks; vehaudit Tarawa: Ha-Go 41 %, Type94 52 % of their empty time 'no point to take in its part of the vehicle map'). FACTS [V bf42brain.log
+# 00:13:20-00:17:05 + vnav.bin]: the Ha-Go spawner at (944.5,719.5) stands on ground the tank map blocks; the nearest open cell (954,726) is a part of ONE cell - 'VPLAN ... no path
+# after 1 expansions' every 20 s, three men sat in it for 4 minutes. RULE [D] (switch startpart): a start whose nearest open cell lies in a part of fewer than START_PART_N cells
+# takes the nearest cell of a bigger part within START_PART_M, one with no object's metal on the straight line first.
+try:
+    from brainlib import switches as _sw454
+    VDECK_ON = _sw454.flag("vdeck", True); STARTPART_ON = _sw454.flag("startpart", True)
+except Exception: VDECK_ON = STARTPART_ON = True
+# s8t469 BRIDGEDECK (USER 2026-12-19 FH Alpenfestung: 'Allied vehicles were massing beside the bridge instead of crossing the bridge'; build rule at
+# tools/vdeck.py BR_SPAN_F). FACT [V offline plans, scratchpad alpen\vdk.py / fine.py]: with the woodbrdg_m1 deck loaded the planner crossed the deck
+# ((1186,434) -> (1194,470) ok) but no route reached it: set_decks shut every surface metre that is not a centre cell, the deck's last metre (z 470)
+# before the road included, which the game's own tank map had open - both ends walled off, the plans still 'ok partial' to the river bank. RULE [D]:
+# for a deck the build marked as a bridge, the 1 m cells within 3 m of its end ground points stay as the tank map has them. Switch bridgedeck.
+try: BRIDGEDECK_ON = _sw454.flag("bridgedeck", True)
+except Exception: BRIDGEDECK_ON = True
+# s8t471 BRIDGESLIP (USER 2026-12-19 19:41 FH Alpenfestung, after s8t469: 'the infantry and vehicles won't cross'). FACT [V round 19:41:06 bf42brain.log
+# + scratchpad br\vdsim.py with the real vdrive.plan / arc]: Sherman bot23 stood 100+ s at (1186,423.5) with 'ahead_map', every arc ending at z 428.6:
+# the slope-into-water layer (vclear.bin) marks the bridge's two south corners (1184,432) / (1189,432) where the deck meets the gorge, and its SLIP_RIM
+# growth shut all 65 cells of the deck's first metres on the drive map (vdrive.map_ ORs slip1 in) - the planner routed over the deck, the driver
+# found a wall. With those bits off the same sim crosses in 9 s. RULE [D]: on a deck the build marked as a bridge, its cells and the cells within 3 m
+# of its end ground points are no slope into water (the rails' metal and the tank map still bound it). Switch bridgeslip.
+try: BRIDGESLIP_ON = _sw454.flag("bridgeslip", True)
+except Exception: BRIDGESLIP_ON = True
+# s8t499 VLEDGE (USER 2026-12-22 'Fix the bridges'; FACTS and the build rule at tools/vledge.py): the tank map has one layer and calls the road of a bridge AND the low ground beside it
+# open - routes led from the low ground up the bridge's side (Amiens (1484-1526,1070-1083): one FT17 6 min, 22 VSTUCK), hulls on the road drove off its side. RULE [D]: the 1 m cells at the
+# foot of such a drop are closed (the planner's steps over it, its smoothing and the driver's look ahead read them); under a high deck (3 m of air) as well, but not where that would
+# part LEDGE_PART_N planner cells from the rest: there the way leads under the bridge and that deck stays as it was. Switch vledge.
+try: ROAD_H = 1.8 if _sw454.flag("fastroute", True) else 1.2   # s8t500 FASTROUTE: ROAD_H was 1.2 [V offline, 100 routes of 400-1100 m on 4 maps with roads and 4 guns' sight prices: 15-28 % fewer cells searched, the routes cost the same (x 1.000-1.005); with 2.4 they get worse (up to x 1.19)]
+except Exception: ROAD_H = 1.8
+try: VLEDGE_ON = _sw454.flag("vledge", True)
+except Exception: VLEDGE_ON = True
+# s8t509 GATELEDGE. FACTS [V Amiens rounds w547-w553]: an FT17 and trucks stood 2-6 min in the low ground beside / under the bridge at (1510,1080) in five of seven rounds although VLEDGE had closed its foot: GATELEARN had 8 gates there
+# ('three vehicles drove through this closed step') - hulls that slid off the road's side or crept under the deck. The map has one layer: such a gate leads every route up the bridge's side, and each jam there was one more witness. RULE [D]
+# (switch gateledge): a step over a ledge cell is no gate - not read, not learned
+try: GATELEDGE_ON = _sw454.flag("gateledge", True)
+except Exception: GATELEDGE_ON = True
+LEDGE_JOIN, LEDGE_PART_N = 4, 40   # [D] m between two cells of one deck; 40 cells = 640 m2
+# s8t455 FORD (USER 2026-12-17 FH Tarawa: 'Driving in water as deep as I was, was not damaging my sherman'). FACTS [V replay_20261217-014943 + sea / height maps + Objects.con]:
+# the player's two Shermans drove 60-75 m over reef flat 1.12-1.16 m under the sea at 7 m/s, health 95 / 95 all the way (5 lost rolling off the ramp; enemy shells killed
+# both); Forgotten Hope sets ObjectTemplate.damageFromWater 0 for its land vehicles (Sherman, Ha-Go, Type94, Willy ...), the base game and EoD 1 for tanks. The tank map and
+# every water rule here closed ground 0.2 m under the sea. RULE [D] (switch ford): a vehicle whose template takes no water damage may also use planner cells the tank map
+# blocks whose ground lies at most FORD_M under the sea level (and the bank cells beside them), with no object's metal, no deck and no slope over FORD_SLOPE between them,
+# at FORD_EXTRA per metre more; joined to the tank map's parts in _goal_in_part's test.
+try: FORD_ON = _sw454.flag("ford", True)
+except Exception: FORD_ON = True
+# HDWET. FACTS [V sim s455a + Maps/FH_Tarawa-1943/human_drive.json]: the player's trip over the reef and the sea in a craft / LVT opened 137 cells, up to 4-12 m deep, for every land
+# vehicle (load_human_drive: 'a player's vehicle was here'); two reef patches and the shore counted as one drivable part, the LCT put its tanks on a patch with no way ashore. NOW: such
+# a cell deeper than FORD_M is closed again unless a bridge / pier is there. hdwet 0 = as before
+try: HDWET_ON = _sw454.flag("hdwet", True)
+except Exception: HDWET_ON = True
+FORD_M, FORD_BANK_M, FORD_SLOPE, FORD_EXTRA = 1.5, 0.8, 0.6, 1.0   # [D] FORD_M [V replay: both Shermans crossed a 1.47 m cell at (1152,1126)]
+# s8t457 FORDSAFE (facts / rule at crew.FORDSAFE_ON; switch fordsafe, 0 = the 1.5 m above): [V replay_20261217-175120] a Sherman is unharmed in 1.18 m of water (origin 0.34 m
+# under the sea) and loses 5 hp/s in 1.3 m and more - the wading layer, HDWET and ford_safe now end at FORD_SAFE_M
+try: FORDSAFE_ON = _sw454.flag("fordsafe", True)
+except Exception: FORDSAFE_ON = True
+FORD_SAFE_M = 1.18
+if FORDSAFE_ON: FORD_M = FORD_SAFE_M
+VDECK_EXTRA, VDECK_DROP_M, START_PART_N, START_PART_M = 0.5, 1.0, 12, 34.0   # [D]
 EDGE_DIRS = ((1, 0), (0, 1), (1, 1), (1, -1), (-1, 0), (0, -1), (-1, -1), (-1, 1))   # v59z113: the planner's 8 steps; 4 + their opposites
 EDGE_MIRROR = (4, 5, 6, 7)
 # s8t340 BRIDGE CELLS (rules and facts: tools/vnavgen.py docstring - the coarse parts of a crater field joined through blocked cells that hold the tank map's
@@ -226,16 +298,32 @@ try:
     from . import switches as _sw41
     SMLEARN_ON = _sw41.flag("vsmoothlearn", True)
 except Exception: SMLEARN_ON = True
+_NP = [0]
+def _np():
+    """numpy, or None on a Python without it (asked once)"""
+    if _NP[0] == 0:
+        try: import numpy; _NP[0] = numpy
+        except Exception: _NP[0] = None
+    return _NP[0]
+class GridV(bytearray):
+    """s8t442 SAMEWORK: the planner's cell map with a count of its changes (v) - nearest_open keeps its answers until a cell opens or closes"""
+    v = 0
+    def __setitem__(self, k, x): self.v += 1; bytearray.__setitem__(self, k, x)
+# s8t442 SAMEWORK: ring r round a cell = its steps (dx, dz), nearest first (equal distances in the order of the old double loop)
+_RINGS = [()] + [tuple((dx, dz) for _d, dx, dz in sorted(((dx * dx + dz * dz, dx, dz) for dz in range(-r, r + 1) for dx in range(-r, r + 1) if max(abs(dx), abs(dz)) == r), key=lambda q: q[0])) for r in range(1, 17)]
 class VNav:
+    rc = None   # s8t442 SECONDCORE: brainlib/secondcore.py - route searches on another processor core
     def __init__(self, path):
         raw = zlib.decompress(open(path, "rb").read())
         if raw[:5] != b"BFVN1": raise ValueError("not a BFVN1 file")
         n = struct.unpack_from("<I", raw, 5)[0]; m = json.loads(raw[9:9 + n].decode()); p = 9 + n
         self.meta = m; self.x0, self.z0, self.c, self.w, self.h = m["x0"], m["z0"], m["cell"], m["w"], m["h"]
         self.fw, self.fh = m["fw"], m["fh"]
-        sz = self.w * self.h; self.grid = bytearray(raw[p:p + sz]); p += sz
+        sz = self.w * self.h; self.grid = GridV(raw[p:p + sz]); p += sz
         nb = (self.fw * self.fh + 7) // 8; self.fine = raw[p:p + nb]; p += nb
         hb = raw[p:p + 2 * sz]; self.hgt = [struct.unpack_from("<e", hb, 2 * k)[0] for k in range(sz)]
+        self.fordc = None; self._fpl = None   # s8t455 FORD: 1 = a cell a wading vehicle may use though the tank map blocks it (set_ford)
+        self.vd = None; self.vdy = None   # s8t454 VDECK: deck cell -> cells it is joined to / 1 m cell -> surface height (set_decks)
         self.bwp = {}   # s8t340 bridge cells (VBRIDGE_ON): cell -> its open 1 m route point
         for e_ in (m.get("bridge") or ()):
             try:
@@ -258,7 +346,7 @@ class VNav:
         self.learn_raw = {}    # v59z98: cell -> (stuck events, drive-throughs) of earlier rounds, blocked cells included
         self.stuck_closed = 0
         self.ev = {}; self.passes = {}; self.prior = set()   # v54c: stuck events / drive-throughs per cell this run, cells blocked from earlier runs
-        self.gates = self._read_gates(path)   # s8t428 GATELEARN (rules at GATELEARN_ON): closed steps vehicles drove through
+        self.ledge_c = set(); self.gates = self._read_gates(path)   # s8t428 GATELEARN (rules at GATELEARN_ON): closed steps vehicles drove through
         self.near = self._build_near()
         self.edge = self._build_edge()   # v59z113
         self.wall = self._build_wall() if FINEWALL else None   # s8t422 FINEWALL
@@ -280,8 +368,9 @@ class VNav:
         try: d = json.load(open(path))
         except (OSError, ValueError): return 0
         if d.get("cell") not in (None, self.c): return 0
-        walls_ = []
+        walls_ = []; pdiv_ = _pp509.old_passes(d); div_ = _slow500.old_stucks(d)   # s8t500 SLOWMOVE (d)
         for key, (st_, ps_) in (d.get("cells") or {}).items():
+            st_ //= div_; ps_ //= pdiv_   # s8t509 PASSPROOF
             try:
                 kr_ = self.k(*(float(v) for v in key.split(",")))
                 if kr_ is not None: self.learn_raw[kr_] = (st_, ps_)   # v59z98: every cell's events (load_human_drive asks before it opens a cell)
@@ -454,7 +543,13 @@ class VNav:
         except (OSError, ValueError): d = {}
         if d.get("cell") not in (None, self.c): d = {}
         d["note"] = "v54c vehicle learned cells: 'x,z' coarse cell centre -> [stuck events, drive-throughs]; >= 2 stuck and stuck > passes = blocked at start"
-        d["cell"] = self.c; c = d.setdefault("cells", {})
+        d["cell"] = self.c; c = d.setdefault("cells", {}); div_ = _slow500.old_stucks(d)
+        if div_ > 1:
+            for key in c: c[key] = [c[key][0] // div_, c[key][1]]
+        if _slow500.ON: d["rule"] = _slow500.RULE
+        if _pp509.old_passes(d) > 1:   # s8t509 PASSPROOF
+            for key in c: c[key] = [c[key][0], c[key][1] // _pp509.OLD_DIV]
+        if _pp509.ON: d["prule"] = _pp509.RULE
         for k in set(self.ev) | set(self.passes):
             key = self._key(k); o = c.get(key, [0, 0]); c[key] = [o[0] + self.ev.get(k, 0), o[1] + self.passes.get(k, 0)]
         json.dump(d, open(path, "w"), indent=0); return path
@@ -527,7 +622,10 @@ class VNav:
     def refit(self):
         """the layers made from the 1 m / coarse maps, made again after a change (burn_buildings, set_posts)"""
         self.near = self._build_near(); self.edge = self._build_edge()
-        if FINEWALL: self.wall = self._build_wall(); self.wpart = self._wall_parts() if self.wall is not None else None
+        if FINEWALL:
+            self.wall = self._build_wall()
+            if self.vd: self._vd_wall()   # s8t454 VDECK
+            self.wpart = self._wall_parts() if self.wall is not None else None
         self._pl = None; self.stale = False
         if GOALPART_ON: self._parts()
     def set_posts(self, rows, keep=()):
@@ -640,6 +738,51 @@ class VNav:
                 off += s
                 if off > lim: return False
         return True
+    def _expo_sums(self, pts, xp):
+        """s8t489 TANKPOS: the sight price paid along a searched route up to each of its points, None without a price table xp = (byte per cell, quantum)"""
+        if xp is None or not pts: return None
+        B, q = xp; out = [0.0]
+        for a, b in zip(pts, pts[1:]): k = self.k(*b); out.append(out[-1] + (B[k] * q * math.hypot(b[0] - a[0], b[1] - a[1]) if k is not None else 0.0))
+        return out
+    def _keeps_hidden(self, a, b, lim, xp):
+        """s8t489: the straight stretch a -> b pays at most lim for being seen"""
+        d = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, int(d / 3.0)); B, q = xp; q *= d / n; s = 0.0
+        for t in range(n):
+            f = (t + 0.5) / n; k = self.k(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+            if k is not None:
+                s += B[k] * q
+                if s > lim: return False
+        return True
+    def ground(self, x, z):
+        """s8t500 HILLSPEED: the true terrain height (bilinear between the terrain's own points, climb.bin), without that file: height()"""
+        H = getattr(self, "gh", None)
+        if H is None: return self.height(x, z)
+        x0, z0, s, nx, nz, q = self.ghm; u, v = (x - x0) / s, (z - z0) / s
+        u = 0.0 if u < 0.0 else nx - 1.0 if u > nx - 1.0 else u; v = 0.0 if v < 0.0 else nz - 1.0 if v > nz - 1.0 else v
+        i, j = int(u), int(v); fu, fv = u - i, v - j; o = j * nx + i; a = 1 if i < nx - 1 else 0; b = nx if j < nz - 1 else 0
+        return q * ((H[o] * (1.0 - fu) + H[o + a] * fu) * (1.0 - fv) + (H[o + b] * (1.0 - fu) + H[o + b + a] * fu) * fv)
+    def _climb_cost(self, a, b, hp):
+        """s8t500 HILLSPEED: what the climbs between two neighbouring points a -> b cost on top of their length (hp = brainlib/hillspeed.py's prices per bin)"""
+        d = math.hypot(b[0] - a[0], b[1] - a[1]); ub = getattr(self, "ubr", None)
+        if d < 0.5 or (ub and (self.k(*a) in ub or self.k(*b) in ub)): return 0.0   # (the map's heights are the ground under a bridge)
+        n = max(1, int(d / 2.0 + 0.5)); s = d / n; ux, uz = (b[0] - a[0]) / d * s, (b[1] - a[1]) / d * s; out = 0.0   # every 2 m: the climb over the 4 m round it
+        g = self.ground; h0 = g(a[0] - ux * 0.5, a[1] - uz * 0.5); h1 = g(a[0] + ux * 0.5, a[1] + uz * 0.5)
+        for t in range(n):
+            h2 = g(a[0] + ux * (t + 1.5), a[1] + uz * (t + 1.5)); r = (h2 - h0) / (2.0 * s); h0, h1 = h1, h2
+            if r >= HILL_RISE[1]: out += s * hp[4 if r >= HILL_RISE[4] else 3 if r >= HILL_RISE[3] else 2 if r >= HILL_RISE[2] else 1]
+        return out
+    def _hill_sums(self, pts, hp):
+        """the climbing price of a searched route up to each of its points"""
+        out = [0.0]
+        for a, b in zip(pts, pts[1:]): out.append(out[-1] + self._climb_cost(a, b, hp))
+        return out
+    def _keeps_low(self, a, b, lim, hp):
+        """the straight stretch a -> b costs at most lim for its climbs"""
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / self.c)); s = 0.0; p = a
+        for t in range(1, n + 1):
+            q = (a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n); s += self._climb_cost(p, q, hp); p = q
+            if s > lim: return False
+        return True
     def _line_cells(self, a, b):
         """planner cells on the segment a -> b, joined side to side (no diagonal gap a step could slip through)"""
         d = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, int(d / 0.5)); out = set(); last = None
@@ -686,6 +829,307 @@ class VNav:
                     if (abs(u) <= sz / 2.0 + BRIDGE_PAD_M and abs(v) <= sx / 2.0 + BRIDGE_PAD_M) or (abs(u) <= sx / 2.0 + BRIDGE_PAD_M and abs(v) <= sz / 2.0 + BRIDGE_PAD_M): ub.add(b * self.w + a)
         ubo -= ub
         self.ubr = ub or None; self.ubr_n = len(ub); self.ubr_end = ube; self.ubr_out = ubo
+    def close_wet(self, nav):
+        """s8t455 HDWET (rules at HDWET_ON): cells opened by a player's driving that lie in water deeper than FORD_M and belong to no bridge / pier -> closed again; -> number"""
+        wl = getattr(nav, "wl", None)
+        if not HDWET_ON or wl is None or not self.opened: return 0
+        w, h = self.w, self.h; dk = getattr(nav, "deck", None) or {}; c = int(self.c); out = []
+        deep = lambda k: wl - self.hgt[k] > FORD_M
+        for k in self.opened:
+            if self.grid[k] or not deep(k): continue
+            kx, kz = k % w, k // w; keep = self.vd is not None and k in self.vd
+            for b in range(max(0, kz - 2), min(h, kz + 3)):   # a bridge: open on the game's own tank map over deep water, or a deck of the walking map, within two cells
+                for a in range(max(0, kx - 2), min(w, kx + 3)):
+                    m = b * w + a; keep = keep or (not self.grid[m] and m not in self.opened and deep(m))
+            if not keep and dk:
+                x0, z0 = int(self.x0) + kx * c, int(self.z0) + kz * c
+                for z in range(z0 - 1, z0 + c + 1):
+                    for x in range(x0 - 1, x0 + c + 1):
+                        try: q_ = nav._k(x + 0.5, z + 0.5)
+                        except Exception: q_ = None
+                        if q_ is not None and q_ in dk: keep = True
+            if not keep: out.append(k)
+        for k in out: self.grid[k] = 1; self.opened.pop(k, None); self.hd.discard(k)
+        return len(out)
+    def set_ford(self, wl):
+        """s8t455 FORD (rules at FORD_ON): -> number of cells (0: no sea level / none)"""
+        self.fordc = None; self._fpl = None; self.fwl = wl
+        if not FORD_ON or wl is None: return 0
+        w, h, c, fw, fh = self.w, self.h, int(self.c), self.fw, self.fh; F = bytearray(w * h); wet = []
+        def metal(k):
+            x0, z0 = (k % w) * c, (k // w) * c; n = 0
+            for b in range(c):
+                for a in range(c):
+                    fx, fz = x0 + a, z0 + b
+                    if fx >= fw or fz >= fh: continue
+                    q = fz * fw + fx
+                    if self.mesh is not None and (self.mesh[q >> 3] >> (q & 7)) & 1: n += 1
+                    if self.vdy and (int(self.x0) + fx, int(self.z0) + fz) in self.vdy: n += 4
+            return n >= 2
+        for k in range(w * h):
+            if self.grid[k]: d = wl - self.hgt[k]; (0.0 < d <= FORD_M and not metal(k)) and (wet.append(k) or F.__setitem__(k, 1))
+        bank = set()
+        for k in wet:
+            kx, kz = k % w, k // w
+            for b in range(max(0, kz - 2), min(h, kz + 3)):
+                for a in range(max(0, kx - 2), min(w, kx + 3)):
+                    m = b * w + a
+                    if self.grid[m] and not F[m] and m not in bank and -FORD_BANK_M <= wl - self.hgt[m] <= 0.0 and not metal(m): bank.add(m)
+        for m in bank: F[m] = 1
+        self.fordc = F if wet else None; return len(wet)
+    def is_ford(self, x, z):
+        k = self.k(x, z); return self.fordc is not None and k is not None and bool(self.fordc[k])
+    def ford_ashore(self, x, z):
+        """s8t455 FORD: the wading part of the cell at (x, z) holds dry drivable ground (>= 50 cells); True without scipy"""
+        lab = self._fparts(); k = self.k(x, z)
+        if lab is None or k is None: return True
+        c_ = self.__dict__.get("_fdry")
+        if c_ is None or c_[0] != self._fpl[0]:
+            import numpy as np
+            g_ = np.frombuffer(bytes(self.grid), dtype=np.uint8) == 0; c_ = self._fdry = (self._fpl[0], np.bincount(lab[g_], minlength=int(lab.max()) + 1))
+        return lab[k] > 0 and int(c_[1][lab[k]]) >= 50
+    def ford_safe(self, x, z):
+        """s8t455 FORD: (x, z) lies on a ford / bank cell with no water deeper than FORD_M + 0.4 in the cells round it: a slope there ends in water a fording vehicle stands in"""
+        k = self.k(x, z)
+        if self.fordc is None or k is None or not self.fordc[k]: return False
+        kx, kz = k % self.w, k // self.w
+        for b in range(max(0, kz - 1), min(self.h, kz + 2)):
+            for a in range(max(0, kx - 1), min(self.w, kx + 2)):
+                m = b * self.w + a
+                if self.grid[m] and not self.fordc[m] and self.fwl - self.hgt[m] > FORD_M + 0.4: return False
+        return True
+    def _fparts(self):
+        """s8t455 FORD: part labels of the open cells + the ford cells together (8 neighbours), None without scipy"""
+        cr_ = zlib.crc32(self.grid)
+        if self._fpl is None or self._fpl[0] != cr_:
+            try:
+                import numpy as np
+                from scipy import ndimage
+                g_ = (np.frombuffer(bytes(self.grid), dtype=np.uint8) == 0) | (np.frombuffer(bytes(self.fordc), dtype=np.uint8) != 0); self._fpl = (cr_, ndimage.label(g_.reshape(self.h, self.w), np.ones((3, 3)))[0].ravel())
+            except Exception: self._fpl = (cr_, None)
+        return self._fpl[1]
+    def set_ledges(self, path):
+        """s8t499 VLEDGE (rules at VLEDGE_ON): Maps/<level>/vledge.json -> dict(cells, under, kept = groups under a high deck left open, n = closed 1 m cells), None: no file / none / switched off"""
+        if not VLEDGE_ON: return None
+        try: d = json.load(open(path)); C, U, P = ([tuple(int(q) for q in k.split(",")) for k in d.get(n_) or []] for n_ in ("cells", "under", "top"))
+        except (OSError, ValueError, AttributeError, TypeError): return None
+        x0, z0, fw, fh = int(self.x0), int(self.z0), self.fw, self.fh; bit = lambda x, z: (z - z0) * fw + x - x0; n_s = self._bridge_road(d)
+        ok = lambda q: 0 <= q[0] - x0 < fw and 0 <= q[1] - z0 < fh and not (self.fine[bit(*q) >> 3] >> (bit(*q) & 7)) & 1
+        C = [q for q in C if ok(q)]; U = [q for q in U if ok(q)]; P = [q for q in P if ok(q)]   # P: s8t500, something stands on a bridge's road
+        if not C and not U and not P:
+            if n_s: self.refit(); self.ledges = dict(cells=0, under=0, top=0, kept=0, kept_at=[], n=0, strip=n_s); return self.ledges
+            return None
+        G = []; left = set(U) | set(P)   # the cells under high decks, deck by deck; the things on the roads, one by one
+        while left:
+            g = [left.pop()]
+            for x, z in g:
+                for q in [(x + a, z + b) for a in range(-LEDGE_JOIN, LEDGE_JOIN + 1) for b in range(-LEDGE_JOIN, LEDGE_JOIN + 1)]:
+                    if q in left: left.discard(q); g.append(q)
+            G.append(g)
+        def put(L):
+            f = bytearray(base)
+            for x, z in L: b = bit(x, z); f[b >> 3] |= 1 << (b & 7)
+            self.ledge_c = set(L)
+            if GATELEDGE_ON: self.gates = {g for g in gates0 if not self.over_ledge(*g)}
+            self.fine = bytes(f); self.refit()
+        base = self.fine; old = self.wpart; gates0 = set(self.gates); put(C + U + P); kept = []
+        if old is not None and G:   # a part of the map nobody gets to any more: the way under that bridge stays as it was
+            new = self.wpart; n = {}; top = {}
+            for k in range(self.w * self.h):
+                if old[k] and new[k]: n[(old[k], new[k])] = n.get((old[k], new[k]), 0) + 1
+            for (o, m), c in n.items():
+                if c > top.get(o, (0, 0))[0]: top[o] = (c, m)
+            cut = {m for (o, m), c in n.items() if c >= LEDGE_PART_N and m != top[o][1]}
+            if cut:
+                for g in G:
+                    near = {k for x, z in g for a in (-6, -3, 0, 3, 6) for b in (-6, -3, 0, 3, 6) for k in (self.k(x + 0.5 + a, z + 0.5 + b),) if k is not None}
+                    if any(new[k] in cut for k in near): kept.append(g)
+                if kept: put(C + [q for g in G if g not in kept for q in g])
+        n_ = len(C) + sum(len(g) for g in G if g not in kept); self.ledges = dict(cells=len(C), under=len(U), top=len(P), kept=len(kept), kept_at=[g[0] for g in kept][:6], n=n_, strip=n_s, gates=len(gates0) - len(self.gates)); return self.ledges
+    def over_ledge(self, k, k2):
+        """GATELEDGE: the step k -> k2 (neighbour cells) leads over the closed foot of a bridge, on any line across a tank's width"""
+        if not self.ledge_c: return False
+        w, c = self.w, self.c; ax, az = (k % w + 0.5) * c, (k // w + 0.5) * c; dx, dz = (k2 % w - k % w) * c, (k2 // w - k // w) * c; L = math.hypot(dx, dz) or 1.0; n = int(L * 2) + 1
+        x0, z0 = int(self.x0), int(self.z0)
+        return any((int(ax + dx * t / n - dz / L * o) + x0, int(az + dz * t / n + dx / L * o) + z0) in self.ledge_c for o in FINEWALL_OFF for t in range(n + 1))
+    def _bridge_road(self, d):
+        """VLEDGE 2: 'road' = the level, bare road cells of bridges: what the metal layers hold there lies under the road; 'strip' = blocked cells right across such a road:
+        open -> number of cells opened. The caller runs refit()"""
+        x0, z0, fw, fh = int(self.x0), int(self.z0), self.fw, self.fh; Q = set(); n = 0; T = set()
+        try:
+            for z, a, b in d.get("road") or []: Q.update((x - x0, int(z) - z0) for x in range(int(a), int(b) + 1) if 0 <= x - x0 < fw and 0 <= int(z) - z0 < fh)
+            S = [tuple(int(q) for q in k.split(",")) for k in d.get("strip") or []]
+        except (ValueError, TypeError, AttributeError): return 0
+        for nm in ("mesh", "hard", "mesh5"):
+            L = getattr(self, nm)
+            if not L or not Q: continue
+            L = bytearray(L)
+            for x, z in Q:
+                if nm == "mesh5": q = [(2 * z + b) * 2 * fw + 2 * x + a for a in (0, 1) for b in (0, 1)]
+                elif nm == "mesh" or all((x + a, z + b) in Q for a in (-1, 0, 1) for b in (-1, 0, 1)): q = [z * fw + x]   # (hard = metal within 1 m)
+                else: continue
+                for i in q: L[i >> 3] &= ~(1 << (i & 7)) & 255
+            setattr(self, nm, bytes(L))
+        f = bytearray(self.fine); c = int(self.c)
+        for x, z in S:
+            if not (0 <= x - x0 < fw and 0 <= z - z0 < fh): continue
+            i = (z - z0) * fw + x - x0
+            if f[i >> 3] >> (i & 7) & 1: f[i >> 3] &= ~(1 << (i & 7)) & 255; n += 1; T.add(((x - x0) // c, (z - z0) // c))
+        if n:
+            self.fine = bytes(f)
+            for a, b in T:   # the planner's cell is open with half its 1 m cells (tools/vnavgen.py OPEN_FRAC)
+                if a < self.w and b < self.h and self.grid[b * self.w + a] and sum(not (f[i >> 3] >> (i & 7)) & 1 for z in range(b * c, b * c + c) for x in range(a * c, a * c + c) for i in (z * fw + x,)) * 2 >= c * c: self.grid[b * self.w + a] = 0
+        return n
+    def set_decks(self, path):
+        """s8t454 VDECK (rules at VDECK_ON): Maps/<level>/vdeck.json -> number of deck cells (None: no file / switched off / no deck)"""
+        try: _vu.load(self, path)   # s8t495 VUNDER: every deck's height, bridges the tank map has too
+        except Exception: self.dky = {}; self.dkb = []
+        if not VDECK_ON: return None
+        try: ds = json.load(open(path)).get("decks") or []
+        except (OSError, ValueError, AttributeError): return None
+        C = {}; B = {}; E = []; EB = []
+        for d in ds:
+            for k_, v_ in (d.get("cells") or {}).items(): x, z = k_.split(","); C[(int(x), int(z))] = (float(v_[0]), float(v_[1]))
+            for k_ in d.get("body") or []: x, z = k_.split(","); B[(int(x), int(z))] = float(d["y"])
+            E += [tuple(int(q) for q in e) for e in (d.get("ends") or []) if len(e) == 4]
+            if d.get("bridge") and BRIDGEDECK_ON: EB += [tuple(int(q) for q in e) for e in (d.get("ends") or []) if len(e) == 4]   # s8t469 BRIDGEDECK
+        if not C: return None
+        B.update({q: v[0] for q, v in C.items()}); fine = bytearray(self.fine); fw, fh, x0, z0 = self.fw, self.fh, int(self.x0), int(self.z0)
+        def put(q, shut):
+            fx, fz = q[0] - x0, q[1] - z0
+            if 0 <= fx < fw and 0 <= fz < fh: b = fz * fw + fx; fine[b >> 3] = (fine[b >> 3] | (1 << (b & 7))) if shut else (fine[b >> 3] & ~(1 << (b & 7)) & 255)
+        gp = {(e[2], e[3]) for e in E}; keep = {(g[0] + a, g[1] + b) for g in gp for a in range(-3, 4) for b in range(-3, 4)}   # the ground before an end stays as it is
+        keep_b = {(e[2] + a, e[3] + b) for e in EB for a in range(-3, 4) for b in range(-3, 4)}   # s8t469 BRIDGEDECK: a bridge's last metres before its ends too (rule at BRIDGEDECK_ON)
+        for q in B:
+            for a in (-1, 0, 1):
+                for b in (-1, 0, 1):
+                    r = (q[0] + a, q[1] + b)
+                    if r not in C and (r in B or r not in keep) and r not in keep_b: put(r, True)
+        for q in C: put(q, False)
+        if BRIDGESLIP_ON and EB and self.slip is not None:   # s8t471 BRIDGESLIP: no slope into water on a bridge and at its ends
+            CB = {(int(x_), int(z_)) for d in ds if d.get("bridge") for x_, z_ in (k_.split(",") for k_ in (d.get("cells") or {}))} | keep_b; nb_ = 0
+            for nm_ in ("slip", "slip1"):
+                L_ = bytearray(getattr(self, nm_) or b"")
+                if not L_: continue
+                for q in CB:
+                    fx, fz = q[0] - x0, q[1] - z0
+                    if 0 <= fx < fw and 0 <= fz < fh:
+                        b = fz * fw + fx
+                        if L_[b >> 3] >> (b & 7) & 1: L_[b >> 3] &= ~(1 << (b & 7)) & 255; nb_ += 1
+                setattr(self, nm_, bytes(L_))
+            self.bridge_slip_off = nb_
+        G = {}; K = lambda q: self.k(q[0] + 0.5, q[1] + 0.5)
+        for q, (y, c) in C.items():
+            k = K(q)
+            if k is None: continue
+            cx, cz = self.xz(k); s = c - 0.15 * math.hypot(q[0] + 0.5 - cx, q[1] + 0.5 - cz); o = G.get(k)
+            if o is None or s > o[0]: G[k] = (s, q)
+        J = {}   # ground cells an end leads to -> the deck cell (1 m) at that end
+        for dx, dz, gx, gz in E:
+            kg = K((gx, gz))
+            if kg is None or (self.grid[kg] and kg not in G): continue
+            o = J.get(kg); c = C.get((dx, dz), (0.0, 0.0))[1]
+            if o is None or c > o[0]: J[kg] = (c, (dx, dz))
+        for kg in J: G.pop(kg, None)   # a cell with both the ground and the deck's first metres = the junction: a ground cell
+        def way(a, b):   # over centre cells, at most twice the straight way
+            lim = 2 * max(abs(a[0] - b[0]), abs(a[1] - b[1]), 2) + 2; Q = [a]; seen = {a: 0}
+            for q in Q:
+                if q == b: return True
+                if seen[q] >= lim: continue
+                for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                    r = (q[0] + i, q[1] + j)
+                    if r in C and r not in seen: seen[r] = seen[q] + 1; Q.append(r)
+            return False
+        P = {k: v[1] for k, v in G.items()}; P.update({k: v[1] for k, v in J.items()}); vd = {}; w = self.w
+        for k in G:
+            n = []
+            for ox, oz in EDGE_DIRS:
+                a, b = k % w + ox, k // w + oz; m = b * w + a
+                if 0 <= a < w and 0 <= b < self.h and m in P and way(P[k], P[m]): n.append(m)
+            vd[k] = tuple(n)
+        if not vd: return None
+        self.fine = bytes(fine); self.vd = vd; self.vdy = B; self.vdj = frozenset(J); self.vdc = frozenset(C)
+        try: self._deck_index(ds)   # s8t483 DECKIDX: which bridge deck a cell belongs to, its two ends and axis (crew DECKOFF / DECKALIGN)
+        except Exception: self.vdk = {}; self.vdecks = []
+        for k in vd: self.grid[k] = 0
+        for k, q in P.items(): self.bwp[k] = (q[0] + 0.5, q[1] + 0.5)
+        self.refit(); return len(vd)
+    def _deck_index(self, ds):
+        """s8t483 DECKIDX (USER 2026-12-20 FH Alpenfestung pics 1-2: 'some of the worst clumping yet ... Allied tanks were not even crossing the bridge').
+        vdeck.json lists each deck's cells, surface ('body') and end pairs (deck cell, ground cell): self.vdk = {(x, z) 1 m cell: deck index},
+        self.vdecks = [dict(ends=((x, z), (x, z)) the mean ground cell of each end, u = unit axis end 0 -> end 1, y, len)]; a deck whose end
+        ground cells do not fall into two groups 10 m apart is left out"""
+        self.vdk = {}; self.vdecks = []
+        for d in ds:
+            cl_ = {(int(a_), int(b_)) for a_, b_ in (k_.split(",") for k_ in (d.get("cells") or {}))}
+            gs_ = sorted({(int(e[2]), int(e[3])) for e in (d.get("ends") or []) if len(e) == 4})
+            if not cl_ or not gs_: continue
+            g1_ = [q for q in gs_ if math.hypot(q[0] - gs_[0][0], q[1] - gs_[0][1]) < 10.0]; g2_ = [q for q in gs_ if q not in g1_]
+            if not g2_ or any(math.hypot(q[0] - g2_[0][0], q[1] - g2_[0][1]) >= 10.0 for q in g2_): continue
+            m_ = lambda G: (sum(q[0] for q in G) / len(G) + 0.5, sum(q[1] for q in G) / len(G) + 0.5)
+            e1_, e2_ = m_(g1_), m_(g2_); L_ = math.hypot(e2_[0] - e1_[0], e2_[1] - e1_[1])
+            if L_ < 8.0: continue
+            n_ = len(self.vdecks); self.vdecks.append(dict(ends=(e1_, e2_), u=((e2_[0] - e1_[0]) / L_, (e2_[1] - e1_[1]) / L_), y=float(d.get("y") or 0.0), len=L_))
+            for q in cl_ | {(int(a_), int(b_)) for a_, b_ in (k_.split(",") for k_ in (d.get("body") or []))}: self.vdk.setdefault(q, n_)
+    def deck_at(self, x, z, y=None):
+        """s8t483 DECKIDX: index (into vdecks) of the bridge deck whose surface holds (x, z), else None; with y only on or over the deck (not a hull in the water under it)"""
+        k_ = getattr(self, "vdk", None)
+        if not k_: return None
+        di = k_.get((int(math.floor(x)), int(math.floor(z))))
+        if di is None or y is None: return di
+        return di if self.on_vdeck(x, z, y) is not None else None
+    def _vd_wall(self):
+        """s8t454 VDECK: the wall bits of the steps at deck cells - open along the deck and at its ends, closed elsewhere (the wall parts and the search agree)"""
+        vd = self.vd; w = self.w
+        for k in vd:
+            for di, (ox, oz) in enumerate(EDGE_DIRS):
+                a, b = k % w + ox, k // w + oz; m = b * w + a; mi = EDGE_DIRS.index((-ox, -oz))
+                if not (0 <= a < w and 0 <= b < self.h): continue
+                if m in vd[k] or k in vd.get(m, ()): self.wall[k] &= ~(1 << di) & 255; self.wall[m] &= ~(1 << mi) & 255
+                else: self.wall[k] |= 1 << di; self.wall[m] |= 1 << mi
+    def on_vdeck(self, x, z, y):
+        """s8t454 VDECK: the deck's height when a hull centre (x, y, z) stands on a deck raised over its ground, else None"""
+        if not self.vdy or y is None: return None
+        d = self.vdy.get((int(math.floor(x)), int(math.floor(z))))
+        return d if d is not None and -0.6 < y - d < 3.0 else None   # (its root stands on or over the surface; an LVT in the water beside / under it does not)
+    def vdeck_off(self, px, pz, d):
+        """s8t454 VDECK: (px, pz) beside a deck of height d lies more than VDECK_DROP_M lower"""
+        if (int(math.floor(px)), int(math.floor(pz))) in self.vdy: return False
+        h = self.height(px, pz); return h is None or d - h > VDECK_DROP_M
+    def start_cell(self, x, z, rmax=8):
+        """s8t454 STARTPART (rule at STARTPART_ON): nearest_open, but not a pocket of a few cells when a bigger part is near"""
+        s = self.nearest_open(x, z, rmax)
+        if s is None or not STARTPART_ON: return s
+        lab = self._parts()
+        if lab is None: return s
+        try:
+            import numpy as np
+            n_ = self.__dict__.get("_plc")
+            if n_ is None or n_[0] is not lab: n_ = self._plc = (lab, np.bincount(lab))
+            if n_[1][lab[s]] >= START_PART_N: return s
+            R = int(START_PART_M // self.c) + 1; k0 = self.k(x, z) or s; a0, b0 = k0 % self.w, k0 // self.w; best = None
+            for b in range(max(0, b0 - R), min(self.h, b0 + R + 1)):
+                for a in range(max(0, a0 - R), min(self.w, a0 + R + 1)):
+                    k = b * self.w + a
+                    if self.grid[k] or n_[1][lab[k]] < START_PART_N or (self.vd and k in self.vd): continue
+                    q = self.wp(k); d = math.hypot(q[0] - x, q[1] - z)
+                    if d > START_PART_M: continue
+                    c = d + (0.0 if self._metal_free(x, z, q[0], q[1]) else 40.0)
+                    if best is None or c < best[0]: best = (c, k)
+            return best[1] if best else s
+        except Exception: return s
+    def _metal_free(self, ax, az, bx, bz, half=1.2):
+        """no object's metal (vclear 'mesh') on the hull-wide straight line a -> b beyond its first 3 m (the vehicle stands there)"""
+        if self.mesh is None: return True
+        L = math.hypot(bx - ax, bz - az); n = int(L)
+        for t in range(3, n + 1):
+            x, z = ax + (bx - ax) * t / L, az + (bz - az) * t / L
+            for o in (-half, 0.0, half):
+                fx, fz = int(x - (bz - az) / L * o - self.x0), int(z + (bx - ax) / L * o - self.z0)
+                if 0 <= fx < self.fw and 0 <= fz < self.fh:
+                    q = fz * self.fw + fx
+                    if (self.mesh[q >> 3] >> (q & 7)) & 1: return False
+        return True
     def fine_open(self, x, z):
         fx, fz = int(x - self.x0), int(z - self.z0)
         if not (0 <= fx < self.fw and 0 <= fz < self.fh): return False
@@ -699,16 +1143,8 @@ class VNav:
             k0 = self.k(cx, cz)
             if self.open_c(k0): return k0
             if k0 is None: return None
-        gx, gz = k0 % self.w, k0 // self.w; best = None
-        for r in range(1, rmax + 1):
-            for dz in range(-r, r + 1):
-                for dx in range(-r, r + 1):
-                    if max(abs(dx), abs(dz)) != r: continue
-                    a, b = gx + dx, gz + dz
-                    if 0 <= a < self.w and 0 <= b < self.h and self.open_c(b * self.w + a):
-                        d = dx * dx + dz * dz
-                        if best is None or d < best[0]: best = (d, b * self.w + a)
-            if best: return best[1]
+        k1 = self._ring_open(k0, rmax)   # s8t442
+        if k1 is not None: return k1
         # s8t340 (tools/vnavgen.py --pts, MAPGEN 23): the box now also holds the spawns / guns outside the tank map's main component - a point outside
         # that component's box ('main') that finds nothing round itself is snapped onto that box as the s8t311 rule above did for points outside the file
         mb_ = self.meta.get("main")
@@ -716,14 +1152,53 @@ class VNav:
             cx, cz = min(max(x, mb_[0] + 1.0), mb_[2] - 1.0), min(max(z, mb_[1] + 1.0), mb_[3] - 1.0)
             if math.hypot(cx - x, cz - z) <= OUTSIDE_M: return self.nearest_open(cx, cz, rmax)
         return None
+    def _ring_open(self, k0, rmax):
+        """the open cell nearest the blocked cell k0 in the first ring (up to rmax) that has one, or None. s8t442 SAMEWORK (profile: 123 calls a frame on
+        Hastings, most for the same few places - crew.spread_goal asks for 16 spots round a goal every loop): kept per cell until the grid changes"""
+        g = self.grid; c = self.__dict__.get("_ro"); v = getattr(g, "v", None)
+        if c is None or c[0] is not g or c[1] != v or len(c[2]) > 20000: c = self._ro = (g, v, {})
+        kk = (k0, rmax); r_ = c[2].get(kk, 0) if v is not None else 0
+        if r_ != 0: return r_
+        w, h = self.w, self.h; gx, gz = k0 % w, k0 // w; r_ = None
+        for r in range(1, rmax + 1):
+            for dx, dz in (_RINGS[r] if r < len(_RINGS) else sorted(((a, b) for b in range(-r, r + 1) for a in range(-r, r + 1) if max(abs(a), abs(b)) == r), key=lambda q: q[0] * q[0] + q[1] * q[1])):
+                a, b = gx + dx, gz + dz
+                if 0 <= a < w and 0 <= b < h and not g[b * w + a]: r_ = b * w + a; break
+            if r_ is not None: break
+        if r_ != 0: c[2][kk] = r_   # (cell 0 = the map's corner: not kept)
+        return r_
+    def line_over(self, x, z, ux, uz, n, ey, dy, L):
+        """s8t442 SAMEWORK: core.terrain_lip's loop in one go - the first d of 1..n (metres along (ux, uz) from (x, z)) whose terrain height is over
+        ey + dy * d / L, as a float, or None; NotImplemented without numpy. The same samples, the same sums, the same answer"""
+        np = _np()
+        if np is None: return NotImplemented
+        H = self.__dict__.get("_hnp")
+        if H is None or H[0] is not self.hgt: H = self._hnp = (self.hgt, np.array(self.hgt, dtype=np.float64))
+        H = H[1]; w, h, c = self.w, self.h, self.c
+        d = np.arange(1, n + 1, dtype=np.float64); X, Z = x + ux * d, z + uz * d
+        ok = (self.x0 <= X) & (X < self.x0 + w * c) & (self.z0 <= Z) & (Z < self.z0 + h * c)
+        u, v = (X - self.x0) / c - 0.5, (Z - self.z0) / c - 0.5
+        i0 = np.clip(np.floor(u), 0, w - 1).astype(np.int64); j0 = np.clip(np.floor(v), 0, h - 1).astype(np.int64)
+        i1 = np.minimum(w - 1, i0 + 1); j1 = np.minimum(h - 1, j0 + 1); fu = np.clip(u - i0, 0.0, 1.0); fv = np.clip(v - j0, 0.0, 1.0); gu, gv = 1 - fu, 1 - fv
+        hs = H[j0 * w + i0] * gu * gv + H[j0 * w + i1] * fu * gv + H[j1 * w + i0] * gu * fv + H[j1 * w + i1] * fu * fv
+        q = np.flatnonzero(ok & (hs > ey + dy * d / L))
+        return float(q[0] + 1) if len(q) else None
     def h_in(self, x, z):
         """v53h: terrain height (verified s7t4: mines resting on the ground read 0.0-0.1 m above it) or None outside the file's box"""
         if not (self.x0 <= x < self.x0 + self.w * self.c and self.z0 <= z < self.z0 + self.h * self.c): return None
         return self.height(x, z)
     def height(self, x, z):
-        u, v = (x - self.x0) / self.c - 0.5, (z - self.z0) / self.c - 0.5
-        i0, j0 = max(0, min(self.w - 1, int(math.floor(u)))), max(0, min(self.h - 1, int(math.floor(v))))
-        i1, j1 = min(self.w - 1, i0 + 1), min(self.h - 1, j0 + 1); fu, fv = max(0.0, min(1.0, u - i0)), max(0.0, min(1.0, v - j0)); H = self.hgt; w = self.w
+        u, v = (x - self.x0) / self.c - 0.5, (z - self.z0) / self.c - 0.5; H = self.hgt; w = self.w; h = self.h   # s8t442 SAMEWORK: no min / max calls (1740 reads a frame)
+        if u <= 0.0: i0 = 0; i1 = 1 if w > 1 else 0; fu = 0.0
+        else:
+            i0 = int(u)
+            if i0 >= w - 1: i0 = i1 = w - 1; fu = u - i0; fu = 1.0 if fu > 1.0 else fu
+            else: i1 = i0 + 1; fu = u - i0
+        if v <= 0.0: j0 = 0; j1 = 1 if h > 1 else 0; fv = 0.0
+        else:
+            j0 = int(v)
+            if j0 >= h - 1: j0 = j1 = h - 1; fv = v - j0; fv = 1.0 if fv > 1.0 else fv
+            else: j1 = j0 + 1; fv = v - j0
         return (H[j0 * w + i0] * (1 - fu) * (1 - fv) + H[j0 * w + i1] * fu * (1 - fv) + H[j1 * w + i0] * (1 - fu) * fv + H[j1 * w + i1] * fu * fv)
     def _build_near(self):
         """v53i: bytearray over coarse cells, 1 = a blocked fine cell within the cell grown by NEAR_MARGIN_M (summed-area rows of the fine map; only the
@@ -758,6 +1233,22 @@ class VNav:
                     if nn_ is not None: nn_[cz * self.w + cx] = min(255, n_)
         self.nearn = nn_
         return near
+    def _bank_np(self, nav, wet, r):
+        """s8t442: (bank cells, water cells) of set_bank in numpy - a planner cell is bank when a water cell of the walking map lies within r + 0.71 m of its centre"""
+        try: import numpy as np
+        except ImportError: return None
+        W = np.frombuffer(bytes(wet), dtype=np.uint8).reshape(nav.h, nav.w) != 0; px = self.x0 + (np.arange(self.w) + 0.5) * self.c; pz = self.z0 + (np.arange(self.h) + 0.5) * self.c; bank = np.zeros((self.h, self.w), dtype=bool); m = int(r) + 2
+        ax, az = [], []
+        for d in range(-m, m + 1):
+            for out, p, o, n, o2, n2 in ((ax, px, nav.x0, nav.w, self.x0, self.w), (az, pz, nav.z0, nav.h, self.z0, self.h)):
+                i = np.floor(p - o).astype(np.int64) + d; c_ = o + i + 0.5; q = np.floor((c_ - o2) / self.c); ok = (i >= 0) & (i < n) & (q >= 0) & (q < n2) & (np.abs(p - c_) <= r + 0.5); out.append((np.clip(i, 0, n - 1), p - c_, ok))
+        for ix, dx, okx in ax:
+            if not okx.any(): continue
+            for iz, dz, okz in az:
+                if okz.any(): bank |= W[np.ix_(iz, ix)] & okx[None, :] & okz[:, None] & (np.hypot(dx[None, :], dz[:, None]) <= r + 0.71)
+        ix, iz = np.trunc(px).astype(np.int64) - nav.x0, np.trunc(pz).astype(np.int64) - nav.z0; okx, okz = (ix >= 0) & (ix < nav.w), (iz >= 0) & (iz < nav.h)
+        wc = W[np.ix_(np.clip(iz, 0, nav.h - 1), np.clip(ix, 0, nav.w - 1))] & okx[None, :] & okz[:, None]
+        return bytearray(bank.astype(np.uint8).tobytes()), bytearray(wc.astype(np.uint8).tobytes())
     def set_bank(self, nav):
         """v58p: BANK mask from the walking map's wet layer (brainlib/nav.py meta['wet']) -> number of BANK cells (0 without a wet layer)"""
         wet = getattr(nav, "wet", None) if nav is not None else None
@@ -771,7 +1262,9 @@ class VNav:
             self.hollow = ho_ or None
         if wet is None: return 0
         bank = bytearray(self.w * self.h); r = WET_BANK_M; n = int(r // self.c) + 1; nw = nav.w
-        for q in range(len(wet)):
+        fast_ = self._bank_np(nav, wet, r)   # s8t442 FASTSTART: the same two tables in numpy (Hastings 1.7 s -> 0.2 s); None = no numpy
+        if fast_ is not None: bank = fast_[0]
+        for q in (range(len(wet)) if fast_ is None else ()):
             if not wet[q]: continue
             x, z = nav.x0 + q % nw + 0.5, nav.z0 + q // nw + 0.5
             k0 = self.k(x, z)
@@ -783,8 +1276,8 @@ class VNav:
                     if 0 <= a < self.w and 0 <= b < self.h and not bank[b * self.w + a]:
                         px, pz = self.x0 + (a + 0.5) * self.c, self.z0 + (b + 0.5) * self.c
                         if abs(px - x) <= r + 0.5 and abs(pz - z) <= r + 0.5 and math.hypot(px - x, pz - z) <= r + 0.71: bank[b * self.w + a] = 1
-        wc = bytearray(self.w * self.h)   # v59z125: coarse WATER cells (centre wet)
-        for k in range(self.w * self.h):
+        wc = bytearray(self.w * self.h) if fast_ is None else fast_[1]   # v59z125: coarse WATER cells (centre wet)
+        for k in (range(self.w * self.h) if fast_ is None else ()):
             px, pz = self.xz(k)
             try:
                 if nav.is_wet(px, pz): wc[k] = 1
@@ -892,7 +1385,7 @@ class VNav:
         return out
     def shut_step(self, k, k2):
         """s8t428 GATELEARN: the step between two open neighbour cells is closed (FINEWALL / WALLMID)"""
-        if self.wall is None or k is None or k2 is None or self.grid[k] or self.grid[k2]: return False
+        if self.wall is None or k is None or k2 is None or self.grid[k] or self.grid[k2] or (GATELEDGE_ON and self.over_ledge(k, k2)): return False
         di = self._dir(k, k2); return di is not None and bool((self.wall[k] >> di) & 1)
     def open_gate(self, k, k2):
         """s8t428 GATELEARN: opens that step now (the wall parts are made again beside the loop)"""
@@ -969,7 +1462,13 @@ class VNav:
     def line_fine(self, a, b, step=1.0):
         """every 1 m point on the straight segment a -> b is open on the 1 m tank map"""
         d = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, int(d / step))
-        return all(self.fine_open(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n) for t in range(n + 1))
+        ax, az = a[0], a[1]; dx, dz = b[0] - ax, b[1] - az; x0, z0, fw, fh, fine = self.x0, self.z0, self.fw, self.fh, self.fine   # s8t442 SAMEWORK: fine_open in place
+        for t in range(n + 1):
+            fx, fz = int(ax + dx * t / n - x0), int(az + dz * t / n - z0)
+            if not (0 <= fx < fw and 0 <= fz < fh): return False
+            q = fz * fw + fx
+            if (fine[q >> 3] >> (q & 7)) & 1: return False
+        return True
     def terrain_los(self, a, ya, b, yb, step=None):
         """terrain line of sight from (a, ya) to (b, yb) on the coarse heights (no objects) -> True when no height sample rises above the line"""
         step = step or self.c; d = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, int(d / step))
@@ -1033,11 +1532,15 @@ class VNav:
         bd_ = sm.get("bad")
         if bd_ is None: bd_ = sm["bad"] = self.bad_learned(pts, job.get("solid"))   # s8t341 SMLEARN_ON: stuck cells off the searched route (once per job); s8t425: + pole rows, standing aircraft
         if "road" not in sm: sm["road"] = self._road_sums(pts) if job.get("wc") is None or AMPHROAD_ON else None   # s8t426 ROADS (3)
-        rd_ = sm["road"]
+        rd_ = sm["road"]; xp_ = job.get("expo"); hp_ = job.get("hill")
+        if "xs" not in sm: sm["xs"] = self._expo_sums(pts, xp_)   # s8t489 TANKPOS: no shortcut through the enemy's sight
+        xs_ = sm["xs"]
+        if hp_ is not None and "hs" not in sm: sm["hs"] = self._hill_sums(pts, hp_)   # s8t500 HILLSPEED: no shortcut over a climb the search went round
+        hs_ = sm["hs"] if hp_ is not None else None
         if len(pts) < 3: out[:] = list(pts); i = len(pts) - 1
         while i < len(pts) - 1:
             if j is None: j = min(len(pts) - 1, i + SMOOTH_LOOK_N)   # s8t428: (was the route's end)
-            while j > i + 1 and not ((rd_ is None or self._keeps_road(pts[i], pts[j], rd_[j] - rd_[i] + ROAD_SLACK_M)) and (not bd_ or self.line_unlearned(pts[i], pts[j], bd_)) and self.line_wide(pts[i], pts[j]) and self.line_dry(pts[i], pts[j], WIDE_HALF_M)):
+            while j > i + 1 and not ((xs_ is None or self._keeps_hidden(pts[i], pts[j], xs_[j] - xs_[i] + EXPO_SLACK, xp_)) and (hs_ is None or self._keeps_low(pts[i], pts[j], hs_[j] - hs_[i] + HILL_SLACK, hp_)) and (rd_ is None or self._keeps_road(pts[i], pts[j], rd_[j] - rd_[i] + ROAD_SLACK_M)) and (not bd_ or self.line_unlearned(pts[i], pts[j], bd_)) and self.line_wide(pts[i], pts[j]) and self.line_dry(pts[i], pts[j], WIDE_HALF_M)):
                 j -= 1
                 if time.perf_counter() > t_end: sm["i"], sm["j"] = i, j; return False   # resume by testing this j
             out.append(pts[j]); i = j; j = None
@@ -1045,7 +1548,7 @@ class VNav:
         job.update(done=True, path=out, why=sm["why"], sm=None); return True
     def _finish(self, job, pts, why, smooth):
         """v59z193: a found route -> done at once (no smoothing: a water route) or handed to _smooth_step"""
-        if not smooth: job.update(done=True, path=pts, why=why); return True
+        if not smooth or job.get("rough"): job.update(done=True, path=pts, why=why); return True   # s8t498 rough: only its direction is asked for (laneexit.route_on: smoothing cost 0.3-0.4 s of one loop)
         job["sm"] = dict(pts=pts, out=[pts[0]], i=0, j=None, why=why); return self._smooth_step(job)
     # ---- sliced A* ----
     def cells_around(self, x, z, r):
@@ -1103,31 +1606,44 @@ class VNav:
             i_ = int(np.argmin(d_))
             return g if not np.isfinite(d_[i_]) else int((zz[i_] + b0) * self.w + xx[i_] + a0)
         except Exception: return g
-    def start(self, sx, sz, gx, gz, extra=None, max_total=60000, dyn=None, amph=False, solid=None):
+    def start(self, sx, sz, gx, gz, extra=None, max_total=60000, dyn=None, amph=False, solid=None, ring=None):
         """-> job dict (pass to step) or None if start / goal have no open cell. extra(k) -> added cost per metre (>= 0) or None = blocked.
         v59z125: amph = an amphibious vehicle - water cells are open (WATER_EXTRA)."""
-        wc = self.wetc if amph else None
+        fd_ = self.fordc if amph == "ford" else None   # s8t455 FORD
+        wc = self.wetc if amph and amph != "ford" else None
         ks_, kg_ = self.k(sx, sz), self.k(gx, gz)
-        s = ks_ if (wc is not None and ks_ is not None and wc[ks_]) else self.nearest_open(sx, sz)
+        s = ks_ if (wc is not None and ks_ is not None and wc[ks_]) else (self.start_cell(sx, sz) if wc is None else self.nearest_open(sx, sz))   # s8t454 STARTPART
         g = kg_ if (wc is not None and kg_ is not None and wc[kg_]) else self.nearest_open(gx, gz, 12)
+        if fd_ is not None:
+            if ks_ is not None and fd_[ks_]: s = ks_
+            if kg_ is not None and fd_[kg_]: g = kg_
         if s is None or g is None: return None
         gp_ = None
-        if GOALPART_ON and wc is None:   # s8t340 second review: a land plan's goal in the start's part
+        fp_ = self._fparts() if fd_ is not None else None
+        if GOALPART_ON and wc is None and not (fp_ is not None and fp_[s] and fp_[s] == fp_[g]):   # s8t340 second review: a land plan's goal in the start's part; s8t455: or joined to it by ford cells
             g2_ = self._goal_in_part(s, g, gx, gz)
             if g2_ != g: gp_ = g; g = g2_; self.goalpart_n = getattr(self, "goalpart_n", 0) + 1
         gxz = self.xz(g)
-        return dict(s=s, g=g, gp=gp_, gxz=gxz, open=[(0.0, s)], cost={s: 0.0}, prev={}, extra=extra, n=0, cap=max_total, done=False, path=None, why=None, wc=wc,
+        sp_ = self.wp(s); far_ = STARTPART_ON and wc is None and s != self.nearest_open(sx, sz) and math.hypot(sp_[0] - sx, sp_[1] - sz) > 2.0 * self.c   # only when STARTPART moved it
+        return dict(ford=fd_ is not None, far_s=far_, s=s, g=g, gp=gp_, gxz=gxz, open=[(0.0, s)], cost={s: 0.0}, prev={}, extra=extra, n=0, cap=max_total, done=False, path=None, why=None, wc=wc,
                     h0=math.hypot(s % self.w - g % self.w, s // self.w - g // self.w),   # s8t340: the start cell's distance to the goal (cells) - PARTFAR_ON
-                    solid=solid, start_xz=(sx, sz), goal_xz=(gx, gz), dyn=(dyn or set()) - {s, g}, dyn_cost=True)   # v53z: cells of other vehicles; v59z151: a cost, not blocked
+                    solid=solid, ring=ring or None, start_xz=(sx, sz), goal_xz=(gx, gz), dyn=(dyn or set()) - {s, g}, dyn_cost=True)   # v53z: cells of other vehicles; v59z151: a cost, not blocked
     def step(self, job, max_exp=1500):
         """advance the search; -> True when finished (job['path'] = list of (x, z) or None, job['why'])"""
         if job["done"]: return True
+        if self.rc is not None and not job.get("loc"):   # s8t442
+            r_ = self.rc.route(self, job)
+            if r_ is not None: return r_
         if job.get("sm") is not None: return self._smooth_step(job)   # v59z193 SMOOTH_SLICE_S
         w, h, c, grid, lw, near, hd = self.w, self.h, self.c, self.grid, self.lw, self.near, self.hd; nnr_ = getattr(self, "nearn", None); edge = self.edge; opnd = self.opened; ex = job["extra"]; op = job["open"]; cost = job["cost"]; prev = job["prev"]
         g = job["g"]; gx_, gz_ = g % w, g // w; D2 = math.sqrt(2.0); wc = job.get("wc"); se_ = self.slip_edge if wc is None else None; bcl_ = getattr(self, "bank_climb", None)
         ho_ = self.hollow if wc is None else None   # s8t340 water hollows: land plans only
         pln_ = self.pline or None   # s8t425 POLELINE
         dr_ = self.dear   # s8t427 CRASHMEM
+        vd_ = getattr(self, "vd", None) or None   # s8t454 VDECK
+        fd_ = self.fordc if job.get("ford") else None; hg_ = self.hgt; fs_ = FORD_SLOPE * c   # s8t455 FORD
+        hp_ = job.get("hill"); hr1_, hr2_, hr3_, hr4_ = (q * c for q in HILL_RISE[1:]); hu_ = getattr(self, "ubr", None) or (); cb_ = getattr(self, "cbin", None)   # s8t500 HILLSPEED
+        rg_ = job.get("ring")   # s8t437 PLANERING: cell -> extra cost per metre round parked planes
         rd_ = self.road if wc is None or AMPHROAD_ON else None; hf_ = c * ROAD_H if rd_ is not None else c   # s8t426 ROADS (1), (2), (4)
         ubr_ = getattr(self, "ubr", None) if wc is not None else None   # s8t423 BRIDGEWET: amphibious plans only
         ube_ = getattr(self, "ubr_end", None) if (ubr_ is not None and BRIDGEEND_ON and job["s"] not in ubr_) else None   # s8t424 BRIDGEEND: not when it starts on / under a deck
@@ -1143,7 +1659,7 @@ class VNav:
                     pts = [bk_[1]]
                     while pts[-1] in prev: pts.append(prev[pts[-1]])
                     pts.reverse(); xz = [self.wp(q) for q in pts]   # s8t340: wp (a bridge cell's open point)
-                    return self._finish(job, [job["start_xz"]] + xz[1:], "ok partial", wc is None or AMPHROAD_ON)   # v59z193: smoothing sliced
+                    return self._finish(job, [job["start_xz"]] + (xz if job.get("far_s") else xz[1:]), "ok partial", wc is None or AMPHROAD_ON)   # v59z193: smoothing sliced
                 job.update(done=True, why="no path"); return True
             f, k = heapq.heappop(op); ck = cost.get(k)
             hk_ = math.hypot(k % w - gx_, k // w - gz_)
@@ -1154,7 +1670,7 @@ class VNav:
                 while pts[-1] in prev: pts.append(prev[pts[-1]])
                 pts.reverse(); xz = [self.wp(q) for q in pts]
                 if job.get("gp") is None: xz[-1] = job["goal_xz"] if self.fine_open(*job["goal_xz"]) else xz[-1]   # s8t340: wp; GOALPART_ON: a moved goal ends at its cell
-                return self._finish(job, [job["start_xz"]] + xz[1:], "ok" if job.get("gp") is None else "ok goalpart", wc is None or AMPHROAD_ON)   # v59z125: no smoothing for a water route (the smoother's dry-line test would cut it); v59z193: sliced
+                return self._finish(job, [job["start_xz"]] + (xz if job.get("far_s") else xz[1:]), "ok" if job.get("gp") is None else "ok goalpart", wc is None or AMPHROAD_ON)   # v59z125: no smoothing for a water route (the smoother's dry-line test would cut it); v59z193: sliced
             job["n"] += 1
             if job["n"] > job["cap"]: job.update(done=True, why="cap"); return True
             kx, kz = k % w, k // w
@@ -1163,12 +1679,21 @@ class VNav:
                 a, b = kx + ox, kz + oz
                 if not (0 <= a < w and 0 <= b < h): continue
                 nk = b * w + a
+                if vd_ is not None and (k in vd_ or nk in vd_):   # s8t454 VDECK: along the deck or at its ends only
+                    if nk not in vd_.get(k, ()) and k not in vd_.get(nk, ()): continue
+                    e = ex(nk) if ex else 0.0
+                    if e is None: continue
+                    nc = ck + (D2 if ox and oz else 1.0) * c * (1.0 + e + VDECK_EXTRA + (DYN_EXTRA if nk in job["dyn"] else 0.0) + (LEARN_EXTRA * lw[nk] if nk in lw else 0.0))
+                    if nc < cost.get(nk, 1e18): cost[nk] = nc; prev[nk] = k; heapq.heappush(op, (nc + math.hypot(a - gx_, b - gz_) * hf_, nk))
+                    continue
                 # v59z125: for an amphibious plan water cells AND bank cells are open - the tank map blocks the strip between the dry ground and
                 # the water too ([V Iwo vnav: 2 blocked dry bank cells before the first wet one on a beach]); a real obstacle there is found by
                 # the stuck rule (VSTUCK -> learned cell) like anywhere else [D]
                 bk_ = self.bank
                 wet_ = wc is not None and (wc[nk] or (bk_ is not None and bk_[nk]))
-                if grid[nk] and not wet_: continue
+                fo_ = fd_ is not None and (fd_[nk] or fd_[k])
+                if grid[nk] and not wet_ and not (fo_ and fd_[nk]): continue
+                if fo_ and abs(hg_[nk] - hg_[k]) > fs_ * (D2 if ox and oz else 1.0): continue   # s8t455: a quay / reef wall
                 if ubr_ is not None and (nk in ubr_) != (k in ubr_):
                     if ube_ is not None:   # s8t424 BRIDGEEND: in / out only at a deck end, from / to the dry ground in front of it
                         in_, out_ = (nk, k) if nk in ubr_ else (k, nk)
@@ -1180,7 +1705,7 @@ class VNav:
                 # such a bank cell is no longer a wall - it costs AMPH_STUCK_EXTRA per metre (a free exit wins, none = this one)
                 stuck_bank_ = wet_ and grid[nk] and not wc[nk] and ((self.ev.get(nk, 0) >= VSTUCK_BLOCK_N and self.passes.get(nk, 0) == 0)
                         or (self.learn_raw.get(nk, (0, 0))[0] >= VOPEN_STUCK_N and self.learn_raw[nk][0] > self.learn_raw[nk][1]))   # v59z130: a bank cell vehicles got stuck in VSTUCK_BLOCK_N times this round (no drive-through) is closed to amphibious plans too (v59z121 closes only open cells)
-                if ox and oz and wc is None and (grid[kz * w + a] or grid[b * w + kx]): continue
+                if ox and oz and wc is None and (grid[kz * w + a] or grid[b * w + kx]) and not (fo_ and (not grid[kz * w + a] or fd_[kz * w + a]) and (not grid[b * w + kx] or fd_[b * w + kx])): continue
                 if ox and oz and wc is not None and wl_ is not None and not wet_ and any(grid[q] and not wc[q] and not (bk_ is not None and bk_[q]) for q in (kz * w + a, b * w + kx)): continue   # s8t428 WALLMID
                 e = ex(nk) if ex else 0.0
                 if e is None: continue
@@ -1197,8 +1722,17 @@ class VNav:
                 if pln_ is not None and nk in pln_: e += PLINE_EXTRA   # s8t425 POLELINE: through a row of poles
                 if dr_ is not None and nk in dr_: e += dr_[nk]   # s8t427 CRASHMEM: vehicles crashed / got stuck here
                 if nk in lw: e += LEARN_EXTRA * lw[nk]   # v59z56: learned stuck cell = extra cost, never a wall
+                if hp_ is not None and not wet_:   # s8t500 HILLSPEED: a climb costs this vehicle the time it takes
+                    if cb_ is not None: b_ = cb_[k * 8 + di]
+                    else:
+                        r_ = hg_[nk] - hg_[k]
+                        if ox and oz: r_ *= 0.7071
+                        b_ = 0 if r_ < hr1_ else 4 if r_ >= hr4_ else 3 if r_ >= hr3_ else 2 if r_ >= hr2_ else 1
+                    if b_ and nk not in hu_ and k not in hu_: e += hp_[b_]
+                if rg_ is not None and nk in rg_: e += rg_[nk]   # s8t437 PLANERING
                 if nk in job["dyn"]: e += DYN_EXTRA   # v59z151: another vehicle's footprint
-                if (ek >> di) & 1:
+                if fo_: e += FORD_EXTRA   # (its 1 m cells are closed on the tank map: the edge / wall layers say nothing there)
+                elif (ek >> di) & 1:
                     if wl_ is not None and not wet_ and (wl_[k] >> di) & 1: continue   # s8t422 FINEWALL: blocked across a tank's width
                     e += FINE_EDGE_EXTRA   # v59z113: the step's centre line crosses a blocked 1 m cell (a tree trunk between the cells)
                 if nk in hd: e -= HDRIVE_DISC   # v59z57: the player's road
@@ -1214,5 +1748,9 @@ def load(here, level):
     if vn is not None and BRIDGEWET_ON:
         try: vn.set_bridges(json.load(open(os.path.join(here, "Maps", level, "buildings.json"))).get("rows") or [])
         except (OSError, ValueError, AttributeError, TypeError): pass
+    if vn is not None: vn.set_decks(os.path.join(here, "Maps", level, "vdeck.json"))   # s8t454 VDECK
     if vn is not None: vn.load_roads(os.path.join(here, "Maps", level, "roads.json"))   # s8t426 ROADS
+    if vn is not None:
+        try: from . import hillspeed as _hs500; _hs500.load(vn, os.path.join(here, "Maps", level, "climb.bin"))   # s8t500 HILLSPEED
+        except (ImportError, ValueError, KeyError): vn.gh = vn.cbin = None
     return vn

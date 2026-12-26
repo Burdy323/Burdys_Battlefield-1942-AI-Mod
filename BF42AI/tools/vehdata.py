@@ -26,7 +26,8 @@ def _int(s):
     return int(m.group(0)) if m else None
 
 def cons(root):
-    for dp, dn, fs in os.walk(root):
+    import objfiles   # s8t441: a folder or <folder>.pack
+    for dp, dn, fs in objfiles.walk(root):
         dn.sort(key=str.lower)   # v56: deterministic path order (with setdefault = the first definition wins; s7 check: sg44Projectile is defined in
         for f in sorted(fs, key=str.lower):   # HandWeapons/Common AND HandWeapons/Sg44 - the live game used Common's material 223) [U rule, 1 case]
             if f.lower().endswith(('.con', '.inc')): yield os.path.join(dp, f)
@@ -35,7 +36,7 @@ def parse_templates(root):
     T = {}; AI = {}; W = {}
     for path in cons(root):
         cur = None; aicur = None; wcur = None
-        for line in open(path, encoding='latin1'):
+        for line in __import__('objfiles').open_(path):
             p = line.split()
             if not p or p[0].lower() in ('rem', 'beginrem', 'endrem'): continue
             k = p[0].lower()
@@ -88,7 +89,7 @@ def damage_table(game_root):
         rows(sp); return tab
     tab = {}; att = dfn = None
     for path in cons(os.path.join(game_root, 'Bf1942', 'Game', 'damage_system')):
-        for line in open(path, encoding='latin1'):
+        for line in __import__('objfiles').open_(path):
             p = line.split()
             if len(p) < 2 or p[0].lower() == 'rem': continue
             k = p[0].lower()
@@ -162,7 +163,7 @@ def build_map(level, game):
     spawns = []; cur = None
     for line in open(os.path.join(level, 'Conquest', 'ObjectSpawns.con'), encoding='latin1'):
         p = line.split()
-        if not p or p[0].lower() == 'rem': continue
+        if len(p) < 2 or p[0].lower() == 'rem': continue   # s8t456 BARELINE (tools/tplres.py): a line with no value is skipped
         k = p[0].lower()
         if k == 'object.create' and len(p) >= 2: cur = {'spawner': p[1].lower(), 'team': 0, 'pos': None}; spawns.append(cur)
         elif k == 'object.absoluteposition' and cur is not None: cur['pos'] = [float(v) for v in p[1].split('/')]

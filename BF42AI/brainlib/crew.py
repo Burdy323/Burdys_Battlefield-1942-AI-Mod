@@ -29,9 +29,18 @@ from .vnav import VNav
 from . import vdrive as _vdrive_mod   # v59z215
 from . import escape as _esc_mod427   # s8t427 ESCAPE
 from . import mineway as _mw432   # s8t432 MINEWAY (rules at brainlib/mineway.py)
+from . import vehalert as _va   # s8t494
+from . import laneexit as _lx   # s8t495
+from . import vunder as _vu   # s8t495
+from . import slowmove as _slow500   # s8t500 SLOWMOVE
+from . import passproof as _pp509   # s8t509 PASSPROOF
+from . import deckturn as _dt509   # s8t509 DECKTURN
+from . import gunacc as _ga   # s8t498 GUNACCEL
 from . import vnav as _vnav_mod   # v58p: WET_BANK_* for the VBANK log line
+from . import legsight   # s8t493
 from . import hullwalk   # v59z150: boarding walks round the hull
 from .vehicles import ballistic_el, rocket_g, weapon_g, HUNT_TYPES, gun_aim_y as _gun_aim_y
+from . import vehicles as _vh   # s8t472 OWNVEH
 from .perception import view_cap as _pm_view_cap   # s8t364 FOGCAP (reads perception.VIEW_M at call time)
 try:   # v59 (USER 2026-11-03 step 8): brain-driven ships; v59b: an import failure never stops the brain (s8t2: it did - numpy)
     from .naval import Naval, SHIP_ROLE, CRAFT_VT, TRANS_PLAYER_WAIT_S; _NAVAL_ERR = None
@@ -81,6 +90,10 @@ POCKET_EXP, POCKET_S, POCKET_N, POCKET_AGAIN_S = 60, 3.0, 6, 120.0
 TRAIL_STEP_M, TRAIL_N, TRAIL_TOL_M, TRAIL_AGE_S, TRAIL_JUMP_M = 1.0, 30, 1.5, 90.0, 15.0   # [D] v59z156: the hull centre's own track (a point per m, the last 30); a back-off along it within this far / this old is driven ground
 CROSS_SCAN_M, CROSS_LEAD_M, CROSS_BEYOND_M, CROSS_ON_M = 400.0, 200.0, 20.0, 10.0   # [D] v59z153: crossing look-ahead / tank lead range / route past it / 'on it'
 CROSS_HOLD_M, CROSS_FOLLOW_S, CROSS_WAIT_MAX_S, CROSS_COMING_S, CROSS_NEAR_M, CROSS_BRAKE_T = 35.0, 60.0, 150.0, 15.0, 15.0, 2.0   # [D] v59z153: transports stop this far before it, follow this long after a tank was on it, wait at most, tank heading there seen this recently
+# s8t506 CROSSETA (USER 2026-12-23: they 'stalled and wasted a lot of time crossing'). FACTS [V Amiens server round 02:19:41-02:21:31]: the Latil_MG with its men stood 95 s before the main bridge, in sight of a field gun, 'waits
+# for an own tank to lead it' - the tank was a FT17 (3.3 m/s) far up the road: every tank whose route crosses there within CROSS_SCAN_M counted as coming (Hanomag on Kharkov 65 s). RULE [D] (switch crosseta): a tank counts
+# as coming only when it can be at the crossing within CROSS_ETA_S (at its speed, CROSS_ETA_MPS at least). 0 = as before
+CROSS_ETA_S, CROSS_ETA_MPS = 25.0, 4.0   # (CROSSETA_ON: below, with the switches)
 CROSS_THREAT_M = 150.0   # [D] v59z215: see drive() 'TRUCKS FOLLOW THE TANKS'
 CROSS_PROG_M, CROSS_STALL_S = 5.0, 20.0   # [D] v59z155: a coming tank must get this much nearer the crossing within this long, else waiting trucks go
 HULL_WALK_M = 25.0   # [D] v59z150: within this of a vehicle a boarding walk takes its hull into account (brainlib/hullwalk.py)
@@ -207,6 +220,15 @@ INHULL_DY = (-1.5, 4.2)   # v59z251: was 3.0 - [V JUMPPROBE 16:39] men standing 
 # swim point; a wet board route the walking map refuses goes round the hull boxes anyway (water)
 SEATPOS_ON = _sw27.flag("seatpos", True)
 SEATPOS_ALL_ON = _sw27.flag("seatposall", False)
+# s8t447 SEATPOSHELI / SEATPOSLEARN (USER 2026-12-15: "Secondary Gunners on the apache seem to still not use their weaponry effectively"). FACTS [V
+# bf42brain 01:32 round]: no bot sat in an EoD_Cobra gun seat all round - Cobras lifted off alone after 8 s; bot31, sent to one (01:40:07), got
+# "noentry" 5 times and gave up: the game lists the gunner entries at local z +4.0 / +2.0, 1.9 m below the root (the data: entries (0,-2.35,1.25) /
+# (0,-2.35,-0.75) + the seat PCO (0,0.45,3.0)); the brain walked to its own entries WITHOUT the PCO offset (2.7 m short) and pressed E 5.5 m from
+# them. RULES [D]: (heli) a helicopter's seat entries are taken at their PCO for reach and approach (switch seatposheli); (learn) the game's entry
+# list in a "use" reply decides per vehicle name which of the two models fits (switch seatposlearn) - only the geometry, not the shore-craft rules
+SEATPOSHELI_ON = _sw27.flag("seatposheli", True)
+SEATPOSLEARN_ON = _sw27.flag("seatposlearn", True)
+SPL_TOL_M = 0.7
 DRYBOARD_ON = _sw27.flag("dryboard", True)
 DRY_NEAR_M, DRY_PAD_M, DRY_EXP, DRY_KEEP_S = 12.0, 0.2, 12000, 15.0   # [D] candidate square half side round the craft / reach margin at the cell centre (on top of REACH_MARGIN_M) / max cells of the dry-walk search box / cache s
 # s8t353 review (2 agents, 7 of 9 findings confirmed) [D]: (1) a pier spot that reaches only TAKEN seats -> E refused there 5x and the boat refused: the
@@ -278,6 +300,16 @@ RIDE_ROLES = ("apc", "jeep")   # v59z129: vehicles whose PASSENGER seats every k
 FLAK_ROF_MIN, FLAK_V_MIN, AUTO_ROF_MIN = 2.0, 250.0, 7.5   # [D] v59z129: flak vehicle gunner weapons (rounds/s, m/s); automatic weapon (MGs / autocannon 7.5-20 /s, gun_carrier note)
 APC_FLEE_CLOSE_M, APC_FLEE_SEEN_S = 100.0, 4.0   # [D] v59z128: an APC flees a bot-crewed tank beyond this only after its crew saw the APC this recently
 APC_FLEE_WAIT_S = 30.0   # [D] v59z216
+# s8t489 APCSTAY (USER 2026-12-21: 'I watched one [half-track] retreat across the bridge and then block said bridge to get behind friendly tanks despite already crossing the bridge ... they
+# don't want to charge in against enemy AT but simultaneously they shouldn't be abandoning their safe positions to hide behind a tank, exposing themselves in the process'). FACTS [V log + replay]:
+# M3A1 bot21 stood hidden north of the Alpenfestung bridge; 01:05:41 ESCPICK gave it a Sherman still SOUTH of the bridge ('driving toward the point'), its place 18 m behind that tank -> back over
+# the bridge; there a Puma 237 m off, no line between them -> VFLEE to the spawner far south, then 34 s of flee wait in the bridge mouth (1182,426). The same at 01:04:31; bot60 likewise.
+# RULES [D] (switch apcstay, with brainlib/tankpos.py): (1) beyond APCSTAY_NEAR_M only a gun with a terrain line to the half-track makes it flee; (2) it flees to the nearest hidden place it can
+# drive to straight, a flag / spawner only without one; (3) a tank that is not ahead of it is waited for at most APCSTAY_WAIT_S, then left out for APCSTAY_SKIP_S; (4) out of a hidden place it
+# follows no tank into the sight of a known gun and never back; (6) a half-track in cover whose way ahead comes into a known gun's sight stops there, its men get out within APCSTAY_DROP_M of the point; (5) while it waits it stands neither on a bridge / in a lane nor in a known gun's sight. 0 = as before
+from . import softride as _sr504   # s8t504
+from . import tankpos as _tp489m
+APCSTAY_NEAR_M, APCSTAY_WAIT_S, APCSTAY_SKIP_S, APCSTAY_DROP_M = 60.0, 40.0, 60.0, 280.0
 ARTY_STAND_M, ARTY_STAND_S = 60.0, 45.0   # [D] s8t311: see arty_mission
 APC_FLEE_TANK_M, APC_FLEE_GUN_M, APC_FLEE_GAIN_M, APC_FLEE_HOLD_S = 250.0, 300.0, 80.0, 10.0   # [D] v59z62i half-track retreat: tank / AT-gun radius, the refuge this much farther from it, keep going this long after
 ARMOUR_KNOWN_M = 150.0        # [D] v59z62g: known (not seen) enemy armour within this counts as seen for the turret's target order
@@ -379,6 +411,7 @@ DECK_SLOPE = 0.6   # [D] dy / horizontal distance: steeper than ~31 deg is no sl
 PIVOT_DEG = 50.0              # (v53b: unused - s7t2 FACT: steer with throttle 0 does not turn a Sherman / Priest; they turn only while moving)
 CAL_HOLD_S, CAL_FLIP_N = 0.6, 5   # v53h [D] (s7t4 FACT: VCAL 'sherman steer-' flipped on every sample 03:36:36-37 - heading rate + for steer -1 AND +1: the hull
                                  # kept turning after the command flipped): learn only from a steer + throttle direction held >= CAL_HOLD_S; flip after CAL_FLIP_N disagreements
+ARTY_SHORT3_F, ARTY_TOL_F, ARTY_TOL_S = 0.75, 0.35, 2.0   # [D] s8t500 ARTYAIM (rules at arty_gunner)
 ARTY_MASK_SHIFT_N, ARTY_MASK_SHORT_S, ARTY_NEAR_S = 3, 120.0, 15.0   # v59z79 [D]
 ARTY_MASK_M, ARTY_RAY0_M, ARTY_MASK_KEEP_S, ARTY_SHORT_FRAC, ARTY_SHIFT_M = 60.0, 3.5, 30.0, 0.3, 30.0   # [D] v57 artillery mask clearance (arty_mask)
 REV_SHORT_M = 30.0            # [D] v54: a goal behind the hull this close (front toward the threat) is backed into, not turned to
@@ -408,6 +441,10 @@ ARTY_GUN_RETRY_S = 15.0       # [D] v58b (USER 2026-11-02 s7t24: a Priest neithe
 #                               seat has no weapon, the gunner seat has the cannon [vehicles_XPack1.json]; bot29's gunner 'use' got 'noentry' (all 6 entries
 #                               within 7 m occ 1, occupant 0) and the 60 s refusal followed; s7t23: 1 of 3 gunner attempts on a driver-only Priest entered [U why])
 HULL_PITCH_MAX = 30.0   # [D] v58j: a hull pitch estimate beyond this is ignored (bad reading)
+# s8t454 PUDDLE (sim s454a + sea level data: the Ha-Go spawner at (1732.5,855.7) on FH Tarawa stands in a dug-in shelter whose floor lies 0.3 m under the sea level, 7 x 4 m
+# of 'wet' cells - 'VWATER ... wet 3.2 m behind', 'wet 2.0 m ahead': held for good). RULE [D] (switch puddle): a closed hollow of at most PUDDLE_M2 that lies at most
+# PUDDLE_DEPTH_M under the water level is no water for the driver's guard
+PUDDLE_ON = _sw27.flag("puddle", True); PUDDLE_M2, PUDDLE_DEPTH_M = 80, 0.6
 WATER_PROBE_M, ON_DECK_M = 3.0, 2.0   # [D] v58d: wet check this far beyond the hull end (+ speed x 1 s) / vehicle this far above the water = on a deck
 WATER_CORNER_M, TURN_STEER = 1.0, 0.2   # [D] v58p: hull-corner / side probes this far outside the hull; steer above this = a turn sweeps the sides
 YIELD_AHEAD_M = 15.0          # [D] v58: corridor length in front of the hull that soldiers are asked to clear
@@ -423,6 +460,92 @@ EDGE_BRAKE, EDGE_T, EDGE_PAD_M, EDGE_REV_M, EDGE_REV_S, EDGE_DECK_M, EDGE_HOLD_S
 LANE_MOUTH_M, LANE_MOUTH_S = 14.0, 12.0   # [D] v59z216: see lane_mouth
 FACE_K, FACE_DRIFT_M = 0.25, 5.0   # [D] v59z216: a tracked hull's turn at full lock (1/m) / a hull that turns to a bearing stays within this of where it began
 FACE_BRAKE_V, HALT_BRAKE_V = 2.5, 4.0   # [D] v59z215: a hull faster than this is braked before it turns to a bearing / when it halts
+# s8t471 HALTCREEP (USER 2026-12-19 19:41 FH Alpenfestung). FACT [V bf42brain.log 19:42:41-45 + replay object 535]: WillyMG bot16 halted 'halt cross'
+# at (1203,422) on the slope before woodbrdg_m1 rolled on at 0.9 -> 1.4 -> 3.2 m/s with throttle 0 (the halt brakes act only over HALT_BRAKE_V 4.0, the
+# crossing brake over 2.0 m/s) and went over the edge into the gorge (died t 118). RULE [D]: a halted hull drifting over HALT_CREEP_V along its length,
+# forward or back, is braked against it. Switch haltcreep.
+HALT_CREEP_V = 0.4   # [D] m/s
+try:
+    from . import switches as _sw471
+    HALTCREEP_ON = _sw471.flag("haltcreep", True)
+except Exception: HALTCREEP_ON = True
+# s8t475 CREEPCALM (USER 2026-12-19 21:26 FH Alpenfestung: 'The Sherman 105's exhibited weird behavior - stopping and not advancing, repeatedly advancing
+# back and forth'; a half-track 'got up to the bridge, stopped, and then went back and forth repeatedly'). FACTS [V replay_20261219-212640 pid 212 t 200-214
+# + bf42brain.log]: the halted Sherman105mm (hd -33, a slope) moved 0.4-0.6 m forward, then back, every 0.5 s for minutes ('halt brake', ctl +1 / -1 by
+# turns; crew_halt_creep 34202 ticks); bot9's M3A1 the same at the bridge's south end 21:29:17-32. HALTCREEP put full throttle against any drift over
+# 0.4 m/s, so every push (and every recoil of its own 105) sent the hull back the other way; the one hull known to roll off a halt is the s8t471 jeep
+# (wheels). RULE [D]: a halted hull is held at the spot where it stopped - pushed back only while it moves away from that spot and is more than
+# HALT_ANCHOR_M (wheels) / HALT_ANCHOR_TRK_M (tracks, half-tracks: a real slide) from it, with HALT_CREEP_K x its speed + HALT_CREEP_D per metre beyond of throttle (at most 1). Switch creepcalm.
+HALT_ANCHOR_M, HALT_ANCHOR_TRK_M, HALT_CREEP_K, HALT_CREEP_D, HALT_SLIDE_V = 1.0, 3.0, 0.8, 0.3, 0.15   # a slow slide more than 2 x HALT_ANCHOR_M off is pushed back too
+try: CREEPCALM_ON = _sw471.flag("creepcalm", True)
+except Exception: CREEPCALM_ON = True
+# s8t475 ESCPICK (same round: 'this half track took a really odd and inefficient route to leave the base. It basically slowly drove in a giant circle,
+# as opposed to attempting to cross the bridge'). FACTS [V log 21:34:44-21:36:13]: bot20's M3A1 in support mode: 'VESCORT ... spearheads with
+# M4A1Sherman (122 m away)', 10 s later 'with M19 (10 m away)', 'with M10 (13 m away)', 'with M19 (33 m away)', GOALFLIP - the nearest own tank
+# each tick, tanks parked or turning at the US base, 'behind' taken from the hull's heading (a halted tank slews its hull to aim). bot9's M3A1 the
+# same at 21:28:09-21:29:50 (escort goals (1190,330) (1165,326) (1154,398) (1178,334) ... GOALFLIP twice), then a support post at the bridge's
+# south end. RULE [D]: the half-track keeps the tank it follows while that one is within APC_ESCORT_LOSE_M; a new one must be ahead of it toward
+# its point (ESC_AHEAD_M nearer it) or driving toward it; 'behind' = away from the point. A support post is never at a one-lane stretch (a bridge
+# or its mouth): on toward the point. Switch escpick.
+ESC_AHEAD_M, ESC_TOWARD_V, ESC_TOWARD_COS = 10.0, 1.5, 0.5
+try: ESCPICK_ON = _sw471.flag("escpick", True)
+except Exception: ESCPICK_ON = True
+# s8t475 KNOWNMANNED (same round; rule from USER 2026-12-19 'Bots should only target vehicles that are being manned by the opposing side'). FACTS [V log
+# 21:34:42-21:36:35 + VEHS rows]: two Sherman105mm 'ARTYFIRE ... -> vehicle 0x1DD3B890 (1204,336)' = an empty M10 in the US base; bot20's M3A1 40 m
+# from it 'transport -> unload: under fire - unload here' at its own base; a Sherman105mm 'flee: enemy 0x1DD3B890 at 59 m'. The team's known
+# enemies held every vehicle not manned by the own team. RULE: a known enemy vehicle is one manned by the other team (objective targets stay).
+# Switch knownmanned. (Why that empty M10 was 'known' at all: brainlib/vehicles.py VEHREUSE.)
+# s8t476 LANEHALT (USER 2026-12-19 21:56 FH Alpenfestung pics 3-4: 'Halftrack stopped halfway across the bridge and blocked it'). FACTS [V bf42brain.log
+# 21:59:58-22:00:33]: bot18's M3A1 (it had carried men; its gunner seat manned) followed a tank onto the first bridge, the escort ended and the support post
+# halted it at (1190,445.6) mid-deck for 30 s ('halt mission:apc:support'), then 'support -> return' turned it on the deck (laneturn); s8t475's
+# apc_post_lane only covered a gunner half-track that had carried nobody. RULE: no mission halt inside a recorded one-lane stretch (lanebook, a lane of
+# 20 m+): the hull drives on to LANEHALT_OUT_M past the end it faces, then halts there; a halt for crew still walking to their seats stays [D]
+try: LANEHALT_ON = _sw471.flag("lanehalt", True)
+except Exception: LANEHALT_ON = True
+LANEHALT_OUT_M = 12.0
+# s8t476 ELEVOPEN (same round pic 2: 'This tank was clipping into the corner of a bunker'). FACTS [V log 21:57:40-21:59:07, fine map fm.py]: bot5's SdKfz222
+# could not depress onto the jeep 252 m off and 14 m below (needs el -8.8, limit -5) - the elevation move set its goal on the line from the target through
+# it, (1160.5,796.9) = INSIDE the bunker block at the Lumbermill flag; the planner ended in the 3 m slot between the two bunkers and the car shunted there
+# for 90 s (VESCAPE x8 in 11 s, 'man F' / 'man R'), its nose in the bunker's corner. RULE: an elevation goal must be a spot a vehicle can stand on
+# (spot_ok) with open ground ELEV_ROOM_M round it; no such spot on the line -> no elevation move [D]
+try: ELEVOPEN_ON = _sw471.flag("elevopen", True)
+except Exception: ELEVOPEN_ON = True
+ELEV_ROOM_M = 4.0
+# s8t476 ARTYMG (same round pic 4: 'the tanks MG gunner is shaking his gun up and down repeatedly'). FACTS [V log 21:59:48-22:00:40, vehicles_FH.json]:
+# FH Sherman105mm = the 105 howitzer + coax in the DRIVER seat (fired by the driver as a tank gun, CREWTGT bot16 105mm_ShermanGunBarrel), gunner seats =
+# BrowningCal50 / Browning_BowMG; crew.handles gave every gun seat of an 'arty' vehicle to arty_gunner, which aimed the .50 as a howitzer (1 shot / s,
+# fire only within 1 deg, a slow turret's gain on a 90 deg/s mount): launch pitch +4.5 / -1.5 / +4.5 around a planned +1.5 - the barrel hunted up and
+# down. RULE: in an artillery vehicle whose artillery gun sits in the driver seat, the gunner seats are machine-gun seats - the vehicle-gun code [D]
+try: ARTYMG_ON = _sw471.flag("artymg", True)
+except Exception: ARTYMG_ON = True
+# s8t476 YIELDHALT (saved round 12-19 21:26: bot43 / bot57 at the Axis base circled 12 s each, target flipping 8-12 times between their objective and
+# 'MOVE out of the way of Puma' - bot0's Puma stood halted on its own goal (1219,1021) while the halt creep brake gave throttle pulses, and every pulse
+# asked the men within the corridor to step aside). RULE: a halted hull's brake pulses ask nobody to move [D]
+try: YIELDHALT_ON = _sw471.flag("yieldhalt", True)
+except Exception: YIELDHALT_ON = True
+# s8t478 REACHFREE (USER 2026-12-19 23:44 Alpenfestung: 'these bots ran towards the half track I was in, stopped in front, and didn't get in'. FACTS
+# [V bf42brain.log 23:52:01-08, vehicles_FH.json]: the player's M3A1 (1246.5,314.7) hd -90, driver bot53, the player at the gun; bot25 / bot33 /
+# bot58 / bot21 pressed E 5x each from 2 m IN FRONT of the hull, 'noentry': the reply listed the driver / gunner entries (r 3.5, local z +1.33 /
+# -0.67) 4.47 m off and taken (occBot 53, occId 255), the four FREE passenger entries (occ 0, r 2.6, the rear) 8.8 m off; BOARDREACH counts every
+# gun / passenger seat's entry for a passenger plan, taken or not - the taken gunner entry was 4.47 m < its reach 4.48 m -> 'E now' at every try,
+# 'not entered after 5 tries'). RULE: once the game answered 'noentry' to this plan, only the entries it listed FREE count for 'E now' (their
+# reach: max(5 m, radius) - margin, 3D); otherwise the walk to the approach point goes on [D]
+# s8t498: the rule never acted (its counter is in no log since): board_step reads the answer first and marks it read (tu_wall), then this rule asked for an UNREAD one. FACTS [V 6 server rounds 12-21 / 12-22, scratch
+# noent.py]: ~330 refused E, in 326 the answer listed a free entry 5-10 m off; 5-20 boardings a round given up after 5 tries at the same place (Kharkov 02:33:55-02:34:12: four men at the side of a Hanomag, free seats at
+# its rear 6-8 m off - it left with nobody aboard, the one beside it filled in 6 s). NOW: the answer read last counts (pl 'rep_t'); and a passenger plan leaves the gun seat's entry out from the start when a man sits there [D]
+try: REACHFREE_ON = _sw471.flag("reachfree", True)
+except Exception: REACHFREE_ON = True
+# s8t478 DEFFRONT (same round, log sweep. FACTS [V bf42brain.log 23:45-23:50:45, replay pids 202 / 212]: the Axis held all four flags; all 7 Axis
+# vehicles (2 PantherG, Puma, Ostwind, 2 SdKfz10/4, SdKfz222) sat at their own base flag AXISBASE (1099,1913) for 5 min ('src tank:None halt',
+# 330 lines) - objective()'s defence pick 'the most threatened / nearest the enemy' was max(known enemies within 150 m, -distance to the VEHICLE):
+# no enemy known anywhere -> the flag next to its spawn, the rearmost; the Axis commander had sent its squads to the Lumbermill (1173,798), the front.
+# bot42's hold spot lay on the runway: VGIVE drove it off every 15 s and it drove back 14x). RULE: with equal known threat the vehicles defend the own
+# point nearest an enemy-held point (else nearest the known enemies; else the old nearest); a defence hold spot on a runway / take-off line moves to
+# the nearest open spot off it (_off_road) [D]
+try: DEFFRONT_ON = _sw471.flag("deffront", True)
+except Exception: DEFFRONT_ON = True
+try: KNOWNMANNED_ON = _sw471.flag("knownmanned", True)
+except Exception: KNOWNMANNED_ON = True
 FACE_RETRY_S = 8.0            # [D] v58 (USER 2026-11-02 s7t23: a Priest at the Allied base faced away from the fight and never fired): after FACE_MAX_S without
 #                               reaching the bearing, pause this long and try again (was: never again for the same bearing)
 MORT_FACE_MAX_S, MORT_FACE_TOL_DEG = 12.0, 6.0   # [D] s8t334: a lone driver's mortar face turns as long as soloswap waits (FACE_GIVEUP_S) and to 6 deg
@@ -480,6 +603,10 @@ LEADLAG_S = 0.16
 AT_GUN_AIM_DY = 0.45          # [V geometry] v58r: aim height above an AT gun's root - Pak40 collision meshes (carriage -0.6..1.0, mount at +0.495: -0.27..1.0) span -0.6..+1.5 m; s7t40: Grant shells aimed at +1.0 crossed the gun's position and landed 30-70 m beyond
 TANK_STANDOFF_M = 90.0        # [D] tank halts this far from the objective while enemies are known around it
 BOUND_SAFE_M = 150.0          # [D] v54b: no bounding halt this close to an own-team vehicle spawn
+# s8t490 COVERKEEP (soak rounds 12-21, FACTS [V logs]: 24 of 45 hull-down picks on Alpenfestung, 26 of 50 on Goodwood came within 30 s and 25 m of the last one; PantherG bot43, StuG bot16, PzIVH bot24, Brummbar
+# bot32 went back and forth 5-17 m from their goal, WDOG ROCK): a spot was given up after 8 s or when the target changed, a tank that turns and drives 8-24 m needs longer. RULE [D]: the spot on the way is kept
+# COVER_KEEP_S while the threat's bearing stays within COVER_HOLD_DEG; not reached by then = the tank stays where it is and fights (COVER_HOLD_S)
+COVER_KEEP_S = 20.0
 COVER_HOLD_S, COVER_HOLD_DEG = 15.0, 45.0   # [D] v54b: a reached cover spot is kept this long while the threat bearing stays within this
 BOUND_M, HALT_S = 70.0, 5.0   # [D] bounding overwatch: halt HALT_S after each BOUND_M of travel without contact
 # s8t425 BOUNDFAR (USER 2026-12-11: 'a lot of vehicles getting stuck/slowing down behind telephone poles'. FACTS [V bf42brain.log 19:41:19-19:41:34]: the
@@ -499,6 +626,27 @@ BOUND_FAR_M, BOUND_CONTACT_M, BOUND_TAIL_M = 200.0, 300.0, 30.0
 # helicopter counts with its real outline (hazards._plane_fp, airframes_<mod>.json) as up to 3 boxes along the fuselage (hazards.plane_boxes): its cells
 # (+ PLANEHULL_PAD_M) cost DYN_EXTRA, a standing one's are never cut by the smoothing (vnav 'solid'), the driver steers round the boxes. Switch planehull.
 PLANEHULL_PAD_M = 2.5
+# s8t443 BOARDOUTLINE (USER Hastings 2026-12-14: 'I noticed some bots still clipping on plane wingtips'). FACTS [V replay_20261214-184854 (men on foot inside
+# a parked plane's airframes outline, 0.5 s samples) + bf42brain.log]: 94 of 203 wing / tip samples were one man at the F4usaf's left wing tip (local x -6.0,
+# z -6.1): bot5 walking to its cockpit 18:52:21-18:52:48, 'BOARDHULL ... round the hull via [(1383.7, 101.2)]' - a corner inside the real wing; STUCKPOS
+# 'clear to target True', JUMPPROBE 'top' hit at head height. The boarding walk (hullwalk.boxes) guesses a plane's wing from its physics wing parts
+# (span = outermost control surface + WING_TIP_EXTRA_M): the F4's 14 m span came out far narrower; the man-on-foot guard skips the plane a man walks TO
+# (hazards TARGET_SKIP_M), so nothing else kept him off the wing. RULE [D] (switch boardoutline): a boarding walk round a plane / helicopter uses its real
+# outline - the same boxes the drivers steer round (plane_hull: hazards.plane_boxes of the airframes outline) - and the old guess only without one
+try: BOARDOUTLINE_ON = _sw425.flag("boardoutline", True)
+except Exception: BOARDOUTLINE_ON = True
+# s8t437 PLANERING (USER 2026-12-13: 'an anti-aircraft vehicle (M163) circled a parked SR-71 for about a minute ... Fix this please'). FACTS [V
+# replay_20261212-233200 + bf42brain.log 23:46:46-23:47:50 + bench srbench.py with the real driver]: the M163 went 8 x 5-7 m forward and back beside the SR71
+# ('VJAM ... SR71 in the way 2 s - backs off, new route'); the route's corner lay 3-4 m off the plane's nose, the tracked hull could not swing round it
+# without its outline (+ the driver's own room) touching the plane, it stopped, backed 1-2 m straight and was given the very same route again. RULES [D]:
+# (1) a ring of PLANE_RING_M round a standing plane's cells costs PLANE_RING_EXTRA per metre more and is not cut by the smoothing: routes pass a parked
+# plane with room to turn where there is room, and still squeeze by where there is none; (2) each time a plane held this vehicle (PLANE_JAM_S) its cells
+# reach PLANE_JAM_M farther out in this vehicle's own routes, PLANE_JAM_N times at most; (3) from the second time on it backs off farther
+# (vdrive.jam), so the new way has room to begin; (4) wedged with no room behind, or held a third time: vdrive.wedged -> escape.py. Switch planering.
+try:
+    from . import switches as _sw437; PLANERING_ON = _sw437.flag("planering", True)
+except Exception: PLANERING_ON = True
+PLANE_RING_M, PLANE_RING_EXTRA, PLANE_JAM_M, PLANE_JAM_N, PLANE_JAM_S = 4.0, 3.0, 2.5, 1, 90.0
 CMD_GOAL_S, CMD_GOAL_REACH_M, PICKUP_S, PICKUP_WAIT_S, PICKUP_REACH_M = 90.0, 25.0, 90.0, 30.0, 8.0   # [D] v59z42 commander / player vehicle orders
 ASSAULT_SEEK_M = 160.0        # [D] v59z41: known (not seen) enemy soldiers this close -> the tank closes in
 ASSAULT_ARMOUR_M = 150.0      # [D] v59z40: no infantry assault with known enemy armour this close
@@ -553,6 +701,38 @@ COAX_M = 150.0                # [D] coax range vs soldiers
 COAX_SLEW_DPS, COAX_LAT_MIN_N = 25.0, 3
 COAX_HALF_M, COAX_TOL_DEG = 0.45, 0.5   # v59z123 (was 0.8 / 1.0) # [D] v59z36: coax fire gate vs soldiers (half width m + deg); v59z41 half width 1.2 -> 0.8 m (USER s8t75: inaccurate at range)
 ENGAGE_M = 260.0              # [D] main gun engagement cap (also the map view distance)
+# s8t486 GUNBACK (USER 2026-12-20 20:31 FH Alpenfestung: 'the Pak40 is shooting targets beyond their view distance, which may contribute to the issues the
+# allies are having'). FACTS [V replay_20261220-203120 + bf42brain.log, scratchpad p2]: one man kept the Pak40 at (1167,780) from t 47 to 566 s and fired 106
+# rounds, median 365 m, at the bridge's south mouth (349 m) and the road before it; the M19 (20:33:21) and an M10 (20:34:18) died in the mouth and their
+# wrecks shut it ~35 s each. The Allied vehicles never answered: every target beyond ENGAGE_M 260 m was dropped here (1 pick of the Pak40 in 10 min, at
+# 260 m 'known', 0 main-gun rounds at it from beyond 164 m). FACTS [V vehicles_FH.json]: FH's AT guns (Pak36 / 38 / 40, 2pdr, 6pdr, 45mm) are VTArtillery
+# without an AI speed, not VTATGun - the v58u flank rule (atg_goal, 'no shots at AT guns beyond 180 m') never knew them. RULE [D] (switch gunback): a crew's
+# main gun also takes a manned FIXED gun of that kind (flat shell >= GUNBACK_VEL_MIN, its hit hurts us) it SEES beyond ENGAGE_M, as far as that gun may see
+# the vehicle (perception.VEH_FOG_M, else the view distance; at most GUNBACK_MAX_M). It fires while it drives on or waits - no halt, no hull turn for it -
+# and ranks after armour and AT soldiers within ENGAGE_M, before other soldiers. VTATGun guns keep the v58u rule (USER: flank them). 0 = as before
+from . import switches as _sw486
+GUNBACK_ON = _sw486.flag("gunback", True); GUNBACK_MAX_M, GUNBACK_VEL_MIN = 450.0, 300.0
+# s8t486 YIELDROLL. FACTS [V bf42brain.log 20:31-20:41 (p2)]: 20 of 71 'YIELD' orders went to men BEHIND the front of the vehicle they made way for - on the bridge
+# 20:38:38 bot41 '-> ahead' = back south, the M4A1 rolled north past him at 5.1 m/s. [V code yield_requests] the corridor followed the sign of the THROTTLE, and a
+# vehicle that brakes for traffic has it reversed. RULE [D] (switch yieldroll): while it still rolls (YIELD_ROLL_MS) the corridor lies where it rolls to. 0 = as before
+YIELDROLL_ON = _sw486.flag("yieldroll", True); YIELD_ROLL_MS = 0.7
+# s8t486 DECKLANE. FACTS [V sim tank_mouth 22:39 / 22:54, round 20:31]: DECKALIGN put its two line-up points before the bridge end (1187,432); the older LANE ENTRY rule
+# took the second one (1186,427) for a lane mouth and put a third point (1183,420) in front, so the tank swung wide and hit the wall at (1179,432) (2 VSTUCK, 16 s);
+# 8 such pairs in the round. RULE [D] (switch decklane): a mouth within DECK_LEAD_M + 2 m of a bridge end is DECKALIGN's alone, unless DECKALIGN was blocked there. 0 = as before
+DECKLANE_ON = _sw486.flag("decklane", True)
+def yield_sign(thr, v, ux, uz):
+    """+1 / -1: the way (along its heading ux, uz) that vehicle row v needs men out of: the throttle's, but its real one while it brakes"""
+    sg = 1.0 if thr > 0 else -1.0; vf = (v.get("vx") or 0.0) * ux + (v.get("vz") or 0.0) * uz
+    return -sg if YIELDROLL_ON and vf * sg < -YIELD_ROLL_MS else sg
+def gun_back(tg, main, ev, data, hurts, flat=False):
+    """the seen target row tg (vehicle row ev, its data) is a manned fixed flat-fire gun a main gun may answer beyond ENGAGE_M; hurts() = its hit damages us; flat (s8t508 SLOWSHELL): tankpos.flat_gun says so"""
+    if not GUNBACK_ON or main is None or ev is None or not tg.get("seen") or not tg.get("armour") or tg.get("ship"): return False
+    if ev.get("vtype") != "VTArtillery" or not (ev.get("crew") or ev.get("pcrew")): return False
+    if flat: return bool(hurts())
+    if ev.get("mobile"): return False
+    w = (((data or {}).get("seats") or [{}])[0].get("weapons") or [{}])[0]
+    return (w.get("velocity") or 0.0) >= GUNBACK_VEL_MIN and bool(hurts())
+def gun_back_m(pm): return max(ENGAGE_M, min(GUNBACK_MAX_M, pm.VEH_FOG_M or pm.VIEW_M or ENGAGE_M))
 SHORE_ROLES, SHORE_R, SHORE_FRIEND_M = ("battleship", "destroyer"), 900.0, 35.0   # [D] v59z53e: ship main guns shell ground targets the team knows within 900 m, none within 35 m of own soldiers
 # s8t368 SHIPCOUNTER (USER 2026-12-08 Wake quick test: warships 'should only retreat when they're about to be sunk / ... flanked'). FACTS [V bf42brain.log
 # 01:35:11-01:36:23]: the manned Allied coastal gun at (1474,602) (DefgunGunBarrel, bot56) hit the Hatsuzuki 13 times from ~345-490 m; the ship's CREWTGT lines
@@ -567,15 +747,28 @@ except Exception: SHIPCTR_ON = True
 SHIPCTR_HIT_S, SHIPCTR_PITCH_PAD, SHIPCTR_LOG_N = 15.0, 1.0, 20   # [D] (the coastal gun's rof 0.2: a hit every ~5-6 s)
 try: from .naval import GUN_HOT_W as _NV_GUN_HOT_W
 except Exception: _NV_GUN_HOT_W = 3
+try: from . import naval as _NV_mod_   # s8t457 EMPLRANGE
+except Exception: _NV_mod_ = None
 TD_SCOOT_SHOTS, TD_SCOOT_M = 2, 25.0   # [D]
 TD_SIDE_W = 30.0              # [D] v53k: ambush spot penalty per |cos| between our line of sight and the enemy armour's approach direction (side shots)
 APC_FRONT_M, APC_FRONT_DEG = 200.0, 60.0   # [D] v59z215: see apc_front
 APC_DROP_M, APC_LOAD_S, APC_SUPPORT_S = 80.0, 12.0, 12.0   # [D]
+# s8t447 WETGO (USER 2026-12-15 FH Tarawa, facts at soloswap.WETWHEEL_ON): an APC afloat in "load" (its spawner at sea - men spawn INTO it, nobody
+# walks to it) leaves after WETGO_S once no BOARD plan to it is under way, passengers or not (memory rule: driver-only departure is fine when
+# nobody can board) [D] (switch wetgo)
+WETGO_ON = _sw27.flag("wetgo", True)
+WETGO_S = 2.0
 # v59z230 / s8t330 (USER 2026-12-02 FH Iwo Jima, LVT4: 'Passengers ... should get out in combat (so the seats 4-5-6, and sometimes 2 and 3 if extra infantry is
 # needed on foot)'; facts at pax_gunseat / apc_gunners_out): passenger seats with personal-weapon fields are passengers; an APC is also 'under fire' when its
 # own hp dropped by more than APC_DMG_MIN or a passenger was hit within APC_HIT_S (on land only); at the drop the MG gunners get out too while fewer than
 # APC_INF_NEED own men on foot (with the passengers getting out) are within APC_INF_R of a point to take / a point under fire [D]
 APC_HIT_S, APC_DMG_MIN, APC_INF_NEED, APC_INF_R = 4.0, 0.5, 6, 60.0
+# s8t504 FLOATPLANE (USER 2026-12-22 Amiens: 'Make sure the axis use the plane that spawns in the water (I used it to give you an idea of how to take off)'). FACTS [V log + replay]: the HansaW29 lies at (1648,1208)
+# in 3 m of water, 20 m from the shore; 8 German pilots got its seat and none reached it - in the water swim_step dropped the order, he swam back, got it again (bot44 for over a minute). The player swam to it, ran
+# 117 m heading 84 and climbed; the brain's own line test called the water beyond the walking map 'no clear run'. RULES [D] (switch floatplane): a swimmer within FLOAT_SWIM_M of a plane that lies on the water keeps
+# its order; for a run that starts on the water, water FLOAT_DEEP_M deep with nothing built in it is the runway, land is not (air.water_run)
+FLOATPLANE_ON, FLOAT_DY, FLOAT_SWIM_M = _sw27.flag("floatplane", True), 3.5, 90.0
+PAXSEAT_ON, PAXSEAT_YAW, PAXSEAT_PITCH, PAXSEAT_ERR = _sw27.flag("paxseat", True), 40.0, 15.0, 60.0   # s8t504 PAXSEAT (rule at pax_gunseat)
 PAX_YAW_SPAN, PAX_PITCH_SPAN = 150.0, 120.0   # [D] pax_gunseat: a firing-from-the-vehicle seat (FH LVT4 / Lcvp passengers -90..90 / -80..80 [V SEATMATCH]); MG seats are narrower
 OWN_SPAWNER_CP_M = 120.0   # [D] v59z230 spawner_mine: a team's spawner with no control-point link counts as its base unless another team holds a point this near
 AMPH_STEP_M, AMPH_INLAND_M = 4.0, 8.0   # [D] v59z230 amph_land: search step along battery -> objective / how far past the waterline (an amphibious battery stands on land)
@@ -693,6 +886,8 @@ TR_BUSY = ("FIGHT", "UNDERFIRE", "BOARD", "REPAIR", "HEALGO", "MINE", "DISARM", 
 # gun on the bridge road (1187,555) at 17:32:29 and stayed 86 s, the M35Open behind it backed off 12 times; bot49's Willy before the PT76 10 times; two men on the gun / bench of an M113_Mk19 8 times).
 # RULE [D] (switch wheelcall): a vehicle held by one like that asks for a driver: the man without a gun (then the lowest number) takes the wheel by number key, whatever he sees; he does not go back to
 # the gun for WHEELKEEP_S; nor does a lone driver leave the wheel where another vehicle of ours is about to come through (soloswap._way_block).
+_FOLLOWSWIM = _sw27.flag("followswim", True)   # s8t436
+_HELIGROUP = _sw27.flag("heligroup", True)   # s8t436 (rule at heli.HELIGROUP_ON)
 WHEELCALL_ON = _sw27.flag("wheelcall", True); WHEELCALL_S = 8.0
 # s8t435 RIDESPOT (FACT [V 17:26 round, bot60 94 s]: the ride to the airfield spot (1416,79) ended on the runway at (1414,122), 42 m short - the spot's ground is blocked; STRIP sent the jeep off, it came
 # back): the ride ends at the nearest open ground that is on no runway. GOALOPEN (FACT [V 17:43 bot51 T34-85, goal (1269,948)]: a goal with no open cell within 48 m gave a one-point 'route' straight at it).
@@ -717,6 +912,41 @@ BAILED_KEEP_S = 60.0   # [D] s8t332: a man the player ordered out / put out unde
 AMPH_WATER_ON = _sw27.flag("amphwater", True)   # switch amphwater
 WATER_LOOK_M, WATER_ARRIVE_M, WATER_R_M, WATER_YAW_ACC = 25.0, 12.0, 12.0, 5.5   # [D] s8t332 (WATER_YAW_ACC deg/s2 [V replay t 418-422]; WATER_R_M the water turning radius at 5 m/s [V t 410-416])
 WATER_SPIN_DPS, WATER_SPIN_S, WATER_STRAIGHT_S, WATER_SPIN_LOG_N = 15.0, 10.0, 3.0, 40   # [D] s8t332 spin guard afloat
+# s8t459 STEERWATER (USER 2026-12-17 21:44 FH Tarawa pic 1 'this LVT was spinning in a circle continously'). FACTS [V replay_20261217-214429 LVT4 637: circling
+# 21:45:27-21:46:26, 21:48:47-21:52:22 (24-94 s stretches) at sea north of Betio, yaw +-120 deg every 2 s within 5 m; bf42brain.log]: the LVT4 steering sign is learned
+# per template (VCAL 'lvt4 steer+', one key for all 22 LVT4) and flipped back and forth in the round ('VCAL lvt4 steer+ ... sign now -1 (agree 166, disagree 10)',
+# VDRV 'steer-sign -1.0/-1.0' 111 lines vs '1.0/-1.0' 279), and every stretch of circling ran with the wrong sign: steering away from the route point, so the
+# error grows and the guard's 3 s straight run ends in the same spin. The wrong samples are the afloat ones: a hull in the water keeps turning for seconds after the
+# command changes (0.6 s hold), and a craft still going astern after 'backing off' with the throttle forward turns the other way. RULE [D]: (1) afloat (the water
+# driver), a steering sample counts only after CAL_HOLD_WATER_S of the same command and with CAL_FLOW_MS or more of way on in the throttle's direction; (2) a spin the
+# guard sees (VSPIN) in which the hull turned AGAINST the route point's side for WRONGWAY_FRAC of the ticks with |error| > WRONGWAY_DEG means the sign is wrong:
+# it is turned round at once (the key's counts start again). Switch steerwater (0 = as before).
+STEERWATER_ON = _sw27.flag("steerwater", True)
+CAL_HOLD_WATER_S, CAL_FLOW_MS, WRONGWAY_DEG, WRONGWAY_FRAC, WRONGWAY_MIN_N = 2.0, 1.0, 25.0, 0.7, 10   # [D]
+# s8t461 STEERVOTE (USER 2026-12-18 Tarawa test, picture: 'I noticed an LVT4 still going around in a circle at spawn'). FACTS [V bf42brain.log 12:30-12:49 +
+# replay_20261218-123054]: bot21's LVT4 at (424-437, 880-894) afloat circled right at 20-25 deg/s for 27 s (12:34:42-12:35:09) at 1.6-3.4 m/s with full
+# throttle, whether it sent steer -1 (8 lines) or +1 (2) - no vehicle within 16 m after 12:34:45; it began with an astern turn toward a goal 129 deg
+# behind; VSPIN fired only after 18 s (see below). All 22 LVT4s share one learned sign ('lvt4 steer+'): it changed 6+ times in the round (VCAL 12:33:13
+# 'disagree 40' = 5 x 2^3 -> 3 flips by then; 12:41:07 threshold 320 = 5 x 2^6), vcal_flip 9 - a spinning hull gives a 'disagree' sample on most
+# ticks (its yaw rate is the spin's momentum, not the answer to the steer it sends), and afloat samples with a reason other than 'water' were not
+# held back. RULE [D] (switch steervote): (a) one sample per vehicle every SV_GAP_S; (b) afloat (amphibious, crew.veh_wet) the sample is the change
+# of the yaw rate since the command began (at least SV_DRATE deg/s), not the rate, and it goes to the template's own water sign (starting from its
+# land sign; _sign uses it afloat); the STEERWATER hold / flow filters apply to every afloat sample; (c) a flip needs the disagreements to reach
+# CAL_FLIP_N x 2^flips AND SV_MAJ x the agreements, from 2+ different vehicles when 2+ of the template are alive. And the spin guard (VSPIN) fires
+# after WATER_SPIN_S whatever the heading error (it counted wrong-way ticks INSTEAD of firing while |error| > WRONGWAY_DEG: 18 s here). 0 = as before
+STEERVOTE_ON = _sw27.flag("steervote", True)
+# s8t463 OBEYCHECK (USER 2026-12-18 18:18 round: 'LVT4 again, spinning in a continuous circle'). FACTS [V bf42brain.log + BF42AI.log DRVPROBE]: bot44
+# 'drove' LVT4 1191 at the spawn, but the hull obeyed row 43 (the ferry's reverse full-steer commands, ferry ROWCHECK) - it went astern at 3.7 m/s against
+# bot44's throttle +1. STEERWATER watched that spin and flipped the shared afloat sign of 'lvt4' 7 times in 4 min (18:21:21-18:25:02, every flip from bot44);
+# bot3's own LVT4 at the reef (1042-1078,1198-1244), steering with that sign, spun at 25-66 deg/s for 3 min (VSPIN 8x; DRVPROBE B3: forward, full steer,
+# 53-61 deg/s - the game did what the brain sent). The calibration votes already skipped such samples (the flow test, vcal_skip_water_flow); the
+# STEERWATER flip had no such test and set the sign outright. RULE [D] (switch obeycheck): a spin tick counts for the flip only while the hull moves the way
+# its throttle says (fwd x throttle sign >= CAL_FLOW_MS); a spin whose ticks mostly ran against the throttle flips nothing (CTLLOST line); one vehicle flips a
+# template's water sign at most once per OBEY_REFLIP_S. 0 = as s8t461
+try: OBEYCHECK_ON = _sw27.flag("obeycheck", True)
+except Exception: OBEYCHECK_ON = True
+OBEY_BAD_FRAC, OBEY_REFLIP_S = 0.3, 60.0
+SV_GAP_S, SV_MAJ, SV_DRATE = 1.5, 2.0, 5.0   # [D]
 # s8t333 ROAD CLEAR (USER 2026-12-03 FH Foy: 'one bot should try and move the stuck vehicle out of the way'; FACTS at vdrive SQUEEZE_ON). NOW [D]: a vehicle
 # held RCLEAR_JAM_N times by one EMPTY drivable vehicle (vdrive.jam) opens a job for it: a spot RCLEAR_R_M..36 m from it, open for a hull, not back toward the
 # held vehicle and RCLEAR_OFF_M off the held vehicle's way (else RCLEAR_AHEAD_M along it). A free teammate on foot within RCLEAR_NEAR_M (no enemy in sight;
@@ -728,6 +958,9 @@ RCLEAR_ON = _sw27.flag("roadclear", True)   # switch roadclear
 RCLEAR_R_M, RCLEAR_OFF_M, RCLEAR_AHEAD_M, RCLEAR_NEAR_M, RCLEAR_SAFE_M = 10.0, 7.0, 45.0, 60.0, 60.0
 RCLEAR_WAIT_S, RCLEAR_WALK_S, RCLEAR_DRIVE_S, RCLEAR_S, RCLEAR_COOL_S, RCLEAR_DONE_M = 6.0, 30.0, 25.0, 75.0, 60.0, 3.0
 RCLEAR_REFUSE_S, RCLEAR_HOME_S = 20.0, 40.0
+# s8t436 ROADAGAIN (log sweep of the Op Hastings round: 23:56:10 bot10 set out to move an empty M35 out of a full Zil131's way and was shot after 7 s; the job ended and the
+# Zil stood there 60 s more): a walk that ends (death, another plan) opens the same job again, up to RCLEAR_TRIES times - then the held vehicle's own men may go.
+ROADAGAIN_ON = _sw27.flag("roadagain", True); RCLEAR_TRIES = 3
 RCLEAR_STOP_M, RCLEAR_STOP_S = 5.0, 4.0   # review: standing this near the spot after this long = arrived (vdrive's route ends < 4.2 m short)
 MORT_ON = _sw27.flag("vmortar", True)   # s8t333 switch vmortar (rule at soloswap MORT_ON): mort_want / the lone driver's face request / passengers to the mortar
 MORT_HOLD_S, MORT_OFF_S, MORT_TGT_S = 40.0, 20.0, 3.0   # [D] an APC halts for its mortar this long at most, then drives this long; 'the mortar has a target' this fresh
@@ -740,6 +973,12 @@ MORT_HOLD_S, MORT_OFF_S, MORT_TGT_S = 40.0, 20.0, 3.0   # [D] an APC halts for i
 # times within ARTY_NOWAY_M on its way to a battery, is a battery where it stands; that is kept while it stays within ARTY_NOWAY_M, up to ARTY_NOWAY_KEEP_S
 # (then the battery is chosen again); the flee rules are unchanged. Not amphibious ones (their water cells are open to the planner). Switch artynoway.
 ARTY_NOWAY_ON = _sw27.flag("artynoway", True)   # switch artynoway
+# s8t500 SLOWGUN (switch slowgun). FACTS [V server rounds bf1918 Amiens 2026-12-22]: 58 of 189 VSTUCK were Ger77er, a field gun its crew drives at 0.9 m/s; every one got a battery 200-600 m away for
+# First_Line, drove 10 m out of its pit, stuck 3 times (15-60 s) and then became a battery where it stood (ARTY_NOWAY) - from there these guns fired 300 rounds a round over 400-900 m. RULE [D]: a gun whose
+# type drives slower than SLOWGUN_V on the flat (measured, hillspeed.py) with its objective within SLOWGUN_OBJ_M is a battery where it stands; a farther one drives until it is that near.
+from . import artyrule as _ar   # s8t507 ARTYERR / ARTYSEEN
+ARTYAIM_ON = _sw27.flag("artyaim", True)   # s8t500 ARTYAIM (rules at arty_gunner)
+SLOWGUN_ON = _sw27.flag("slowgun", True); SLOWGUN_V, SLOWGUN_OBJ_M, SLOWGUN_S = 1.6, 800.0, 5.0
 ARTY_NOWAY_N, ARTY_NOWAY_M, ARTY_NOWAY_KEEP_S = 3, 15.0, 600.0
 # s8t420 BATREACH (USER 2026-12-11: 'Bots still were getting their vehicles stuck in the allied main spawn'. FACTS [V bf42brain.log 13:36-13:42 and
 # the 00:50 round]: 'VBATTERY M109 -> (1290,460) for Razorback_Ridge' - [V vnav offline, scratchpad vroute.py] the vehicle map has no open cell within
@@ -920,6 +1159,12 @@ HIT_REACT_S, HIT_REACT_M = 6.0, 120.0   # [D] s8t50: after a hit, known AT soldi
 JEEP_LEAD_S, JEEP_UNLOAD_MAX_S = 1.5, 8.0   # [D] v59z31: drop circle + speed x this (braking room); unloading holds this long at most
 JEEP_DROP_M, JEEP_STILL_S = 25.0, 1.5   # [D] s8t50: a jeep at a point we do not own (within max(0.8 x radius, 25 m), driven > 25 m) unloads; a passenger of a stopped jeep near one gets out after 1.5 s
 JEEP_DEF_PEN_M = 60.0   # [D] v59z109
+# s8t509 NOWAYOUT. FACTS [V Amiens w555]: a Daimler truck slid into a pocket of 3 open cells between the river bank and a slope (1356,828); 'VESCAPE no way after 41 s', then
+# 'no path after 3 expansions' for every goal - driver and passengers sat in it for 256 s with the throttle at 0: 'eight stucks in a row' (STUCK_ABANDON_N) needs a driver who pushes,
+# and only jeeps had the rule for 'no route' (v59z178). 3 such cases in 26 rounds. RULE [D] (switch nowayout): a truck, half-track or tank that stands without any route
+# for NOWAY_EXIT_S, sees no enemy and is not afloat is left by its crew, as after eight stucks. 'Without any
+# route' = two searches in this time ended in a pocket of POCKET_EXP cells or fewer round it: one goal nobody can reach is no reason to leave a tank.
+NOWAYOUT_ON = _sw27.flag("nowayout", True); NOWAY_EXIT_S, NOWAY_TWICE_S = 40.0, 10.0
 JEEP_NOPATH_EXIT_S, JEEP_IDLE_EXIT_S, JEEP_IDLE_REFUSE_S = 20.0, 10.0, 120.0   # [D] v59z178: idle jeep driver gets out (crew.drive)
 # v59z133 JEEP DISMOUNT UNDER THREAT (USER 2026-11-18: 'When jeeps/jeep equivalent transports arrive/are close to their destinations and are under
 # fire, both the driver and passenger should eject (unless said passenger has a weapon on the jeep that's more effective and can aim at the enemy
@@ -943,6 +1188,71 @@ JEEP_EJECT_V, JEEP_EJECT_HOLD_S, JEEP_REBOARD_R, JEEP_REBOARD_KEEP_S = 3.0, 4.0,
 # sudden stop (speed down JEEP_CRASH_DV+ since the last tick). The occupants' own danger test (hit / targeted / fired at) is unchanged. Switch jeepbump.
 JEEPBUMP_ON = _sw27.flag("jeepbump", True)
 JEEP_BUMP_S, JEEP_BUMP_M, JEEP_CRASH_DV = 2.0, 7.0, 4.0
+# s8t506 SCRAPE (USER 2026-12-23 Amiens, picture 1: a full transport stuck in its base). FACTS [V log / replay 01:04:55, 01:09:27]: the Frz_Bus turned between the tents of its own spawn and
+# scraped one (50.0 -> 48.6, 50.0 -> 49.0 hp); nobody fired at it. The drop counted as 'under fire' (_hull_dmg: every drop > 0.5 hp): unload here, 'moves to cover [away]', 12 s support,
+# return, load - 26-40 s on the spot, twice. JEEPBUMP above knows a bump from a hit, but for jeeps only; the German Daimler truck did the same at (1603,1121) and (1558,1088) in every
+# round: 31 of the 44 hull hits noted in five Amiens rounds have no shooter. In all six places a closed cell lay 1.0-3.6 m from the truck's middle. RULE [D] (switch scrape), every vehicle:
+# a drop of at most SCRAPE_HP / SCRAPE_F of its health is a scrape when no brain bot fired at it (ctx.fired_at within JEEP_FIRE_S), no known enemy is within SCRAPE_R, and something touches
+# it: a closed cell or another vehicle within SCRAPE_PAD_M of the hull, backing off, or a sudden stop. A second drop within SCRAPE_S with nothing touching it is a hit as ever. 0 = as before
+SCRAPE_ON = _sw27.flag("scrape", True)
+SWIMBOARD_ON = _sw27.flag("swimboard", True)   # s8t506 SWIMBOARD (rule at Crew.swim_refuse)
+# s8t506 PADTYPES (audit). FACTS [V game data / 75 logs]: a repair depot serves only the vehicles of its addVehicleType lines; the map data had dropped the names. All 7-8 'pads' of the BF1918 maps are
+# ammunition crates for the Stokes, the Werfer 16 and the PomPom: 127 tanks left the fight for one in 24 rounds, 2 came back repaired (by engineers); Irving + Crete 17 / 0; Amiens 01:08:30-01:11:01 FT17 bot6
+# 151 s on the way from crate to crate at 36 hp. RULES [D] (switch padtypes): (1) a pad counts only for a vehicle on its list (Maps/<level>/padtypes.json, tools/padtypes.py; no list = as before); (2) a stall
+# closes the pad for the team only when the tank stood on it, else for this vehicle (26 of 40 stalls were 50-1133 m away). 0 = as before
+PADTYPES_ON, PAD_ON_M = _sw27.flag("padtypes", True), 3.0
+# s8t506 FPDROP (audit). FACTS [V log Goodwood 22:36:10-22:38:30]: the Churchill left its firing position (515,765) 'defends', GOALROUTE kept it as 'held:firepos', the spacing rule - which knows only the
+# name 'firepos' - moved it to (566,766), a place nobody chose; there it stood until it was shot from 112 to 16.9 hp. RULE [D] (switch fpdrop): a position that is given up is no goal to be kept
+# (tankpos._end), and a held one is not shifted either. 0 = as before
+FPDROP_ON = _sw27.flag("fpdrop", True)
+# s8t506 SOFTBACK (audit): JEEPBACK for soft trucks: Amiens bot29 left the same Daimler at 01:04:43, 01:05:25, 01:06:50 and 01:08:07 while it went from 55 to 22.8 hp; 7 of 10 trucks boarded again after 9-39 s
+# (switch softback). JEEPDEF (audit): with all points held every jeep went to the point with the most known enemies - Crete 16:58:23-16:59:45 eight and more to suda_bay, to hill_107, back, 500-700 m each,
+# past their squads' orders; the driver's own squad point comes first there too, as in the attack (switch jeepdef). 0 = as before
+# s8t506 ARTYSTAYS. FACTS [V Amiens server rounds 12-22 / 12-23]: the Ger77er stands on its own spawn point; with an enemy known within 120 m it 'flees' to the nearest own spawner - the place it stands on (goal
+# (843.2,792.0) = its own position, route of 0 points); its lone gunner leaves the gun for the wheel for that ('enemy close - drive off'): 28 of 28 times it moved 0-1 m, 10 s and more without a shot, the last one
+# (02:22:54) in the second he had fired at a man 184 m away. RULE [D] (switch artystays): a gun whose refuge is within ARTY_HERE_M of it, or that has no way out (bat_noway), stays a battery and fires. 0 = as before
+CROSSETA_ON = _sw27.flag("crosseta", True)   # rule at CROSS_ETA_S
+JOBRESV_ON, JOBRESV_S, JOBRESV_M = _sw27.flag("jobresv", True), 8.0, 15.0   # s8t506: rule at _job_other
+JEEPOBJ_ON, JEEPOBJ_S, LANELATCH_ON = _sw27.flag("jeepobj", True), 30.0, _sw27.flag("lanelatch", True)   # s8t506
+SHIPFIRE_ON, SHIPFIRE_NEW_S, SHIPFIRE_S = _sw27.flag("shipfire", True), 20.0, 30.0   # s8t506
+SWIMEDGE_ON, SWIMEDGE_S, ARTYSEAT_ON, SPREADREACH_ON, SPREADREACH_M, BATKEEP_ON, BATKEEP_M = _sw27.flag("swimedge", True), 5.0, _sw27.flag("artyseat", True), _sw27.flag("spreadreach", True), 10.0, _sw27.flag("batkeep", True), 15.0   # s8t506
+SOLLEAD_ON, SOLV_DT_S, SOLV_MIN, SOLV_MAX, SOLLEAD_MAX_S = _sw27.flag("sollead", True), 0.3, 1.0, 7.0, 1.2   # s8t506: rule at sol_vel
+ARTYSTAYS_ON, ARTY_HERE_M = _sw27.flag("artystays", True), 15.0
+SOFTBACK_ON, JEEPDEF_ON = _sw27.flag("softback", True), _sw27.flag("jeepdef", True)
+SCRAPE_HP, SCRAPE_F, SCRAPE_R, SCRAPE_PAD_M = 3.0, 0.06, 120.0, 1.2
+# s8t490 JEEPBACK (soak rounds 12-21, FACTS [V logs]: Foy 393 re-boardings in 12 min, 210 of them within 5 s of a dismount, 241 dismounts 'under fire' - Goodwood 139 / 74 / 94, Alpenfestung 34 / 13 / 33: the men
+# round a truck at the windmill got out because somebody 210 m away fired at them, found 'no known enemy within 60 m' and got in again 1 s later, 108 times). RULE [D]: a jeep / truck its men left under fire is not
+# boarded again for JEEP_BACK_S
+# s8t496 REBOARDCALM. FACTS [V log, Goodwood server round 21:52:50-21:53:29]: two ammunition trucks were left 'under fire' (rounds from 163-276 m), boarded again 5-24 s later by a man who was still being shot at, left 0-1 s
+# after that, five times; the test before boarding asked only for enemies within 60 m. RULE [D] (switch reboardcalm): nobody climbs into a jeep left under fire while he is shot at himself or within REBOARD_CALM_S after it. 0 = as before.
+REBOARDCALM_ON, REBOARD_CALM_S = _sw27.flag("reboardcalm", True), 6.0
+JEEPBACK_ON, JEEP_BACK_S = _sw27.flag("jeepback", True), 20.0
+# s8t498 RIDEFAR. FACTS [V logs, 4 Foy rounds 12-21]: 221 of 256 jeep / truck rides began within 40 m of the point they would go to (four Opel trucks at the windmill, 9-14 m from its flag); 9 of the 221 moved more than
+# 20 m, 1907 driver seconds: the man sat in the parked truck until somebody shot at it, got out, the next one got in, and the trucks and men choked the lane (84 of 138 stuck lines were men holding there). On Alpenfestung and
+# Goodwood such rides are 0-5 a round. CAUSE: nothing asked where the ride would go before a man took the seat. RULE [D] (switch ridefar): the driver's or a passenger's seat of a jeep / truck is not offered while the point
+# it would go to lies inside its own drop circle (max(0.8 x capture radius, JEEP_DROP_M)) + JEEP_ARRIVE_M; not for ammunition trucks (they serve the men there), spawn jobs, or a vehicle a player drives. 0 = as before.
+RIDEFAR_ON = _sw27.flag("ridefar", True)
+# s8t498 FLYERS. FACT [V log Bocage 12-22 01:42:29]: 'AIRBOMBAIM bot26 Mustang on CP broAlleis_Cpoint: aims at 1 known enemies within 16 m at (964,158,810)' - the enemy was a pilot 135 m over the point. The team's list
+# of known enemies (known_enemies) held the pilots and the planes in the air like men on the ground, and every use of it asks by distance on the map (is the point defended, may the tank be repaired, may the truck
+# stop here, where do the bombs go); planes in the air are found by rules of their own (air.enemy_planes, the anti-aircraft guns). RULE [D] (switch flyers): a plane FLY_UP_M or more over the ground, faster than FLY_SPD, and the men in it are not on
+# that list; helicopters stay on it. 0 = as before.
+FLYERS_ON, FLY_UP_M, FLY_SPD = _sw27.flag("flyers", True), 15.0, 10.0   # (the speed: a plane parked on a carrier deck stands 15 m over the water)
+# s8t498 REFUGEKEEP. FACT [V log Irving server round 12-22 03:11:17-03:17:09 bot1 K63 (artillery)]: 'flee' for 6 min without a shot, its refuge went (955,1250) <-> (889,1373), (1329,1346) <-> (1226,1346), (1412,1354) <-> (1359,1343):
+# arty_mission takes the nearest own spawner that lies away from the threat anew at every tick, and 7-30 s on the way there another one was it. RULE [D] (switch refugekeep): the refuge it drives to is kept REFUGE_KEEP_S while no enemy that
+# can hurt it is within ARTY_STAND_M + 15 of it (as APC refuges since s8t311); there it becomes a battery again. 0 = as before.
+REFUGEKEEP_ON, REFUGE_KEEP_S = _sw27.flag("refugekeep", True), 40.0
+def refuge_keep(ctx, st, pos, thr, now):
+    """-> the refuge (x, z) to drive to: the one chosen less than REFUGE_KEEP_S ago while it is safe, else pos"""
+    r = st.get("arty_ref")
+    if not REFUGEKEEP_ON or r is None or now - r[2] > REFUGE_KEEP_S or now - r[3] > 5.0 or any(math.hypot(e[0] - r[0], e[1] - r[1]) < ARTY_STAND_M + 15.0 for e in thr): st["arty_ref"] = [pos[0], pos[1], now, now]; return pos
+    r[3] = now
+    if math.hypot(r[0] - pos[0], r[1] - pos[1]) > 5.0: ctx.inc("crew_refuge_keep")
+    else: r[2] = now
+    return (r[0], r[1])
+# s8t498 SEEKFOOT. FACT [V log Irving server round 12-22 03:10:27-36]: 12 of 80 tank goal flips were 'seek' -> 'seek' or came back from one; the sought spot of PT76 bot29 went (1034,1258) (1042,1290) (1046,1298) (1034,1354) in
+# 2 s, T34-85 bot23's 1230 -> 1154 -> 1230 -> 1172 -> 1254 - they sought the crew of a Cobra flying past at 30 m/s (known_enemies lists the men in a helicopter as soldiers) and stood turning on 10 m for 17 s. RULE [D] (switch seekfoot): a tank
+# closes in only on soldiers on foot or in something slower than SEEK_RIDE_V; its turret and the targets are not touched. 0 = as before.
+SEEKFOOT_ON, SEEK_RIDE_V = _sw27.flag("seekfoot", True), 4.0
 # v59z109 TANK CREW REPAIRS ITS OWN TANK (USER 2026-11-15 'implement them all'. FACT [V replay 2vbg7sjgfc]: a human stays in a tank for a median
 # 46-54 s at a time). An ENGINEER driver whose tank is at SELFREP_FRAC or below (the engineers' own repair start), with no hit and no gun target
 # for SELFREP_QUIET_S and no enemy the team knows within SELFREP_SAFE_M, stops, gets out, repairs (engineer.py REPAIR plan) and boards again;
@@ -961,6 +1271,14 @@ ARTY_THREAT_MEM_S = 60.0   # [D] v59z156: a fleeing gun remembers an enemy it kn
 # an open terrain sight line from the gun (heightmap, checked every ARTY_LOS_S per target), armour first as before, no registered-cell fire
 ARTY_SPLASH_MIN, ARTY_DIRECT_M, ARTY_LOS_S = 10.0, 900.0, 1.5
 ARTY_HB_MIN, ARTY_HB_SNAP_M, ARTY_HB_OBJ_M, ARTY_GLOBAL_MIN_N = 5, 250.0, (80.0, 330.0), 20   # [D] v59z69: a human battery cell counts from 5 shots; taken when within 250 m of the planned battery and 80-330 m from the objective; the global stand-off needs 20 kills
+# s8t490 ARTYBASE. FACT [V server FH_Alpenfestung 2026-12-21 05:40:39-05:43:40]: one Wespe took the largest group its team knew = the men who had just spawned at the
+# Allied base (jets over it had reported them), 11 of its 46 shells went there from 700 m: 6 dead at 05:43:13 (a full M3A1 at (1205,347)), 7 at 05:43:40; 16 of the 51 Allied dead
+# of 9 minutes fell at their own spawn, the attack on the Lumbermill died of it. RULE [D]: a howitzer leaves people inside the enemy's base alone - a point nobody can take,
+# ARTYBASE_M round it, less when a point that can be taken is near (ARTYBASE_F of the way to it) - it shells the fight. Not when the base is besieged (cp_only) or
+# somebody asked for artillery there. Switch artybase
+ARTYBASE_M, ARTYBASE_F = 130.0, 0.35
+try: ARTYBASE_ON = _sw27.flag("artybase", True)
+except Exception: ARTYBASE_ON = True
 ARTY_REG_S, ARTY_REG_CP_M, ARTY_REG_FRIEND_M = 8.0, 90.0, 35.0   # [D] v59z69 registered fire: one round per 8 s at a human target cell within 90 m of a point we do not hold, no own man within 35 m
 ARTY_STANDOFF_M = 300.0       # [D] v53c: battery this far from the objective, toward the own spawners
 TURRET_TAU = 0.15             # [D] turret P controller time constant (gunner.py TAU)
@@ -983,6 +1301,12 @@ SUPPORTBACK_ON = _sw27.flag("supportback", True); APC_POST_S, APC_POST_FAR_M, AP
 # RULE [D]: a man for an aircraft standing ROOF_UP_M or more above him and above the ground goes there over the building map (bwalk, the window walk); no way up or a
 # failed walk = nobody tries it again for ROOF_REFUSE_S
 ROOFBOARD_ON = _sw27.flag("roofboard", True); ROOF_UP_M, ROOF_TMAX_S, ROOF_REFUSE_S = 3.5, 110.0, 600.0
+# s8t443 ROOFREACH (USER Hastings 2026-12-14: 'bots couldn't seem to get into the helicopter on the rooftop and seemed to instead run into walls'). FACT [V bf42brain.log
+# 18:52:04-18:52:41 + replay_20261214-184854]: bot0 (spawn job for the Con Thien Mi4T) climbed the stairs, stalled against the hull 1.8 m from his building-map goal and
+# 3.0 m from the root with the driver entry in the game's 3D reach - the roof walk has no reach test, 'no way there' refused the helicopter for 600 s and he spent 162 s
+# on the roof (94 s standing still) running into its walls. RULE [D] (switch roofreach): up on the aircraft's level (ROOF_LEVEL_DY) an entry in reach ends the roof walk
+# (BOARDREACH presses E there); a failed roof walk on its level within ROOF_NEAR_M goes on as the ordinary walk round the hull instead of refusing the aircraft
+ROOFREACH_ON = _sw27.flag("roofreach", True); ROOF_LEVEL_DY, ROOF_NEAR_M = 3.0, 14.0
 LANEPUSH_ON = _sw27.flag("lanepush", True); ELEVQUIET_ON = _sw27.flag("elevquiet", True)   # s8t434 (rules at LANE_W_M)
 LEADLAG_ON = _sw27.flag("leadlag", True)   # s8t434 (rules at LEADLAG_S)
 MUZZLEY_ON = _sw27.flag("muzzley", True); MUZZLEY_MIN_N, MUZZLEY_MAX = 2, 2.0
@@ -996,6 +1320,170 @@ VLEARN_VEH_M = 8.0   # [D] v59z26: a stuck vehicle learns no wall ahead when ano
 VEH_BLOCK_R, VEH_AVOID_M, VEH_AVOID_DEG, VEH_STOP_M, VEH_UNJAM_S = 5.0, 12.0, 40.0, 7.0, 2.0   # v53z [D]: route block radius per other vehicle, avoid cone, stop distance, back-off after
 VEH_SPACING_M, SPREAD_KEEP_S = 35.0, 10.0   # v53u: goal interval to other friendly vehicles (doctrine: ~50 yd+ between tanks), keep the choice this long
 DECK_STALL_S, SHIP_SWIM_CP_M = 60.0, 350.0   # [D] v59z53c: deck wait before going over the side / only with a control point this near
+# s8t453 VEHWAKE (USER 2026-12-16, FHSW player on release 0.1: 'The germans won't even use vehicles'; 'Lets build' the fallbacks). FACTS [V code
+# s8t452]: a man boards an empty own land vehicle only within BOARD_BASE_M (90 m, a base vehicle) / BOARD_NEAR_M (35 m, any other) of where he walks
+# (want_board) and a dead man gets a spawn job for it only with an own spawn point within spawnsel.JOB_NEAR_M (120 m); a mod whose vehicles stand
+# farther from the infantry spawns (or a vehicle left mid-map) is never used, and nothing in the logs says so [U the FHSW cause - no FHSW files here].
+# RULE [D] (switch vehwake): an own land vehicle with a crew role that has stood empty and still WAKE_EMPTY_S (crew.tick clock, reset by anyone
+# aboard / moving) is boarded from WAKE_REACH_M by its role (one walker at a time: no second BOARD plan for it), the walk gets d / WAKE_WALK_MS +
+# WAKE_SLACK_S (board_step's time limit) and spawn jobs take it from own points within spawnsel.WAKE_JOB_M (the pin up to + 20 m). VEHWAKE log line once per vehicle life.
+from . import switches as _sw_s453
+VEHWAKE_ON = _sw_s453.flag("vehwake", True)
+# s8t480 SECOND SOAK (USER 2026-12-20 'do the second soak ... then we can fix all at once'). FACTS [V soak logs 09:38-10:10 + 11:55-12:27, FH Alpenfestung]:
+# TDCLAIM: td_ambush ran the same search for both StuG3Gs (bot16 / bot42 'goal (1117.5, 759.06) src td') - spread_goal only acts > 25 m out and
+#   at_goal counts 8 m round the shared spot -> both halted 7 m apart, ROCK (1110-1130,750) 4 episodes 272 bot-s. NOW: an ambush / siege spot within
+#   VEH_SPACING_M of a spot another own vehicle holds (its amb / siege) or of its position costs TD_CLAIM_W.
+# DUELHOLD: bot52 Puma 09:53:44-48 M10 86 m <-> AT soldier 58 m every second - the duel rank needs a sight ray within DUEL_SEEN_S (4 s), the AT
+#   soldier inside AT_CLOSE_M ranks -1. NOW: the CURRENT duel target keeps the duel rank while seen within DUEL_HOLD_S.
+# VSREUSE: ASSUME reuse 31 times in 2 rounds ('0x0B564E6C was Sherman105mm, is now M4A1Sherman') - vehicles.VEHREUSE resets the vehicle list's
+#   knowledge but crew.vs (goal, spread, amb, siege, cover, orders) stayed with the root. NOW: a root whose reuse generation changed starts a new vs.
+# SOLODRV: 'VSOLO bot11 leaves Sherman105mm: no brain gunner firing for 90 s (crew [11, 41])' x4 (Sherman105 x2, Brummbar x2): its gunner was run
+#   by gunner.py (not in crew.bs), and both carry the artillery gun in the DRIVER seat (arty_mg_seats); the gunner then sat 199-246 s in a
+#   driverless tank (WDOG IDLE). NOW: no solo exit while the driver holds the artillery gun or another crew man sits in a gun seat.
+# (NOT changed: GOALFLIP overwatch <-> seek, e.g. 12:02:06 bot19 SdKfz10/4 - 'held:seek' toward (1204,628) with 'man B' shunts at (1140-1151,
+#   734-740) for 50 s, then overwatch, then a new seek = the vehicle choke at (1110-1150, 740-810), a jam / map question, not the goal rule.)
+# COVERSTALE: 'GOALFLIP bot6 Puma at (1139,834): back to (1078,842) [cover]' - cover_goal returned the old spot while a new ray search was
+#   pending, 61 m from the tank (ORDSEEN stored it as the order's cover spot). NOW: the old spot only while the tank is within COVER_MOVE_M of
+#   where that search ran.
+# OWCOVER: overwatch -> cover -> overwatch (GOALFLIP 17): at the overwatch spot (10 m) the hull-down spot is up to 24 m away; there the tank is
+#   no longer at the overwatch spot -> back. NOW: the cover spot of this overwatch spot is kept while the overwatch spot stays (< 6 m).
+TDCLAIM_ON = _sw_s453.flag("tdclaim", True)
+DUELHOLD_ON = _sw_s453.flag("duelhold", True)
+# s8t498 BANDFIRST. FACTS [V server rounds 12-22 Kharkov 02:29 / Bocage 01:41, scratch ctf.py]: 139 of 513 and 199 of 553 crew target changes went back within 3 s; 57 of the 60 logged TGTFLIP lines are one pair:
+# TANKFIRST puts an enemy tank with a clear line (class 0, -0.5) before a soldier (0, 1); once it is the held target at 150-175 m the older rule of ARMOUR_KEEP_M took it for 'held only by memory' and gave it up to an
+# AT soldier (class 2) - next tick it was first again, tick by tick (Kharkov 02:34:11-14 bot28: 20 changes, no shot from either gun). RULE [D] (switch bandfirst): a tank that TANKFIRST ranks needs no holding, the
+# ARMOUR_KEEP_M rule leaves it alone. 0 = as before
+BANDFIRST_ON = _sw_s453.flag("bandfirst", True)
+# s8t490 TANKFIRST (soak round 12-21 02:33 FH Alpenfestung, FACTS [V tools of the session, exact lines over the map's heights]: one PantherG killed 9 Allied vehicles from 135-259 m with one shell each;
+# its side had known it for 4-39 s before every kill and 8 of the 9 had a clear line to it, yet they aimed at soldiers or trucks: a vehicle only KNOWN beyond 150 m ranks after every soldier in sight -
+# and it is not seen because the turret looks elsewhere (sight rays need it in the view cone) - and among armour a truck goes before a Panther because our shell hurts it more). RULE [D]: an enemy tank / gun
+# that can kill us, that our shell hurts on the face it shows (FIRST_DMG) and that has a clear line to us - in sight, or known for less than FIRST_KNOWN_S (a fixed gun: FIRST_GUN_S) with open terrain between -
+# goes before other vehicles and soldiers (soldiers at the hull and the close duel stay first); the gun turned on it FIRST_LOOK_S without seeing it -> not for FIRST_OFF_S. Armour our shell does
+# nothing to from any side (40 mm on a Panther) goes after the soldiers near our own men.
+TANKFIRST_ON = _sw_s453.flag("tankfirst", True)
+FIRST_DMG, FIRST_NONE, FIRST_KNOWN_S, FIRST_GUN_S, FIRST_LOOK_S, FIRST_OFF_S, FIRST_AIM_DEG, FIRST_CLR_M = 3.0, 0.6, 8.0, 150.0, 3.0, 10.0, 6.0, 0.1
+VSREUSE_ON = _sw_s453.flag("vsreuse", True)
+SOLODRV_ON = _sw_s453.flag("solodrv", True)
+COVERSTALE_ON = _sw_s453.flag("coverstale", True)
+OWCOVER_ON = _sw_s453.flag("owcover", True)
+COVERKEEP_ON = _sw_s453.flag("coverkeep", True)   # s8t490 (rule at COVER_KEEP_S)
+# s8t490 SOFTCOVER. FACT [V VDRV / CREWTGT / GOALFLIP lines, soak 12-21]: 7-25 times a round a tank went to a hull-down spot because of a SOLDIER (Goodwood 04:11:47-04:13:05: Churchill bot47, whole, riflemen 95-140 m off, no
+# enemy tank or gun known: 'seek' 30 m forward while the nearest one was out of sight, 'cover' 24 m back at each sight of one, seven turns in 78 s; it shot from the short halts between). The rule of v53k is meant for a gun
+# that can hurt it. RULE [D]: a soldier without an anti-tank weapon, no dangerous enemy known (threat_bearing) and no enemy armour within SOFT_ARMOUR_M -> no spot that lies more than SOFT_BACK_M farther from him than the
+# tank stands; it halts and fires, after INF_HALT_MAX_S it closes in (v59z46). Switch softcover
+SOFTCOVER_ON = _sw_s453.flag("softcover", True)
+SOFT_ARMOUR_M, SOFT_BACK_M = 250.0, 3.0
+def soft_back(tgt, cg, x, z, danger, armour):
+    """SOFTCOVER: the cover spot cg is a step back from mere riflemen (rule above)"""
+    if not SOFTCOVER_ON or tgt.get("armour") or tgt.get("at") or tgt.get("ship") or not isinstance(tgt.get("key"), (int, str)): return False
+    if danger or any(math.hypot(e[0] - x, e[1] - z) < SOFT_ARMOUR_M for e in armour): return False
+    return math.hypot(cg[0] - tgt["x"], cg[1] - tgt["z"]) > math.hypot(x - tgt["x"], z - tgt["z"]) + SOFT_BACK_M
+# s8t481 LANEKEEP (third soak 2026-12-20; FACTS [V bf42brain_20261220_132852_prev 13:17:46-13:17:57]: 'LANEOUT PantherG at (1249,1166)
+# hd 88: its new goal (1206,778) lies behind it - first out of the lane to (1250,1103)', then GOALFLIP x3 in 9 s between (1206,778) and
+# (1250,1103) and VPLAN searches of 10353 / 6687 expansions: the lane exit is the goal only while the goal is LANE_TURN_DEG off the hull -
+# the hull swung round 90 deg as it manoeuvred in the lane (B-hd 101, -59, -69), and each swing swapped the goal and re-planned): a lane exit
+# set less than 8 s ago stays the goal while the vehicle is still in that lane and short of the exit, whatever the hull's angle [D]
+# s8t482 (fourth soak 14:37:56-14:38:01: 'LANEOUT StuG3G at (1250,1167) hd 94 ... to (1250,1103)', then 6 GOALFLIPs in 4 s - the keep also
+# asked lanebook.ahead, which is None while the hull pivots across the lane mouth): kept while fresh and short of the exit, as the rule says [D]
+LANEKEEP_ON = _sw_s453.flag("lanekeep", True)
+# s8t481 APCBACK (third soak 2026-12-20; FACTS [V bf42brain_20261220_132852_prev 13:18:15-13:28:27]: 'VMODE Hanomag support -> return:
+# back for more troops', return goals (1166,842) (1150,842) (1190,830) (1138,818) (1126,818) - spread_goal's ring spots round the Lumbermill
+# vehicle spawn (1165,791) - then 'WDOG IDLE bot47 ... label drive:apc:return:Hanomag goal (1126,818)' 212 s + 341 s, 1.5 m from that goal and
+# 47 m from the spawn: 'return' turns to 'load' only within 15 m of the spawn itself): the spread spot of the return goal counts as at base
+# (at_goal, as td_ambush / overwatch already do) [D]
+APCBACK_ON = _sw_s453.flag("apcback", True)
+# s8t482 SLOTSPOT (fourth soak 2026-12-20, USER 'maybe it'll help with the vehicle choke'; FACTS [V bf42brain_20261220_142553_prev 14:16-14:18]:
+# 'vehicles stuck at one place: (1164,787) 8x Puma 5/SdKfz222 2/SdKfz10/4 1' = the 4 m slot between the two Lumbermill building blocks
+# (vehicle map x 1164-1166, z 784-808; vnav_learned 1166,798 [8 stuck, 16 passes]); Puma bot38's overwatch spot (1175.8,738.5) = Lumbermill
+# (1173,798) + 60 m toward the enemy, its spread spot (1166.0,790.0) = the 52.5 m ring's north spot (1175.8,791) INSIDE the building, snapped
+# by nearest_open (16 m) into the slot; there cover_goal picked (1169,816) behind it -> 'VSTUCK Puma at (1163.7,786.8) ... cell ahead blocked'
+# turning in the slot): a ring spot a vehicle cannot stand on (spot_ok: open, no slip, NARROW_W free width in 4 directions) is no ring spot [D]
+SLOTSPOT_ON = _sw_s453.flag("slotspot", True)
+# s8t482 TDHOLD (FACTS same log 14:19:31-14:20:06: StuG3G bot43 at its ambush spot (1117.5,759.06): 8.26 m off -> 'rev_short', 7.76 m ->
+# 'halt mission:td', a 'face' turn -> 8.2 m -> 'rev_short' ... = 'WDOG ROCK bot43 ... goal (1118,759) rev=9 rad=1.7', 4 episodes 108 bot-s,
+# bot8 the same at (1118,810) 7 m off; td_ambush / siege_pos counted arrival at exactly 8 m, and turning to face a target moves the measured
+# hull point ~0.5 m): a TD that reached its spot stays there until TD_HOLD_M beyond the 8 m [D]
+TDHOLD_ON = _sw_s453.flag("tdhold", True); TD_HOLD_M = 5.0
+# s8t490 TDFRONT (soak rounds 12-21 FH Alpenfestung, FACT [V logs]: 'VAMBUSH M10 guarding ALLIESBase_Cpoint -> (1096,319)': both M10s stood in their base, 480 m from the enemy, for the first three minutes of both
+# rounds while the Shermans went over the bridge alone; the Allies owned nothing but that base). RULE [D]: a team that attacks all out has no tank hunter on guard at an own point while no enemy armour is known within
+# TD_FRONT_M of it - it goes with the tanks (firing positions, flanks, objective)
+TDFRONT_ON, TD_FRONT_M = _sw_s453.flag("tdfront", True), 300.0
+# s8t482 OWSTAND (FACTS same log: 14:10:30 'VDRV bot2 SdKfz222 ... goal (1173.352, 798.409) ... why spawn exit ... src overwatch' = the Lumbermill
+# flag itself (no enemy known -> g = the point), which stands INSIDE the building block - the SdKfz spawner (1165,791) is in the slot beside
+# it, 'VSTUCK SdKfz222 at (1164.3,786.7) ... cell ahead blocked' x2; 14:20:18 bot57 SdKfz222 overwatch goal (1186.1,739.8) inside the
+# obstacle block x 1186-1200 z 726-746, 'path None', 'man R', 'rev_short', 'VSTUCK ... turning on the spot', WDOG ROCK (1170,720-730)
+# 123 bot-s): the overwatch spot (the point, or 60 m toward the enemy) moves to the nearest spot a vehicle can stand on (spot_ok) [D]
+OWSTAND_ON = _sw_s453.flag("owstand", True)
+# s8t483 DECKOFF (USER 2026-12-20 18:39 FH Alpenfestung pics 1-2: 'some of the worst clumping yet ... Allied tanks were not even crossing the bridge.
+# They need to be better at bridge crossings whilst in combat'). FACTS [V bf42brain.log + replay 20261220-183913]: the first bridge (deck (1184-1199,
+# 432-469), the Allies' only vehicle way north - the planner finds none with it shut) held 7 Allied vehicles within 20 m of its south mouth at 380 s;
+# bot17's Sherman105mm (role arty, battery (1226,561) across the river) wedged in the 3 m mouth (VSTUCK x3, VESCAPE turned it to hd -135 on the deck),
+# then 'halt mission:arty:battery' ON the deck at (1188.2,438.2) from 18:45:30 to the round end; LANEWAIT x9 (M19 bot50, M4A1 bot10, gmc bot19, up
+# to 36 s each) waited for it 'not written down'. LANEHALT missed it: lanebook.ahead() reads a hull turned across the lane as outside it, and the
+# recorded lane's south end lies 12 m east of the real mouth. RULE: a vehicle that would halt (not a crew wait of this tick) with its hull on a
+# bridge deck (vdeck, vnav.deck_at, over the deck not under it) drives LANEHALT_OUT_M past the deck end it faces (turned across: the nearer end) [D]
+try: DECKOFF_ON = _sw_s453.flag("deckoff", True)
+except Exception: DECKOFF_ON = True
+# s8t483 DECKALIGN (same round): the hairpin into that mouth - routes from the Allied base run west along z 415-422 and turn ~95 deg into a 3 m gap
+# (the game's tank map, hull width already in it) at (1184-1187, 428-430); bot17 overshot to (1180.8,428.8), 'man P', VSTUCK (1181.8,431.3) /
+# (1185.5,431.1). The v59z150 LANE ENTRY line-up never fired there ('crew_lane_align_blocked' 1125 in the round) [V offline, scratchpad p1\align.py]:
+# its lane direction came from the first two deck route points (1188,432) -> (1188,436) / (1186,432) -> (1188,432) (4 m cell zig-zag) and its
+# corridor test wants 1.5 m free each side of a line through a 3 m gap. RULE: a route that enters a bridge deck within NARROW_SEEK_M + 10 m gets
+# line-up points DECK_LEAD_M and DECK_LEAD2_M before the deck's end on the deck's own axis (from vdeck's ends); the route points it replaces are
+# those nearer the end than the first line-up point; only where the 1 m map is open on the straight line from the line-up point to the end [D]
+try: DECKALIGN_ON = _sw_s453.flag("deckalign", True)
+except Exception: DECKALIGN_ON = True
+DECK_LEAD_M, DECK_LEAD2_M = 10.0, 5.0
+# s8t483 DRVARTY (same round pic 3: 'This tank was sitting next to the wespe totally motionless'). FACTS [V log + replay]: bot40's Brummbar
+# (VTArtillery -> role arty) drove to the battery (1162.9,1041.2), stood at (1151,1042) next to the Wespe from 198 s to the round end, 0 ARTYFIRE
+# (all 48 were the Wespe's gunner) - arty_gunner runs only for a GUNNER seat and the Brummbar's 150 mm is the DRIVER's (vehicles_FH.json; the same
+# for Sherman105mm, Jagdpanzer, Firefly: 0 ARTYFIRE from them in this round or the soak rounds; they only shot what drove into sight, 2 CREWTGT).
+# RULE: an artillery-typed vehicle that drives and carries its slow main gun (<= GUN_CARRIER_ROF /s) on the driver seat fights from that seat:
+# a gun with no splash (radius < ARTY_SPLASH_MIN: Jagdpanzer, Firefly) as a tank hunter ('td', as M10 / StuG), else as a tank (Brummbar, Sherman105) [D]
+try: DRVARTY_ON = _sw_s453.flag("drvarty", True)
+except Exception: DRVARTY_ON = True
+# s8t483 JOBHOLD (same round: 'the axis AI seemed to ignore two of the axis planes'). FACTS [V log + replay]: of the three Axis planes only one
+# Go-229 flew; 'SPAWNSEL bot30 t1 dead -> plane Go-229 as driver ... (1061,1873)' 18:41:56, he respawned at (1046,1864) 17 m from it at 170.2 s
+# (replay), and in that same tick 'AB death bot30 team1: health 0.0/30' (the old body's 0 read at the respawn) and 'BOARD bot30 -> SdKfz10/4 ...
+# 82 m'; bot5 (Go-229 job, VEHWAKE Hanomag 156 m) and bot22 (Ar234 job, Hanomag 78 m) the same at 18:44:24. _spawn_job_pick keeps the job while
+# health reads the man dead, but want_board went on to the other vehicles. RULE: a fresh spawn job that waits for the man's health / position to
+# catch up ends that board check with no boarding (JOB_HOLD_S at most from the first such check) [D]
+try: JOBHOLD_ON = _sw_s453.flag("jobhold", True)
+except Exception: JOBHOLD_ON = True
+JOB_HOLD_S = 5.0
+TD_CLAIM_W = 150.0     # [D] ambush / siege spot score penalty near another own vehicle's spot or hull (a ring step is ~70 m: the next spot wins)
+DUEL_HOLD_S = 10.0     # [D] the current duel target keeps its rank this long after the crew's last sight ray at it
+# s8t498 LAYKEEP. FACTS [V CREWTGT / CREWFIRE lines, five FH Alpenfestung-1945 server rounds 12-21/22]: 412 picks of an enemy vehicle in SIGHT, 130 led
+# to a round; 118 (107 other + 11 same) were followed by a vehicle that was only KNOWN, median 5 s later. Of 149 such changes the first vehicle was
+# picked again within 20 s in 61, 38 times in sight, median 2 s after the change: the turret had swung off the place where it came back. RULE [D]: a
+# vehicle this crew saw within LAY_KEEP_S keeps the turret against another vehicle nobody of the crew sees, unless we were just hit (then the known
+# rules pick). Soldiers, ships and vehicles in sight take over as before. Counter crew_laykeep (ticks); switch laykeep
+LAYKEEP_ON = _sw_s453.flag("laykeep", True); LAY_KEEP_S = 6.0
+OWC_KEEP_S = 30.0      # [D] keep an overwatch cover spot this long (refreshed while the tank stands within 10 m of it)
+WAKE_EMPTY_S, WAKE_WALK_MS, WAKE_SLACK_S, WAKE_WET_M = 90.0, 2.0, 20.0, 12.0   # [D] (WALK: below the 2.1-2.9 m/s brain run - REFERENCE; WET: a ford, not a swim -
+                                                                                # the far walk stays on dry ground: _wake_dry)
+WAKE_REACH_M = {"tank": 200.0, "td": 200.0, "apc": 160.0, "arty": 160.0, "jeep": 120.0}   # [D] a walk of ~1-1.5 min for armour, ~1 min for a jeep
+# s8t453 SHIPSTRAND (same USER notes: 'the US troops tend to get stuck inside the aircraft carrier, but if its driven next to the landing beach, the
+# bots will jump out and join the fight'). FACTS [V code + logs]: ship_hold keeps a man with nothing to board on the deck for good unless, after
+# DECK_STALL_S, a control point lies within SHIP_SWIM_CP_M (350 m) - an anchored carrier farther out keeps its men all round (the human drove it in:
+# then the 350 m rule fired); carriers hold their 'station (HQ)' (naval.mission); the game's water damage starts after 90 s in deep water (~190 m at
+# 2.1 m/s, swim_wet FACTS); Wake 12-13 20:25 (dedicated test): 391 SHIPHOLD lines on the Shokaku while its Daihatsus cycled, 0 SHIPSWIM.
+# RULE [D] (switch shipstrand): a man held on a deck STRAND_S or longer whose SHIP has given his team no ride for SHIP_NORIDE_S is STRANDED
+# (_ship_ride: no craft offered / full / claimed / kit-gated / refused to any of its men, no craft boarded from it still alive; the clock starts at
+# its first waiting man - a ship whose craft cycle, Wake's Shokaku, stays fresh through them). [V sims: s453a Midway - the US on the Enterprise waited
+# all round, 'entry unreachable 4', its LCVPs had no side, while one Daihatsu worked from the Fletcher; s453c Wake - a team-wide test (crew._wet_ride)
+# missed the Shokaku's Daihatsus, which hang on the ship with no team of their own -> dropped.] Toward the ship's ferry point, else the nearest point
+# his team does not hold (else the nearest): the swim to the FIRST DRY GROUND on the straight line (_landfall_swim; off the walking map = sea)
+# <= STRAND_SWIM_M -> over the side (the land planner and the swim code take him ashore; SHIPSTRAND swim line); else the ship is asked to ferry
+# (naval.strand_note -> its driver's mission takes a station off that shore, naval FERRY rules).
+SHIPSTRAND_ON = _sw_s453.flag("shipstrand", True)
+# s8t453 DECKCLOCK (switch deckclock; 0 = before). FACT [V sim s453a Midway, vehaudit deck lines]: 5606 bot-s waited on the Hatsuzuki's deck, yet
+# no wait lasted over 3 s - crew.ship_hold restarted each man's deck clock when 'w0_[1] is not S', and vehicles.py builds new row dicts at every
+# refresh (self.v = nv), so DECK_STALL_S (v59z53c SHIPSWIM, 0 lines in the 12-13 Wake log too) and STRAND_S never ran out. RULE: the ship is
+# compared by its root.
+DECKCLOCK_ON = _sw_s453.flag("deckclock", True)
+STRAND_S, STRAND_SWIM_M, SHIP_NORIDE_S, STRAND_AT_STATION_M = 45.0, 150.0, 240.0, 170.0   # [D] (150 m: under the ~190 m the water damage allows, with margin)
+# (AT_STATION: a man whose ship lies at its ferry station (naval.ferry_at) - 170 m = 81 s at the 2.1 m/s swim, under the game's 90 s before water damage)
 STANDOFF_OFF_S = 8.0          # [D] v59z102: see drive() 'back'
 # v59z102 CAPTURE OF OPPORTUNITY (USER Market Garden test 8: 'Do tanks capture points? ... the tanks crossed the smaller bridge and simply drove
 # past the allied point instead of capping it'. FACTS [V test 8 log]: the stone-bridge point stayed NEUTRAL until 14:11:22 (7.7 min into the
@@ -1038,6 +1526,51 @@ BLAST_SEED_R = 10.0   # v59z99 (USER 2026-11-14: Tiger / Sherman shells 'kill wi
 BLAST_MIN_R, BLAST_MIN_M, BLAST_MAX_M, BLAST_SEEN_S, BLAST_FRIEND_M, BLAST_REACH, BLAST_RAY_S, BLAST_MAX_N, BLAST_OK_S = 2.0, 30.0, 220.0, 8.0, 5.0, 0.7, 0.7, 3, 1.5
 SPLASH_FRAC = 0.3   # [D] v59z31: a shell landing within 0.3 x its splash radius counts against soldiers
 MAIN_HALF_W_ARM, MAIN_HALF_W_INF, MAIN_RANGE_TOL = 1.2, 0.6, 6.0   # m: tank half-width, soldier, range error allowed (hull ~6 m long + a short round still hits the front)
+# s8t490 FARFALL. FACT [V 7 Alpenfestung server rounds, 1157 tank shells with their impact]: up to 300 m a shell falls within 0.4 m of its aim height, beyond 300 m the ones fired with the gun 0.4+ deg low fall 2.4-4.4 m short of it (18 of 22 at a Pak40
+# 350-410 m away were fired like that: 'el 3.4 gun 2.8' -> -4.1 m): the fallback shot (MAIN_FALLBACK_S of the old, 1 deg wide gate) leaves at any point of a rolling hull's swing. RULE [D]: past FARFALL_M it waits for a moment inside the target
+# (FARFALL_H_M up / down, FARFALL_W_M aside, never under FARFALL_MIN_DEG), at most FARFALL_S longer. Switch farfall; counters crew_farfall_wait / _late
+FARFALL_ON = _sw27.flag("farfall", True)
+FARFALL_M, FARFALL_H_M, FARFALL_W_M, FARFALL_MIN_DEG, FARFALL_S = 200.0, 1.0, 1.4, 0.15, 3.0
+# s8t490 TURRETFF. FACT [V 6580 GATE lines = gun loaded, target seen, of 11 rounds 12-21]: the gun was inside its yaw tolerance in 19 % (M4A1, Sherman, M10, Panther) - in half of them it lay 0.3-7 deg
+# beside the target, nearly always while the tank drove or turned; bot57 / bot16 / bot11 (06:30:26, 06:30:31, 05:41:40) turned their hulls at 18 deg/s and the gun hung 2.5-2.9 deg behind for 4-5 s, no shot, dead.
+# [V code]: the turret is a P controller (TURRET_TAU 0.15 s) on the error alone: a hull that turns at r deg/s drags the gun r x 0.15 behind. gunner.py has the feed-forward since v53q. RULE [D]: the yaw input also carries the
+# target's bearing rate less the hull's turn rate, the pitch input less the rate at which the hull tips along the gun (both smoothed over TFF_S). Switch turretff
+try: TURRETFF_ON = _sw27.flag("turretff", True)
+except Exception: TURRETFF_ON = True
+TFF_S, TFF_MAX_DPS, TFF_GAP_S = 0.15, 60.0, 0.4   # [D] smoothing, the fastest hull turn believed, a longer gap between two looks starts anew
+def turret_ff(s, hull_hd, tilt, wb, now):
+    """-> (yaw, pitch) deg/s the gun has to move on its mount to stay on a target whose bearing moves at wb deg/s; s = the crew state (keeps the smoothed rates), hull_hd / tilt = None: not known"""
+    if not TURRETFF_ON: return 0.0, 0.0
+    q = s.get("tff"); s["tff"] = n = [now, hull_hd, tilt, 0.0, 0.0]
+    if q is None or not 0.0 <= now - q[0] <= TFF_GAP_S: return max(-TFF_MAX_DPS, min(TFF_MAX_DPS, wb)), 0.0
+    dt = now - q[0]
+    if dt < 0.01: s["tff"] = q; return wb - q[3], -q[4]
+    a = dt / (dt + TFF_S)
+    for k, j in ((1, 3), (2, 4)):
+        r = None if q[k] is None or n[k] is None else wrap(n[k] - q[k]) / dt
+        n[j] = q[j] if r is None or abs(r) > TFF_MAX_DPS * 1.5 else q[j] + (r - q[j]) * a
+    return max(-TFF_MAX_DPS, min(TFF_MAX_DPS, wb - n[3])), max(-TFF_MAX_DPS, min(TFF_MAX_DPS, -n[4]))
+# s8t490 SLOWTURRET. FACT [V GATE lines of 12 server rounds 12-21, scratch trate.py: mount yaw per second at full input]: the turrets of the FH Tiger / BrokenTiger / Sherman105mm turn 6 deg/s (all others 20-31), their hulls 20-35;
+# with the gun loaded and a target in sight the gun was more than 15 deg off it in 75 % / 75 % / 58 % of the lines (M4A1 14 %) - the target changed or was gone before the turret got there. Tiger crews turned the hull with the
+# turret [D]. RULE [D]: a gun whose learned traverse is under SLOWT_DPS and more than SLOWT_DEG off a tank / AT gun it knows or a man it sees within CAS_INF_M asks for the hull (gun_want_hd, the rule of the casemate guns: it
+# halts and turns), by just the missing angle; until SLOWT_OFF_DEG. Switch slowturret
+try: SLOWT_ON = _sw27.flag("slowturret", True)
+except Exception: SLOWT_ON = True
+SLOWT_DPS, SLOWT_DEG, SLOWT_OFF_DEG, SLOWT_INF_M = 10.0, 18.0, 8.0, 80.0
+# s8t490 NOHALTFIRE. FACT [V Alpenfestung 07:46:30-07:46:33]: an M10 on its way to a firing position (no halts for a shot there) had its loaded gun on a Puma for 3 s and waited MAIN_HALT_WAIT_S for the halt it had asked for. Such a halt never
+# comes (firepos_nohalt, crew_lane_nohalt): the shot goes on the move, with the own-motion lead. Switch nohaltfire
+try: NOHALTFIRE_ON = _sw27.flag("nohaltfire", True)
+except Exception: NOHALTFIRE_ON = True
+def slow_turret(s, hull_hd, err, tg, d):
+    """-> the hull heading that brings a slow turret onto its target (err = deg from the gun to the target), None = the turret does it alone"""
+    if not SLOWT_ON or hull_hd is None or s.get("rx", 30.0) >= SLOWT_DPS or not (tg.get("armour") or tg.get("at") or (tg.get("seen") and d <= SLOWT_INF_M)): s["slowt"] = False; return None
+    s["slowt"] = abs(err) > (SLOWT_OFF_DEG if s.get("slowt") else SLOWT_DEG)
+    return wrap(hull_hd + err) if s["slowt"] else None
+def far_shot(ey, ep, dd, near):
+    """-> 1 fire the fallback shot, 0 wait for the swing, 2 fire: waited long enough"""
+    if not FARFALL_ON or dd <= FARFALL_M: return 1
+    if abs(ep) <= max(FARFALL_MIN_DEG, math.degrees(math.atan2(FARFALL_H_M, dd))) and abs(ey) <= max(FARFALL_MIN_DEG, math.degrees(math.atan2(FARFALL_W_M, dd))): return 1
+    return 2 if near > MAIN_FALLBACK_S + FARFALL_S else 0
 MAIN_MIN_TOL, MAIN_STEADY_DPS, MAIN_STEADY_N = 0.2, 5.0, 2        # deg floor, max gun slew deg/s at the shot, consecutive fine+steady ticks
 GATE_LOG_N, GATE_SEAT_N = 2000, 40   # [D] v59z194 GATE diagnostic lines per brain run / per crew seat (was 400 per run)
 OWN_MOTION_LEAD, MAIN_HALT_WAIT_S = True, 1.5   # v59z79 [D]; v59z129: 3.0 -> 1.5 (stop-and-go, see WAIT_CREW_NEAR_M)
@@ -1060,6 +1593,8 @@ WAIT_CREW_NEAR_M = 15.0       # [D] v59z129: a crew wait holds only while a boar
 CAS_ON, CAS_HALF_MAX, CAS_DUEL_M, CAS_TANK_M, CAS_HOLD_S, CAS_FACE_MIN, CAS_BRAKE_V = True, 20.0, 250.0, 150.0, 4.0, 2.0, 3.0
 CAS_KNOWN_M, CAS_KNOWN_S, CAS_KNOWN_OFF_S, CAS_TURN_S, CAS_TURN_DEG, CAS_MAX_S, CAS_OFF_S, CAS_WATCH_S = 150.0, 8.0, 20.0, 1.5, 4.0, 25.0, 10.0, 6.0
 CAS_SKIP_VT = ("VTScoutCar",)
+from . import cashold as _ch   # s8t507 CASHOLD
+CASFINE_ON = _sw27.flag("casfine", True)   # s8t507: see Crew.cas_fine
 TANK_MAIN_M, CAPOPP_TD_EST = 150.0, 3.0   # [D] v59z214: metres the commander's main effort counts nearer for a tank; a tank destroyer takes no passing point the commander believes held by this many
 CAS_BRIDGE_M = 3.0   # [D] v59z214: the hull this far above the terrain under it stands on a bridge / deck - the terrain says nothing about its tilt
 TILT_PROBE_M, TILT_OFF_MAX = 4.0, 6.0   # [D] v59z122: terrain probe for the hull's tilt toward a target; larger hull-vs-terrain gaps = not resting on the terrain
@@ -1067,7 +1602,7 @@ DRIVESUM_S = 60.0
 PLAN_SHORT_M = 25.0   # [D] v59z215: see plan_step
 REPLAN_FRAC = 0.1   # [D] v59z121: a far drive goal is re-planned only when it moved this share of the distance to it
 GOAL_COMMIT, GOAL_COMMIT_S, GOAL_SAME_M, GOAL_SAME_DEG, GOAL_REACH_M = True, 15.0, 20.0, 40.0, 8.0   # v59z79 [D] (crew._goal_commit); v59z118: 8 -> 15 s
-GOAL_URGENT = ("cover", "repair")   # [D] v59z118: goal sources that pass the commitment at once (hull-down from a threat, the repair pad); so do orders (cmd: other than tankfm / tanksolo)
+GOAL_URGENT = ("cover", "repair", "firepos")   # [D] v59z118: goal sources that pass the commitment at once (hull-down from a threat, the repair pad); so do orders (cmd: other than tankfm / tanksolo)
 GOAL_FLIP_S, GOAL_FLIP_LOG = 45.0, 80   # v59z118: GOALFLIP = back to a goal left less than this ago (log line limit)
 FLIP_GUARD_S = 10.0   # [D] v59z181: no return to a goal left less than this ago while the held one is younger than this (_goal_commit FLIP GUARD)
 # s8t342 FLIP GUARD WHILE STUCK (USER 2026-12-05 Broodseinde quick test: 'the Mark IV is struggling to navigate'). FACTS [V bf42brain.log 12:38-12:46]: 23
@@ -1091,7 +1626,22 @@ except Exception: FLIPSTUCK_ON = True
 # 0 = as before
 try: FLIPBRG_ON = _sw41.flag("flipbrg", True)
 except Exception: FLIPBRG_ON = True
+# s8t447 COAXNEST (USER 2026-12-15 EoD Men of Valor: "I noticed an allied tank targeting an empty MG emplacement with his coaxial - which should not be
+# happening"). FACTS [V bf42brain 03:59 round]: bot1 M41 "CREWTGT -> Stationary_DSHK soldier 43 / 44 / 40 / 36 m SEEN weapon Patton_Coaxial_30cal"
+# 03:56:14-03:58:22: a crewed nest (bot30, 03:55:57-03:58:23) was a VEHICLE target aimed at the middle of the gun (aim_dy) - the coax rounds went
+# into the gun and its shield, and the target lived on the vehicle's crew record, not the man (he left at 03:58:23, the record a moment later).
+# RULE [D] (switch coaxnest): a stationary MG is a crew target only as its GUNNER - the man's own position, his key - while he is within
+# COAXNEST_SEAT_M of the gun; no gunner there = no target
+COAXNEST_ON = _sw27.flag("coaxnest", True)
+COAXNEST_SEAT_M = 3.0
 TANKFM_GOAL_S = 30.0   # [D] v59z118: a tank-with-squad goal counts this long without a refresh (tactics refreshes it every 20 s while the pairing lives)
+# s8t447 FMROLL (USER 2026-12-15: "I noticed the vehicles repeatedly stopping and going as they attempted to keep formation"). FACTS [V code + logs]: a
+# tank paired with a squad (tactics "tankfm" goal, refreshed every 15-20 s to a spot behind its MOVING team) halted on reaching that spot ("cmd:tankfm
+# hold", Dak Pek 31 lines, Camp Carroll 11) and drove again at the next refresh - stop, go, stop with every refresh. RULE [D] (switch fmroll): while
+# the spot moves FM_ROLL_V or faster (two refreshes within FM_ROLL_WIN_S), the tank drives on to FM_ROLL_AHEAD_M ahead of it along that motion
+# instead of halting; a standing squad still gets the halt
+FMROLL_ON = _sw27.flag("fmroll", True)
+FM_ROLL_V, FM_ROLL_WIN_S, FM_ROLL_AHEAD_M = 0.6, 45.0, 30.0
 # v59z141 DELIBERATE TANK MOVES (USER 2026-11-20 FH Fall Weiss quick test: 'two axis Tank bots ... idling and driving in small circles, facing random
 # directions ... on the road. ... the AI tanks should be moving in a similar fashion i.e. quick, deliberate'). FACTS [V bf42brain.log VDRV bot56
 # 20:15:07-20:16:02, 5 s samples]: goal cmd:cmd (218,526) west -> seek (614,407) -> cmd:cmd (234,518) -> held -> cmd:tankfm (889,481) east (rev_turn
@@ -1205,6 +1755,160 @@ APC_FLEE_ROUTE_M, APC_FLEE_BAD_S = 300.0, 120.0
 # COAXHEAT: the trigger is let go at COAX_HEAT_STOP of the modelled heat until COAX_HEAT_GO (gunner.py's values; heat data: tools/vehcrew.heat_of, in
 # vehicles_<mod>.json; vehicle gun seats use it too). Switch coaxheat.
 APCCLOSE_ON = _sw27.flag("apcclose", True); CREWVEH_ON = _sw27.flag("crewveh", True); COAXHEAT_ON = _sw27.flag("coaxheat", True)
+# s8t450 LCTCREW (USER Tarawa 2026-12-16: 'Allied Bots would spawn on the big landing craft with the two tanks and sit still. They should be
+# driving that to the shore asap and getting the tanks into combat'). FACTS [V bf42brain.log 01:30-01:34, Maps/FH_Tarawa-1943/naval.json]: the
+# LCT_Mk5 (VTLcvp) lay at (1110,1312) in 52 m of water all round, crew none, team -1; its deck carries the spawn points lct_mk5_driversoldierspawn
+# and two Shermans from its own spawners (sherman for either team -> own_team None); bot22 / bot61 stood on the deck 80+ s with plan None (OBJNONE
+# 'no objective reachable on the walking map' - a deck at sea is no walking cell); shore_craft wants an objective route over water (wet_route), a
+# craft at home and a team from a point within SHORE_CP_M (none out there); want_board skips a vehicle of no known team -> nobody took the wheel
+# or a tank. RULE [D]: a man standing on a landing craft's deck (naval hull box, ship-local + LCT_BOX_PAD_M) is offered THAT craft (first man
+# drives, then its guns) with no objective / home / dry-reach / point-team test - the craft he stands on is his team's unless an enemy is
+# aboard; a land vehicle parked on that deck is offered to him (its team = his) once the craft has a driver; a land vehicle on a craft's deck
+# does not drive (crew.drive: throttle 0) until the craft lies beached with its ramp down (naval.beached + ramp_down), or LCT_RAMP_WAIT_S after it
+# beached with no ramp known. Switch lctcrew (0 = as before)
+LCTCREW_ON = _sw27.flag("lctcrew", True); LCT_BOX_PAD_M, LCT_RAMP_WAIT_S = 0.5, 8.0
+# s8t454 LCTFRONT (USER 2026-12-17 FH Tarawa: 'the tank fired a round into it's own ship. Also the tank being occupied was the further tank from the exit,
+# which would be blocked without the front tank being moved'). FACTS [V naval.json lct_mk5 + bf42brain.log 00:14:31-00:16:13]: the two Shermans stand at
+# local z +7.8 (bow) and -2.0, the soldier spawn points at z -10.6 / -15.9 - the rear tank is the nearer one and was taken; afloat it 'broke out' inside
+# the hull and fired at an LVT4 254 m off, 'impact at 10.0 m' twice; tanks refuse wet ground (VWATER), so none would have left over the ramp into the
+# surf either. RULES [D] (switch lctfront): (1) a vehicle on a craft's deck is offered only when every vehicle nearer the bow has a driver (or is gone);
+# (2) the walk to it goes round the other vehicles on that deck; (3) no main gun / coax target while the vehicle is aboard; (4) once the craft lies
+# beached with its ramp down the vehicle drives straight out over the bow, through water up to LCT_WADE_M deep, until it stands on dry ground
+# (LCT_OFF_M / LCT_OFF_S at most) - the bow one first; water deeper than that ahead = it stays aboard.
+# s8t455 LCTREEF / LCTSPAWN (USER 2026-12-17 FH Tarawa: 'Bots did not seem to be spawning in the LCT5, nor driving tanks off the LCT5 after I beached it on the shore'). FACTS [V
+# bf42brain.log 01:53:43-01:58:08 + replay]: the player grounded the LCT on the reef edge at (1143,1153), 1.14 m of water, no land within 60 m - not 'beached' by naval.beached, so
+# no tank would have left it; bot37, the one man who came (spawnsel 'explore group 80'), stood on its stern deck beside two empty Shermans for 36 s, pushing toward an LVT: a
+# tank was offered only while a BOT drives the craft (driver_of skips the player); killed Shermans came back on its deck 20 s later (the craft's own spawners). RULES [D]
+# (switch lctreef): a craft at rest LCT_REST_S in water no deeper than its draft + LCT_UNDER_M has landed (craft_landed); its tanks are offered while anyone (the player too) drives
+# it or once it has landed; a landed craft itself is no ride any more; a tank that may ford leaves onto any ford cell, through a dip of LCT_DIP_M at most.
+# (switch lctspawn, spawnsel._lct_opts): dead men spawn aboard for its wheel and for every empty tank on its deck, bow first.
+LCT_REEF_ON = _sw27.flag("lctreef", True); LCT_REST_V, LCT_REST_S, LCT_UNDER_M, LCT_DIP_M, FORD_DRIVE_M, LCT_CLEAR_M = 0.6, 2.0, 0.5, 3.0, 1.9, 5.0
+# s8t457 (USER 2026-12-17 FH Tarawa 17:51 round: 'bots not taking the tanks off when utilizing the tanks should be of utmost priority when spawning on an LCT5';
+# 'an LVT4 drive towards the shoreline, and inexplicitly turn around and drive back out to sea whilst under fire').
+# FORDSAFE. FACTS [V replay_20261217-175120 's' / 'a' rows + the planner's heights]: a Sherman's origin rides 0.84 m over the ground (vehicles_FH ground_y -0.98,
+# body_y -0.8); the player's Sherman lost nothing with its origin 0.29-0.34 m under the sea (1.12-1.18 m of water, 17:58:12-16) and 2.5 hp every 0.5 s with it
+# 0.46-0.73 m under (1.3-1.6 m, 17:58:07-11, attacker -1); bot52's Sherman stood in the 1.44 m pocket 7 m past the LCT's bow and went from 63.6 to 0 hp in 5 s
+# (17:56:13-18). FH's 'damageFromWater 0' does NOT switch that damage off (the Sherman has it, with hpLostWhileDamageFromWater 10) - what the flag means is [U];
+# s8t455 read it as 'no harm' and opened 1.5 m of water. RULE [D] (switch fordsafe): the wading layer ends at vnav.FORD_SAFE_M 1.18 m; a vehicle wades only when
+# its own limit - origin height (the larger of -body_y[0] and -ground_y - FORD_SPRING_M) + FORD_UNDER_M - reaches that depth (no data = it does not wade); the water
+# guard lets it through FORD_DRIVE2_M at most and a pocket before the LCT's bow may be LCT_DIP2_M deep (crossed at speed: the player lost 20 hp in the 1.44 m one).
+# 0 = the s8t455 depths
+# LCTTANK. FACTS [V bf42brain.log 17:54:07-17:56:27]: SPAWNSEL sent bot55 for the LCT's wheel and bot61 / bot28 for its two Shermans; the 'lct' job pinned nothing
+# and _deck_vehicle_ok offers a deck tank only when the craft has a driver, so all three took the LCT's own seats (wheel + both 20 mm guns) and it left 'after 0 s
+# loading' with two empty tanks; landed, the rear tank stood empty 76 s (offered only once the bow tank has a driver) while two men on its deck were told 'nothing
+# to board'; bot52 claimed the respawned bow tank from the stern and stuck there 24 s - five more men spawned aboard and left over the bow, the player took it.
+# RULE [D] (switch lcttank): a man on a large landing craft's deck takes its bow-most tank that has no driver and no fresh claim (a BOARD plan under LCT_CLAIM_S
+# old) before anything else - the 'lct' spawn job pins its own vehicle (the wheel only while it is afloat with no driver); a deck tank needs no craft driver and
+# no crewed tank ahead of it; the craft's driver waits LCT_LOAD_S for men on its deck / spawning in for a driverless tank (naval BOATHOLD, switch lctload).
+# LCTLANE. FACTS [V replay 17:56:04.6-06.5, bf42brain.log 17:56:05]: the player entered the bow Sherman; the same second bot52 took the rear one 9.7 m behind
+# ('BOARDSEAT ... crew [human] ... veh at (1156.9,1186.7) spd 31.0' - the two rows of the half-second vehicle list were mixed), LCTOFF drove it off at once; the
+# player's tank was thrown 4 m up and wrecked ('vehicle lost, no recorded shooter'), the LCT lost 480 hp. _deck_off waits only for a vehicle of the LIST ahead
+# within LCT_GAP_M of the list's own row. RULE [D] (switch lctlane): a deck vehicle drives off only when no other vehicle row and no player lies in the lane
+# ahead of its DRIVER's own row (the B row is the vehicle's place now) - LANE_W_M either side, from LANE_NEAR_M to the bow + LANE_PAST_M; 0 = as before
+# LANDPRESS. FACTS [V bf42brain.log 17:52:39-53, replay LVT4 526]: 'VFLEE LVT4: Ha-Go (VTLightTank) 185 m away - retreat to (444,879), 460 m from it | passengers
+# [3, 7, 32] get out' - six men aboard, 160 m off Takarango Point in 0.7 m of water; the Allies hold no land, so the only 'refuge' was its own sea spawner 300 m
+# back; it turned its stern to the guns and was lost 20 s later. RULE [D] (switch landpress): an amphibious transport afloat whose refuges are all at sea (no own
+# point / land spawn on dry ground) does not retreat from armour or guns: it goes on to its drop. 0 = as before
+try: FORDSAFE_ON = _sw27.flag("fordsafe", True); LCTTANK_ON = _sw27.flag("lcttank", True); LCTLANE_ON = _sw27.flag("lctlane", True); LANDPRESS_ON = _sw27.flag("landpress", True); SHIPEMPL_ON = _sw27.flag("shipempl", True); LCTLOAD_ON = _sw27.flag("lctload", True)
+except Exception: FORDSAFE_ON = LCTTANK_ON = LCTLANE_ON = LANDPRESS_ON = SHIPEMPL_ON = LCTLOAD_ON = True
+FORD_UNDER_M, FORD_SPRING_M, FORD_DRIVE2_M, LCT_DIP2_M = 0.35, 0.15, 1.6, 1.7   # [V] UNDER: unharmed at 0.34; [D] the rest
+LCT_CLAIM_S, LCT_LOAD_S, LANE_W_M, LANE_NEAR_M, LANE_PAST_M = 20.0, 30.0, 2.6, 2.5, 14.0   # [D]
+# s8t457 part 2 DECKHOLD (FACT [V bf42brain.log 19:43:46-54, replay]: the Sherman on the LCT's deck at its spawn lost its LCTCREW hold the tick the LCT's row jumped 13.5 m with its new
+# driver (vehicles.ROWXZ) - 'TANKOUT bot22 Sherman breaking out ... 0 m from its start', into the raised ramp at 7 m/s). RULE [D] (switch deckhold): a land vehicle held on a craft
+# stays held DKH_MEM_S after the craft is no longer found under it, while that craft lives, has not landed and its hull box (+ DKH_PAD_M) still holds the vehicle's place
+try: DECKHOLD_ON = _sw27.flag("deckhold", True)
+except Exception: DECKHOLD_ON = True
+DKH_MEM_S, DKH_PAD_M = 5.0, 1.5   # [D]
+# s8t458 APCDECK (USER 2026-12-17 19:40 round pic 2: 'LVT4's were getting stuck around the pier'). FACTS [V bf42brain.log 19:42:28-19:44:25, replay, vnav]: bot5's LVT4 unloaded at
+# (1403,1170) and drove on with goal (1406.2,1092.8) = the Pier point ON the pier deck (63.8 m; a vehicle reaches it only by the deck's south end); it pushed into the bank of the islet
+# past the pier head ('VSTUCK ... cell ahead blocked' x6, 'VESCAPE ... no way after 10 s') for ~1.5 min. RULE [D] (switch apcdeck): an APC's point that stands on a raised deck (a
+# walking-map deck / rim cell) is driven to the nearest ground-level place within its radius instead (not deck, not rim, not a vehicle-deck cell; open on the vehicle map, or wet for an
+# amphibious one) - the capture radius reaches it (the Pier: 15 m). 0 = as before
+try: APCDECK_ON = _sw27.flag("apcdeck", True)
+except Exception: APCDECK_ON = True
+# s8t460 PIERCAP (facts / men's rules in brainlib/piercap.py; switch piercap): when bf42brain found capture spots under the point's deck, the APC's goal is the
+# place beside the deck nearest the point inside its radius (PIERCAP_IN_M margin in 3D; no cell within PIERCAP_ROOF_M of one under the deck's floor -
+# nav.ud_swim - the hull stays out of the piles; was: the ring cell nearest the APC = the radius' edge, 14 m out), it drives there itself (no flank leg,
+# no drop distance) and there everyone gets out, afloat too - the passengers and gunners first, then the driver (the player's way). 0 = as before
+try: PIERCAP_ON = _sw27.flag("piercap", True)
+except Exception: PIERCAP_ON = True
+PIERCAP_IN_M, PIERCAP_ROOF_M, PIERCAP_STOP_M, PIERCAP_STOP_V, PIERCAP_REST_S, PIERCAP_DRV_S = 3.0, 2.0, 4.0, 2.5, 3.0, 2.0   # [D]
+PIERCAP_GAP_M, PIERCAP_USE_S, PIERCAP_TAKEN_X = 7.0, 3.0, 10.0   # [D] sim s460 1: LVTs sharing one place had it moved onto the deck by spread_goal - each its own place, 7 m apart (+10 when taken: on its own side a shared place beats the far side's +20)
+PIERCAP_SIDE_M, PIERCAP_SIDE_X, PIERCAP_KEEP_S, PIERCAP_NEAR_W = 150.0, 20.0, 5.0, 0.005   # [D] SIDE 150 m: sim s460 1 - an LVT west of the pier root chose the east side (no deck within 25 m of that line); NEAR_W breaks ties
+LCT_REPIN_N, LCT_REPIN_S = 3, 30.0   # [D] a man whose boarding plans for one deck tank end at once is not pinned to it again for a while
+OFF_P0_M, OFF_RAY_M, OFF_RISK_M, OFF_DONE_M = 6.0, 40.0, 14.0, 4.0   # [D] P0: the tank's tail clear of the ramp; RISK: 14 m = ~3 s = 15 hp of a Sherman's 100
+# s8t460 REEFSAFE (USER 2026-12-18 FH Tarawa 23:41 round: 'Either the LCT5's need to pick better landing spots, or the tanks need to learn how to turn better and not
+# fall off the shallow reefs because multiple shermans left the LCT5 and fell into the deep water and blew up'). FACTS [V replay_20261217-234148 's' / 'a' rows,
+# bf42brain.log 23:53:20-23:56:17, the planner's heights; scratchpad t460/dip.py, grid.py]: the LCT lay at (1157,1188) heading ~146 on the 1.1 m reef flat; 6-24 m past
+# its ramp's tip (~(1170,1170)) a channel 1.3-2.2 m deep runs south-east, the flat goes on at x <= 1168 to the south. LCTOFF sent all three tanks 'over the bow, then
+# +15 / +45 / +60 deg to the shallows at (1171,1163-1164)' - a wading cell on the channel's very edge (1.19 m), reached by the keel line 6 m past the bow (into the
+# channel, 1.36 m) and a turn: bot24's tank stood at (1174.6,1165) in 1.44-1.64 m (origin 0.36-0.64 m under the sea) and burned in 8 s (VWATER 'wet ahead - no
+# throttle', VWATERHOLD after 4 s), the third (1178,1160) 2.0-2.2 m lost 30 hp and backed out, the fourth (1176,1163) sat 23 s and burned; the planner read
+# those depths within 0.2-0.4 m (1.36-2.01). The bow tank fell through the craft's bow as the ramp came down (origin 63.0 <-> 61.4 for 1 s, then 22 m astern
+# on the sea floor UNDER its stern, 3.3 m deep - [U] the game's physics). The REEFSTOP landing check is this same _off_target. RULES [D] (switch reefsafe):
+# the way off is checked as a corridor (the centre and OFF_HALF_W either side, 1 m steps), the keel run past the bow is OFF_P0S long (shortest that is safe
+# wins), a way ends only where the ground OFF_END_M around is wading-safe too, and the turn is driven at OFF_PIVOT_THR throttle above OFF_PIVOT_DEG of heading
+# error (a tighter turn). DEEPESC (switch deepesc): a wading vehicle whose origin is DEEP_UNDER_M under the sea in planner water deeper than the wading layer
+# for DEEP_T_S drives (forward or backward) to the nearest wading-safe spot it reaches through water no deeper than where it stands, past no craft, at once
+# (the water guard stopped it IN the deep water). 0 = as before
+try: REEFSAFE_ON = _sw27.flag("reefsafe", True); DEEPESC_ON = _sw27.flag("deepesc", True)
+except Exception: REEFSAFE_ON = DEEPESC_ON = True
+OFF_HALF_W, OFF_P0S, OFF_END_M, OFF_PIVOT_DEG, OFF_PIVOT_THR = 1.6, (2.0, 4.0, 6.0), 3.0, 35.0, 0.35   # [D] HALF_W: a Sherman's half width + 0.3 m
+OFF_CLEAR_M = 8.0   # [D] the end of the way off this far from the bow's tip and outside every craft's box (sim s460 1: an end 4 m from the tip = still 'aboard' -> the drive-off began and ended every tick)
+DEEP_UNDER_M, DEEP_T_S, DEEP_R_M, DEEP_MAX_S, DEEP_COOL_S, DEEP_DONE_S, DEEP_END_M = 0.43, 0.5, 30.0, 15.0, 5.0, 0.6, 2.0   # [D] UNDER: unharmed at 0.34, harmed from 0.46 [V]
+# s8t462 SHOREFIRST (USER 2026-12-18 13:23 FH Tarawa quick test: 'tanks were driving off of the LCT5 and instantly driving into the deep water, drowning. I gave
+# a couple examples of me getting the tank off the LCT5. Also, as I do, the AI in tanks in shallow water like that should try and get to land as quick as
+# possible as sitting in the water makes you a target'). FACTS [V replay_20261218-132342 + bf42brain.log 13:23-13:32]: the LCT lay at (1158,1187) heading 145;
+# every drowned Sherman (5) was the REAR tank (start (1156.8,1188.5), 7 m behind the bow one): its drive-off ran the keel line at full throttle - 7-10 m per
+# second down the deck and ramp - and came to the +60-90 deg turn at that speed (the pivot throttle 0.35 brakes nothing): 25 m straight on, into a 2.4 m hole
+# at (1176-1178, 1159-1162) (origin y 59.7 = 1.3 m under the sea), where it turned 1-2 deg/s until it burned (22 s; the drive-off lasts up to LCT_OFF_S 40 s and
+# DEEPESC never runs while it does - and its test also wants the planner's depth there > 1.18, which it was not). The bow tank (bot46 at 1-3 m/s) and the
+# player (2-5 m/s, turning right as the tracks touched the water 6 m past the ramp, then south at x 1165-1170 in 1.1 m) got off; the player then drove ~300 m
+# south through the reef water at 7-9 m/s to land in 56 s, losing hp only in two short patches. bot46, safe at (1164,1138), was sent back north by LANEOUT
+# ('its new goal lies behind it - first out of the lane to (1175,1172)': the reef corridor counted as a one-lane stretch) and then waited for riders at the
+# LCT's bow ('boardwait halt crew') in the deep water - 68 -> 9 hp. RULES [D] (switch shorefirst): (1) a drive-off crawls - throttle off above OFF_RUN_V m/s
+# along the hull, braking (steer 0) above OFF_RUN_V + OFF_BRAKE_DV, and in the turn coasting while it steers above OFF_TURN_V (braking above that too); (2) a drive-off ends at once when the
+# vehicle, out of the craft, has its origin DEEP_UNDER_M under the sea (DEEPESC takes it), and DEEPESC counts an origin DEEP_HARD_M under the sea as harmful
+# water whatever the planner's depth; (3) a land vehicle wading (origin SHORE_WADE_M+ under the sea over planner water, not aboard) never halts - a halt or
+# no goal becomes its last goal / breakout objective on land, else the nearest dry ground within SHORE_R_M (rings of SHORE_STEP_M) - and takes no LANEOUT.
+# (2) and (3) also need the SEA map's water there (a tank in a pit below the water level is not in the sea). (4) sim s462 1: the 1 m map keeps every water
+# cell blocked, so a wading tank that passed 2-3 m beside its route's first points never 'passed' them (vdrive.advance wants a clear 1 m line) and drove a
+# full circle in the sea back to them: while st['wade'] a passed point is also dropped when the line holds no object's metal (vdrive.line_hard). 0 = as before
+try: SHOREFIRST_ON = _sw27.flag("shorefirst", True)
+except Exception: SHOREFIRST_ON = True
+OFF_RUN_V, OFF_TURN_V, OFF_BRAKE_DV, DEEP_HARD_M, SHORE_WADE_M, SHORE_R_M, SHORE_STEP_M = 3.0, 2.5, 1.5, 0.8, 0.15, 400.0, 6.0   # [D] RUN: the player 2-5 m/s off the ramp
+# (2c) a hole the planner does not know (origin DEEP_HARD_M+ under the sea where its heights say wading-safe: the 2.4 m hole read 1.14 m): the escape is the
+# last point of the vehicle's own track where its origin was at most DEEP_OK_UNDER_M under (kept TRAIL_S, a point every TRAIL_DT_S) DEEP_BACK_M+ away, and the
+# hole's planner cell leaves the wading cells for the round and is noted as a stuck cell (vnav_learned.json)
+DEEP_OK_UNDER_M, TRAIL_S, TRAIL_DT_S, DEEP_BACK_M = 0.35, 30.0, 0.5, 3.0   # [D] OK: unharmed at 0.34 [V s8t460]
+# s8t462 FORDBACK (USER 2026-12-18 'Dig into the trap'. FACTS [V sim s462 4 + probe t462\simprobe.py]: Sherman bot53 at the south-east beach (1331.9,902.3),
+# hull 51 deg toward water 1.4-1.7 m deep, stood 3+ min: water_ahead blocked forward (straight and turning); VWATERHOLD ordered a straight reverse every
+# 4 s ('backing off'), and the back-off branch cancelled it at once (crew_back_blocked) - clear_dir reads only the 1 m map, where every wading / bank cell
+# is blocked, and came_from found no own track behind (an escape turn had swung the hull 116 -> 51); 9 cells learned as stuck per hold. The probe: the
+# reverse there is open (8.4 m in 3 s). RULE [D] (switch fordback): for a vehicle that may ford, the way back is also clear when every 1 m point of it
+# (centre and WIDE_HALF_M either side, REV_CHECK_M past the hull end) is open on the 1 m map, or holds no object metal (vnav.hard) and is a wading / bank
+# cell (vnav.fordc) with planner water no deeper than FORD_DRIVE2_M or dry ground rising at most vnav.FORD_SLOPE per metre. 0 = as before
+try: FORDBACK_ON = _sw27.flag("fordback", True)
+except Exception: FORDBACK_ON = True
+# s8t463 RAMPTURN (USER 2026-12-18 18:18 round: 'Sherman tanks got out of the LCT5 so slow that they almost all drowned themselves'). FACTS [V replay_20261218-181812
+# 's' / 'a' / 'g' rows, scratchpad t463\fine.py]: four drive-offs from the LCT at (1158,1187) hd 145, whose ramp foot (1171.5,1167.5) lies on the reef edge (ahead and
+# east 1.4-2+ m of water, west / south-west the 1.1 m flat). Every bot ran the ramp at 1-3.4 m/s (s8t462 coast / brake: engine input 1 / 0 / -1), reached the foot
+# heading 145-166, stopped there (a -1 brake above 4.5 m/s, then the 0.35 pivot throttle: 0.1 m/s, 2 deg/s) nose-down (pitch -8..-13) with its origin only
+# 0.13-0.48 m under the sea and lost 5 hp/s until dead (tanks 1445 / 1448 / 2151); 2134 lost 43 hp there, its loss stopped once the hull lay level (pitch +3..+5,
+# 0.36-0.38 m under) and at full throttle it drove 25 s at 0.29 m under unharmed. DEEPESC's astern pivot (-0.35) moved 1445 1 m in 12 s. The player (round G
+# replay_20261218-132342, two drives): full throttle all the way (one 0.5 s coast), 2-6.5 m/s on the ramp, steering right FROM THE RAMP LIP (pitch -10..-15,
+# ~30 deg/s) to 180-200 before the foot, off onto the 1.1 m flat, level within a second, on at full throttle - never a brake, never part throttle.
+# RULES [D] (switch rampturn): (a) a drive-off with a shallows target turns for it once the hull pitches RAMP_PITCH_DEG nose-down near the bow (or past p0 as
+# before); (b) the drive-off runs at full throttle with its steer - above OFF_MAX_V the throttle is let off (steer kept), never a brake, never the pivot throttle;
+# (c) DEEPESC drives forward for a spot within DEEP_FWD_DEG of the nose and every turn at full throttle, ahead or astern. 0 = as s8t462
+try: RAMPTURN_ON = _sw27.flag("rampturn", True)
+except Exception: RAMPTURN_ON = True
+# (d) a wading hull that LOSES HP like water damage (WDMG_HP+ within WDMG_S, every step <= WDMG_STEP) counts as in harmful water whatever its origin depth reads:
+# FACT [V replay rounds G + H, scratchpad t463\nose.py, 577 Sherman samples in the sea]: 163 had the 2.5-hp water tick; the origin test (0.43 m) missed 57 of
+# them, all nose-down -7..-15 deg; a nose-depth guess caught most but misread 68 others (the tick lags ~1 s, nose-up hulls are harmed too) - the hp itself does not lie
+RAMP_PITCH_DEG, RAMP_BOW_M, OFF_MAX_V, DEEP_FWD_DEG = 8.0, 8.0, 6.5, 135.0
+WDMG_HP, WDMG_S, WDMG_STEP = 4.0, 1.5, 3.0   # [D] two water ticks (2.5 hp each [V]) in 1.5 s; a hit is one bigger drop   # [D] PITCH: the deck is level, the ramp 10-21 deg [V]; OFF_MAX_V: the player's top ramp speed [V]
+LCTFRONT_ON = _sw27.flag("lctfront", True); LCT_WADE_M, LCT_OFF_M, LCT_OFF_S, LCT_GAP_M = 1.3, 60.0, 40.0, 12.0; LCT_MIN_W_M, LCT_MIN_L_M = 4.4, 14.0
 APC_CLOSE_M, APC_REF_MIN_M, APC_REF_MOVE_M, APC_OUT_V, APC_CORNER_S, APC_REBOARD_M = 45.0, 70.0, 25.0, 3.0, 4.0, 80.0   # [D]
 APC_REF_FAR_S = 6.0   # [D] no new search for a near refuge this long after none was found
 CREWVEH_HI_M, CREWVEH_HI_D = 0.8, 40.0   # [D]
@@ -1240,10 +1944,23 @@ YSIGN_BOTH_N, YSIGN_HOLD_S = 2, 20.0
 # logged (GUNSIGN '... vote flip', capped YSIGN_ALT_LOG_N a round). 0 = as before
 YSIGNALT_ON = _sw27.flag("ysignalt", True)
 YSIGN_ALT_S, YSIGN_ALT_MAX_S, YSIGN_ALT_LOG_N = 15.0, 120.0, 40
+# s8t498 YSIGNFIX. FACTS [V server rounds 12-22 FH Crete, Tarawa, EoD Irving: GUNSIGN, COAXGATE, GATE lines]: 249 vote flips and 32 stuck flips in the Tarawa round, 6-7 flips within one second (bot20 MarkVI
+# 04:24:29); with sign +1 the gun ran away from its target to its stop every time (ep -40.7, mount el +36 of +37), with -1 it came back (04:26:00-03: +37 -> +25.6 -> +3.1); 20-34 % of the GATE lines of
+# MarkVI / T34-85 / PT76 / Ha-Go were more than 10 deg off in height. [V code] the votes are single samples: after the input turns round the gun runs on for a few loops, three such samples = the other sign.
+# RULE [D] (switch ysignfix), all but ships: the sign is -1 (v51c: lookY + = gun down on every gun type seen), for every gun of a type; it turns only on proof: the input held one way for YFIX_LAG_S, then
+# the mount reading AND the world elevation move YFIX_DEG the other way - YFIX_N times in the round and three times as often as the right way (counters crew_yfix_ok / _against / _flip). 0 = as before
+YSIGNFIX_ON = _sw27.flag("ysignfix", True)
+# s8t500 REUSEFREE. FACTS [V FH_Crete server round 16:41, crete2.log]: 16:42:08 the gunner seat of a Ju87B was taken, the second man's 'BOARD end ... full in the game' refused its object 0x04BDC66C to everybody for 60 s;
+# 16:42:33 the game put a new Ju-52 on that object (VREUSE); 16:42:51 it took off with 1 of 6 seats ('nobody coming') while 21 men stood round it waiting for a ride - at every other Ju-52 of two rounds the seats were claimed
+# within a second. vehicles._reuse_check knew the new vehicle, crew.refused did not. RULE [D]: a new vehicle on an old object is refused to nobody (refused, naval.nogo, _shore_nogo). Counter crew_reusefree. Switch reusefree
+REUSEFREE_ON = _sw27.flag("reusefree", True)
+YFIX_LAG_S, YFIX_DEG, YFIX_N = 0.35, 2.0, 4
 
 class Crew:
     def __init__(self, ctx, veh, perc, hits, nav, cps, items, mover, here, level):
         self.ctx, self.veh, self.perc, self.hits, self.nav, self.cps, self.items, self.mover = ctx, veh, perc, hits, nav, cps, items, mover
+        try: veh.cp_owner = cps.owner if cps is not None else None   # s8t472 SIDESPAWN: the live flag owners for vehicles.spawn_team
+        except Exception: pass
         self.vdata = (veh.data or {}).get("vehicles") or {}
         fa_ = self._fp_alias()   # s8t331
         if fa_:
@@ -1256,6 +1973,13 @@ class Crew:
         md = veh.mapd or {}
         self.spawns = [s for s in (md.get("vehicle_spawns") or []) + (md.get("vehicle_spawns_conquest") or []) if s.get("pos")]
         self.repair = md.get("repair_points") or [dict(pos=p["pos"], radius=p["radius"], object=p.get("object")) for p in (md.get("supply_points") or []) if p.get("kind") == "vrepair"]   # v53w: supplymap fallback
+        try:   # s8t506 PADTYPES (1)
+            if PADTYPES_ON:
+                pt_ = {(round(p_["pos"][0], 1), round(p_["pos"][2], 1)): p_["types"] for p_ in json.load(open(os.path.join(here, "Maps", level, "padtypes.json")))["pads"]}
+                self.repair = [dict(r_, types=frozenset(ty_) if ty_ is not None else None) for r_ in self.repair for ty_ in (pt_.get((round(r_["pos"][0], 1), round(r_["pos"][2], 1))),)]
+                self.ctx.log(f"PADTYPES {len(self.repair)} repair points: " + ", ".join(sorted({f"{r_.get('object')} {'any vehicle' if r_['types'] is None else str(len(r_['types'])) + ' vehicle types'}" for r_ in self.repair})))
+        except OSError: pass
+        except Exception as e_: self.ctx.log(f"PADTYPES not read: {e_!r}")
         self.routes = md.get("tank_routes") or []
         # v59z69 (USER 'Lets do 1-6' - 2 artillery): human battery cells / target cells of this level (replay_learned.json 'arty') and the human
         # artillery kill range of all replays (replay_global.json) as the battery stand-off of every level
@@ -1299,8 +2023,8 @@ class Crew:
             # VNav itself, so the s8t423 BRIDGEWET and s8t424 BRIDGEEND rules never reached a game: no 'VBRIDGE' line, crew_amph_deck absent) and
             # s8t424 BLDBURN (rule at vnav.BURN_OPEN_F): both from Maps/<level>/buildings.json, after the metal layer (load_clear) and the learned /
             # human-driven cells (the burn keeps boxes vehicles drove through)
-            try: rows_ = json.load(open(os.path.join(here, "Maps", level, "buildings.json"))).get("rows") or []
-            except (OSError, ValueError, AttributeError): rows_ = []
+            try: bj_ = json.load(open(os.path.join(here, "Maps", level, "buildings.json"))); rows_ = bj_.get("rows") or []
+            except (OSError, ValueError, AttributeError): bj_ = {}; rows_ = []
             if rows_ and _vnav_mod.BRIDGEWET_ON:
                 try:
                     self.vn.set_bridges(rows_)
@@ -1316,7 +2040,7 @@ class Crew:
                             keep_ += [(float(s_["pos"][0]), float(s_["pos"][1]), float(s_["pos"][2])) for s_ in (vj_.get(key_) or []) if s_.get("pos")]
                         keep_ += [(float(p_[0]), float(p_[1]), float(p_[2])) for p_ in (vj_.get("cps") or {}).values() if p_ and len(p_) >= 3]
                     except (OSError, ValueError, AttributeError, TypeError, KeyError, IndexError): pass
-                    po_ = self.vn.set_posts(rows_, keep_)   # s8t425 POSTS / POLELINE (rules at vnav.POSTS_ON)
+                    po_ = self.vn.set_posts(_vnav_mod.post_rows(bj_), keep_)   # + s8t500 LOWPOSTS; s8t425 POSTS / POLELINE (rules at vnav.POSTS_ON)
                     if po_ is not None:
                         ctx.stats["vposts"] = po_["posts"]
                         ctx.log(f"VPOSTS {po_['posts']} of {po_['seen']} thin posts (poles) widened on the vehicle map to a hull's clearance ({po_['m2']} m2); {po_['rows']} pole rows along roads, "
@@ -1328,21 +2052,51 @@ class Crew:
                         ctx.log(f"VBURN {br_['buildings']} buildings the tank map lacks are blocked for vehicles ({br_['m2']} m2, {br_['cells']} planner cells closed); kept: {br_['keep']} with a spawn / point, "
                                 f"{br_['driven']} driven through, {br_['raised']} raised / low" + (f" - {', '.join(sorted(set(b_['t'] for b_ in getattr(self.vn, 'burned', []))))[:300]}" if br_["buildings"] else ""))
                 except Exception as e_: ctx.log(f"VBURN failed {e_!r}")
+        if self.vn:   # s8t499 VLEDGE (rules at vnav.VLEDGE_ON): no way up or down the side of a bridge
+            try: from . import hillspeed as _hs500; _hs500.load(self.vn, os.path.join(here, "Maps", level, "climb.bin"))   # s8t500 HILLSPEED: true terrain heights, the climb of every step
+            except Exception as e_: self.vn.gh = self.vn.cbin = None; ctx.log(f"HILLSPEED climb.bin not loaded {e_!r}")
+            try:
+                le_ = self.vn.set_ledges(os.path.join(here, "Maps", level, "vledge.json"))
+                if le_: ctx.stats["vledge_cells"] = le_["n"]; ctx.log(f"VLEDGE {le_['n']} m2 at the foot of a drop beside a road (bridges) closed for vehicles: {le_['cells']} beside solid sides, {le_['top']} m2 with something standing on a bridge's road, {le_['under']} under high decks; {le_['strip']} m2 blocked right across a bridge's road opened; {le_.get('gates', 0)} learned gates up a bridge's side dropped" + (f"; {le_['kept']} decks left open, the only way on leads under them: {le_['kept_at']}" if le_["kept"] else ""))
+            except Exception as e_: ctx.log(f"VLEDGE failed {e_!r}")
+        if self.vn:   # s8t454 VDECK (rules at vnav.VDECK_ON): piers vehicles can drive on - after the building layers, which would close them again
+            try:
+                nd_ = self.vn.set_decks(os.path.join(here, "Maps", level, "vdeck.json")); ctx.stats["vdeck_cells"] = nd_ or 0
+                if nd_: ctx.log(f"VDECK {nd_} planner cells on raised decks vehicles can drive on, joined to the ground at {len(self.vn.vdj)} cells: {[tuple(round(q) for q in self.vn.wp(k)) for k in sorted(self.vn.vdj)][:6]}")
+            except Exception as e_: ctx.log(f"VDECK failed {e_!r}")
         self.roads_path = os.path.join(here, "Maps", level, "roads.json"); self.roads_t = time.time(); self.load_roads("at start")   # s8t426 ROADS (rules at vnav.ROADS_ON)
         if self.vn:   # v58p: routes keep off river banks (wet layer of the walking map)
             try: nb_ = self.vn.set_bank(nav); ctx.log(f"VBANK {nb_} vehicle cells within {_vnav_mod.WET_BANK_M} m of water cost +{_vnav_mod.WET_BANK_EXTRA}/m; {sum(self.vn.wetc or b'')} water cells open to amphibious vehicles (+{_vnav_mod.WATER_EXTRA}/m)"
                                                       + f"; s8t340: {len(self.vn.hollow or {})} flooded hollows cost land vehicles more, {len(self.vn.bwp)} bridge cells join the map's parts ({self.vn.meta.get('parts_before', '?')} parts, {self.vn.meta.get('parts_joined', '?')} joined)")
             except Exception as e_: ctx.log(f"VBANK not built {e_!r}")
+            try:   # s8t455 FORD (rules at vnav.FORD_ON)
+                cw_ = self.vn.close_wet(nav)
+                if cw_: ctx.stats["hdwet_closed"] = cw_; ctx.log(f"HDWET {cw_} cells opened by a player's driving lie in water deeper than {_vnav_mod.FORD_M} m - he was afloat there: closed again for land vehicles")
+                nf_ = self.vn.set_ford(getattr(nav, "wl", None)); ctx.stats["vford_cells"] = nf_
+                if nf_: ctx.log(f"VFORD {nf_} planner cells at most {_vnav_mod.FORD_M} m under the sea level are open to vehicles that wade that deep unharmed (their own height + {FORD_UNDER_M} m; s8t457 FORDSAFE)")
+            except Exception as e_: ctx.log(f"VFORD not built {e_!r}")
         self.vdrv = _vdrive_mod.VDrive(self) if _vdrive_mod.ON else None   # v59z215 (switch vdrive)
         if self.vdrv is not None: n_ = self.vdrv.load(os.path.join(here, "drive_learned.json")); ctx.log(f"VDRIVE on: turn gains of {n_} vehicle types from earlier rounds (drive_learned.json)")
         if self.vn: ctx.log(f"CREW vnav {level}: coarse {self.vn.w}x{self.vn.h} cells of {self.vn.c} m, box ({self.vn.x0},{self.vn.z0}) {self.vn.fw}x{self.vn.fh} m")
         self.vs = {}          # root -> vehicle mission state
-        self.climb = None
+        self.climb = None; self.tpos = None; self.soft = _sr504.SoftRide(self) if _sr504.ON else None   # s8t504 SOFTRIDE (rules at brainlib/softride.py)
+        try:
+            from . import tankpos as _tp489
+            self.tpos = _tp489.TankPos(self) if _tp489.ON else None   # s8t489 TANKPOS (rules at brainlib/tankpos.py): routes / firing positions / hiding places by what the enemy guns see
+        except Exception as e_: ctx.log(f"TANKPOS not started {e_!r}")
+        from .killers import Killers   # s8t498
+        self.killers = ctx.killers = Killers(ctx, self)   # ctx: the AT men (vehicles.VehFight.hunt)
         try:
             from . import climbcap as _cc434
             self.climb = _cc434.ClimbCap(self, here) if _cc434.ON else None   # s8t434 CLIMBCAP (rules at brainlib/climbcap.py)
             if self.climb is not None: ctx.log("CLIMBCAP slopes closed to routes: " + (", ".join(f"{k_} from {self.climb.cap(k_):.0f} deg" for k_ in sorted(self.climb.n) if self.climb.cap(k_)) or "none") + f" ({len(self.climb.n)} vehicle types known)")
         except Exception as e_: ctx.log(f"CLIMBCAP not started {e_!r}")
+        self.hill = None
+        try:
+            from . import hillspeed as _hs500
+            self.hill = _hs500.HillSpeed(self, here) if _hs500.ON and self.vn is not None else None   # s8t500 HILLSPEED (rules at brainlib/hillspeed.py): a climb costs a route the time it takes
+            if self.hill is not None: ctx.log(f"HILLSPEED climbing prices for {sum(self.hill.price(k_) is not None for k_ in self.hill.n)} of {len(self.hill.n)} vehicle types known; terrain heights {'of climb.bin' if getattr(self.vn, 'cbin', None) else 'of vnav.bin only'}")
+        except Exception as e_: ctx.log(f"HILLSPEED not started {e_!r}")
         self.dmem = self.esc = self.gvw = None   # s8t427 (rules at brainlib/drivemem.py, brainlib/escape.py): the driving score + crash memory, the way out when stuck
         try:
             from . import drivemem as _dm427, escape as _esc427
@@ -1354,6 +2108,7 @@ class Crew:
         self.bs = {}          # bot -> seated state (role, root, controller memory)
         self.board_t = {}     # bot -> last board check
         self.refused = {}     # root -> time a boarding was refused ('wrongteam' / gave up)
+        if REUSEFREE_ON and hasattr(veh, "__dict__"): veh.__dict__.setdefault("reuse_hooks", []).append(self.forget_root)   # s8t500 (rule at REUSEFREE_ON)
         self.rclear = {}; self.rclear_home = {}   # s8t333: blocker root -> road-clear job; bot -> (own vehicle root, until) to board again after one
         self.mway = _mw432.MineWay(self) if _mw432.ON else None   # s8t432 MINEWAY
         self.selfrep = {}     # v59z109: bot -> dict(root, t0, hp0) while it is out of its own tank to repair it
@@ -1417,7 +2172,10 @@ class Crew:
         if n in TD_NAMES: return "td"
         r_ = ROLE_BY_VTYPE.get(v.get("vtype"))
         if r_ in ("tank", "td") and self.gun_carrier(n): return "arty"
-        if r_ == "arty" and self.flak_carrier(n): return "tank"   # v59z129: a flak vehicle drives and fights as a tank
+        if r_ == "arty" and self.flak_carrier(n) and not self._walks(n): return "tank"   # v59z129: a flak vehicle drives and fights as a tank; s8t500 SLOWGUN: not one its crew pushes
+        if r_ == "arty" and DRVARTY_ON:   # s8t483 DRVARTY (rule at DRVARTY_ON): the slow main gun on the driver seat
+            dr_ = self.drv_gun_role(n)
+            if dr_ is not None: return dr_
         if r_ == "submarine" and getattr(getattr(self, "naval", None), "sub", None) is None: return None   # v59z60: no sub module (switch 'subs' 0 / no numpy) -> no brain controller, as before
         if r_ is None and v.get("vtype") not in ROLE_BY_VTYPE:   # s8t339 (brainlib/vehlearn.py FILL, switch vrolefill): a vtype with no role (BF1918 MarkISupplyMGSpawn 'TTMunitionsPanzer')
             vl_ = self.__dict__.get("vlearn")                     # gets one from its seats / weapons (tank / apc / jeep; a trial picks among the candidates)
@@ -1425,6 +2183,14 @@ class Crew:
                 try: r_ = vl_.role_fill(v)
                 except Exception: self.ctx.inc("vlrole_exc"); r_ = None
         return r_
+    def _walks(self, n):
+        """s8t500 SLOWGUN: a gun type that drives at walking pace (measured; kept once known). FACTS [V 4 Broodseinde rounds]: 67 of 208 VSTUCK were PomPom - an anti-aircraft gun its crew pushes at 1.4 m/s, a 'tank'
+        by the flak rule: two men took it out of its prepared position toward Springfield, 100-140 m in 5 min; it swings 25 deg to each side only, so it needs the artillery role's battery, hull turns and gunner"""
+        c = self.__dict__.setdefault("_wlk", {})
+        if n in c: return True
+        h_ = getattr(self, "hill", None); s_ = h_.flat(n) if SLOWGUN_ON and h_ is not None else None
+        if s_ is None or s_ >= SLOWGUN_V: return False
+        c[n] = s_; self.ctx.log(f"SLOWGUN {n}: drives {s_:.1f} m/s - crewed as artillery, fires from where it stands"); return True
     def turret_rate(self, v):
         """v59z116: the driver seat's turret traverse figure from the vehicle data (yaw max_speed), None when unknown / no turret"""
         try: r = float((((self.seats(v) or [{}])[0].get("yaw") or {}).get("max_speed")) or 0.0)
@@ -1451,6 +2217,16 @@ class Crew:
             self._fc[n] = c
             if c: self.ctx.log(f"FLAKVEH {n}: artillery type with only fast-firing gunner weapons ({', '.join(str(w.get('name')) for w in ws)}) - crewed as a tank")
         return c
+    def drv_gun_role(self, n):
+        """s8t483 DRVARTY: 'td' / 'tank' for an artillery-typed vehicle that drives with its slow main gun on the driver seat, else None"""
+        c = self.__dict__.setdefault("_dga", {})
+        if n in c: return c[n]
+        d_ = self.vdata.get(n) or {}; ss = d_.get("seats") or []; r = None
+        dws = [w for w in ((ss[0].get("weapons") if ss else None) or []) if w.get("projectile") and 0.0 < float(w.get("rof") or 99.0) <= GUN_CARRIER_ROF]
+        if d_.get("drive") and dws:
+            r = "td" if float(dws[0].get("radius") or 0.0) < ARTY_SPLASH_MIN else "tank"
+            self.ctx.log(f"DRVARTY {n}: artillery type with its main gun {dws[0].get('name')} on the driver seat - crewed as {'a tank hunter' if r == 'td' else 'a tank'}")
+        c[n] = r; return r
     def gun_carrier(self, n):
         """v59z114 GUN CARRIER (USER 2026-11-16, FH Fall Weiss round 2: 'Bots are not getting in the 2nd seat of the SDKFZ7 artillery truck. The
         2nd seat is the actual artillery piece. Treat it like the Priests/other artillery pieces from the base game'. FACTS [V log]: SdKfz7Flak18
@@ -1489,23 +2265,69 @@ class Crew:
         # '1': 'panzeriv'}; spawn_of returned the FIRST of the two equal-distance entries ('panzer' != 'PanzerIV') -> own_team None -> skipped by
         # spawnsel and want_board): every spawner listed at the vehicle's spot counts (vehicles.spawn_team already reads them all)
         n_ = (v.get("name") or "").lower()
-        sp_ = sorted(self.spawns, key=lambda s: math.hypot(s["pos"][0] - v["x"], s["pos"][2] - v["z"])) if SUBSIDE_ON else self.spawns   # review s8t370: nearest first (stable: equal distances keep the list order) - two sides' sea spawners within 80 m
-        for s in sp_:
+        # review s8t370: nearest first (equal distances keep the list order) - two sides' sea spawners within 80 m. s8t442 SAMEWORK (profile: 82 calls a frame, each sorted all ~52
+        # spawners): the nearest spawner that makes this vehicle is looked up once per place (an empty vehicle stands still); who owns its point is read every time
+        c_ = self.__dict__.setdefault("_ot_c", {}); q_ = c_.get(v["root"]); kq_ = (v["x"], v["z"], n_, len(self.spawns))
+        if q_ is None or q_[0] != kq_ or q_[1] is not self.spawns: q_ = c_[v["root"]] = (kq_, self.spawns, self._maker(v, n_))
+        for s, ts_ in q_[2]:
+            if SPAWN_OWNER_ON and len(set(ts_)) > 1:   # s8t340: the same vehicle for both teams - the spawner's control point owner, else its own team
+                cn_ = s.get("cp"); o_ = (self.cps.owner.get(cn_) if (cn_ and self.cps is not None) else None)
+                if o_ in (1, 2): return o_
+                if s.get("team") in (1, 2): return s["team"]
+            return self.veh.side_team(s, ts_[0], self.cps.owner if self.cps is not None else None) if hasattr(self.veh, "side_team") else ts_[0]   # s8t472 SIDESPAWN
+        return None
+    def _maker(self, v, n_):
+        """own_team: [(spawner, teams it makes this vehicle for)] - the nearest spawner in reach that makes it, or []"""
+        best = None
+        for s in self.spawns:
+            d_ = math.hypot(s["pos"][0] - v["x"], s["pos"][2] - v["z"])
             # s8t370 SUBSIDE (server developer, for_burd/2_DETAIL.md: 'an empty submarine has no side at round start (Midway: SUBSKIP ... team None);
             # the side was known 4.5 minutes later' = once a crew had sat in it): a submarine / ship / boat spawner's vehicle floats, sinks to periscope
             # depth or drifts away from the spawn point - its spawner counts within SEA_SPAWN_R_M (Midway's two sub spawners stand 1000 m apart).
             # Switch subside 0 = 10 m for every spawner as before.
             r_ = SEA_SPAWN_R_M if (SUBSIDE_ON and any(w_ in str(s.get("spawner") or "").lower() for w_ in ("submarine", "ship", "boat", "carrier", "destroyer"))) else 10.0
-            if math.hypot(s["pos"][0] - v["x"], s["pos"][2] - v["z"]) > r_: continue
+            if d_ > r_ or (best is not None and (d_ >= best[0] or not SUBSIDE_ON)): continue
             ts_ = [int(tm) for tm, tp in (s.get("templates") or {}).items() if tp and str(tp).lower() == n_ and str(tm) in ("1", "2")]
-            if not ts_: continue
-            if SPAWN_OWNER_ON and len(set(ts_)) > 1:   # s8t340: the same vehicle for both teams - the spawner's control point owner, else its own team
-                cn_ = s.get("cp"); o_ = (self.cps.owner.get(cn_) if (cn_ and self.cps is not None) else None)
-                if o_ in (1, 2): return o_
-                if s.get("team") in (1, 2): return s["team"]
-            return ts_[0]
-        return None
+            if ts_: best = (d_, s, ts_)
+        return [best[1:]] if best is not None else []
     def is_base(self, v): return self.spawn_of(v) is not None
+    def board_reach(self, v, now):
+        """s8t453: how far a man walks to board the empty own land vehicle v: BOARD_BASE_M (base) / BOARD_NEAR_M, or its VEHWAKE reach once it waits"""
+        r = BOARD_BASE_M if self.is_base(v) else BOARD_NEAR_M
+        if self.veh_waking(v, now): r = max(r, WAKE_REACH_M.get(self.role(v), r))
+        return r
+    def veh_waking(self, v, now):
+        """s8t453 VEHWAKE (rules at VEHWAKE_ON): True when vehicle v has stood empty and still WAKE_EMPTY_S (clock: _wake_tick)"""
+        if not VEHWAKE_ON or not v: return False
+        t0 = (self.__dict__.get("_vempty") or {}).get(v.get("root"))
+        return t0 is not None and now - t0 >= WAKE_EMPTY_S
+    def wake_place(self, v):
+        """s8t453 VEHWAKE: vehicle v stands where a far walk / a spawn job may lead - not in deep water, not on a landing craft's deck"""
+        nv_ = self.nav
+        if nv_ is not None and hasattr(nv_, "in_water") and nv_.in_water(v["x"], v["z"]): return False
+        try: return self.craft_under(v["x"], v.get("y"), v["z"]) is None
+        except Exception: return True
+    def _wake_dry(self, b, v):
+        """s8t453 VEHWAKE: the far walk only on dry ground - no deep water (nav.in_water) longer than WAKE_WET_M on the straight line, the vehicle not
+        on a landing craft's deck (craft_under) nor in deep water (review: FH Omaha / Tarawa tanks on LCT decks)"""
+        nv_ = self.nav
+        if nv_ is None or not hasattr(nv_, "in_water"): return True
+        if not self.wake_place(v): return False
+        ax, az, bx, bz = b["x"], b["z"], v["x"], v["z"]; n = int(math.hypot(bx - ax, bz - az) // 4.0)
+        return n < 2 or sum(1 for k in range(1, n) if nv_.in_water(ax + (bx - ax) * k / n, az + (bz - az) * k / n)) * 4.0 <= WAKE_WET_M
+    def _board_claimed(self, root, i):
+        """s8t453 VEHWAKE: another man's BOARD plan already goes to this vehicle"""
+        return any(j != i and p_ and p_.get("state") == "BOARD" and p_.get("root") == root for j, p_ in self.ctx.plan.items())
+    def _wake_tick(self, now):
+        """s8t453 VEHWAKE clock (once a second): when each mobile land vehicle with a crew role was first seen empty and still; anyone aboard / motion resets"""
+        if not VEHWAKE_ON or now - self.__dict__.get("_vw_t", -1e9) < 1.0: return
+        self._vw_t = now; ve_ = self.__dict__.setdefault("_vempty", {}); lg_ = self.__dict__.setdefault("_vwake_log", set()); live = set()
+        for v in self.veh.v.values():
+            r_ = v.get("root"); live.add(r_)
+            if not v.get("mobile") or v.get("objective") or not self.veh.alive(v) or v.get("crew") or v.get("pcrew") or abs(v.get("speed") or 0.0) > 1.0:
+                ve_.pop(r_, None); lg_.discard(r_); continue
+            if r_ not in ve_ and not (self.naval is not None and self.naval.is_ship(v)) and self.role(v) in WAKE_REACH_M: ve_[r_] = now
+        for r_ in [r_ for r_ in ve_ if r_ not in live]: ve_.pop(r_, None); lg_.discard(r_)
     def craft_home(self, v):
         """v59z190: vehicle v is within LC_HOME_M of a spawner that makes its template (the level's abandon distance for landing craft is 50 m)"""
         n_ = (v.get("name") or "").lower()
@@ -1646,19 +2468,51 @@ class Crew:
             if self.team(j) == t and ks.kit_class(j) == cls and math.hypot(bj["x"] - W["x"], bj["z"] - W["z"]) < KIT_NEAR_M:
                 self.ctx.inc(f"board_kit_defer_{cls}"); return False
         self.ctx.inc(f"board_kit_other_{cls}"); return True
+    def _flies(self, v):
+        """s8t498 FLYERS: v is a plane (no helicopter) in the air"""
+        if v is None or v.get("vtype") not in PLANE_VTS or bool(((self.data(v) or {}).get("phys") or {}).get("heli")): return False
+        try: g = self.vn.height(v["x"], v["z"])
+        except Exception: g = None
+        if (v.get("speed") or 0.0) < FLY_SPD or g is None or v.get("y") is None: return (v.get("speed") or 0.0) > 2.5 * FLY_SPD
+        wl = getattr(self.nav, "wl", None); return v["y"] - (g if wl is None else max(g, wl)) >= FLY_UP_M
+    def _rides_by(self, e):
+        """s8t498 SEEKFOOT: enemy soldier e sits in something that drives or flies faster than SEEK_RIDE_V"""
+        if not SEEKFOOT_ON: return False
+        o = self.perc._obj(e)
+        if not o or o.get("veh") in (None, "0x00000000", "0"): return False
+        v = self.vehicle_of_bot(e)
+        if v is None or (v.get("speed") or 0.0) <= SEEK_RIDE_V: return False
+        self.ctx.inc("crew_seek_ride_skip"); return True
     def known_enemies(self, t, now, max_age=TEAM_MEM_S):
         """-> list of (x, z, kind, key, at) the team knows: soldiers (perception team memory) and vehicles (vehicles.py known); at = anti-tank"""
-        out = []; pc = self.perc
-        for e, m in (pc.mem.get(t) or {}).items():
+        # s8t442 SAMEWORK (profile: 45 calls a frame on Hastings, 4.5 % of the brain's work, mostly the same question): the list is kept while the state packet, the time
+        # and the two memories (core.VDict counts their changes) are the same; callers must not change it
+        pc = self.perc; mm_ = pc.mem.get(t); kn_ = self.veh.known.get(t); ck_ = None
+        if mm_ is not None and kn_ is not None and hasattr(mm_, "v") and hasattr(kn_, "v"):
+            kc_ = self.__dict__.setdefault("_ke_c", {}); ck_ = (getattr(self.ctx, "s_seq", None), now, mm_.v, kn_.v, len(self.ctx.bots)); c_ = kc_.get((t, max_age))
+            if c_ is not None and c_[0] == ck_ and c_[1] is self.veh.v and c_[2] is pc.ngun: return c_[3]
+        out = []
+        for e, m in (mm_ or {}).items():
             if isinstance(e, tuple) or now - m[3] > max_age: continue
             o = pc._obj(e); x, z = (o["x"], o["z"]) if o else (m[0], m[2])
+            if FLYERS_ON and o and o.get("veh") not in (None, "0x00000000", "0") and self._flies(self.vehicle_of_bot(e)): self.ctx.inc("known_flyer"); continue   # s8t498 FLYERS
             out.append((x, z, "soldier", e, self.is_at_soldier(e)))
         for r, k in (self.veh.known.get(t) or {}).items():
             v = self.veh.v.get(r)
             if v and now - k[0] <= max_age and self.veh.alive(v):   # v59z131: not a wreck
                 if AMPH_REFUGE_ON and self.veh.vteam(v) == t: continue   # s8t332: never an own-team vehicle (FH Iwo 21:29:18: the LVTa4 fled a US LVT4 holding bot52 and the user)
+                if KNOWNMANNED_ON and not v.get("objective") and self.veh.vteam(v) != 3 - t: self.ctx.inc("crew_known_empty_skip"); continue   # s8t475 KNOWNMANNED
+                if FLYERS_ON and self._flies(v): continue   # s8t498
                 out.append((v["x"], v["z"], "vehicle", r, v.get("vtype") in HUNT_TYPES))
+        if ck_ is not None: kc_[(t, max_age)] = (ck_, self.veh.v, pc.ngun, out)
         return out
+    def _foot(self, t):
+        """s8t442 SAMEWORK: [(bot, row)] of team t's bots on foot, once per state packet (was: every caller over all bots)"""
+        s_ = getattr(self.ctx, "s_seq", None); B = self.ctx.bots; c = self.__dict__.get("_ft_c")
+        if c is None or c[0] != s_ or c[1] is not B or s_ is None: c = self._ft_c = (s_, B, {})
+        r = c[2].get(t)
+        if r is None: r = c[2][t] = [(j, bj) for j, bj in B.items() if bj.get("kind") == 2 and bj.get("veh") in (None, "0x00000000", "0") and bj.get("x") is not None and self.team(j) == t]
+        return r
     def is_at_soldier(self, e):
         """v59z175 (sim profile: 362418 calls, 2.7 s of 65 s): memoised per state packet (ctx.s_seq) - a soldier's items change only with a packet"""
         if not isinstance(e, int): return False
@@ -1722,12 +2576,18 @@ class Crew:
             if k in mine_cells: return None
             if not stamp: return 0.0
             x, z = vn.xz(k); return stamp.get((int(x // THREAT_CELL), int(z // THREAT_CELL)), 0.0)
+        extra.d = ("threat", mine_cells, stamp, THREAT_CELL)   # s8t442 SECONDCORE: the same as data, for the route helper (brainlib/secondcore.py cost_of)
         return extra, mine_cells
     def plan(self, st, v, goal, t, role, now, why):
         if not self.vn:
             st["path"] = [goal]; st["job"] = None; st["goal"] = goal; return
         ex, mc = self.extra_fn(t, role, now)
+        if self.tpos is not None:   # s8t489 TANKPOS (3): the price of being seen
+            try: ex = self.tpos.wrap(ex, v, t, role, now); st.pop("ex_m", None)
+            except Exception as e_: self.ctx.inc("tankpos_exc"); (self.ctx.log(f"TANKPOS route exception {e_!r}") if self.ctx.stats["tankpos_exc"] <= 3 else None)
+        xp_ = getattr(ex, "d", None); xp_ = xp_[1:3] if xp_ and xp_[0] == "expo" else None
         if self.mway is not None: ex = self.mway.soften(st, ex, mc, t, now)   # s8t432 MINEWAY: mines dear, not walls
+        if _vu.ON and _vu.over(self.vn, v["x"], v["z"], v.get("y")) is not None and not self.water_mode(v): ex = _vu.soften(self.vn, ex, v["x"], v["z"], v.get("y")); self.ctx.inc("vunder_plan")   # s8t495 (3)
         if self.esc is not None and st.get("wayout_zone") is not None: ex = self.esc.extra(st, ex, now)   # s8t427 ESCAPE
         sc_ = None
         if self.climb is not None:   # s8t434 CLIMBCAP
@@ -1743,22 +2603,24 @@ class Crew:
         # offline the same routes take 10-27 slices, 50-155 ms): a re-plan of a vehicle whose search is still queued keeps its place [D]
         old_t_ = st.get("plan_t") if (PLANQ_ON and st.get("job") is not None and st.get("plan_why") != "rejoin") else None
         if st.get("job") is not None: self.ctx.inc("crew_plan_replaced")
-        st["job"] = self.vn.start(v["x"], v["z"], goal[0], goal[1], ex, dyn=dyn, amph=self.amphibious(v), solid=self._solid(v) | (mc if st.get("mine_cost") else set())); st["goal"] = goal; st["dyn_retry"] = False; st["dyn_retry2"] = False; st["plan_why"] = why; st["plan_t"] = now if old_t_ is None else min(old_t_, now)
+        st["job"] = self.vn.start(v["x"], v["z"], goal[0], goal[1], ex, dyn=dyn, amph=self.water_mode(v), solid=self._solid(v) | (mc if st.get("mine_cost") else set()), ring=self._ring(v)); st["goal"] = goal; st["dyn_retry"] = False; st["dyn_retry2"] = False; st["plan_why"] = why; st["plan_t"] = now if old_t_ is None else min(old_t_, now)
         st["plan_t0"] = now if old_t_ is None else st.get("plan_t0", now)   # s8t421: when this vehicle began waiting (VPLAN 'waited')
         st["plain_retry"] = False; st["plan_mines"] = mc   # v59z102
         if sc_ is not None and st["job"] is not None: sc_.update(st["job"].get("solid") or ()); st["job"]["solid"] = sc_   # s8t434: the smoother keeps off the steep cells the search met
         if st["job"] is None and GOALOPEN_ON:   # s8t435 GOALOPEN: no open ground within 48 m of the goal -> to the nearest there is
             k_ = self.vn.nearest_open(goal[0], goal[1], GOALOPEN_N)
-            if k_ is not None: gx_, gz_ = self.vn.xz(k_); st["job"] = self.vn.start(v["x"], v["z"], gx_, gz_, ex, dyn=dyn, amph=self.amphibious(v), solid=self._solid(v) | (mc if st.get("mine_cost") else set())); self.ctx.inc("crew_goalopen")
+            if k_ is not None: gx_, gz_ = self.vn.xz(k_); st["job"] = self.vn.start(v["x"], v["z"], gx_, gz_, ex, dyn=dyn, amph=self.water_mode(v), solid=self._solid(v) | (mc if st.get("mine_cost") else set()), ring=self._ring(v)); self.ctx.inc("crew_goalopen")
         if st["job"] is None: st["path"] = [goal]
+        elif xp_ is not None: st["job"]["expo"] = xp_   # s8t489
+        self._hill(v, st["job"])   # s8t500
         self.ctx.inc("crew_plans")
     def _dyn(self, v):
         dyn = set()
         for r_, ov in self.veh.v.items():
             if self.other_level(v, ov): continue   # s8t424 DECKLEVEL: one under / on a bridge deck is not on this level
-            if r_ != v["root"] and self.veh.alive(ov) and ov.get("mobile", True):
+            if r_ != v["root"] and (self.veh.alive(ov) or (_vdrive_mod.WRECKWALL_ON and ov.get("x") is not None)) and ov.get("mobile", True):   # s8t472 WRECKWALL: a wreck's footprint too (rule at vdrive.WRECKWALL_ON)
                 hb_ = self.plane_hull(ov)
-                if hb_: dyn |= self.hull_cells(ov, hb_); continue   # s8t425 PLANEHULL
+                if hb_: dyn |= self.hull_cells(ov, hb_, self._jam_pad(v, r_)); continue   # s8t425 PLANEHULL
                 dyn |= self.vn.cells_around(ov["x"], ov["z"], max(VEH_BLOCK_R, self.veh_size(ov) + 1.5))   # v59z35: plane wings
         return dyn
     def plane_hull(self, ov):
@@ -1774,10 +2636,54 @@ class Crew:
                 C[n_] = _hz425.plane_boxes(hz_._plane_fp(ov.get("name"), ov.get("vtype")))
             except Exception as e_: self.ctx.inc("crew_phull_exc"); self.ctx.log(f"PLANEHULL {n_} failed {e_!r}")
         return C[n_]
-    def hull_cells(self, ov, boxes):
-        """planner cells whose centre lies within PLANEHULL_PAD_M of one of the boxes of plane ov"""
+    planering_on = PLANERING_ON   # (read by vdrive.wedged)
+    def _board_boxes(self, v, d_):
+        """s8t443 BOARDOUTLINE (rule at BOARDOUTLINE_ON): the hull boxes a boarding walk goes round - a plane / helicopter's real outline, else hullwalk's guess"""
+        if BOARDOUTLINE_ON and v.get("vtype") in hullwalk.PLANE_VTS:
+            try: pb_ = self.plane_hull(v)
+            except Exception: pb_ = None; self.ctx.inc("board_outline_exc")
+            if pb_: self.ctx.inc("board_outline"); return list(pb_)
+        return hullwalk.boxes(d_, v.get("vtype"))
+    def _jam_pad(self, v, r):
+        """s8t437 PLANERING (2): metres more round plane r in vehicle v's own routes after it held v up"""
+        if not PLANERING_ON: return 0.0
+        q = ((self.vs.get(v["root"]) or {}).get("pl_jam") or {}).get(r)
+        return PLANE_JAM_M * min(PLANE_JAM_N, q[0]) if q is not None and time.time() - q[1] < PLANE_JAM_S else 0.0
+    def plane_held(self, v, ov, now):
+        """s8t437 PLANERING: vdrive.jam - plane ov held vehicle v up -> how often lately (0 = not a plane / switched off)"""
+        if not PLANERING_ON or self.plane_hull(ov) is None: return 0
+        m = self.vs.setdefault(v["root"], {}).setdefault("pl_jam", {}); q = m.get(ov["root"])
+        q = m[ov["root"]] = [q[0] + 1 if q is not None and now - q[1] < PLANE_JAM_S else 1, now]; self.ctx.inc("crew_plane_held"); return q[0]
+    def _deck_boxes(self, i, b, v, fr):
+        """s8t454 LCTFRONT (2): bot b and vehicle v stand on one landing craft -> the hull boxes of the other vehicles on it in v's frame, else None"""
+        cw = self._veh_craft(v) if self.naval is not None else None
+        if cw is None or self.craft_under(b["x"], b.get("y"), b["z"], skip=v) is not cw: return None
+        out = []
+        for _, o in self._deck_mates(v, cw):
+            f2_ = hullwalk.Frame(o)
+            for q_ in hullwalk.boxes(self.data(o), o.get("vtype")):
+                cs_ = [fr.loc(f2_.wld((x_, z_))) for x_ in (q_[0], q_[1]) for z_ in (q_[2], q_[3])]
+                out.append((min(c_[0] for c_ in cs_), max(c_[0] for c_ in cs_), min(c_[1] for c_ in cs_), max(c_[1] for c_ in cs_)))
+        return out
+    def _ring(self, v):
+        """s8t437 PLANERING (1): {cell: extra cost per metre} of the rings round the standing planes / helicopters, None without one"""
+        if not PLANERING_ON: return None
+        out = {}
+        for r_, ov in self.veh.v.items():
+            if r_ == v["root"] or not self.veh.alive(ov) or (ov.get("speed") or 0.0) > 0.5 or self.other_level(v, ov): continue
+            hb_ = self.plane_hull(ov)
+            if hb_:
+                for k in self.hull_cells(ov, hb_, self._jam_pad(v, r_) + PLANE_RING_M): out[k] = PLANE_RING_EXTRA
+        return out or None
+    def hull_cells(self, ov, boxes, more=0.0):
+        """planner cells whose centre lies within PLANEHULL_PAD_M (+ more) of one of the boxes of plane ov; s8t437: kept while it stands where it stood"""
+        hk_ = (round(ov["x"], 1), round(ov["z"], 1), round(ov.get("fx") or 0.0, 2), round(ov.get("fz") or 0.0, 2), more); hc_ = self.__dict__.setdefault("_hcells", {}); q_ = hc_.get((ov.get("root"), more))
+        if q_ is not None and q_[0] == hk_ and PLANERING_ON: return q_[1]
+        if len(hc_) > 400: hc_.clear()
+        out = self._hull_cells(ov, boxes, PLANEHULL_PAD_M + more); hc_[(ov.get("root"), more)] = (hk_, out); return out
+    def _hull_cells(self, ov, boxes, p):
         fx, fz = ov.get("fx") or 0.0, ov.get("fz"); fz = 1.0 if fz is None or (fz == 0.0 and fx == 0.0) else fz; n_ = math.hypot(fx, fz) or 1.0; fx /= n_; fz /= n_
-        R = max(math.hypot(max(abs(b[0]), abs(b[1])), max(abs(b[2]), abs(b[3]))) for b in boxes) + PLANEHULL_PAD_M; out = set(); p = PLANEHULL_PAD_M
+        R = max(math.hypot(max(abs(b[0]), abs(b[1])), max(abs(b[2]), abs(b[3]))) for b in boxes) + p; out = set()
         for k in self.vn.cells_around(ov["x"], ov["z"], R):
             kx, kz = self.vn.xz(k); dx, dz = kx - ov["x"], kz - ov["z"]; lz, lx = dx * fx + dz * fz, dx * fz - dz * fx
             if any(b[0] - p <= lx <= b[1] + p and b[2] - p <= lz <= b[3] + p for b in boxes): out.add(k)
@@ -1788,7 +2694,7 @@ class Crew:
         for r_, ov in self.veh.v.items():
             if r_ == v["root"] or not self.veh.alive(ov) or (ov.get("speed") or 0.0) > 0.5 or self.other_level(v, ov): continue
             hb_ = self.plane_hull(ov)
-            if hb_: out |= self.hull_cells(ov, hb_)
+            if hb_: out |= self.hull_cells(ov, hb_, self._jam_pad(v, r_) + (PLANE_RING_M if PLANERING_ON else 0.0))   # s8t437: the ring too
         return out
     def other_level(self, v, ov):
         """s8t424 DECKLEVEL: True when vehicle row ov is on another level than v (a bridge deck over / under it): more than VJAM_DY_M apart in height
@@ -1796,6 +2702,11 @@ class Crew:
         if not DECKLEVEL_ON or v.get("y") is None or ov.get("y") is None: return False
         dy = abs(ov["y"] - v["y"])
         return dy > VJAM_DY_M and dy > DECK_SLOPE * math.hypot(ov["x"] - v["x"], ov["z"] - v["z"])
+    def _hill(self, v, job):
+        """s8t500 HILLSPEED: the search job with this vehicle's climbing prices"""
+        p_ = self.hill.price(v.get("name")) if job is not None and self.hill is not None and self.role(v) not in ("plane", "heli", "ship", "boat") else None
+        if p_ is not None: job["hill"] = p_; self.ctx.inc("crew_plan_hill")
+        return job
     def _rejoin(self, st, v, x, z, now):
         """v59z151 (rule at vnav DYN_EXTRA; FACTS [V FH log]: every VSTUCK cleared goal, path and search - 'VSTUCK Opelblitz at (309.5,463.6)' 00:52:53,
         then 'VPLAN Opelblitz flank: no path after 31429 expansions ... to (218,526)' 00:53:07 and 00:53:23, ok 00:53:25 - 30 s of 'back' / 'path
@@ -1810,11 +2721,15 @@ class Crew:
             if acc >= REJOIN_M: k = q_; break
         if k is None or k >= len(pth) - 1: return False
         mc_ = st.get("plan_mines") or set(); mf_ = st.get("mine_cost")   # s8t432 MINEWAY
-        j = self.vn.start(x, z, pth[k][0], pth[k][1], mf_ or (lambda kk, mc_=mc_: None if kk in mc_ else 0.0), max_total=REJOIN_CAP, dyn=self._dyn(v), amph=self.amphibious(v), solid=self._solid(v) | (mc_ if mf_ else set()))
+        j = self.vn.start(x, z, pth[k][0], pth[k][1], mf_ or self._block_fn(mc_), max_total=REJOIN_CAP, dyn=self._dyn(v), amph=self.water_mode(v), solid=self._solid(v) | (mc_ if mf_ else set()), ring=self._ring(v))
         if j is None: return False
-        st["job"] = j; st["path"] = None; st["rejoin_tail"] = list(pth[k + 1:]); st["rejoin_n"] = st.get("rejoin_n", 0) + 1
+        self._hill(v, j); st["job"] = j; st["path"] = None; st["rejoin_tail"] = list(pth[k + 1:]); st["rejoin_n"] = st.get("rejoin_n", 0) + 1
         st["plan_t"] = now - (REJOIN_FRONT_S if PLANQ_ON else 0.0); st["plan_t0"] = now; st["plan_why"] = "rejoin"; st["dyn_retry"] = st["dyn_retry2"] = st["plain_retry"] = True; self.ctx.inc("crew_rejoin")   # s8t421 PLANQUEUE: a stuck vehicle's short search (REJOIN_CAP) goes first
         return True
+    @staticmethod
+    def _block_fn(mc):
+        f = lambda k: None if k in mc else 0.0
+        f.d = ("block", mc); return f
     def pocket_back(self, i, v, st, x, z, hull, now):
         """s8t432 POCKETBACK (rule at POCKET_EXP): the last search ran dry at once -> back out along the own track"""
         n_ = st.pop("pocket", None); h_ = st.get("pocket_h")
@@ -1874,6 +2789,7 @@ class Crew:
                     d_.pop(key_, None); gone_[(t, round(st_[0]), round(st_[1]))] = (now, (tv_ or {}).get("name", "tank"), why_, st_); continue
                 if len(rec_) >= 4 and now - rec_[3] > CROSS_STALL_S:   # v59z155: alive but no progress toward the crossing - not counted (record kept)
                     gone_[(t, round(st_[0]), round(st_[1]))] = (now, tv_.get("name", "tank"), f"stuck - no progress toward the crossing for {now - rec_[3]:.0f} s ({rec_[2]:.0f} m from it)", st_); continue
+                if CROSSETA_ON and len(rec_) >= 4 and tv_ is not None and rec_[2] / max(CROSS_ETA_MPS, tv_.get("speed") or 0.0) > CROSS_ETA_S: self.ctx.inc("crew_cross_far"); continue   # s8t506 CROSSETA
             hit_ = True
         return hit_
     def _cross_gone(self, t, start, since):
@@ -1955,6 +2871,17 @@ class Crew:
             if self.ctx.rn("crew_cas_dropped") <= 40: self.ctx.log(f"CASDUEL bot{i} {v.get('name')} dropped for {CAS_OFF_S:.0f} s: no shot in {CAS_MAX_S:.0f} s")
             return False
         self.ctx.inc("crew_cas_ticks"); return True
+    def cas_fine(self, v, st, hull, e, gwh, x, z, now):
+        """s8t507 CASFINE -> (steer, throttle) or None. FACTS (12 Amiens rounds, GATE lines): the Chamond's gun turns -8 / +5 deg; in 288 of 1004 samples it stood at
+        its stop with the target less than 15 deg off the hull, 202 of them halted for the shot. The halt branch turned the hull only past 15 deg, so between the gun's
+        arc and 15 deg neither moved: v537 08:16:33-08:16:45 a Chamond on the crest west of the river, target 4-7 deg beyond the stop for 12 s, 80 hp lost, no shot.
+        Within 15 deg the hull now turns like in a duel (cas_turn) until the gun reaches its target; own state, the duel's watch rules do not see it"""
+        h = self.cas_half(v) if (CASFINE_ON and gwh is not None and abs(e) <= 15.0) else None
+        if h is None or not 0.0 < h <= CAS_HALF_MAX: return None
+        f = st.setdefault("casfine", {})
+        if now - f.get("t", -1e9) > 1.0: f.pop("cas_turn", None)
+        f["t"] = now; f["hrate"] = st.get("hrate", 0.0); f["cas_brg"] = (gwh, now); self.ctx.inc("crew_casfine")
+        return self.cas_turn(v, f, hull, x, z, now)
     def cas_turn(self, v, st, hull, x, z, now):
         """v59z214 -> (steer, throttle) that puts the hull on st['cas_brg'] within half the traverse: brake, then turn (forward gear, the other one when
         the hull does not come round), then nothing"""
@@ -1978,6 +2905,80 @@ class Crew:
         st["why"] = "duel turn"; self.ctx.inc("crew_cas_turn")
         sg = 1.0 if e_s > 0 else -1.0
         return sg * max(0.5, min(1.0, abs(e_s) / STEER_FULL_DEG)) * self._sign(v, 1 if g > 0 else -1), g
+    def _deck_mouth(self, st, m_):
+        """s8t486 DECKLANE: the lane mouth m_ lies at a bridge end whose approach DECKALIGN lines up"""
+        if not (DECKLANE_ON and DECKALIGN_ON): return False
+        for di_, D_ in enumerate(getattr(self.vn, "vdecks", None) or ()):
+            for k_, e_ in enumerate(D_["ends"]):
+                if math.hypot(e_[0] - m_[0], e_[1] - m_[1]) <= DECK_LEAD_M + 2.0: return st.get("deck_blk") != (di_, k_)
+        return False
+    def _deck_align(self, v, st, pth, x, z):
+        """s8t483 DECKALIGN: a route that enters a bridge deck within NARROW_SEEK_M + 10 m gets line-up points DECK_LEAD_M / DECK_LEAD2_M before the deck's end
+        on the deck's own axis, once per route and end (see DECKALIGN_ON)"""
+        vn_ = self.vn; s_ = 0.0; px_, pz_ = x, z
+        for q_ in range(min(len(pth), 12)):
+            p_ = pth[q_]; s_ += math.hypot(p_[0] - px_, p_[1] - pz_); px_, pz_ = p_[0], p_[1]
+            if s_ > NARROW_SEEK_M + 10.0: return
+            di_ = vn_.deck_at(p_[0], p_[1])
+            if di_ is None: continue
+            D_ = vn_.vdecks[di_]; e1_, e2_ = D_["ends"]
+            k_ = 0 if math.hypot(e1_[0] - p_[0], e1_[1] - p_[1]) <= math.hypot(e2_[0] - p_[0], e2_[1] - p_[1]) else 1
+            e_ = D_["ends"][k_]; sg_ = 1.0 if k_ == 0 else -1.0; ux_, uz_ = D_["u"][0] * sg_, D_["u"][1] * sg_   # into the deck from this end
+            key_ = (di_, k_, id(pth))
+            if st.get("deck_al") == key_: return
+            st["deck_al"] = key_; st["deck_blk"] = None
+            if math.hypot(e_[0] - x, e_[1] - z) <= DECK_LEAD_M + NARROW_ARRIVE_M: self.ctx.inc("crew_deckalign_near"); return
+            lat_ = abs((x - e_[0]) * uz_ - (z - e_[1]) * ux_); ang_ = abs(wrap(hd_of(e_[0] - x, e_[1] - z) - hd_of(ux_, uz_)))
+            if ang_ <= LANE_ALIGN_DEG and lat_ <= 1.0: self.ctx.inc("crew_deckalign_lined"); return
+            a_ = (e_[0] - ux_ * DECK_LEAD_M, e_[1] - uz_ * DECK_LEAD_M); a2_ = (e_[0] - ux_ * DECK_LEAD2_M, e_[1] - uz_ * DECK_LEAD2_M)
+            if not (vn_.fine_open(a_[0], a_[1]) and vn_.fine_open(a2_[0], a2_[1]) and vn_.line_fine(a_, e_)): st["deck_blk"] = (di_, k_); self.ctx.inc("crew_deckalign_blocked"); return
+            keep_ = [p for p in pth[:q_] if math.hypot(p[0] - e_[0], p[1] - e_[1]) > DECK_LEAD_M + 2.0]
+            n0_ = q_ - len(keep_); pth[:q_] = keep_ + [a_, a2_, e_]; self.ctx.inc("crew_deckalign")
+            if self.n_log < 600:
+                self.n_log += 1
+                self.ctx.log(f"DECKALIGN {v.get('name')} at ({x:.0f},{z:.0f}): deck end ({e_[0]:.0f},{e_[1]:.0f}) axis {hd_of(ux_, uz_):.0f}, approach {hd_of(e_[0] - x, e_[1] - z):.0f}"
+                             f" -> line up at ({a_[0]:.0f},{a_[1]:.0f}), ({a2_[0]:.0f},{a2_[1]:.0f}); {n0_} route point(s) replaced")
+            return
+    def _deck_out(self, v, x, z, path=None):
+        """s8t483 DECKOFF: the hull stands on a bridge deck (vnav.deck_at, on / over it) -> the open point LANEHALT_OUT_M (else 8 / 4 m) past the end it faces
+        (turned across the deck: the nearer end), else None"""
+        vn_ = self.vn
+        if vn_ is None or not getattr(vn_, "vdecks", None): return None
+        di_ = vn_.deck_at(x, z, v.get("y"))
+        if di_ is None: return None
+        D_ = vn_.vdecks[di_]; (e1_, e2_), (ux_, uz_) = D_["ends"], D_["u"]
+        h_ = math.radians(hd_of(v.get("fx", 0.0), v.get("fz", 1.0))); al_ = math.sin(h_) * ux_ + math.cos(h_) * uz_
+        far_ = al_ > 0.0 if abs(al_) >= 0.5 else math.hypot(e2_[0] - x, e2_[1] - z) < math.hypot(e1_[0] - x, e1_[1] - z)
+        if _lx.ON: far_ = _lx.way(path, x, z, ux_, uz_, math.hypot(e2_[0] - x, e2_[1] - z), math.hypot(e1_[0] - x, e1_[1] - z))   # s8t495 LANEEXIT (1)
+        ex_, ez_ = e2_ if far_ else e1_; sg_ = 1.0 if far_ else -1.0
+        for o_ in (LANEHALT_OUT_M, 8.0, 4.0):
+            p_ = (ex_ + sg_ * ux_ * o_, ez_ + sg_ * uz_ * o_)
+            if vn_.fine_open(p_[0], p_[1]): return p_
+        return None
+    def _lane_out(self, v, x, z, path=None):
+        """s8t476 LANEHALT: the hull stands inside a recorded one-lane stretch -> the open point LANEHALT_OUT_M past the end it faces, else None"""
+        lb_ = getattr(getattr(self, "vdrv", None), "lb", None)
+        if lb_ is None: return None
+        hd_ = hd_of(v.get("fx", 0.0), v.get("fz", 1.0)); a_ = lb_.ahead(x, z, hd_, out=LANEHALT_OUT_M)
+        if _lx.ON and a_ is not None:   # s8t495 LANEEXIT (1)
+            q_ = _lx.ends(lb_, x, z, hd_, out=LANEHALT_OUT_M)
+            if q_ is not None and not _lx.way(path, x, z, q_["ux"], q_["uz"], q_["sa"], q_["sb"]): a_ = q_["b"]; self.ctx.inc("laneexit_halt_back")
+        if a_ is None and self.vn is not None and getattr(self.vdrv, "fine", None) is not None:   # (vdrive's hull map is set at its first drive) no lane recorded here yet (lanes are booked from driven routes): the 1 m map along the hull, as lanebook.scan reads a route
+            ux, uz = math.sin(math.radians(hd_)), math.cos(math.radians(hd_)); W_ = _vdrive_mod.GATE_W
+            f_ = lb_.scan({}, [(x + ux * 60.0, z + uz * 60.0)], x, z, 0.0, W_)
+            if f_ is None: return None
+            b_ = lb_.scan({}, [(x - ux * 60.0, z - uz * 60.0)], x, z, 0.0, W_)
+            if 2.0 * (len(f_[1]) + (len(b_[1]) if b_ else 0)) < 20.0: return None   # a one-lane stretch of 20 m+ (lanebook.ahead's measure)
+            if sum(1 for q_ in f_[1] if self.vn.fine_open(q_[0], q_[1])) < 0.7 * len(f_[1]): return None   # 'narrow' through a wall (blocked samples) is no lane
+            if _lx.ON and not _lx.way(path, x, z, ux, uz, 2.0 * len(f_[1]), 2.0 * (len(b_[1]) if b_ else 0)):   # s8t495 LANEEXIT (1): out behind it
+                if b_: f_ = b_
+                else: f_ = (0.0, [(x, z)], 0.0)
+                ux, uz = -ux, -uz; self.ctx.inc("laneexit_halt_back")
+            ex_, ez_ = f_[1][-1]; a_ = next(((ex_ + ux * o_, ez_ + uz * o_) for o_ in (LANEHALT_OUT_M, 8.0, 4.0) if self.vn.fine_open(ex_ + ux * o_, ez_ + uz * o_)), None)
+            if a_ is None: return None
+            self.ctx.inc("crew_lanehalt_map")   # (the route there is the planner's - a deck need not be straight)
+        if a_ is None or (self.vn is not None and not self.vn.fine_open(a_[0], a_[1])): return None
+        return a_
     def _lane_stop(self, st, x, z, dcp, now):
         """s8t435 LANEBOOK (FACT [sim s435b 20:39:02-20:40:57]: an M35Open's driver got out at (1143,622), the end of the Razorback bridge, 24 m from the flag: it was shut for 115 s; a Patton held the point
         at (1134,632), 10 m from that end): a vehicle that could stop at its point stands within LANE_CLEAR_M of a one-lane stretch -> True = it drives on toward the flag first (LANE_DROP_S at most)"""
@@ -2057,10 +3058,12 @@ class Crew:
                 # soldier 34 m away hit it three times): a search that hits the limit is run again at once WITHOUT the threat cost and without
                 # other vehicles' footprints (own / known mines stay blocked) - the shortest route beats standing still [D]
                 st["plain_retry"] = True; sx, sz = j["start_xz"]; gx_, gz_ = j["goal_xz"]; mc_ = st.get("plan_mines") or set(); mf_ = st.get("mine_cost")   # s8t432 MINEWAY
-                cf_ = st.get("plan_steep"); pf_ = mf_ or (lambda k, mc_=mc_: None if k in mc_ else 0.0)
-                if cf_ is not None: pf_ = (lambda k, pf_=pf_, cf_=cf_: None if cf_(k) is None else pf_(k))   # s8t434 CLIMBCAP
-                j4 = self.vn.start(sx, sz, gx_, gz_, pf_, dyn=set(), amph=j.get("wc") is not None, solid=mc_ if mf_ else None); self.ctx.inc("crew_plan_plain")
-                if j4 is not None: st["job"] = j4; st["path"] = None; return
+                cf_ = st.get("plan_steep"); pf_ = mf_ or self._block_fn(mc_)
+                if cf_ is not None:   # s8t434 CLIMBCAP
+                    p0_ = pf_; pf_ = (lambda k, pf_=p0_, cf_=cf_: None if cf_(k) is None else pf_(k))
+                    if getattr(cf_, "d", None) is not None and getattr(p0_, "d", None) is not None: pf_.d = ("unless", cf_.d, p0_.d)   # s8t442
+                j4 = self.vn.start(sx, sz, gx_, gz_, pf_, dyn=set(), amph="ford" if j.get("ford") else j.get("wc") is not None, solid=mc_ if mf_ else None); self.ctx.inc("crew_plan_plain")
+                if j4 is not None: st["job"] = j4; j4["hill"] = j.get("hill"); st["path"] = None; return
             if not st["path"] and j["why"] in ("no path", "cap") and (not j.get("dyn") or j.get("dyn_cost") or st.get("dyn_retry2")):   # v59z51: remember an unreachable goal (goal_bad); v59z56: after the last retry
                 bg_ = st.setdefault("badg", []); bg_.append((st["goal"][0], st["goal"][1], time.time())); del bg_[:-8]; self.ctx.inc("crew_goal_unreachable")
             if not st["path"] and j["why"] in ("no path", "cap") and j.get("dyn") and not j.get("dyn_cost") and not st.get("dyn_retry"):   # 'cap': an enclosed goal on a big map (fixtest Tobruk)
@@ -2068,18 +3071,18 @@ class Crew:
                 # parked Kubelwagen's VEH_BLOCK_R; fixtest Tobruk: a Sherman parked 2 m from ALLIES_BASE_SECONDLINE_left closed that goal to every
                 # other vehicle): one re-plan per plan() with the other vehicles' cells near the own start and near the goal opened [D]
                 st["dyn_retry"] = True; sx, sz = j["start_xz"]; gx_, gz_ = j["goal_xz"]; rr_ = VEH_BLOCK_R + 2.0 * self.vn.c
-                j2 = self.vn.start(sx, sz, gx_, gz_, j["extra"], dyn=j["dyn"] - self.vn.cells_around(sx, sz, rr_) - self.vn.cells_around(gx_, gz_, rr_), amph=j.get("wc") is not None, solid=st.get("plan_mines") if st.get("mine_cost") else None)   # s8t432: solid
+                j2 = self.vn.start(sx, sz, gx_, gz_, j["extra"], dyn=j["dyn"] - self.vn.cells_around(sx, sz, rr_) - self.vn.cells_around(gx_, gz_, rr_), amph="ford" if j.get("ford") else j.get("wc") is not None, solid=st.get("plan_mines") if st.get("mine_cost") else None)   # s8t432: solid
                 self.ctx.inc("crew_plan_dynretry")
-                if j2 is not None: st["job"] = j2; return
+                if j2 is not None: st["job"] = j2; j2["hill"] = j.get("hill"); return
             if not st["path"] and j["why"] in ("no path", "cap") and j.get("dyn") and not j.get("dyn_cost") and st.get("dyn_retry") and not st.get("dyn_retry2"):
                 # v59z56 (offline sim Iwo Jima: BlackMedal 'no path after 10399 expansions' BigBASE -> TopBASE while the empty grid plans it in 1217):
                 # a vehicle standing on a one-lane road (Suribachi's) closed it to every other vehicle for good; last retry without other vehicles'
                 # footprints (vehicle_avoid / VEH_STOP_M handle them on the way) [D]
                 st["dyn_retry2"] = True; sx, sz = j["start_xz"]; gx_, gz_ = j["goal_xz"]
-                j3 = self.vn.start(sx, sz, gx_, gz_, j["extra"], dyn=set(), amph=j.get("wc") is not None, solid=st.get("plan_mines") if st.get("mine_cost") else None); self.ctx.inc("crew_plan_dynretry2")
-                if j3 is not None: st["job"] = j3; return
+                j3 = self.vn.start(sx, sz, gx_, gz_, j["extra"], dyn=set(), amph="ford" if j.get("ford") else j.get("wc") is not None, solid=st.get("plan_mines") if st.get("mine_cost") else None); self.ctx.inc("crew_plan_dynretry2")
+                if j3 is not None: st["job"] = j3; j3["hill"] = j.get("hill"); return
             if not st["path"]:
-                st["path"] = None; st["noplan"] = time.time(); st.setdefault("nopath_t0", time.time())   # v59z178: no route since
+                st["path"] = None; st["noplan"] = time.time(); st.setdefault("nopath_t0", time.time()); st["nopath_n"] = j["n"] if j["why"] == "no path" else 1 << 30   # v59z178: no route since; s8t509: cells searched
                 if POCKET_ON and j["why"] == "no path" and j["n"] <= POCKET_EXP and j.get("wc") is None and (st.get("mine_cost") or not st.get("plan_mines")): st["pocket"] = j["n"]   # s8t432
                 if j["why"] == "no path" and self.ctx.stats.get("vplan_nopath_diag", 0) < 40:   # v59z139: why a route is missing (mines / cells closed this round / amphibious)
                     self.ctx.inc("vplan_nopath_diag"); mc_ = st.get("plan_mines") or set()
@@ -2102,6 +3105,8 @@ class Crew:
         root, REFERENCE 9 s7t1] is read from the bot's B row afterwards: BOARDSEAT ... SEATED line; the reply's pco is NOT the seat - s7t3: driver and
         gunner of one Priest both got pco 0x18759250, root 0x18759134), who sits where (crew member -> 'drv' when its B 25 == root, else its seat object + gun yes/no), and the bot's
         distance to every entry point of the vehicle data vs that entry's radius (0x546340 picks the nearest FREE seat whose entry is in range)."""
+        try: self._seatpos_learn(i, rep)   # s8t447 SEATPOSLEARN
+        except Exception: self.ctx.inc("board_seatpos_learn_exc")
         pl = self.ctx.plan.get(i)
         if "entered" in (rep or ""): self.ctx.__dict__.setdefault("exit_t", {})[i] = time.time()   # s8t368 EXITALIVE (rule at spawnsel.EXIT_ALIVE_ON): seated - his row goes
         if not pl or pl.get("state") != "BOARD" or self.ctx.stats.get("boardseat_log", 0) >= 400: return
@@ -2121,7 +3126,7 @@ class Crew:
         for e in d.get("entry_pts") or []:
             wx, wz = self._ew(v, e["pos"]); ents.append(f"drv {math.hypot(wx - b.get('x', 0), wz - b.get('z', 0)):.1f}/{e.get('radius', '?')}@({wx:.1f},{wz:.1f})")   # v59n: + world xz (vs DLL E{p})
         for si, st in enumerate((d.get("seats") or [])[1:], 1):
-            for e in self._seat_es(st, self._seatpos_on(v)):   # v59z251 seatpos
+            for e in self._seat_es(st, self._entry_pco(v)):   # v59z251 seatpos; s8t447 helicopters / learned
                 wx, wz = self._ew(v, e["pos"]); ents.append(f"s{si}:{st.get('role', '?')} {math.hypot(wx - b.get('x', 0), wz - b.get('z', 0)):.1f}/{e.get('radius', '?')}@({wx:.1f},{wz:.1f})")
         self.ctx.inc("boardseat_" + ("entered" if gave else (rep.split()[-1][:12] if rep else "x")))
         self.ctx.log(f"BOARDSEAT bot{i} {v['name']} wanted {pl.get('seat')} reply '{rep}'{gave} | seats {len(d.get('seats') or [])} crew [{', '.join(occ) or '-'}]"
@@ -2326,7 +3331,9 @@ class Crew:
         crew / spawner template (own_team), else the owner of a control point within SHORE_CP_M (the island base) [D]"""
         if self.naval is None or getattr(self.naval, "ferry", None) is None or not CRAFT_VT: return []
         lc_ = [W for W in self.veh.v.values() if CRAFT_VT.get(W.get("vtype")) == "lcvp" and self.veh.alive(W) and not self.burning(W) and math.hypot(W["x"] - b["x"], W["z"] - b["z"]) <= SHORE_CRAFT_M]
-        if not lc_ or not self.wet_route(i, b, pl, now): return []
+        on_ = self.craft_under(b["x"], b.get("y"), b["z"]) if (LCTCREW_ON and lc_ and not self.bot_swimming(b)) else None   # s8t450 LCTCREW (rules at LCTCREW_ON): the craft he stands on
+        if on_ is not None and any(W is on_ for W in lc_): lc_ = [on_]; self.ctx.inc("lct_aboard_check")
+        elif not lc_ or not self.wet_route(i, b, pl, now): return []
         cpd = self.cp_list(); own_ = self.cps.owner if self.cps is not None else {}; out = []
         dry_ = not self.bot_swimming(b)   # v59z162: a bot on dry ground / on a deck takes only a craft already in its reach (see reach_any)
         sea_ = SWB_LINE_ON and self.nav is not None and hasattr(self.nav, "is_wet") and (not dry_ or bool(self.nav.in_water(b["x"], b["z"])))   # v59z227: swimmer / deck over the sea (NO SWIM TO A CRAFT OVER LAND)
@@ -2354,6 +3361,7 @@ class Crew:
             if dw_ is not None: walk_ = dw_
         scw_ = self.__dict__.setdefault("_sc_why", {}).setdefault(t, {})   # s8t343: team -> craft root -> (why shore_craft last passed it over / 'offered', time) - wet_hold's WETRIDE line
         for W in lc_:
+            if W is on_ and LCT_REEF_ON and self.craft_landed(W, now): self.ctx.inc("lct_landed_skip"); scw_[W["root"]] = ("landed", now); continue   # s8t455: its tanks, not its wheel
             if self.naval.craft_ship(W) is not None or (W.get("speed") or 0.0) > 1.5 or W["root"] in self.naval.ferry.st: scw_[W["root"]] = ("on a ship / moving / on a trip", now); continue
             if now - self.refused.get(W["root"], -1e9) < 60.0: scw_[W["root"]] = ("refused a man in the last 60 s", now); continue
             if now - (self.__dict__.get("bailed") or {}).get((i, W["root"]), -1e9) < 60.0: self.ctx.inc("shore_craft_bailed"); scw_[W["root"]] = ("bailed out of", now); continue   # v59z219: the player's BAIL OUT is not undone
@@ -2366,21 +3374,22 @@ class Crew:
             # a craft more than LC_HOME_M from its own spawner only to a bot whose way crosses a sea (WET_CROSS_M of deep water) [D]
             if self.naval.depth(W["x"], W["z"]) < SHORE_AFLOAT_M: self.ctx.inc("shore_craft_aground"); scw_[W["root"]] = ("aground (depth %.1f m)" % self.naval.depth(W["x"], W["z"]), now); continue
             if self.naval.beached(W, now): self.ctx.inc("shore_craft_beached"); scw_[W["root"]] = ("beached (depth %.1f m, land near)" % self.naval.depth(W["x"], W["z"]), now); continue   # v59z219: craft_tick empties a beached craft at once - offering it is the in / out loop
-            if not self.craft_home(W):
+            if W is not on_ and not self.craft_home(W):
                 if deep_ is None: deep_ = bool(cp_ in cpd and self._wet_cross(i, b, cp_, cpd, now) >= WET_CROSS_M)
                 if not deep_: self.ctx.inc("shore_craft_away"); scw_[W["root"]] = ("away from home, no sea on the way", now); continue
             if now - (self.__dict__.get("_shore_nogo") or {}).get((i, W["root"]), -1e9) < SHORE_NOGO_S: scw_[W["root"]] = ("not reached from dry ground lately", now); continue
             if now - self.naval.ferry.nogo.get(W["root"], -1e9) < LC_NOGO_S: self.ctx.inc("shore_craft_noroute"); scw_[W["root"]] = ("its last trip found no water route", now); continue   # v59z194: its last trip found no water route
-            if dry_ and not self.reach_any(W, b, free_only=True) and self.swim_point(W, b) is None: self.ctx.inc("shore_craft_dry_out_of_reach"); scw_[W["root"]] = ("out of reach from dry ground, no short swim", now); continue
+            if W is not on_ and dry_ and not self.reach_any(W, b, free_only=True) and self.swim_point(W, b) is None: self.ctx.inc("shore_craft_dry_out_of_reach"); scw_[W["root"]] = ("out of reach from dry ground, no short swim", now); continue
             if any(c != "H" and self.team(c) not in (t, None) for c in W.get("crew") or []) or any(self.team(c) not in (t, None) for c in W.get("pcrew") or []): scw_[W["root"]] = ("enemy crew aboard", now); continue
             ot = self.own_team(W)
+            if ot is None and W is on_: ot = t; self.ctx.inc("lct_aboard_team")   # s8t450 LCTCREW: the craft he stands on is his team's
             if ot is None:
                 near = [n for n, c in cpd.items() if math.hypot(c[0] - W["x"], c[1] - W["z"]) < SHORE_CP_M]
                 ot = own_.get(min(near, key=lambda n: math.hypot(cpd[n][0] - W["x"], cpd[n][1] - W["z"]))) if near else None
             if ot != t: scw_[W["root"]] = (f"team {ot}'s craft", now); continue
             tp_ = getattr(self.naval.ferry, "trip_possible", None)   # v59z195: no craft that could make no trip (ferry.trip_possible - the canal craft)
             if tp_ is not None and not tp_(W, t, now): self.ctx.inc("shore_craft_notrip"); scw_[W["root"]] = ("no trip possible (FERRY line)", now); continue
-            if walk_ is not None and not self.boat_faster(i, b, W, t, cp_, cpd, walk_, now): scw_[W["root"]] = ("the walk is as quick", now); continue   # v59z196: the time rule (above)
+            if W is not on_ and walk_ is not None and not self.boat_faster(i, b, W, t, cp_, cpd, walk_, now): scw_[W["root"]] = ("the walk is as quick", now); continue   # v59z196: the time rule (above)
             if sea_:   # v59z227: no swim to a craft over land (rule at SWB_LAND_M)
                 ll_ = self._swim_line_land(b, W)
                 if ll_ > SWB_LAND_M:
@@ -2392,6 +3401,351 @@ class Crew:
             scw_[W["root"]] = ("offered", now)
             out.append((math.hypot(W["x"] - b["x"], W["z"] - b["z"]), W, cs[0]))
         return out
+    def craft_under(self, x, y, z, skip=None):
+        """s8t450 LCTCREW (rules at LCTCREW_ON): the live landing craft (not one on a ship) whose naval hull box (ship-local + LCT_BOX_PAD_M, up to
+        2 m over its top) holds world point (x, y, z), else None"""
+        nv = self.naval
+        if nv is None or x is None or z is None: return None
+        k_ = (getattr(self.ctx, "s_seq", None), len(self.veh.v)); c_ = self.__dict__.get("_lcvps")   # s8t506: the landing craft are picked out once per state packet (every man asks this in every loop)
+        if c_ is None or c_[0] != k_ or k_[0] is None: c_ = self._lcvps = (k_, [W for W in self.veh.v.values() if CRAFT_VT.get(W.get("vtype")) == "lcvp"])
+        for W in c_[1]:
+            if W is skip or CRAFT_VT.get(W.get("vtype")) != "lcvp" or W.get("x") is None or abs(W["x"] - x) > 40.0 or abs(W["z"] - z) > 40.0: continue
+            if not self.veh.alive(W) or nv.craft_ship(W) is not None: continue
+            ex = (nv.sd(W) or {}).get("extent")
+            if not ex: continue
+            lx, ly, lz = nv.to_local(W, x, W.get("y", 0.0) if y is None else y, z); P = LCT_BOX_PAD_M
+            if ex["x"][0] - P <= lx <= ex["x"][1] + P and ex["z"][0] - P <= lz <= ex["z"][1] + P and ex["y"][0] - P <= ly <= ex["y"][1] + 2.0: return W
+        return None
+    def _deck_vehicle_ok(self, i, b, v, t):
+        """s8t450 LCTCREW: land vehicle v (no known team) stands on the landing craft bot i stands on, that craft has a driver and no enemy aboard"""
+        cw = self._veh_craft(v)
+        if cw is None or self.bot_swimming(b) or self.craft_under(b["x"], b.get("y"), b["z"], skip=v) is not cw: return False
+        if any(c != "H" and self.team(c) not in (t, None) for c in (cw.get("crew") or [])): return False
+        if getattr(self.naval, "lctwalk", False) and not self.naval.on_lct_deck(cw, b): self.ctx.inc("lct_deck_veh_beside"); return False   # s8t455: he stands beside the hull
+        if LCTTANK_ON: self.ctx.inc("lct_deck_veh_offer"); return True   # s8t457 LCTTANK: the tanks come first - no craft driver, no crewed tank ahead needed
+        if self.driver_of(cw) is None and not (LCT_REEF_ON and ("H" in (cw.get("crew") or []) or cw.get("pcrew") or self.craft_landed(cw, time.time()))): self.ctx.inc("lct_deck_veh_nodriver"); return False   # the first man drives the craft (s8t455: the player counts; a landed one needs none)
+        if LCTFRONT_ON and any(self.driver_of(o) is None and not (o.get("pcrew") or "H" in (o.get("crew") or [])) for o in self._deck_ahead(v, cw)): self.ctx.inc("lct_deck_veh_behind"); return False   # s8t454 LCTFRONT (1)
+        self.ctx.inc("lct_deck_veh_offer"); return True
+    def _veh_craft(self, v):
+        """the landing craft vehicle v stands on - s8t454: one wide and long enough to carry it (LCT_MIN_W_M / LCT_MIN_L_M; sim s454b: an LVT4 afloat beside a 3 m wide
+        Barkasse 'stood on' it and was held)"""
+        cw = self.craft_under(v.get("x"), v.get("y"), v.get("z"), skip=v)
+        if cw is None or not LCTFRONT_ON: return cw
+        ex = (self.naval.sd(cw) or {}).get("extent") or {"x": [0.0, 0.0], "z": [0.0, 0.0]}
+        return cw if ex["x"][1] - ex["x"][0] >= LCT_MIN_W_M and ex["z"][1] - ex["z"][0] >= LCT_MIN_L_M else None
+    def _deck_mates(self, v, cw):
+        """s8t454 LCTFRONT: [(local z on craft cw, vehicle)] of the other live land vehicles standing on craft cw"""
+        out = []
+        for o in self.veh.v.values():
+            if o.get("root") == v.get("root") or o is cw or o.get("x") is None or abs(o["x"] - cw["x"]) > 30.0 or abs(o["z"] - cw["z"]) > 30.0: continue
+            if CRAFT_VT.get(o.get("vtype")) == "lcvp" or not o.get("mobile", True) or self.role(o) not in ("tank", "td", "apc", "jeep", "arty") or not self.veh.alive(o): continue
+            if self._veh_craft(o) is cw: out.append((self.naval.to_local(cw, o["x"], o.get("y") or 0.0, o["z"])[2], o))
+        return out
+    def _deck_ahead(self, v, cw):
+        """s8t454 LCTFRONT: the vehicles on craft cw that stand nearer its bow than v"""
+        z_ = self.naval.to_local(cw, v["x"], v.get("y") or 0.0, v["z"])[2]
+        return [o for lz, o in self._deck_mates(v, cw) if lz > z_ + 2.0]
+    def _aboard_craft(self, v, now):
+        """s8t454 LCTFRONT: the landing craft vehicle v stands on, else None (cached 0.5 s)"""
+        if not LCTFRONT_ON or self.naval is None: return None
+        c_ = self.__dict__.setdefault("_abc", {}); h_ = c_.get(v["root"])
+        if h_ is not None and now - h_[0] < 0.5: return h_[1]
+        cw = self._veh_craft(v); c_[v["root"]] = (now, cw); return cw
+    def _deck_off(self, v, now):
+        """s8t454 LCTFRONT (4): -> (x, z, go) the point to drive at while v leaves its beached craft over the bow (go = False: wait for the one ahead), None
+        when v is no such vehicle. The way is the craft's keel line from its bow to the first dry ground, water on it <= LCT_WADE_M deep"""
+        D = self.__dict__.setdefault("_dkoff", {}); o_ = D.get(v["root"]); cw = self._aboard_craft(v, now); nv = self.naval
+        if cw is not None and LCTLANE_ON and self.amphibious(v): self.ctx.inc("lct_off_amph_free"); D.pop(v["root"], None); return None   # s8t457: an amphibious vehicle in a craft's box swims on by its own rules
+        if cw is not None:
+            if o_ is None or now - o_["chk"] > 2.0 or math.hypot(cw["x"] - o_["c"][0], cw["z"] - o_["c"][1]) > 3.0:
+                fd_ = LCT_REEF_ON and self.can_ford(v); fx, fz, _, _ = nv.axes(cw); bow = (nv.sd(cw).get("extent") or {"z": [-6.0, 6.0]})["z"][1]; d = bow; far = far2 = None; deep = 0.0
+                while d <= bow + LCT_OFF_M:
+                    q = nv.depth(cw["x"] + fx * d, cw["z"] + fz * d); deep = max(deep, q)
+                    if deep > (((LCT_DIP2_M if FORDSAFE_ON else LCT_DIP_M)) if fd_ else LCT_WADE_M): break
+                    if q <= 0.1: far = d + 10.0; break
+                    if fd_ and d >= bow + LCT_CLEAR_M and self.vn.is_ford(cw["x"] + fx * d, cw["z"] + fz * d):   # s8t455: from here its own route leads on through the shallows
+                        if self.vn.ford_ashore(cw["x"] + fx * d, cw["z"] + fz * d): far = d + 10.0; break
+                        far2 = d + 10.0 if far2 is None else far2
+                    d += 2.0
+                if far is None: far = far2   # (a patch no route leads on from: better than staying aboard)
+                tg_ = None
+                if fd_ and FORDSAFE_ON:   # s8t457 OFFTURN: the shallows within 90 degrees of the bow, by the planner's heights
+                    tg_ = self._off_target(cw, fx, fz, bow)
+                    far = None if tg_ is None else math.hypot(tg_[0] - cw["x"], tg_[1] - cw["z"]) + 10.0
+                    if tg_ is not None: deep = tg_[3]
+                old_ = o_; o_ = D[v["root"]] = dict(c=(cw["x"], cw["z"]), f=(fx, fz), far=far, chk=now, t0=None if old_ is None else old_["t0"], deep=deep, tgt=tg_, p0=bow + (tg_[5] if (tg_ is not None and len(tg_) > 5) else OFF_P0_M), lane_t=(old_ or {}).get("lane_t", -1e9)); o_["bow"] = bow; o_["rt"] = (old_ or {}).get("rt")   # s8t463 RAMPTURN (a): the turn, once begun, survives the 2 s re-check
+                if far is None and self.ctx.rn("lct_off_deep") < 10: self.ctx.log(f"LCTOFF {v.get('name')} on {cw.get('name')} at ({cw['x']:.0f},{cw['z']:.0f}): water {deep:.1f} m deep over the bow within {LCT_OFF_M:.0f} m - stays aboard")
+                if far is None: self.ctx.inc("lct_off_deep")
+            if o_["far"] is None: return (v["x"], v["z"], False)
+            if any(math.hypot(q["x"] - v["x"], q["z"] - v["z"]) < LCT_GAP_M for q in self._deck_ahead(v, cw)): self.ctx.inc("lct_off_wait"); return (v["x"], v["z"], False)
+            if LCTLANE_ON and self._lane_busy(v, cw, o_["f"]): self.ctx.inc("lct_off_lane"); o_["lane_t"] = now; return (v["x"], v["z"], False)   # s8t457 LCTLANE
+            if LCTLANE_ON and now - o_.get("lane_t", -1e9) < 1.0: return (v["x"], v["z"], False)   # the lane was busy a moment ago (half-second rows)
+            if o_["t0"] is None:
+                o_["t0"] = now; self.ctx.inc("lct_off")
+                if o_.get("tgt") is not None: self.ctx.log(f"LCTOFF {v.get('name')} drives off {cw.get('name')} at ({cw['x']:.0f},{cw['z']:.0f}): over the bow, then {o_['tgt'][2]:+.0f} deg to the shallows at ({o_['tgt'][0]:.0f},{o_['tgt'][1]:.0f}), {o_['tgt'][4]:.0f} m of water deeper than {_vnav_mod.FORD_SAFE_M} m on the way (up to {o_['deep']:.1f} m)")
+                else: self.ctx.log(f"LCTOFF {v.get('name')} drives off {cw.get('name')} at ({cw['x']:.0f},{cw['z']:.0f}): ground it can drive on {o_['far'] - 10.0:.0f} m ahead of its middle, water up to {o_['deep']:.1f} m")
+        if o_ is None or o_["t0"] is None: return None
+        if SHOREFIRST_ON and cw is None and now - o_["t0"] > 1.0 and v.get("y") is not None and getattr(self.nav, "wl", None) is not None and self.nav.wl - v["y"] > DEEP_UNDER_M:   # s8t462 SHOREFIRST (2)
+            self.ctx.inc("lct_off_deep_end"); D.pop(v["root"], None)
+            self.ctx.log(f"LCTOFF {v.get('name')} at ({v['x']:.1f},{v['z']:.1f}) off its craft after {now - o_['t0']:.0f} s with its origin {self.nav.wl - v['y']:.2f} m under the sea - the deep-water escape takes it")
+            return None
+        if o_.get("tgt") is not None:   # s8t457 OFFTURN: the keel line to OFF_P0_M past the bow, then the chosen shallows
+            al0 = (v["x"] - o_["c"][0]) * o_["f"][0] + (v["z"] - o_["c"][1]) * o_["f"][1]; tx, tz = o_["tgt"][0], o_["tgt"][1]
+            if now - o_["t0"] > LCT_OFF_S or (math.hypot(v["x"] - tx, v["z"] - tz) < OFF_DONE_M and (cw is None or not REEFSAFE_ON)) or (cw is None and al0 > o_["p0"] and (nv.depth(v["x"], v["z"]) <= 0.1 or self.vn.ford_safe(v["x"], v["z"]))):
+                self.ctx.inc("lct_off_done"); D.pop(v["root"], None); self.ctx.log(f"LCTOFF {v.get('name')} at ({v['x']:.0f},{v['z']:.0f}) off its craft after {now - o_['t0']:.0f} s, {self._pdepth(v['x'], v['z']):.1f} m of water under it"); return None
+            if RAMPTURN_ON and o_.get("rt") is None and al0 < o_["p0"] and al0 > o_.get("bow", o_["p0"]) - RAMP_BOW_M and v.get("fy") is not None \
+                    and v["fy"] <= -math.sin(math.radians(RAMP_PITCH_DEG)):   # s8t463 RAMPTURN (a): the nose is over the ramp - turn now, as the player does
+                o_["rt"] = now; self.ctx.inc("lct_off_rampturn")
+                if self.ctx.rn("lct_off_rampturn") <= 40: self.ctx.log(f"LCTOFF {v.get('name')} at ({v['x']:.1f},{v['z']:.1f}) pitch {math.degrees(math.asin(max(-1.0, min(1.0, v['fy'])))):+.0f}: nose over the ramp {al0:.1f} m past the craft's middle - turns for the shallows at ({tx:.0f},{tz:.0f}) now, full throttle")
+            if al0 < o_["p0"] and o_.get("rt") is None: return (o_["c"][0] + o_["f"][0] * (al0 + 12.0), o_["c"][1] + o_["f"][1] * (al0 + 12.0), True)
+            return (tx, tz, True)
+        if cw is None and (nv.depth(v["x"], v["z"]) <= 0.1 or (LCT_REEF_ON and self.can_ford(v) and self.vn.is_ford(v["x"], v["z"]) and math.hypot(v["x"] - o_["c"][0], v["z"] - o_["c"][1]) > o_["far"] - 8.0) or math.hypot(v["x"] - o_["c"][0], v["z"] - o_["c"][1]) > LCT_OFF_M + 20.0) or now - o_["t0"] > LCT_OFF_S:
+            self.ctx.inc("lct_off_done"); D.pop(v["root"], None); self.ctx.log(f"LCTOFF {v.get('name')} at ({v['x']:.0f},{v['z']:.0f}) {'on dry ground' if nv.depth(v['x'], v['z']) <= 0.1 else 'not dry yet'} after {now - o_['t0']:.0f} s"); return None
+        al = (v["x"] - o_["c"][0]) * o_["f"][0] + (v["z"] - o_["c"][1]) * o_["f"][1] + 12.0   # 12 m ahead on the keel line
+        return (o_["c"][0] + o_["f"][0] * al, o_["c"][1] + o_["f"][1] * al, True)
+    def _wading(self, v, now):
+        """s8t462 SHOREFIRST (rules at SHOREFIRST_ON): land vehicle v stands in the sea - its origin SHORE_WADE_M+ under the water level over planner water, not aboard a craft"""
+        try:
+            wl = getattr(self.nav, "wl", None) if self.nav is not None else None
+            if wl is None or v.get("y") is None or v.get("x") is None or self.naval is None or self.amphibious(v): return False
+            if wl - v["y"] <= SHORE_WADE_M or self._pdepth(v["x"], v["z"]) <= 0.1 or not self._in_sea(v["x"], v["z"]): return False
+            return self._aboard_craft(v, now) is None
+        except Exception: self.ctx.inc("shorefirst_exc"); return False
+    def _in_sea(self, x, z):
+        """s8t462 SHOREFIRST: the sea map (naval sea.bin, water joined to the sea) has water at (x, z) - sim s462 1: a Ha-Go spawned in a pit at (1732,856), origin
+        1.9 m under the water level, hp 100: the planner's heights read water there, the sea map dry ground 0.48 m above the sea"""
+        n = self.naval
+        return n is not None and getattr(n, "sea", None) is not None and n.depth(x, z) > 0.1
+    def _shore_goal(self, v, st, x, z, now):
+        """s8t462 SHOREFIRST -> the wading vehicle's last goal / breakout objective when it lies on land, else the nearest dry ground within SHORE_R_M (24 bearings, cached 3 s), or None"""
+        for g in (st.get("goal"), (st.get("bo_c") or (None, None, None))[2]):   # its last goal, then its breakout objective - when on land
+            if g is not None and self._pdepth(g[0], g[1]) <= 0.1: return (g[0], g[1])
+        c_ = st.get("sf_c")
+        if c_ is not None and now - c_[0] < 3.0 and math.hypot(c_[2][0] - x, c_[2][1] - z) < 10.0: return c_[1]
+        best = None
+        for a in range(0, 360, 15):
+            sa, ca = math.sin(math.radians(a)), math.cos(math.radians(a)); r = SHORE_STEP_M
+            while r <= SHORE_R_M and (best is None or r < best[0]):
+                if self._pdepth(x + sa * r, z + ca * r) <= 0.1: best = (r, (x + sa * r, z + ca * r)); break
+                r += SHORE_STEP_M
+        st["sf_c"] = (now, best[1] if best else None, (x, z)); return best[1] if best else None
+    def _pdepth(self, x, z):
+        """s8t457: water depth at (x, z) by the planner's heights (the sea map's 4 m samples read 1.14 m where a tank stood in 1.44 m [V replay 17:56:13]); the sea map without them"""
+        vn = self.vn; wl = getattr(vn, "fwl", None) if vn is not None else None; h = vn.height(x, z) if wl is not None else None
+        return (wl - h) if h is not None else self.naval.depth(x, z)
+    def _off_target(self, cw, fx, fz, bow):
+        """s8t457 OFFTURN. FACTS [V replay_20261217-175120 + planner heights]: the LCT lay at (1162,1180) heading 150; along its keel line the reef deepens from 1.25 m at the
+        bow to 2.2 m 40 m on; the safe flat (1.12 m) starts 8-14 m to the right of the ramp's end - the player's Sherman turned there (17:58:07-16, 20 hp lost in the
+        pocket), bot52's drove straight on and stood in 1.44 m till it burned. RULE [D]: from the point OFF_P0_M past the bow, rays every 15 degrees up to 90 either
+        side; a ray ends at dry ground or at a wading cell that is joined to the shore and has no deep cell beside it; no step deeper than LCT_DIP2_M, at most
+        OFF_RISK_M of it deeper than the wading depth; least risk, then least turn and way -> (x, z, turn deg, deepest, risk m) or None (it stays aboard)"""
+        if REEFSAFE_ON: return self._off_target2(cw, fx, fz, bow)
+        vn = self.vn; sm = _vnav_mod.FORD_SAFE_M; p0 = (cw["x"] + fx * (bow + OFF_P0_M), cw["z"] + fz * (bow + OFF_P0_M)); best = None
+        d0 = max(self._pdepth(cw["x"] + fx * (bow + q), cw["z"] + fz * (bow + q)) for q in (1.0, 3.0, OFF_P0_M))
+        if d0 > LCT_DIP2_M: return None
+        r0 = sum(2.0 for q in (1.0, 3.0, 5.0) if self._pdepth(cw["x"] + fx * (bow + q), cw["z"] + fz * (bow + q)) > sm)
+        for ang in range(-90, 91, 15):
+            a = math.radians(ang); dx, dz = fx * math.cos(a) + fz * math.sin(a), fz * math.cos(a) - fx * math.sin(a); risk = r0; deep = d0; d = 2.0
+            while d <= OFF_RAY_M:
+                x, z = p0[0] + dx * d, p0[1] + dz * d; q = self._pdepth(x, z); deep = max(deep, q)
+                if q > LCT_DIP2_M or risk > OFF_RISK_M: break
+                if q <= 0.1 or (vn.is_ford(x, z) and vn.ford_safe(x, z) and vn.ford_ashore(x, z)):
+                    sc = (risk * 3.0 + d + abs(ang) * 0.15, x, z, float(ang), deep, risk)
+                    if best is None or sc < best: best = sc
+                    break
+                if q > sm: risk += 2.0
+                d += 2.0
+        return None if best is None else best[1:]
+    def _cdep(self, x, z, ux, uz):
+        """s8t460 REEFSAFE: the deepest water (planner) across a tank's way at (x, z) heading (ux, uz): the centre and OFF_HALF_W either side"""
+        return max(self._pdepth(x, z), self._pdepth(x + uz * OFF_HALF_W, z - ux * OFF_HALF_W), self._pdepth(x - uz * OFF_HALF_W, z + ux * OFF_HALF_W))
+    def _safe_end(self, x, z, r=OFF_END_M):
+        """s8t460 REEFSAFE: (x, z) is ground a tank may stop on - dry, or a wading-safe shore-joined cell - with every point r m around it wading-safe too"""
+        vn = self.vn; sm = _vnav_mod.FORD_SAFE_M
+        if self._pdepth(x, z) > 0.1 and not (vn.is_ford(x, z) and vn.ford_safe(x, z) and vn.ford_ashore(x, z)): return False
+        return all(self._pdepth(x + a * r, z + c * r) <= sm for a in (-1, 0, 1) for c in (-1, 0, 1) if a or c)
+    def _off_target2(self, cw, fx, fz, bow):
+        """s8t460 REEFSAFE (rules at REEFSAFE_ON) -> (x, z, turn deg, deepest, risk m, keel run past the bow) or None (it stays aboard). Every keel run of
+        OFF_P0S, then rays every 15 degrees up to 90 either side in 1 m steps; a step's depth is the corridor's (_cdep), none deeper than LCT_DIP2_M, at
+        most OFF_RISK_M of them deeper than the wading depth; the ray ends at the first _safe_end point. Least 3 x risk + way + keel run + turn / 10
+        (cached 0.5 s per metre / 5 degrees: REEFSTOP asks every tick of a run)"""
+        C = self.__dict__.setdefault("_ot2", {}); key = (round(cw["x"]), round(cw["z"]), round(math.degrees(math.atan2(fx, fz)) / 5.0), round(bow)); now = time.time(); h = C.get(key)
+        if h is not None and now - h[0] < 0.5: return h[1]
+        sm = _vnav_mod.FORD_SAFE_M; best = None; bx_, bz_ = cw["x"] + fx * bow, cw["z"] + fz * bow
+        for p0d in OFF_P0S:
+            risk0 = 0.0; deep0 = 0.0; ok = True; q = 0.0
+            while q <= p0d:
+                d_ = self._cdep(cw["x"] + fx * (bow + q), cw["z"] + fz * (bow + q), fx, fz); deep0 = max(deep0, d_)
+                if d_ > LCT_DIP2_M: ok = False; break
+                if d_ > sm: risk0 += 1.0
+                q += 1.0
+            if not ok: continue
+            p0 = (cw["x"] + fx * (bow + p0d), cw["z"] + fz * (bow + p0d))
+            for ang in range(-90, 91, 15):
+                a = math.radians(ang); dx, dz = fx * math.cos(a) + fz * math.sin(a), fz * math.cos(a) - fx * math.sin(a); risk = risk0; deep = deep0; d = 1.0
+                while d <= OFF_RAY_M:
+                    x, z = p0[0] + dx * d, p0[1] + dz * d; q_ = self._cdep(x, z, dx, dz); deep = max(deep, q_)
+                    if q_ > LCT_DIP2_M or risk > OFF_RISK_M: break
+                    if q_ <= sm and self._safe_end(x, z) and math.hypot(x - bx_, z - bz_) >= OFF_CLEAR_M and not self._in_craft(x, z):
+                        sc = (risk * 3.0 + d + p0d + abs(ang) * 0.1, x, z, float(ang), deep, risk, p0d)
+                        if best is None or sc < best: best = sc
+                        break
+                    if q_ > sm: risk += 1.0
+                    d += 1.0
+        r_ = None if best is None else best[1:]
+        if len(C) > 64: C.clear()
+        C[key] = (now, r_); return r_
+    def _in_craft(self, x, z, skip=None):
+        """s8t460 DEEPESC: (x, z) lies inside a landing craft's box (its hull, 1 m round)"""
+        nv = self.naval
+        for o in self.veh.v.values():
+            if o is skip or o.get("x") is None or CRAFT_VT.get(o.get("vtype")) != "lcvp" or abs(o["x"] - x) > 40.0 or abs(o["z"] - z) > 40.0: continue
+            ex = (nv.sd(o) or {}).get("extent")
+            if not ex: continue
+            lx, _, lz = nv.to_local(o, x, o.get("y") or 0.0, z)
+            if ex["x"][0] - 1.0 <= lx <= ex["x"][1] + 1.0 and ex["z"][0] - 1.0 <= lz <= ex["z"][1] + 1.0: return True
+        return False
+    def _deep_escape(self, i, b, v, now):
+        """s8t460 DEEPESC (rules at DEEPESC_ON) -> (throttle, steer) to drive wading vehicle v out of water that harms it, or None"""
+        nv = self.nav; wl = getattr(nv, "wl", None) if nv is not None else None; y = v.get("y")
+        if wl is None or y is None or not self.can_ford(v): return None
+        D = self.__dict__.setdefault("_desc", {}); e = D.get(v["root"]); x, z = v["x"], v["z"]
+        under = wl - y; pd = self._pdepth(x, z); sm = _vnav_mod.FORD_SAFE_M
+        bad = under > DEEP_UNDER_M and (pd > sm + 0.02 or (SHOREFIRST_ON and under > DEEP_HARD_M and self._in_sea(x, z)))   # s8t462 SHOREFIRST (2): the hull's own depth beats the map - in the sea
+        felt = False
+        if RAMPTURN_ON:   # s8t463 RAMPTURN (d): the water damage itself
+            WH = self.__dict__.setdefault("_wdh", {})
+            if under > 0.0 and v.get("hp") is not None:
+                hh = WH.setdefault(v["root"], []); hh.append((now, float(v["hp"]))); del hh[:-40]
+                w_ = [q for q in hh if now - q[0] <= WDMG_S]; dr_ = [a_[1] - b_[1] for a_, b_ in zip(w_, w_[1:])]
+                felt = len(w_) >= 2 and w_[0][1] - w_[-1][1] >= WDMG_HP and max(dr_) <= WDMG_STEP and min(dr_) >= -0.01
+                if felt and not bad:
+                    bad = True; self.ctx.inc("deepesc_felt")
+                    if self.ctx.rn("deepesc_felt") <= 20: self.ctx.log(f"WATERHP {v.get('name')} at ({x:.1f},{z:.1f}): lost {w_[0][1] - w_[-1][1]:.1f} hp in {now - w_[0][0]:.1f} s with its origin only {under:.2f} m under the sea ({pd:.2f} m of water by the map) - water damage, out")
+            else: WH.pop(v["root"], None)
+        if e is not None and e.get("cool", 0.0) > now: return None
+        if e is None or e.get("tgt") is None:
+            if not bad: D.pop(v["root"], None); return None
+            if self._aboard_craft(v, now) is not None: return None
+            if e is None: e = D[v["root"]] = dict(first=now, tgt=None)
+            if now - e["first"] < DEEP_T_S: return None
+            if SHOREFIRST_ON and under > DEEP_HARD_M and pd <= sm + 0.02:   # s8t462 SHOREFIRST (2c): a hole the planner does not know - back along its own track
+                vn_ = self.vn; k_ = vn_.k(x, z) if vn_ is not None else None
+                if k_ is not None and getattr(vn_, "fordc", None) is not None and vn_.fordc[k_]:
+                    vn_.fordc[k_] = 0; vn_.note_stuck(k_); self.ctx.inc("deepesc_hole_learned")
+                    if self.ctx.rn("deepesc_hole_learned") <= 20: self.ctx.log(f"DEEPHOLE {v.get('name')} at ({x:.1f},{z:.1f}): origin {under:.2f} m under the sea where the planner reads {pd:.2f} m - that cell leaves the wading cells (learned as a stuck cell)")
+                tr_ = [q for q in (self.__dict__.get("_wtr") or {}).get(v["root"], []) if math.hypot(q[0] - x, q[1] - z) >= DEEP_BACK_M]
+                if tr_:
+                    q = tr_[-1]; e.update(tgt=(q[0], q[1]), t0=now, ok=None); self.ctx.inc("deepesc"); self.ctx.inc("deepesc_trail")
+                    if self.ctx.rn("deepesc") <= 40: self.ctx.log(f"DEEPESC bot{i} {v.get('name')} at ({x:.1f},{z:.1f}) hp {v.get('hp')}: origin {under:.2f} m under the sea in a hole the map reads {pd:.2f} m - back along its own track to ({q[0]:.1f},{q[1]:.1f}), {math.hypot(q[0] - x, q[1] - z):.0f} m")
+                    return self._deep_escape(i, b, v, now)
+            best = None; lim = max(pd, LCT_DIP2_M) + 0.1; hd0 = _vh.sea_hd(b, v, now, self.ctx) or 0.0   # s8t498 HULLHDSEA
+            r0_ = (DEEP_BACK_M + 1.0) if (SHOREFIRST_ON and under > DEEP_HARD_M and pd <= sm + 0.02) else 1.0   # s8t462 (2c): the map is wrong right here - not a spot beside it
+            for a in range(0, 360, 15):
+                sa, ca = math.sin(math.radians(a)), math.cos(math.radians(a)); r = r0_
+                while r <= DEEP_R_M:
+                    px, pz = x + sa * r, z + ca * r
+                    if self._cdep(px, pz, sa, ca) > lim or self._in_craft(px, pz, skip=v): break
+                    if self._pdepth(px, pz) <= (min(sm - 0.02, pd - 0.1) if (felt and pd <= sm + 0.02) else sm - 0.02) and self._safe_end(px, pz, DEEP_END_M):   # s8t463 (d): shallower than here
+                        tn = abs(wrap(a - hd0)); sc = r + 0.05 * min(tn, 180.0 - tn)
+                        if best is None or sc < best[0]: best = (sc, px, pz, r)
+                        break
+                    r += 1.0
+            if best is None:
+                e["cool"] = now + DEEP_COOL_S; self.ctx.inc("deepesc_none")
+                if self.ctx.rn("deepesc_none") <= 10: self.ctx.log(f"DEEPESC bot{i} {v.get('name')} at ({x:.1f},{z:.1f}): origin {under:.2f} m under the sea, {pd:.2f} m of water - no safer spot within {DEEP_R_M:.0f} m it can reach")
+                return None
+            e.update(tgt=(best[1], best[2]), t0=now, ok=None); self.ctx.inc("deepesc")
+            if self.ctx.rn("deepesc") <= 40: self.ctx.log(f"DEEPESC bot{i} {v.get('name')} at ({x:.1f},{z:.1f}) hp {v.get('hp')}: origin {under:.2f} m under the sea, {pd:.2f} m of water - out to ({best[1]:.1f},{best[2]:.1f}), {best[3]:.0f} m")
+        tx, tz = e["tgt"]; dt_ = math.hypot(tx - x, tz - z)
+        if not bad: e["ok"] = e.get("ok") or now
+        else: e["ok"] = None
+        if dt_ < 2.5 or (e["ok"] is not None and now - e["ok"] >= DEEP_DONE_S) or now - e["t0"] > DEEP_MAX_S:
+            why_ = "there" if dt_ < 2.5 else ("in safe water" if e["ok"] is not None else "timeout")
+            D[v["root"]] = dict(first=now, tgt=None, cool=now + (DEEP_COOL_S if why_ == "timeout" else 0.0)); self.ctx.inc("deepesc_" + why_.split()[-1])
+            if self.ctx.rn("deepesc") <= 40: self.ctx.log(f"DEEPESC bot{i} {v.get('name')} at ({x:.1f},{z:.1f}) hp {v.get('hp')}: {why_} after {now - e['t0']:.1f} s")
+            st_ = self.vstate(v); st_["path"] = None; st_["job"] = None   # a new route from the safe spot
+            return None
+        hd_ = _vh.sea_hd(b, v, now, self.ctx) or 0.0; brg = math.degrees(math.atan2(tx - x, tz - z)); er = wrap(brg - hd_); self.ctx.inc("deepesc_ticks")
+        if abs(er) <= (DEEP_FWD_DEG if RAMPTURN_ON else 100.0):   # s8t463 RAMPTURN (c): a wading hull turns at full throttle (the -0.35 pivot moved 1 m in 12 s)
+            return (1.0 if (RAMPTURN_ON or abs(er) < OFF_PIVOT_DEG) else OFF_PIVOT_THR), max(-1.0, min(1.0, er / STEER_FULL_DEG)) * self._sign(v, 1)
+        er2 = wrap(brg - (hd_ + 180.0))
+        return (-1.0 if (RAMPTURN_ON or abs(er2) < OFF_PIVOT_DEG) else -OFF_PIVOT_THR), max(-1.0, min(1.0, er2 / STEER_FULL_DEG)) * self._sign(v, -1)
+    def _lane_busy(self, v, cw, f):
+        """s8t457 LCTLANE (rules at LCTLANE_ON): another vehicle's row or a player lies in the lane from v's driver over craft cw's bow"""
+        d = self.driver_of(v); q = self.ctx.bots.get(d) if d is not None else None
+        ox, oz = (q["x"], q["z"]) if (q and q.get("x") is not None) else (v["x"], v["z"])
+        bow = (self.naval.sd(cw).get("extent") or {"z": [-6.0, 6.0]})["z"][1]
+        far = bow - ((ox - cw["x"]) * f[0] + (oz - cw["z"]) * f[1]) + LANE_PAST_M
+        def inl(x, z):
+            al = (x - ox) * f[0] + (z - oz) * f[1]; la = (x - ox) * f[1] - (z - oz) * f[0]
+            return LANE_NEAR_M < al < far and abs(la) < LANE_W_M
+        for o in self.veh.v.values():
+            if o is v or o is cw or o.get("root") == v.get("root") or o.get("x") is None or abs(o["x"] - ox) > 80.0 or abs(o["z"] - oz) > 80.0: continue
+            if CRAFT_VT.get(o.get("vtype")) is not None or not o.get("mobile", True): continue
+            if inl(o["x"], o["z"]) and (self.veh.alive(o) or o.get("crew") or o.get("pcrew")): return True
+        for j, bj in self.ctx.bots.items():
+            if bj.get("kind") != 2 and bj.get("x") is not None and inl(bj["x"], bj["z"]): return True   # the player, on foot or in a tank
+        return False
+    def lct_free_tanks(self, cw, i, now):
+        """s8t457 LCTTANK: the land vehicles on craft cw with no driver, no player aboard and no fresh claim by another man, bow first -> [vehicle]"""
+        out = []
+        for lz, o in sorted(self._deck_mates({}, cw), key=lambda q: -q[0]):
+            if self.driver_of(o) is not None or o.get("pcrew") or "H" in (o.get("crew") or []) or self.role(o) not in ("tank", "td", "apc", "jeep", "arty"): continue
+            if any(j != i and p_ and p_.get("state") == "BOARD" and p_.get("root") == o["root"] and p_.get("seat") == "driver" and now - p_.get("t0", now) < LCT_CLAIM_S for j, p_ in self.ctx.plan.items()): continue
+            out.append(o)
+        return out
+    def _lct_tank_pin(self, i, b, t, now):
+        """s8t457 LCTTANK (rules at LCTTANK_ON) -> want_board's pin ((-99,), tank, 'driver', distance) for a man on a large landing craft's deck, or None"""
+        if self.naval is None or b.get("x") is None or self.bot_swimming(b): return None
+        cw = self.craft_under(b["x"], b.get("y"), b["z"])
+        if cw is None or self._veh_craft(dict(x=b["x"], y=b.get("y"), z=b["z"], root=None)) is not cw: return None   # a craft large enough to carry vehicles
+        if getattr(self.naval, "lctwalk", False) and not self.naval.on_lct_deck(cw, b): return None
+        if any(c != "H" and self.team(c) not in (t, None) for c in (cw.get("crew") or [])): return None
+        fr = self.lct_free_tanks(cw, i, now)
+        if not fr: return None
+        o = fr[0]; pm = self.__dict__.setdefault("_ltp", {}); h = [q for q in pm.get((i, o["root"]), []) if now - q < LCT_REPIN_S]
+        if len(h) >= LCT_REPIN_N:   # s8t457 (sim s457b: a man the sim had put inside the hull was pinned every second, 'no path' each time, and his fresh claim kept the tank from the others)
+            pm[(i, o["root"])] = h; self.ctx.inc("lct_tank_pin_loop")
+            if self.ctx.rn("lct_tank_pin_loop") == 1 or self.ctx.rn("lct_tank_pin_loop") % 200 == 0: self.ctx.log(f"LCTTANK bot{i}: {LCT_REPIN_N} tries for {o.get('name')} on {cw.get('name')} in {LCT_REPIN_S:.0f} s came to nothing - he leaves it to the others for now")
+            return None
+        h.append(now); pm[(i, o["root"])] = h
+        if len(pm) > 400: pm.clear()
+        self.ctx.inc("lct_tank_pin"); return ((-99,), o, "driver", math.hypot(o["x"] - b["x"], o["z"] - b["z"]))
+    def lct_tanks_coming(self, cw, i, now):
+        """s8t457 LCTLOAD: driverless tanks on craft cw that a man of the team on its deck (not seated) or a pending 'lct' spawn job can still crew -> number"""
+        fr = [o for lz, o in self._deck_mates({}, cw) if self.driver_of(o) is None and not o.get("pcrew") and "H" not in (o.get("crew") or [])]
+        if not fr: return 0
+        t = self.team(i); men = 0
+        for j, bj in self.ctx.bots.items():
+            if j == i or bj.get("kind") != 2 or bj.get("x") is None or self.team(j) != t or bj.get("veh") not in (None, "0x00000000", "0"): continue
+            hl_ = getattr(self.ctx, "health", None)
+            if hl_ is not None and hl_.dead(j): continue
+            if abs(bj["x"] - cw["x"]) < 30.0 and abs(bj["z"] - cw["z"]) < 30.0 and self.craft_under(bj["x"], bj.get("y"), bj["z"]) is cw: men += 1
+        roots = {o["root"] for o in fr} | {cw["root"]}
+        men += sum(1 for j, job in (self.ctx.__dict__.get("spawn_job") or {}).items() if j != i and job and job[2] == "lct" and job[0] in roots and now - job[3] < SPAWN_JOB_S)
+        return min(len(fr), men)
+    def _deck_hold(self, v, now):
+        """s8t450 LCTCREW: True while land vehicle v stands on a landing craft that is not yet beached with its ramp down (cached 0.5 s)"""
+        c_ = self.__dict__.setdefault("_dkh", {}); h_ = c_.get(v["root"])
+        if h_ is not None and now - h_[0] < 0.5: return h_[1]
+        cw = self._veh_craft(v); r_ = False
+        if DECKHOLD_ON:   # s8t457 part 2 DECKHOLD (rule at DECKHOLD_ON)
+            m_ = self.__dict__.setdefault("_dkm", {})
+            if cw is not None: m_[v["root"]] = (cw["root"], now)
+            else:
+                h_ = m_.get(v["root"]); W_ = self.veh.v.get(h_[0]) if h_ is not None and now - h_[1] < DKH_MEM_S else None
+                if W_ is not None and self.veh.alive(W_) and not self.craft_landed(W_, now) and self.naval is not None and v.get("x") is not None:
+                    ex_ = (self.naval.sd(W_) or {}).get("extent") or {}; lx_, _, lz_ = self.naval.to_local(W_, v["x"], W_.get("y", 0.0), v["z"])
+                    if ex_ and ex_["x"][0] - DKH_PAD_M <= lx_ <= ex_["x"][1] + DKH_PAD_M and ex_["z"][0] - DKH_PAD_M <= lz_ <= ex_["z"][1] + DKH_PAD_M: cw = W_; self.ctx.inc("lct_deck_hold_mem")
+        if cw is not None and LCTLANE_ON and self.amphibious(v): cw = None; self.ctx.inc("lct_deck_amph_free")   # s8t457 (sim s457d: 'LCTOFF LVT4 on LCT_MK5 ... stays aboard' - it swam through the landed craft's box): what floats is never held
+        if cw is not None:
+            bs_ = self.__dict__.setdefault("_dkb", {})
+            if self.craft_landed(cw, now):   # s8t455 LCTREEF (was: naval.beached)
+                t0_ = bs_.setdefault(cw["root"], now)
+                r_ = not (self.naval.ramp_down(cw) or now - t0_ >= LCT_RAMP_WAIT_S)
+            else: bs_.pop(cw["root"], None); r_ = True
+        c_[v["root"]] = (now, r_); return r_
     def _lc_loading_set(self, offers, now):
         """v59z249 FILL ONE BOAT (rule at FILL_ON): roots of the offered landing craft [(m, craft, seat)] that are loading (a man in the driver seat or a
         BOARD plan walking to it, no trip under way) within FILL_EXTRA_M of the nearest offer - empty set when the switch is off or none is loading"""
@@ -2404,7 +3758,7 @@ class Crew:
     def _craft_box(self, W):
         """v59z250 BOAT BOARDING: landing craft W's hull box (local, not inflated) - the data footprint, else LCVP_BOX"""
         fp_ = (self.data(W) or {}).get("footprint")
-        return tuple(float(q) for q in fp_) if fp_ and len(fp_) == 4 else LCVP_BOX
+        return tuple(float(q) for q in fp_) if fp_ and len(fp_) == 4 else hullwalk.boat_box(self.data(W), LCVP_BOX) or LCVP_BOX   # s8t488 BOATHULL
     def _craft_boxes(self, v):
         """v59z250: v's own hull box, then every other live landing craft on no ship within SWS_NEAR_M as the bounding box (in v's frame) of its hull"""
         fr_ = hullwalk.Frame(v); out = [self._craft_box(v)]
@@ -2428,6 +3782,32 @@ class Crew:
             if any(c != "H" and self.team(c) not in (t, None) for c in W.get("crew") or []) or self.own_team(W) not in (t, None): continue
             return W
         return None
+    def _entry_pco(self, v):
+        """s8t447 SEATPOSHELI / SEATPOSLEARN (rules at SEATPOSHELI_ON): seat entries of v at their PCO for the reach / approach geometry only - a
+        seatpos craft, a helicopter (data phys.heli), or a vehicle whose game entry list matched the PCO model (learned); a learned plain match wins"""
+        if v is None: return False
+        if self._seatpos_on(v): return True
+        lv = (self.__dict__.get("_sp_learn") or {}).get((v.get("name") or "").lower())
+        if lv is not None: return lv
+        return SEATPOSHELI_ON and bool((self.data(v).get("phys") or {}).get("heli"))
+    def _seatpos_learn(self, i, rep):
+        """s8t447 SEATPOSLEARN: the DLL's entry list of a 'use' reply (E{d .. p x,y,z ..}) against v's seat entries with and without the seat PCO offset:
+        the model with more entries within SPL_TOL_M of a listed one is v's entry geometry from now on (per vehicle name, this run)"""
+        if not SEATPOSLEARN_ON or not rep or "E{" not in rep: return
+        pl = self.ctx.plan.get(i) or {}; v = self.veh.v.get(pl.get("root")) if pl.get("root") else None
+        if v is None or v.get("fx") is None or v.get("x") is None: return
+        nm = (v.get("name") or "").lower(); L = self.__dict__.setdefault("_sp_learn", {})
+        if nm in L: return
+        ss = [s_ for s_ in (self.data(v).get("seats") or [])[1:] if s_.get("entries") and s_.get("pco_pos") and math.hypot(*[float(c) for c in s_["pco_pos"][:3]]) > SPL_TOL_M]
+        if not ss: return
+        pts = [(float(m.group(1)), float(m.group(2))) for m in re.finditer(r"E\{d [-\d.]+ p (-?[\d.]+),-?[\d.]+,(-?[\d.]+)", rep)]
+        if not pts: return
+        def near(on): return sum(1 for s_ in ss for e_ in self._seat_es(s_, on) if any(math.hypot(q[0] - p[0], q[1] - p[1]) < SPL_TOL_M for q in [self._ew(v, e_["pos"])] for p in pts))
+        nw, np_ = near(True), near(False)
+        if nw == np_: return
+        L[nm] = nw > np_; self.ctx.inc("board_seatpos_learn_" + ("pco" if nw > np_ else "plain"))
+        self.ctx.log(f"SEATPOSLEARN {v.get('name')}: the game lists {len(pts)} entries - {nw} match the seat entries at their PCO, {np_} without it -> "
+                     f"{'PCO' if nw > np_ else 'plain'} entry geometry for this vehicle")
     def _seatpos_on(self, v):
         """v59z251 PIER BOARDING (rule at SEATPOS_ON): True when v's seat entries are taken at their PCO position (data 'pco_pos')"""
         if v is None: return False
@@ -2850,6 +4230,14 @@ class Crew:
                 if k2_ is not None and mf_[cp_][k2_] != 65535:
                     r_ = (mf_[cp_][k2_] / 10.0 + DRY_SWIM_K * math.hypot(ln_[0] - b["x"], ln_[1] - b["z"]), math.hypot(cpd[cp_][0] - b["x"], cpd[cp_][1] - b["z"])); self.ctx.inc("shore_craft_swim_walk")
         self._dryw[i] = (now, cp_, r_); return r_
+    def forget_root(self, r, now):
+        """s8t500 REUSEFREE (rule at REUSEFREE_ON): a new vehicle stands on object r - what was refused was the old one"""
+        t = self.refused.pop(r, None); self.__dict__.get("_wseat", {}).pop(r, None)
+        for d in (getattr(self.naval, "nogo", None) if self.naval is not None else None, self.__dict__.get("_shore_nogo")):
+            for k in [k for k in d or () if k[1] == r]: d.pop(k, None)
+        if t is not None and now - t < 60.0:
+            self.ctx.inc("crew_reusefree")
+            if self.ctx.rn("crew_reusefree") <= 20: self.ctx.log(f"REUSEFREE {r}: refused {now - t:.0f} s ago, as another vehicle - open to everyone")
     def trans_needs_pilot(self, W, i, air_):
         """v59z160 (USER Mimoyecques 2026-11-22: 'Bots that spawn in the C47 at the start of the mission don't fly it and takeoff'. FACTS [V BF42AI.log
         census 3/4 + bf42brain.log]: 6 Allied AI spawned SEATED in the C47 before the brain had rows for them (REGFAIL soldierMat 2498 - a seated AI
@@ -2957,6 +4345,9 @@ class Crew:
         if t not in (1, 2) or b.get("veh") not in (None, "0x00000000", "0"): return False
         cmd_ = getattr(self.ctx, "cmd", None)
         if cmd_ is not None and getattr(cmd_, "garrison_keep", None) and cmd_.garrison_keep(i): self.ctx.inc("board_skip_garrison"); return False   # v59z83: the garrison's men on foot
+        if _FOLLOWSWIM and cmd_ is not None and hasattr(cmd_, "following") and cmd_.following(i, now) and cmd_._hveh() is None: self.ctx.inc("board_skip_follow"); return False   # s8t436 FOLLOWSWIM (rule at cmdsupport.FOLLOWSWIM_ON)
+        if _HELIGROUP and cmd_ is not None and hasattr(cmd_, "awaits_heli") and cmd_.awaits_heli(i, now): self.ctx.inc("board_skip_heli"); return False   # s8t436: his helicopter is on the way and calls him aboard itself
+        if self._gun_job(i, now): self.ctx.inc("board_wait_gunjob"); return False   # s8t506 GUNJOB (rule in gunuse.py)
         if self.naval is not None and self.naval.spawn_pending(i, b, now): self.ctx.inc("board_wait_spawnfix"); return False   # v59g: in the water, about to be put on deck
         ship_on = self.naval.on_ship(b) if self.naval is not None else None   # v59: the ship this bot stands on
         if ship_on is not None and hasattr(self.naval, "deck_out") and self.naval.deck_out(i, ship_on, now): self.ctx.inc("board_skip_deckstall"); return False   # s8t369 DECKSTALL (rules at naval.DECK_STALL_ON): his deck walk here failed - over the side (ship_hold)
@@ -2967,6 +4358,12 @@ class Crew:
             for r_ in [r_ for r_ in kf_ if (self.veh.v.get(r_) or {}).get("crew") or (self.veh.v.get(r_) or {}).get("pcrew") or r_ not in self.veh.v]: kf_.pop(r_, None)
         ks_ = getattr(self.ctx, "kitsel", None); kcls_ = ks_.kit_class(i) if ks_ is not None else None   # v59z112: 'pilot' / 'crew' / 'other' / None
         pin = self._spawn_job_pick(i, b, t, ship_on, now)   # v59z39: the vehicle this bot was spawned beside (spawnsel job) comes first
+        if JOBHOLD_ON and pin is None and (self.__dict__.get("_jh_now") or {}).pop(i, None) == now: self.ctx.inc("spawnjob_hold_board"); return False   # s8t483 JOBHOLD: his job's vehicle next check
+        if pin is None and LCTTANK_ON and ship_on is None:   # s8t457 LCTTANK (rules at LCTTANK_ON): a driverless tank on the craft he stands on
+            try: pin = self._lct_tank_pin(i, b, t, now)
+            except Exception as e_:
+                self.ctx.inc("lct_tank_pin_exc")
+                if self.ctx.rn("lct_tank_pin_exc") <= 3: self.ctx.log(f"LCTTANK pin exception bot{i} {e_!r}")
         fw_ = OBJCREW_ON and i in (self.ctx.__dict__.get("field_wait") or {})   # s8t376: an airfield waiter (objfield) - a plane or his ride jeep only
         if pin is None and FIELDRIDE_ON and not (fw_ and self._plane_in_reach(i, b, t, now)): pin = self._field_ride_pin(i, b, t, now)   # s8t375 FIELDRIDE (rule at FIELDRIDE_ON): the jeep objfield picked for his ride
         if JOBPLACE_ON and pin is None and (self.__dict__.get("_jp_wait") or {}).pop(i, None) == now:   # s8t368 review JOBPLACE: the pinned job is kept for a retry -
@@ -2991,14 +4388,17 @@ class Crew:
         wet_ = self.wet_route(i, b, pl, now)   # v59z129: this bot's way to its point crosses water -> amphibious vehicles first
         best = pin
         if pin is not None and self.burning(pin[1] if isinstance(pin, tuple) and len(pin) > 1 and isinstance(pin[1], dict) else None): pin = None; best = None; self.ctx.inc("board_skip_burning")   # v59z167
+        if pin is not None and isinstance(pin, tuple) and len(pin) > 1 and isinstance(pin[1], dict) and self.swim_refuse(b, pin[1]): pin = None; best = None; self.ctx.inc("board_skip_swim")   # s8t506 SWIMBOARD
         for v in (self.veh.v.values() if pin is None else ()):
             if not v.get("mobile") or not self.veh.alive(v) or now - self.refused.get(v["root"], -1e9) < 60.0: continue
             if self.burning(v): self.ctx.inc("board_skip_burning"); continue   # v59z167: it would be left at once (seat_exit_tick)
             je_ = self.jeject.get(v["root"])   # v59z133: a jeep its crew left under threat - no boarding while a known enemy is within JEEP_REBOARD_R
+            if self.jeep_back(je_, now): self.ctx.inc("crew_jeep_back_wait"); continue   # s8t490 JEEPBACK
             if je_ and now - je_[0] < JEEP_REBOARD_KEEP_S and self.jeep_threat_near(v, t, now, JEEP_REBOARD_R, TEAM_MEM_S) is not None: self.ctx.inc("crew_jeep_reboard_wait"); continue
             if self.role(v) is None: continue   # v59: no brain controller for this class (planes, landing craft, subs) - the native AI keeps them
             if fw_: self.ctx.inc("board_skip_waiter"); continue   # s8t376: an airfield waiter takes no other ride (FACT 22:27-22:30: they rode passenger to the factory)
             if VEHUSE_ON and self.veh_useless(v, t, now): self.ctx.inc("board_skip_useless"); continue   # s8t374 VEHUSE (rule at VEHUSE_ON)
+            if self.swim_refuse(b, v): self.ctx.inc("board_skip_swim"); continue   # s8t506 SWIMBOARD
             go_ = self.gunout.get(i)
             if go_ and go_[0] == v["root"] and now - go_[1] < GUNOUT_KEEP_S: self.ctx.inc("board_skip_gunout"); continue   # v59z230: ordered out to fight on foot - not back in at once
             # s8t332 (FH Iwo 21:23 FACTS [V replay]: after the player's BAIL OUT at 21:23:07 bot37 took the LVT4's driver seat at t 105, bot20 seat 3 at 113.5,
@@ -3011,17 +4411,29 @@ class Crew:
             if ship and ship_on is not v: continue   # v59: a ship's seats are boarded from its own deck
             if ship and now - self.naval.nogo.get((i, v["root"]), -1e9) < 30.0: continue
             if not ship and not kit and self.role(v) not in ("submarine",) + RIDE_ROLES: continue   # v59z60: every kit may take a sub (it is boarded from its own deck); v59z129: + a PASSENGER seat (below)
-            if self.own_team(v) != t or (self.veh.frac(v) is not None and self.veh.frac(v) < 0.25): continue
+            ot_ = self.own_team(v)
+            if ot_ is None and LCTCREW_ON and not ship and self._deck_vehicle_ok(i, b, v, t): ot_ = t   # s8t450 LCTCREW (rules at LCTCREW_ON): a tank on the craft he stands on
+            if ot_ != t or (self.veh.frac(v) is not None and self.veh.frac(v) < 0.25): continue
+            if LCT_REEF_ON and not ship and self.role(v) in ("tank", "td", "apc", "jeep", "arty"):   # s8t455: a tank of a known team on a craft's deck - the same rules (aboard only, bow first)
+                cw_ = self._aboard_craft(v, now)
+                if cw_ is not None and not self._deck_vehicle_ok(i, b, v, t): self.ctx.inc("lct_deck_skip"); continue
             if v.get("pcrew") or any((c == "H") or self.team(c) not in (t, None) for c in v.get("crew") or []): continue
-            d = math.hypot(v["x"] - b["x"], v["z"] - b["z"]); base = self.is_base(v)
-            if not ship and d > (BOARD_BASE_M if base else BOARD_NEAR_M): continue
+            d = math.hypot(v["x"] - b["x"], v["z"] - b["z"]); base = self.is_base(v); wk_ = False
+            if not ship and d > (BOARD_BASE_M if base else BOARD_NEAR_M):   # s8t453 VEHWAKE (rules at VEHWAKE_ON): a long-empty vehicle from farther, one walker
+                if not (VEHWAKE_ON and self.veh_waking(v, now) and d <= WAKE_REACH_M.get(self.role(v), 0.0) and not self._board_claimed(v["root"], i) and self._wake_dry(b, v)): continue
+                wk_ = True
             if self.role(v) == "submarine" and d > SUB_BOARD_M: continue   # v59z60: a sub is boarded from its own deck / beside it, never walked to across the water
             seat = self.wants_seat(v, t, i)
+            if wk_ and seat != "driver": continue   # s8t453 VEHWAKE: the far walk is for its driver seat only
             amph_ = wet_ and not ship and self.amphibious(v)
             if amph_ and seat is None and self.driver_of(v) is not None and v["speed"] < 1.5 and len(v.get("crew") or []) + len(v.get("pcrew") or []) < len(self.seats(v)): seat = "passenger"   # a ride across
             if seat == "gunner" and now - (self.vs.get(v["root"]) or {}).get("gun_out_t", -1e9) < GUNOUT_KEEP_S: self.ctx.inc("board_skip_gunout_seat"); continue   # v59z230: its MG gunners were sent to fight on foot - the men just put out do not take the guns again
             if not ship and not kit and self.role(v) in RIDE_ROLES and seat != "passenger": continue   # v59z129: engineers / medics ride, they do not crew
             if seat is None or (seat != "driver" and on_foot <= MIN_ON_FOOT and not ship): continue
+            if seat == "driver" and d > JOBRESV_M and not ship and self._job_other(v["root"], i, t, now): self.ctx.inc("board_skip_jobresv"); continue   # s8t506 JOBRESV
+            if RIDEFAR_ON and seat in ("driver", "passenger") and not amph_ and self.role(v) == "jeep" and self.ride_near(i, t, v, now): self.ctx.inc("board_skip_ridenear"); continue   # s8t498 RIDEFAR
+            if self.soft is not None and seat in ("driver", "passenger") and not amph_ and self.soft.no_ride(i, v, t, seat, now): self.ctx.inc("board_skip_softride"); continue   # s8t504 SOFTRIDE
+            if seat == "gunner" and not ship and self.afloat_plane(v): self.ctx.inc("board_skip_floatgun"); continue   # s8t504 FLOATPLANE [V server round 00:19:47]: the HansaW29's gunner climbs in 3.2 m over the water - 5 times 'noentry', its pilot waited 21 s for him
             if ship and self.naval.seat_entry(v, seat, b) is None: self.ctx.inc("board_skip_unreach"); continue   # v59h s8t7: 60+ 'no free seat entry / craft entry not reachable after 0.0 s'
 
             if seat == "driver" and not ship and self.role(v) in KIT_VEH_ROLES and not self.kit_gate(i, t, v, "crew", now): continue   # v59z112
@@ -3075,6 +4487,7 @@ class Crew:
                 d = math.hypot(W["x"] - b["x"], W["z"] - b["z"])
                 mine_ = thief is not None and thief["root"] == W["root"]
                 if d > (STEAL_BOARD_M if mine_ else BOARD_BASE_M): continue
+                if d > JOBRESV_M and not mine_ and self._job_other(W["root"], i, t, now): self.ctx.inc("board_skip_jobresv"); continue   # s8t506 JOBRESV
                 ot = self.own_team(W)
                 near = [n for n, c in cpd.items() if math.hypot(c[0] - W["x"], c[1] - W["z"]) < 150.0]
                 if ot is None:   # [D] an empty plane's team = the owner of a control point within 150 m (its airfield); s8t372: else its spawner's team
@@ -3123,15 +4536,22 @@ class Crew:
                 self.ctx.inc("truck_join"); self.ctx.log(f"TRUCKRIDE bot{i}: rides in the {tr_[0]['name']} ({tr_[1]}) instead of driving the {v['name']} alone, {tr_[2]:.0f} m") if self.ctx.stats["truck_join"] <= 60 else None
                 v, seat, d = tr_
         je_ = self.jeject.get(v["root"])   # v59z133: also for a vehicle chosen outside the candidate loop (spawn job pin)
+        if self.jeep_back(je_, now): self.ctx.inc("crew_jeep_back_wait"); return False   # s8t490 JEEPBACK
         if je_ and now - je_[0] < JEEP_REBOARD_KEEP_S:
             tn_ = self.jeep_threat_near(v, t, now, JEEP_REBOARD_R, TEAM_MEM_S)
             if tn_ is not None: self.ctx.inc("crew_jeep_reboard_wait"); return False
+            if REBOARDCALM_ON and seat != "passenger" and str(je_[1]).startswith("under fire"):   # s8t496 (rule at REBOARDCALM_ON)
+                try: dg_ = self.perc.danger(i, b, now, self.hits)
+                except Exception: dg_ = ""
+                if dg_: self.__dict__.setdefault("jcalm", {})[v["root"]] = now
+                if now - self.__dict__.get("jcalm", {}).get(v["root"], -1e9) < REBOARD_CALM_S: self.ctx.inc("crew_jeep_reboard_fire"); return False
             self.ctx.log(f"JEEPREBOARD bot{i} -> {v['name']} {v['root']}: no known enemy within {JEEP_REBOARD_R:.0f} m (team {t}, {len(self.known_enemies(t, now, TEAM_MEM_S))} known, {now - je_[2]:.0f} s after the dismount)")
         craft = ship_on is not None and v.get("vtype") in CRAFT_VT
         self.ctx.plan[i] = dict(state="BOARD", root=v["root"], seat=seat, t0=now, tries=0, tu=0.0, path=None, goal=None, vpos=(v["x"], v["z"]), back=BOARD_REAR_M, tu_wall=1e18)
         if TRUCKRIDE_ON and pl and pl.get("cp"): self.ctx.plan[i]["ride_cp"] = pl["cp"]   # s8t429
         if seat == "driver" and v.get("vtype") in PLANE_VTS and ship_on is None: self.kit_detour_start(i, b, v, now)   # v59z115
         if craft: self.ctx.plan[i].update(craft=v["root"], ship=ship_on["root"])   # v59e: walked on the ship's deck (naval.board_walk)
+        if craft and SHIPSTRAND_ON: self.__dict__.setdefault("_craft_home", {})[v["root"]] = (ship_on["root"], t)   # s8t453 SHIPSTRAND: this ship's ride while it lives
         if not craft and CRAFT_VT.get(v.get("vtype")) == "plane": self.ctx.plan[i]["land_plane"] = t   # v59z11: team from its airfield control point (want_board)
         if not craft and CRAFT_VT.get(v.get("vtype")) == "lcvp" and any(W_ is v for _, W_, _ in shore_):   # v59z160: a landing craft at the shore
             self.ctx.plan[i].update(shore_craft=v["root"], shore_team=t, tmax=SHORE_BOARD_S); self.ctx.inc("board_start_shore_craft")
@@ -3151,6 +4571,13 @@ class Crew:
         if stolen_: self.ctx.plan[i]["steal"] = t; self.ctx.plan[i]["tmax"] = STEAL_BOARD_S; self.ctx.inc("board_steal_plane")   # v59z58c: an enemy plane (board_step skips the team check)
         if seat == "passenger" and d > BOARD_BASE_M and any(W_ is v for _, W_ in trans_):   # v59z190: a far transport seat (wet_far_) gets the walk time
             self.ctx.plan[i]["tmax"] = WET_RIDE_BOARD_S; self.ctx.inc("board_trans_far")
+        if VEHWAKE_ON and not craft and seat == "driver" and self.role(v) in WAKE_REACH_M and self.veh_waking(v, now) and d > (BOARD_BASE_M if self.is_base(v) else BOARD_NEAR_M):   # s8t453 VEHWAKE
+            self.ctx.plan[i]["tmax"] = max(self.ctx.plan[i].get("tmax", BOARD_MAX_S), d / WAKE_WALK_MS + WAKE_SLACK_S); self.ctx.inc("board_wake")
+            lg_ = self.__dict__.setdefault("_vwake_log", set())
+            if v["root"] not in lg_:
+                lg_.add(v["root"]); w0_ = (self.__dict__.get("_vempty") or {}).get(v["root"])
+                self.ctx.log(f"VEHWAKE bot{i} t{t} -> {v['name']} at ({v['x']:.0f},{v['z']:.0f}): empty {now - w0_ if w0_ is not None else 0.0:.0f} s, {d:.0f} m away"
+                             f" (normal reach {BOARD_BASE_M if self.is_base(v) else BOARD_NEAR_M:.0f} m, wake reach {self.board_reach(v, now):.0f} m)")
         self.ctx.inc("board_start"); self.ctx.inc("board_start_" + seat)
         if craft: self.ctx.inc("board_start_craft_" + CRAFT_VT[v["vtype"]])
         self.ctx.log(f"BOARD bot{i} -> {v['name']} ({self.role(v) or CRAFT_VT.get(v.get('vtype'))}, {'on ' + ship_on['name'] if craft else 'base' if self.is_base(v) else 'field'}) as {seat}, {d:.0f} m, crew {v.get('crew') or '-'} hp {v.get('hp')}/{v.get('hpmax')}")
@@ -3201,7 +4628,7 @@ class Crew:
         dh = tg["y"] - (by_ + 0.6)
         if el_r is None or not (el_r > up_lim + 1.0 or el_r < -dn_lim - 1.0): return False
         ux, uz = (bx - tg["x"]) / max(d, 1e-3), (bz - tg["z"]) / max(d, 1e-3)
-        if climb and el_r > up_lim + 1.0 and dh > 0 and d > ELEV_CLIMB_M + 10.0 and now - st.get("elev_block_t", -1e9) > ELEV_BLOCK_S:   # v59z51: climbing found no path -> back off instead (below)
+        if climb and el_r > up_lim + 1.0 and dh > 0 and d > ELEV_CLIMB_M + 10.0 and now - st.get("elev_block_t", -1e9) > ELEV_BLOCK_S and self._elev_spot(tg["x"] + ux * ELEV_CLIMB_M, tg["z"] + uz * ELEV_CLIMB_M):   # v59z51: climbing found no path -> back off instead (below); s8t476 ELEVOPEN
             # v59z40 (s8t74 FACTS: crew_elev_move 53 / elev_drive 7520 ticks / crew_tgt_elev_skip 103577 / 19 main-gun shots, 0 hits - backing off
             # left the Shermans on the beach; the USER's Sherman drove from the beach (y 55) up the ridge (y 84) and fought at 11-60 m, 16 hits in
             # 66 s): a target ABOVE the arc -> drive up toward it (the tank planner follows the slope) to ELEV_CLIMB_M from it [D]
@@ -3216,6 +4643,7 @@ class Crew:
             e2 = ballistic_el(dd, dh, vel, g) if g > 0 else math.degrees(math.atan2(dh, dd))
             if e2 is not None and -dn_lim + 1.5 <= e2 <= up_lim - 2.0:
                 gx, gz = tg["x"] + ux * dd, tg["z"] + uz * dd
+                if not self._elev_spot(gx, gz): continue   # s8t476 ELEVOPEN: inside a building / a slot - the next distance
                 st["elev_goal"] = (gx, gz, now); self.ctx.inc("crew_elev_move")
                 if self.ctx.stats.get("crew_elev_log", 0) < 60:
                     self.ctx.inc("crew_elev_log")
@@ -3223,6 +4651,12 @@ class Crew:
                                  f"(limits +{up_lim:.0f}/-{dn_lim:.0f}) -> back to {dd} m from it at ({gx:.0f},{gz:.0f}), el {e2:+.1f}")
                 return True
         return False
+    def _elev_spot(self, gx, gz):
+        """s8t476 ELEVOPEN: a vehicle can stand at (gx, gz) with open ground ELEV_ROOM_M round it (True when switched off / no map)"""
+        if not ELEVOPEN_ON or self.vn is None: return True
+        ok_ = self.spot_ok(gx, gz) and all(self.vn.fine_open(gx + ELEV_ROOM_M * math.sin(a_), gz + ELEV_ROOM_M * math.cos(a_)) for a_ in (0.0, 1.5708, 3.1416, 4.7124))
+        if not ok_: self.ctx.inc("crew_elev_spot_bad")
+        return ok_
     def _own_near(self, v, x, z, r):
         """s8t434: another manned land vehicle of v's team within r"""
         t_ = self.veh.vteam(v)
@@ -3262,6 +4696,19 @@ class Crew:
         try: h = vn.height(tg["x"], tg["z"])
         except Exception: return False
         return h is not None and tg["y"] - h > TGT_AIR_H
+    def _job_hold(self, i, job, now):
+        """s8t483 JOBHOLD (rule at JOBHOLD_ON): the spawn job waits for the man's health / position - a job refreshed within JOB_HOLD_S (spawnsel sets it
+        every 1 s while he is dead) marks this board check as one that boards nothing else"""
+        if JOBHOLD_ON and now - job[3] <= JOB_HOLD_S: self.__dict__.setdefault("_jh_now", {})[i] = now
+    # s8t506 JOBRESV. FACTS [V 15 server rounds, audit]: 657 men were spawned at a point chosen for a vehicle or plane beside it, 204 got it; 188 of 202 SPAWNJOB lines say another man already sat in it (15-25 s after the choice; Kharkov
+    # 0 of 16): the job kept only other dead men away. RULE [D] (switch jobresv): a living man leaves a driver's seat that a dead comrade has chosen (the choice is renewed every second, it counts JOBRESV_S) - unless he is within JOBRESV_M
+    def _job_other(self, root, i, t, now):
+        return JOBRESV_ON and any(j != i and jb and jb[0] == root and jb[1] == "driver" and now - jb[3] < JOBRESV_S and self.team(j) == t for j, jb in (self.ctx.__dict__.get("spawn_job") or {}).items())
+    def _gun_job(self, i, now):
+        jb = (self.ctx.__dict__.get("spawn_job") or {}).get(i); gu = getattr(self.ctx, "gunuse", None)
+        if not jb or jb[2] != "gun" or gu is None: return False
+        from .gunuse import GUNJOB_ON, JOB_KEEP_S
+        return GUNJOB_ON and now - jb[3] < JOB_KEEP_S and str(jb[0])[3:].isdigit() and not gu.occupied(int(str(jb[0])[3:]))
     def _spawn_job_pick(self, i, b, t, ship_on, now):
         """v59z39 (USER s8t73: 'Bots that spawn close to the landing crafts on ships should enter the landing crafts, bots that spawn close to the
         planes board the planes ... a bot spawns next to a landing craft then runs to the planes'): spawnsel chose the spawn point for a vehicle job
@@ -3269,12 +4716,26 @@ class Crew:
         -> (key, vehicle, seat, d) or None"""
         jobs = self.ctx.__dict__.get("spawn_job") or {}; job = jobs.get(i)
         if not job or now - job[3] > SPAWN_JOB_S or job[2] == "gun": return None   # v59z52: 'gun' jobs belong to gunuse
+        if job[2] == "lct":   # s8t455 LCTSPAWN: aboard, the deck rules (shore_craft / _deck_vehicle_ok) give him the wheel or the bow tank - nothing to pin
+            hl_ = getattr(self.ctx, "health", None)
+            if hl_ is not None and hl_.dead(i): return None
+            if LCTTANK_ON and now - job[3] < 3.0 and b.get("x") is not None and self.craft_under(b["x"], b.get("y"), b["z"]) is None: self.ctx.inc("spawnjob_lct_wait"); return None   # s8t457: his row is not aboard yet (sim s457a: the wheel man's job was dropped, he took the tank)
+            jobs.pop(i, None); self.ctx.inc("spawnjob_take_lct")
+            if LCTTANK_ON:   # s8t457 LCTTANK: his own vehicle is pinned - a tank with no driver, or the wheel of a craft afloat with nobody at it
+                W = self.veh.v.get(job[0])
+                if W is not None and self.veh.alive(W) and self.driver_of(W) is None and not W.get("pcrew") and "H" not in (W.get("crew") or []):
+                    if CRAFT_VT.get(W.get("vtype")) != "lcvp":
+                        if self._deck_vehicle_ok(i, b, W, t): self.ctx.inc("spawnjob_pin_lct_tank"); return ((-99,), W, "driver", math.hypot(W["x"] - b["x"], W["z"] - b["z"]))
+                    elif not self.craft_landed(W, now) and self.craft_under(b["x"], b.get("y"), b["z"]) is W:
+                        self.ctx.inc("spawnjob_pin_lct_wheel"); return ((-99,), W, "driver", math.hypot(W["x"] - b["x"], W["z"] - b["z"]))
+                self.ctx.inc("spawnjob_lct_nopin")
+            return None
         if self.naval is None and job[2] != "veh": return None
         hl_ = getattr(self.ctx, "health", None)
-        if hl_ is not None and hl_.dead(i): return None   # still waiting to respawn (sim s8t74: jobs were dropped before the spawn)
+        if hl_ is not None and hl_.dead(i): self._job_hold(i, job, now); return None   # still waiting to respawn (sim s8t74: jobs were dropped before the spawn); s8t483 JOBHOLD: or the respawn tick
         W = self.veh.v.get(job[0])
         if W is not None and W.get("objective"): jobs.pop(i, None); self.ctx.inc("spawnjob_objective"); return None   # s8t371: a target repair errand has no seat (engineer.want_repair)
-        if W is not None and math.hypot(W["x"] - b["x"], W["z"] - b["z"]) > SPAWN_JOB_NEAR_M and now - job[3] < 3.0: return None   # position not updated yet
+        if W is not None and math.hypot(W["x"] - b["x"], W["z"] - b["z"]) > SPAWN_JOB_NEAR_M and now - job[3] < 3.0: self._job_hold(i, job, now); return None   # position not updated yet
         jobs.pop(i, None)
         if W is None or not self.veh.alive(W): self.ctx.inc("spawnjob_gone"); return None
         if self.refused.get(W["root"], -1e9) > now: self.ctx.inc("spawnjob_refused"); return None   # v59z156: under a long refusal since the job was made (see spawnsel)
@@ -3286,8 +4747,10 @@ class Crew:
             sk = self.wants_seat(W, t, i)
             if sk and self.naval.seat_entry(W, sk, b) is not None: seat = sk
         elif job[2] == "plane" and ship_on is None and not (W.get("crew") or W.get("pcrew")) and d < SPAWN_JOB_NEAR_M: seat = "driver"
-        elif job[2] == "veh" and ship_on is None and not (W.get("crew") or W.get("pcrew")) and d < SPAWN_JOB_NEAR_M: seat = self.wants_seat(W, t, i) or "driver"   # v59z52: an empty own land vehicle
+        elif job[2] == "veh" and ship_on is None and not (W.get("crew") or W.get("pcrew")) and d < (max(SPAWN_JOB_NEAR_M, _ss.WAKE_JOB_M + 20.0) if self.veh_waking(W, now) else SPAWN_JOB_NEAR_M): seat = self.wants_seat(W, t, i) or "driver"   # s8t453 VEHWAKE: spawnsel's wake jobs   # v59z52: an empty own land vehicle
         elif job[2] == "sub" and not (W.get("crew") or W.get("pcrew")) and d < SUB_BOARD_M: seat = "driver"   # v59z60: spawned on the sub's own deck (its driver spawn point)
+        elif job[2] == "heli" and ship_on is None and d < SPAWN_JOB_NEAR_M and len(W.get("crew") or []) + len(W.get("pcrew") or []) + sum(1 for j_, p_ in self.ctx.plan.items()
+                if j_ != i and p_ and p_.get("state") == "BOARD" and p_.get("root") == W["root"]) < len(self.seats(W)): seat = "gunner" if job[1] == "gunner" else "passenger"; self.ctx.inc("spawnjob_take_heli")   # s8t443 HELISPAWN; s8t447 GUNSPAWN gun seat
         if seat is None:
             if JOBPLACE_ON and job[2] in ("plane", "craft") and ship_on is not None and d <= SPAWN_JOB_NEAR_M and self.naval is not None \
                     and self.naval.craft_ship(W) is ship_on:   # s8t368 JOBPLACE (rule at JOBPLACE_ON): his SPAWNFIX place pending / just done - try again
@@ -3315,16 +4778,29 @@ class Crew:
         # US deck_wait grew to 18 men, the longest 600+ s, ashore 0-1 from 00:37:29): a man waiting on a ship deck longer than DECK_STALL_S with a
         # point to fight for within SHIP_SWIM_CP_M goes over the side (the land planner walks him off, the swim code takes him ashore) [D]
         sw_ = self.__dict__.setdefault("_swait", {}); w0_ = sw_.get(i)
-        if w0_ is None or w0_[1] is not S or now - w0_[2] > 5.0: w0_ = sw_[i] = [now, S, now]
-        w0_[2] = now
+        if w0_ is None or ((w0_[1] or {}).get("root") != S.get("root") if DECKCLOCK_ON else w0_[1] is not S) or now - w0_[2] > 5.0: w0_ = sw_[i] = [now, S, now]
+        w0_[1], w0_[2] = S, now   # s8t453 DECKCLOCK (rules at DECKCLOCK_ON): the ship by its root - the vehicle rows are new dicts every refresh
+        if SHIPSTRAND_ON: self._ship_ride(i, S, now)
         for r_ in (self.__dict__.get("_craft_unr") or {}).get(i, ()): self.ctx.__dict__.setdefault("craft_unreach", {})[r_] = now   # v59z53c: waiting on deck, that craft unreachable -> no spawns for it (spawnsel)
         dso_ = hasattr(self.naval, "deck_out") and self.naval.deck_out(i, S, now)   # s8t369 DECKSTALL (rules at naval.DECK_STALL_ON): a failed deck walk goes over the side now
         if (now - w0_[0] > DECK_STALL_S or dso_) and self.nav is not None:
-            dcp_ = min((math.hypot(c[0] - b["x"], c[1] - b["z"]) for c in self.cp_list().values()), default=1e9)
+            cpl_ = list(self.cp_list().values()); dcp_ = min((math.hypot(c[0] - b["x"], c[1] - b["z"]) for c in cpl_), default=1e9)
+            lf_ = None
+            if dcp_ < SHIP_SWIM_CP_M and DECKCLOCK_ON and not dso_:   # s8t453 DECKCLOCK: the rule now runs - only a swim the water damage allows
+                lf_ = self._landfall_swim(b, min(cpl_, key=lambda c: math.hypot(c[0] - b["x"], c[1] - b["z"])))
+                if lf_ > STRAND_SWIM_M: self.ctx.inc("ship_overboard_far"); dcp_ = 1e9
             if dcp_ < SHIP_SWIM_CP_M:
-                self.ctx.inc("ship_overboard")
-                if self.ctx.rn("ship_overboard") <= 40: self.ctx.log(f"SHIPSWIM bot{i} waited {now - w0_[0]:.0f} s on {S['name']} with nothing to board - goes ashore (nearest point {dcp_:.0f} m)")
+                self.ctx.inc("ship_overboard"); lg_ = self.__dict__.setdefault("_sswim_log", {})
+                if self.ctx.rn("ship_overboard") <= 400 and now - lg_.get(i, -1e9) > 30.0:
+                    lg_[i] = now; self.ctx.log(f"SHIPSWIM bot{i} waited {now - w0_[0]:.0f} s on {S['name']} with nothing to board - goes ashore (nearest point {dcp_:.0f} m"
+                                               + (f", {lf_:.0f} m of deep water to the first dry ground)" if lf_ is not None else ")"))
                 return False
+        if SHIPSTRAND_ON and now - w0_[0] > STRAND_S and self.nav is not None:   # s8t453 SHIPSTRAND (rules at SHIPSTRAND_ON): no ride for his team - swim or ferry
+            try: sg_ = self._strand(i, b, S, now, now - w0_[0])
+            except Exception as e_:
+                sg_ = None; self.ctx.inc("ship_strand_exc")
+                if self.ctx.rn("ship_strand_exc") <= 3: self.ctx.log(f"SHIPSTRAND exception {e_!r}")
+            if sg_ == "swim": return False
         self.ctx.send(f"ctl {i} 0 0 {CTL_MS_V} 0 0"); self.ctx.inc("ship_hold")
         if b.get("pose") in (1, 2): self.ctx.set_pose(i, "stand"); self.ctx.inc("ship_hold_stand")   # v59i USER: bots stand on ships
         h = self.__dict__.setdefault("_shold", {})
@@ -3333,6 +4809,61 @@ class Crew:
             h[i] = now; self.ctx.log(f"SHIPHOLD bot{i} on {S['name']}: nothing free to board - waits on deck | craft on this ship: " + (", ".join(f"{k} {n}" for k, n in sorted(w_.items())) or "none"))
             for k in w_: self.ctx.inc("shiphold_craft_" + k.split()[0])
         return True
+    def _landfall_swim(self, b, cxy):
+        """s8t453 SHIPSTRAND / DECKCLOCK: deep water (m, ~4 m steps) on the straight line from man b toward point cxy up to the first dry ground -
+        his swim off the ship; past it the land planner, the swim code and wet_hold take over. Off the walking map counts as sea"""
+        nv_ = self.nav; ax, az, bx, bz = b["x"], b["z"], float(cxy[0]), float(cxy[1])
+        L = math.hypot(bx - ax, bz - az); n = int(L // 4.0)
+        if nv_ is None or n < 1: return 0.0
+        w = 0.0; st_ = L / n; kf_ = getattr(nv_, "_k", None)
+        for k in range(1, n + 1):
+            px, pz = ax + (bx - ax) * k / n, az + (bz - az) * k / n
+            if not (nv_.in_water(px, pz) or (kf_ is not None and kf_(px, pz) is None)): return w   # off the walking map = sea [V s453c: Wake's map
+            w += st_                                                                           # x 642-1533 z 565-1394, its ships lie outside - read 'dry']
+        return w
+    def _ship_carries(self, S, now):
+        """s8t453 SHIPSTRAND: ship S has a live landing craft hanging on it (naval.craft_ship), reachable or not (2 s cache). USER 2026-12-16: 'Wake
+        Island has Destroyers/Aircraft carriers carrying landing craft, so soldiers will never be stuck on them' - such a ship is never stranding
+        (an 'entry unreachable' craft is a deck-walk matter, not a ship without a ride); planes do not count"""
+        c_ = self.__dict__.setdefault("_scarry", {}); h_ = c_.get(S["root"])
+        if h_ is not None and now - h_[0] < 2.0: return h_[1]
+        r_ = S["root"]; nv_ = self.naval
+        yes = any(CRAFT_VT.get(W.get("vtype")) == "lcvp" and self.veh.alive(W) and (nv_.craft_ship(W) or {}).get("root") == r_ for W in self.veh.v.values())
+        c_[r_] = (now, yes); return yes
+    def _ship_ride(self, i, S, now):
+        """s8t453 SHIPSTRAND: when ship S last gave team t a ride - a craft offered / full / claimed / waiting for a pilot-kit man in this man's census
+        (want_board's _craft_why), or a craft boarded from S that still lives (_craft_home); the clock starts when its first man waits there"""
+        t = self.team(i); k_ = (S["root"], t); sr_ = self.__dict__.setdefault("_sride", {})
+        cw_ = (self.__dict__.get("_craft_why") or {}).get(i) or {}
+        if k_ not in sr_ or any(k.startswith(("offered", "full", "kit", "refused", "nogo")) for k in cw_) or self._ship_carries(S, now): sr_[k_] = now; return
+        ch_ = self.__dict__.get("_craft_home") or {}
+        for r_, h_ in list(ch_.items()):
+            W = self.veh.v.get(r_)
+            if W is None or not self.veh.alive(W): ch_.pop(r_, None)
+            elif h_ == k_: sr_[k_] = now; return
+    def _strand(self, i, b, S, now, waited):
+        """s8t453 SHIPSTRAND (rules at SHIPSTRAND_ON) -> 'swim' (over the side now), 'ferry' (the ship was asked to take him nearer) or None (not stranded)"""
+        t = self.team(i); ns_ = (self.__dict__.get("_sride") or {}).get((S["root"], t))   # this ship's ride clock (_ship_ride)
+        if ns_ is None or now - ns_ < SHIP_NORIDE_S: return None
+        cps = self.cp_list() or {}
+        if not cps: return None
+        own = self.cps.owner if self.cps is not None else {}
+        cp_ = self.naval.ferry_cp(S, t) if hasattr(self.naval, "ferry_cp") else None
+        if cp_ not in cps:
+            tk_ = [n for n in cps if own.get(n) != t] or list(cps)
+            cp_ = min(tk_, key=lambda n: math.hypot(cps[n][0] - b["x"], cps[n][1] - b["z"]))
+        w = self._landfall_swim(b, cps[cp_]); va_ = getattr(self.ctx, "vehaudit", None)   # the swim to the first dry ground (sim s453b Wake: the
+        # Hatsuzuki lay at its ferry station 6 m off the shore, the straight line on to the point crossed the lagoon - 264 m 'to swim' for good)
+        if w <= (STRAND_AT_STATION_M if (hasattr(self.naval, "ferry_at") and self.naval.ferry_at(S)) else STRAND_SWIM_M):
+            self.ctx.inc("ship_strand_swim")
+            if self.ctx.rn("ship_strand_swim") <= 40: self.ctx.log(f"SHIPSTRAND bot{i} t{t} on {S['name']}: waited {waited:.0f} s, no ride for {now - ns_:.0f} s - over the side toward {cp_} ({w:.0f} m of deep water to the first dry ground)")
+            if va_ is not None: va_.note(S.get("name"), "swim")
+            return "swim"
+        if hasattr(self.naval, "strand_note"): self.naval.strand_note(S, t, cp_, cps[cp_], i, now)
+        h_ = self.__dict__.setdefault("_strand_log", {})
+        if now - h_.get(S["root"], -1e9) > 60.0:
+            h_[S["root"]] = now; self.ctx.log(f"SHIPSTRAND bot{i} t{t} on {S['name']}: waited {waited:.0f} s, no ride for {now - ns_:.0f} s, {w:.0f} m of deep water to the first dry ground toward {cp_} - the ship is asked to ferry")
+        self.ctx.inc("ship_strand_ferry"); return "ferry"
     def wet_hold(self, i, b, pl, now):
         """v59z162 WETHOLD (USER Mimoyecques 2026-11-22 03:27 test, pic: 'all the bots decided to loiter off the eastern coast instead of getting into a
         landing craft or boarding a plane. This should not be happening'. FACTS [V bf42brain.log]: CENSUS t2 ashore 18 / swim 1 (03:27:58) -> ashore
@@ -3352,7 +4883,7 @@ class Crew:
         t = self.team(i)
         if not self._wet_ride(t): return False
         if self._wet_stall(i, t, w, b, now): return False   # s8t343 WETHOLD STALL (rule at WETSTALL_ON): no ride progress for the team - the old swim
-        self.ctx.send(f"ctl {i} 0 0 {CTL_MS_V} 0 0"); self.ctx.inc("wet_hold")
+        self.ctx.send(f"ctl {i} 0 0 {CTL_MS_V} 0 0"); self.ctx.inc("wet_hold"); self.ctx.__dict__.setdefault("waiting", {})[i] = now   # s8t500 RIDEWAIT (rule in audit.py)
         lg_ = self.__dict__.setdefault("_wethl", {})
         if now - lg_.get(i, -1e9) > 60.0: lg_[i] = now; self.ctx.log(f"WETHOLD bot{i} t{t} at ({b['x']:.0f},{b['z']:.0f}): the way to {cp_} crosses {w:.0f} m of deep water - waits on land for a boat / plane seat instead of swimming")
         wr_ = self.__dict__.setdefault("_wride_t", {})   # s8t343 WETRIDE: why the craft near the men who wait are not theirs
@@ -3563,9 +5094,10 @@ class Crew:
             sb_ = {"x": W["x"], "z": W["z"], "y": nv.wl - 0.5}
             ents = (self.reach_ents(W, "driver", sb_) if drv_ else []) + self.reach_ents(W, "passenger", sb_)
             d_ = self.data(W); sw_ = not (d_.get("footprint") and len(d_["footprint"]) == 4) and SWS_ON and self._sws_lcvp(W)   # s8t328: where swimmers hold (the Lcvp)
-            bs_ = [tuple(d_["footprint"])] if d_.get("footprint") and len(d_["footprint"]) == 4 else [SWS_BOX if sw_ else LCVP_BOX]
+            bs_ = [tuple(d_["footprint"])] if d_.get("footprint") and len(d_["footprint"]) == 4 else [SWS_BOX if sw_ else self._craft_box(W)]   # s8t488 BOATHULL
             fr_ = hullwalk.Frame(W)
             r_ = hullwalk.reach_point(bs_, ents, fr_.loc(ld_)) if ents else None   # the point nearest the land side
+            if r_ is None and ents and hullwalk.boat_box(d_, LCVP_BOX): r_ = hullwalk.reach_point([LCVP_BOX], ents, fr_.loc(ld_)); self.ctx.inc("board_boathull_old")   # s8t488: the wide EoD Tango has no point in reach round its real hull
             if sw_ and r_ is not None and self._sws_dry(*fr_.wld(r_)):   # s8t328 review 2: the hold line on a quay / in a wall -> the old box
                 r_ = hullwalk.reach_point([LCVP_BOX], ents, fr_.loc(ld_)); self.ctx.inc("board_sws_swimpt_dry")
         if len(c_) > 64: c_.clear()
@@ -3680,6 +5212,27 @@ class Crew:
             ctx.log(f"BOARDSIDE bot{i} -> {v['name']} {pl['seat']}: E refused at ({sl_[0]:+.1f},{sl_[1]:+.1f}) beside the hull; free entry ({e_[0]:+.2f},{e_[1]:+.2f}){' (learned layout)' if e_[5] else ''} {self._sws_d3(v, b, e_):.1f} m (3D) - swims"
                     f" {L_:.0f} m{' round the hull' if round_ else ''} to ({T_[0]:+.1f},{T_[1]:+.1f}), {wet_s:.0f} s in deep water, switch {pl['sws']}")
         return True
+    def afloat_plane(self, v):
+        """s8t504 FLOATPLANE: plane v lies on the water (its data float it, deep water under it, no deck), standing"""
+        nv = self.nav; wl = getattr(nv, "wl", None) if nv is not None else None
+        if not FLOATPLANE_ON or wl is None or v is None or v.get("y") is None or CRAFT_VT.get(v.get("vtype")) != "plane" or not self.amphibious(v) or v["y"] > wl + FLOAT_DY or (v.get("speed") or 0.0) > 3.0: return False
+        air = getattr(self.naval, "air", None) if self.naval is not None else None
+        return bool(air is not None and air.water_run(v["x"], v["z"]))
+    def swim_refuse(self, b, v):
+        """s8t506 SWIMBOARD (switch swimboard; 0 = as before). FACTS [V logs u516-u520]: want_board offered a swimmer the gun / tank on the bank, the swim rules drop every BOARD plan but craft, subs and
+        float planes, a second later the same offer: Ger77er bot30 61 x in a minute (00:46:42ff), bot17 18 x (01:05:51ff, 'CIRCLE +703 deg in 12 s'), FT17 bot27 14 x - the man circles in the river.
+        RULE: a man in the water is offered only what the swim rules let him reach -> True: not vehicle v"""
+        # s8t506 SWIMEDGE. FACT [V audit, Amiens u524 / 1469,1100]: bot30 bobbed at y 74.5-74.8 (water 75.0, 'swimming' under 74.65): each time his head came up he was offered the Ger77er 77 m away, sank and lost the order: 121 offers in 3.5
+        # minutes, 89 of the round's 100 CIRCLE lines. RULE [D] (switch swimedge): who swam in the last SWIMEDGE_S still counts as swimming here
+        sw_ = self.bot_swimming(b); mem_ = self.__dict__.setdefault("_swam", {}); now_ = time.time()
+        if sw_: mem_[b.get("sol")] = now_
+        elif SWIMEDGE_ON and b.get("sol") is not None and now_ - mem_.get(b.get("sol"), -1e9) < SWIMEDGE_S: sw_ = True
+        return SWIMBOARD_ON and sw_ and self.role(v) not in ("submarine",) + tuple(SHIP_ROLE.values()) and CRAFT_VT.get(v.get("vtype")) is None and not self.afloat_plane(v) and not (self.veh_wet(v) and (not SWIMEDGE_ON or self.amphibious(v)))   # (u529: a Ger77er parked on a wet cell of the bank counted as afloat: bot17 58 x)
+    def float_board(self, i, b, pl):
+        """s8t504 FLOATPLANE: man i, swimming, is on his way into a plane on the water and near it -> True: he keeps that order"""
+        v = self.veh.v.get(pl.get("root"))
+        if not self.afloat_plane(v) or math.hypot(v["x"] - b["x"], v["z"] - b["z"]) > FLOAT_SWIM_M: return False
+        pl["swimmer"] = True; return True
     def bot_swimming(self, b):
         """v59z162: bot b is in the water (nav.swimming: wet cell and body below water level + SWIM_Y_M)"""
         nv = self.nav
@@ -3691,6 +5244,26 @@ class Crew:
         if self.driver_of(v) is not None: return True
         ss_ = getattr(self.naval, "seatswap", None) if self.naval is not None else None
         return "H" in (v.get("crew") or []) and ss_ is not None and bool(ss_.human_drives(v, time.time()))
+    def _reach_free(self, i, v, pl, b):
+        """s8t478 REACHFREE: None while the game has not answered 'noentry' to this plan's last E (BOARDREACH as before); else [(x, z, reach)] in the
+        vehicle frame of the entries that reply listed FREE (occ 0; men listed as entries are always taken), reach as reach_ents: max(5 m, radius) -
+        margin, 3D with the entry height above the bot. The reply's world positions are turned into the vehicle frame once, when it arrives"""
+        rp_ = self.use_rep.get(i)
+        if not rp_ or "noentry" not in rp_[0] or rp_[1] != pl.get("rep_t"): return None   # s8t498: the answer board_step read last for this plan
+        if pl.get("rf_t") != rp_[1]:
+            fr_ = hullwalk.Frame(v); vy_ = v.get("y"); fl_ = []
+            for m_ in _SWS_RX.finditer(rp_[0]):
+                if int(m_.group(7)): continue
+                lx_, lz_ = fr_.loc((float(m_.group(2)), float(m_.group(4))))
+                fl_.append((lx_, lz_, (float(m_.group(3)) - vy_) if vy_ is not None else None, float(m_.group(6))))
+            pl["rf_t"] = rp_[1]; pl["rf"] = fl_
+            self.ctx.inc("board_reachfree_reply")
+            if self.ctx.rn("board_reachfree_reply") <= 30: self.ctx.log(f"REACHFREE bot{i} -> {v.get('name')} {pl.get('seat')}: 'noentry' - {len(fl_)} free entr{'y' if len(fl_) == 1 else 'ies'} listed; only those count for E now")
+        vy_, by_ = v.get("y"), b.get("y"); out_ = []
+        for lx_, lz_, h_, r_ in pl.get("rf") or []:
+            R_ = max(REACH_USE_M, r_) - REACH_MARGIN_M; dy_ = (vy_ + h_ - by_) if (h_ is not None and vy_ is not None and by_ is not None) else 0.0
+            if R_ > abs(dy_): out_.append((lx_, lz_, math.sqrt(R_ * R_ - dy_ * dy_)))
+        return out_
     def reach_any(self, v, b, free_only=False):
         """v59z162 (USER Mimoyecques 2026-11-22 03:12 test: 'a majority of the allied team seemed to jump into water attempting to get into the landing
         craft'. FACTS [V bf42brain.log / BF42AI.log + Maps walking map]: the island spawn points ARE the craft positions - SPAWNHOOK team 2 at
@@ -3718,9 +5291,12 @@ class Crew:
         own radius, 3D from the body position. The passengers that got in stood behind the wing at the side (1004.5,1645.8) = 5.2 m 3D from the rear entry):
         -> [(x, z, reach)] in the vehicle frame for the entries of the wanted seat kind; reach = the ground distance at which the 3D distance is still
         REACH_MARGIN_M inside max(5 m, radius), with the entry height above the bot's body (v y + entry y - bot y) [D margin]"""
-        d = self.data(v); seats = d.get("seats") or []; sp_ = self._seatpos_on(v)   # v59z251 seatpos: seat entries at their PCO
+        d = self.data(v); seats = d.get("seats") or []; sp_ = self._entry_pco(v)   # v59z251 seatpos: seat entries at their PCO (s8t447 + helicopters / learned)
         if seat == "driver": es = d.get("entry_pts") or []
-        else: es = [e_ for s_ in seats[1:] if seat != "gunner" or s_.get("role") == "gunner" for e_ in self._seat_es(s_, sp_)]
+        else:
+            es = [e_ for s_ in seats[1:] if seat != "gunner" or s_.get("role") == "gunner" for e_ in self._seat_es(s_, sp_)]
+            if seat == "passenger" and REACHFREE_ON and any(isinstance(c_, int) and c_ in self.ctx.bots and self.seat_role(c_, self.ctx.bots[c_], v) == "gunner" for c_ in v.get("crew") or ()):   # s8t498: the gun seat is taken
+                es = [e_ for s_ in seats[1:] if s_.get("role") != "gunner" for e_ in self._seat_es(s_, sp_)] or es
         vy, by = v.get("y"), b.get("y"); out = []
         for e_ in es:
             p_ = e_.get("pos") or [0, 0, 0]; R = max(REACH_USE_M, float(e_.get("radius") or 0.0)) - REACH_MARGIN_M
@@ -3732,7 +5308,7 @@ class Crew:
         else the rear entry (USER: approach from the rear), moved 'back' metres outward. v59z114: alt 1 / 2 = BESIDE the entry instead (the
         side nearer 'near' first), ENTRY_SIDE_R of its radius out - see board_step 'ENTRY BESIDE THE HULL'"""
         d = self.data(v); ents = d.get("entry_pts") or [{"pos": [0, 0, -1.2]}]
-        sp_ = self._seatpos_on(v); ss_ = [(s_, self._seat_es(s_, sp_)) for s_ in (d.get("seats") or [])[1:]]   # v59z251 seatpos: seat entries at their PCO
+        sp_ = self._entry_pco(v); ss_ = [(s_, self._seat_es(s_, sp_)) for s_ in (d.get("seats") or [])[1:]]   # v59z251 seatpos: seat entries at their PCO (s8t447 + helicopters / learned)
         other = [e["pos"] for s, es_ in ss_ for e in es_]
         gun_e = [e_["pos"] for s_, es_ in ss_ if s_.get("role") == "gunner" for e_ in es_]
         pas_e = [e_["pos"] for s_, es_ in ss_ if s_.get("role") != "gunner" for e_ in es_]
@@ -3803,7 +5379,7 @@ class Crew:
             p = self.nav.astar_xz(b["x"], b["z"], kp["x"], kp["z"], max_exp=40000) if self.nav is not None else None
             kp["path"] = p if p else [(kp["x"], kp["z"])]
         pth = kp["path"]
-        while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < 0.8: pth.pop(0)
+        legsight.follow(self.nav, i, b, pl, pth, 0.8, now, ctx)   # s8t493 LEGSIGHT
         if not pth: pth.append((kp["x"], kp["z"]))
         pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; self.mover.step(i, b, pl, now); ctx.inc("kitpick_ticks")
         return True
@@ -3845,6 +5421,7 @@ class Crew:
             try:
                 if self.plane_home_team(v, self.cps.owner if self.cps is not None else {}, self.cp_list()) == t: ot_ = t; self.ctx.inc("board_plane_home")
             except Exception as e_: self.ctx.inc("board_plane_home_exc"); (self.ctx.stats.get("board_plane_home_exc", 0) <= 3) and self.ctx.log(f"BOARD plane home failed {e_!r}")
+        if ot_ is None and LCTCREW_ON and self._deck_vehicle_ok(i, b, v, t): ot_ = t   # s8t450 LCTCREW (sim s450a: 'BOARD end bot7: vehicle not ours (crew [])' - the no-team Sherman on the LCT deck want_board offered)
         if ot_ != t: return end("vehicle not ours (crew %s)" % (v.get("crew"),), refuse=True)
         if pl["seat"] == "driver" and self.driver_of(v) is not None:
             f_ = self._ride_free(v) if TRUCKRIDE_ON and self.role(v) in ("jeep", "apc") and self.team(self.driver_of(v)) == t and not pl.get("second") and not pl.get("craft") else None   # s8t429 TRUCKRIDE (5)
@@ -3857,9 +5434,16 @@ class Crew:
             except Exception: ws_ = pl["seat"]; ctx.inc("board_rel_exc")
             if ws_ != pl["seat"]: return end(f"released post - the team's ship release keeps no {pl['seat']} seat for him (now {ws_})")
         if now - pl["t0"] > pl.get("tmax", BOARD_MAX_S): return end("time limit", refuse=True)   # v59h: deck walks set tmax from the path length
-        if ROOFBOARD_ON and v.get("vtype") in PLANE_VTS and not pl.get("craft") and not pl.get("roof_done") and (v.get("speed") or 0.0) < 1.0 and b.get("y") is not None and (pl.get("roof") or v["y"] - b["y"] > ROOF_UP_M):
-            try: rf_ = self._roof_step(i, b, v, pl, now)
-            except Exception as e_x: rf_ = "fail"; ctx.inc("board_roof_exc"); ctx.rn("board_roof_exc") <= 3 and ctx.log(f"ROOFBOARD exception {e_x!r}")
+        if ROOFBOARD_ON and v.get("vtype") in PLANE_VTS and not pl.get("craft") and not pl.get("roof_done") and (v.get("speed") or 0.0) < 1.0 and b.get("y") is not None and (pl.get("roof") or (v["y"] - b["y"] > ROOF_UP_M and not self._on_ground(v))):
+            if ROOFREACH_ON and pl.get("roof") and self._roof_reach(v, pl.get("seat"), b, ROOF_NEAR_M, True):   # s8t443 ROOFREACH: up there and in reach - E now
+                pl["roof_done"] = True; pl["goal"] = None; pl["path"] = None; ctx.inc("board_roof_reach"); rf_ = None
+                ctx.rn("board_roof_reach") <= 30 and ctx.log(f"ROOFREACH bot{i} is up beside the {v['name']} after {now - pl['t0']:.0f} s with a {pl.get('seat')} entry in reach - E there")
+            else:
+                try: rf_ = self._roof_step(i, b, v, pl, now)
+                except Exception as e_x: rf_ = "fail"; ctx.inc("board_roof_exc"); ctx.rn("board_roof_exc") <= 3 and ctx.log(f"ROOFBOARD exception {e_x!r}")
+            if rf_ == "fail" and ROOFREACH_ON and self._roof_reach(v, pl.get("seat"), b, ROOF_NEAR_M, False):   # s8t443 ROOFREACH: the walk failed up on its level - round the hull from here
+                pl["roof_done"] = True; pl["goal"] = None; pl["path"] = None; ctx.inc("board_roof_failnear"); rf_ = None
+                ctx.rn("board_roof_failnear") <= 30 and ctx.log(f"ROOFREACH bot{i}: the roof walk stalled beside the {v['name']} ({math.hypot(v['x'] - b['x'], v['z'] - b['z']):.1f} m, dy {b['y'] - v['y']:+.1f}) - walks round the hull from here")
             if rf_ == "fail": self.refused[v["root"]] = now + ROOF_REFUSE_S; return end(f"stands on a roof {v['y'] - b['y']:.0f} m up - no way there")
             if rf_ == "walk": return
         # v59z114 ENTRY BESIDE THE HULL (USER 2026-11-16: 'Bots cannot board the Opel Blitz'. FACTS [V log, v59z113 - the truck now HAS entry points]:
@@ -3884,7 +5468,7 @@ class Crew:
                 and not (pl.get("shore_craft") and v["root"] not in self.naval.ferry.st and not v["speed"] > 4.0): return end("vehicle left")   # v59z162 (03:12 test: 9 'vehicle left' 03:12:31-47 at the island, first trip 03:13:06): a moored craft bobs
         rep = self.use_rep.get(i)
         if rep and rep[1] >= pl.get("tu_wall", 1e18):
-            pl["tu_wall"] = 1e18; ctx.log(f"BOARD bot{i} use reply: {rep[0]}"); ctx.inc("board_reply_" + (rep[0].split()[0][:12] if rep[0] else "x"))
+            pl["tu_wall"] = 1e18; pl["rep_t"] = rep[1]; ctx.log(f"BOARD bot{i} use reply: {rep[0]}"); ctx.inc("board_reply_" + (rep[0].split()[0][:12] if rep[0] else "x"))
             if rep[0].startswith("wrongteam"): return end("wrongteam (the game refuses this team)", refuse=True)
             m_ = re.search(r"want (driver|gunner) seen (\d+) occ (\d+)", rep[0])   # v58c (DLL v102y): the targeted seat search's own count
             drv_full_ = m_ is not None and m_.group(1) == "driver" and int(m_.group(2)) > 0 and int(m_.group(3)) >= int(m_.group(2))   # s8t328 review: a taken driver seat still ends the plan
@@ -3934,6 +5518,20 @@ class Crew:
                 return
             if r_ == "climb": self.naval.climb_step(i, b, a_); return   # v59: ladder (USER: run up, look up, move forward)
             pl["target"] = a_; pl["wp2d_pts"] = [a_]; self.mover.step(i, b, pl, now); ctx.inc("board_ticks_ship"); return
+        if self.naval is not None and getattr(self.naval, "lctwalk", False):   # s8t455 LCTWALK (rules at naval.LCTWALK_ON): along the deck of a tank landing craft
+            try: lw_ = self.naval.craft_walk(i, b, pl, v, now)
+            except Exception as e_: lw_ = None; ctx.inc("lctwalk_exc"); (ctx.rn("lctwalk_exc") <= 3) and ctx.log(f"LCTWALK failed bot{i} {e_!r}")
+            if lw_ is not None:
+                if lw_[0] == "fail": return end(lw_[1], refuse=True)
+                if lw_[0] == "use":
+                    ctx.send(f"ctl {i} 0 0 {CTL_MS_V} 0 0")
+                    if now - pl["tu"] > BOARD_TRY_S:
+                        if pl["tries"] >= BOARD_TRIES: return end(f"not entered after {BOARD_TRIES} tries", refuse=True)
+                        pl["tu"] = now; pl["tries"] += 1; pl["tu_wall"] = time.time() - 0.05; self.boarded[i] = time.time()
+                        ctx.send(f"use {i} {v['root']} {pl['seat']}" if pl["seat"] in ("driver", "gunner") and str(v["root"]).startswith("0x") else f"use {i}"); ctx.inc("board_use"); ctx.inc("board_use_lct")
+                    return
+                if lw_[0] == "climb": self.naval.climb_step(i, b, lw_[1]); return
+                pl["target"] = lw_[1]; pl["wp2d_pts"] = [lw_[1]]; self.mover.step(i, b, pl, now); return
         if self.role(v) == "submarine" and self.naval is not None and self.naval.sub is not None:
             # v59z60: the entries sit at the hull side (x +-5 m [V data]) - walk ON the deck level with the nearest one, E within SUB_USE_M of it
             # (the DLL's targeted seat search: 5 m); the land planner has no cells on a hull at sea -> straight walk
@@ -4007,7 +5605,7 @@ class Crew:
             sws_b_ = SWS_ON and bool(pl.get("shore_craft")) and pl.get("swim_pt") is not None and self._sws_lcvp(v) and self.bot_swimming(b)   # s8t328: a swimmer's hold line + the other craft near
             hk_ = (round(v["x"], 1), round(v["z"], 1), round(v["fx"], 2), round(v["fz"], 2), g, sws_b_)
             if pl.get("hull_k") != hk_:
-                pl["hull_k"] = hk_; fr_ = hullwalk.Frame(v); d_ = self.data(v); bs_ = self._sws_boxes(v) if sws_b_ else (self._craft_boxes(v) if bb_ else hullwalk.boxes(d_, v.get("vtype")))   # v59z250: the real hull + the other boats
+                pl["hull_k"] = hk_; fr_ = hullwalk.Frame(v); d_ = self.data(v); bs_ = self._sws_boxes(v) if sws_b_ else (self._craft_boxes(v) if bb_ else self._board_boxes(v, d_))   # v59z250: the real hull + the other boats; s8t443 BOARDOUTLINE
                 sl_ = fr_.loc((b["x"], b["z"])); gl_ = fr_.loc(g); g2_ = hullwalk.push_out(bs_, gl_, sl_)
                 if sws_b_:   # s8t328: a swimmer's goal inside the hold line (an older goal set on the quay) goes to its edge; he routes from his nearest edge
                     if g2_ is not None: gl_ = g2_; g2_ = None; ctx.inc("board_sws_goal_out")
@@ -4025,6 +5623,8 @@ class Crew:
                         if ctx.rn("board_hull_goal_reach") <= 40: ctx.log(f"BOARDREACH bot{i} -> {v['name']} {pl['seat']}: approach ({fr_.wld(g3_)[0]:.1f},{fr_.wld(g3_)[1]:.1f}) beside the hull, entry in 3D reach")
                     else: ctx.inc("board_hull_goal_noreach")
                 clr_ = (lambda p_, q_: self.nav._clear(*fr_.wld(p_), *fr_.wld(q_))) if self.nav is not None and hasattr(self.nav, "_clear") else None
+                dm_ = self._deck_boxes(i, b, v, fr_) if LCTFRONT_ON and LCTCREW_ON else None   # s8t454 LCTFRONT (2): round the other vehicles on the craft's deck (the walking map has no deck)
+                if dm_: bs_ = list(bs_) + dm_; clr_ = None; ctx.inc("board_deck_mates")
                 rt_ = hullwalk.route(bs_, sl_, gl_, clr_)
                 if rt_ is None and bb_ and clr_ is not None and DRYBOARD_ON and any(hullwalk._seg_hits(sl_, gl_, q_) for q_ in hullwalk._infl(bs_)):   # v59z251: the straight line crosses a hull and the
                     clr2_ = (lambda p_, q_: self.nav._clear(*fr_.wld(p_), *fr_.wld(q_), r=0.2))   # walking map refused every way round (bot46 / bot62 swam into boat 2's side): its walls with a thin body, then the boxes only
@@ -4053,6 +5653,11 @@ class Crew:
             try:
                 if not (pl["seat"] == "driver" and self._drv_taken(v)):
                     ents_ = self.reach_ents(v, pl["seat"], b)
+                    if ents_ and REACHFREE_ON:   # s8t478 REACHFREE (rule at REACHFREE_ON)
+                        fe_ = self._reach_free(i, v, pl, b)
+                        if fe_ is not None:
+                            if fe_ != ents_: ctx.inc("board_reachfree_cut")
+                            ents_ = fe_
                     if ents_:
                         lx_, lz_ = hullwalk.Frame(v).loc((b["x"], b["z"]))
                         if any(math.hypot(lx_ - e_[0], lz_ - e_[1]) <= e_[2] for e_ in ents_):
@@ -4100,7 +5705,7 @@ class Crew:
             if not p: return end("no path", refuse=True)
             pl["path"] = p
         pth = pl["path"]
-        while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < 0.8: pth.pop(0)
+        legsight.follow(None if pl.get("dry_pt") is not None or pl.get("shore_craft") else self.nav, i, b, pl, pth, 0.8, now, ctx)   # s8t493 LEGSIGHT (a dry / shore walk has its own map)
         if not pth: pth.append(g)
         if SEAMSTEP_ON and pl.get("dry_pt") is not None and self._seam_step(i, b, pl, pth[0], now): return   # s8t355: a seam on the dry walk (jump over / bad seam)
         pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; self.mover.step(i, b, pl, now); ctx.inc("board_ticks")
@@ -4113,9 +5718,20 @@ class Crew:
         if not v.get("mobile"): return False                                 # vehicle list listed them - 'no gun fields' -> E -> out after ~1 s)
         if self.role(v) is None: return False   # v59c: no brain controller (plane / landing craft / sub) - never driven as a 'tank' (native_seat)
         if b.get("veh") == v["root"]: return True
-        if self.role(v) == "arty" and b.get("gun") is not None: return True
+        if self.role(v) == "arty" and b.get("gun") is not None:
+            if ARTYMG_ON and self.arty_mg_seats(v): self.ctx.inc("crew_arty_mgseat"); return False   # s8t476 ARTYMG: an MG seat - the vehicle-gun code
+            return True
         if b.get("gun") is not None and self.pax_gunseat(i, b, v): return True   # v59z230: a passenger seat with personal-weapon fields (FH LVT4 seats 4-6)
         return b.get("gun") is None   # passenger seat (no gun parts)
+    def arty_mg_seats(self, v):
+        """s8t476 ARTYMG: artillery vehicle v carries its artillery gun (a slow weapon) in the DRIVER seat and only fast guns in the other seats (FH Sherman105)"""
+        n = (v.get("name") or "").lower(); c = self.__dict__.setdefault("_amg", {})
+        if n not in c:
+            ss = (self.data(v) or {}).get("seats") or []
+            dw_ = [w for w in ((ss[0].get("weapons") if ss else None) or []) if w.get("projectile")]
+            gw_ = [w for q in ss[1:] for w in (q.get("weapons") or []) if w.get("projectile")]
+            c[n] = bool(dw_) and any((w.get("rof") or 0.0) < FLAK_ROF_MIN for w in dw_) and bool(gw_) and all((w.get("rof") or 0.0) >= FLAK_ROF_MIN for w in gw_)
+        return c[n]
     def pax_gunseat(self, i, b, v=None):
         """v59z230 / s8t330 PASSENGER SEATS WITH GUN FIELDS (USER 2026-12-02 FH Iwo Jima: 'Passengers in the LVT4's aren't getting out. They should get out in
         combat (so the seats 4-5-6, and sometimes 2 and 3 if extra infantry is needed on foot)'). FACTS [V bf42brain.log 12-02 14:02-14:10 + replay
@@ -4125,10 +5741,15 @@ class Crew:
         five men aboard (replay: seats 2-5 taken t 216-366 s, nobody out until the round ended at t 497), and the gunner module kept them seated. -> True
         when bot i sits in a non-driver seat with gun fields whose limits are at least PAX_YAW_SPAN / PAX_PITCH_SPAN wide and match no weapon seat of the
         vehicle data (gunner.seat_of), the data has a passenger seat and the vehicle is not artillery [D: the spans keep a real gun seat the matcher
-        missed (v59z139 yaw 0/0) out]"""
+        missed (v59z139 yaw 0/0) out]
+        s8t504 PAXSEAT. FACTS [V SEATMATCH lines of 120 logs]: most benches have a smaller pitch span - gmc / Frz_Bus / Opelblitz / Willy / Kubelwagen / Type94 (-110, 110, -40, 10), Latil_MG (-70, 70, -35, 5), M113
+        (-90, 90, -40, 45), T63 (-25, 25, -30, 0) - and their men counted as gunners: 'load -> transport: 0 passengers aboard' with five men in the bus, nobody got out at the drop / under fire (3 buses lost with 6, 6
+        and 4 men, Amiens 2026-12-22). RULE [D] (switch paxseat): limits at least PAXSEAT_YAW x PAXSEAT_PITCH wide that differ by PAXSEAT_ERR deg or more (sum of the four) from every gun seat of the data"""
         if b.get("gun") is None: return False
         lim = b.get("glim")
-        if not lim or len(lim) < 4 or abs(lim[1] - lim[0]) < PAX_YAW_SPAN or abs(lim[3] - lim[2]) < PAX_PITCH_SPAN: return False
+        if not lim or len(lim) < 4: return False
+        wide_ = abs(lim[1] - lim[0]) >= PAX_YAW_SPAN and abs(lim[3] - lim[2]) >= PAX_PITCH_SPAN
+        if not wide_ and not (PAXSEAT_ON and abs(lim[1] - lim[0]) >= PAXSEAT_YAW and abs(lim[3] - lim[2]) >= PAXSEAT_PITCH): return False
         v = v or self.vehicle_of_bot(i)
         if v is None or b.get("veh") == v.get("root") or self.role(v) in ("arty", None) or not v.get("mobile"): return False   # review: no brain controller (planes / craft) -> never a crew passenger
         if not any((s_ or {}).get("role") == "passenger" for s_ in (self.seats(v) or [])[1:]): return False
@@ -4137,6 +5758,11 @@ class Crew:
         try: W_, st_ = gm_.seat_of(i)
         except Exception: self.ctx.inc("crew_pax_gunseat_exc"); return False
         ok_ = W_ is not None and W_.get("root") == v.get("root") and st_ is None
+        if ok_ and not wide_:   # s8t504 PAXSEAT: a gun seat whose data are only a little off stays a gun seat
+            for s_ in (self.seats(v) or [])[1:]:
+                if (s_ or {}).get("role") != "gunner" or not s_.get("weapons") or s_.get("yaw") is None: continue
+                y_, p_ = s_.get("yaw") or {}, s_.get("pitch") or {}
+                if abs((y_.get("min") or 0.0) - lim[0]) + abs((y_.get("max") or 0.0) - lim[1]) + abs((p_.get("min") or 0.0) - lim[2]) + abs((p_.get("max") or 0.0) - lim[3]) < PAXSEAT_ERR: return False
         if ok_ and (i, v.get("root")) not in self.__dict__.setdefault("_paxlog", set()):
             self._paxlog.add((i, v.get("root"))); self.ctx.inc("crew_pax_gunseat")
             if len(self._paxlog) <= 60: self.ctx.log(f"SEATPAX bot{i} {v.get('name')}: seat with gun fields, limits {lim}, no weapon seat in the data -> passenger (gets out at the drop / in combat, fires his own weapon riding)")
@@ -4212,7 +5838,7 @@ class Crew:
         self.ctx.log(f"RCLEAR ask: the empty {ov.get('name')} at ({ov['x']:.0f},{ov['z']:.0f}) holds bot{i}'s {v.get('name')} at ({x:.0f},{z:.0f}) hd {hull:.0f} - a man of team {t} drives it to ({g[0]:.0f},{g[1]:.0f})")
     def rclear_exit(self, q, bv, now):
         """nobody on foot came: one man of the held vehicle gets out for it (a non-driver first; the driver only alone), none with a known enemy within RCLEAR_SAFE_M"""
-        q["exit"] = -1; cb = self.crew_bots(bv); drv = self.driver_of(bv)
+        q["exit"] = -1; cb = [c for c in self.crew_bots(bv) if c not in (q.get("not") or ())]; drv = self.driver_of(bv)   # s8t436: not the one who failed
         others = [c for c in cb if c != drv]; pick = others[0] if others else (drv if drv in cb else None)
         if pick is None or self.jeep_threat_near(bv, q["team"], now, RCLEAR_SAFE_M) is not None:
             self.ctx.inc("rclear_noexit"); self.ctx.log(f"RCLEAR {q['name']}: nobody on foot within {RCLEAR_NEAR_M:.0f} m and nobody of the {bv.get('name')} gets out ({'an enemy near' if pick is not None else 'no crew'})"); return
@@ -4226,6 +5852,17 @@ class Crew:
         if w is not None and q.get("phase") == "drive" and (self.ctx.bots.get(w) or {}).get("veh") == r_: self.request_exit(w, f"roadclear over ({why})", now, r_)
         if q.get("home") is not None and q.get("exit") not in (None, -1): self.rclear_home[q["exit"]] = (q["home"], now + RCLEAR_HOME_S)
         q["phase"] = "over"
+    def _on_ground(self, v):
+        """s8t436 (FACT [V Op Hastings 23:32 round]: 4 of 11 men a helicopter ordered aboard turned back with 'stands on a roof' - it stood on the slope above them or was still
+        settling): the plane / helicopter v is on or just over the terrain, or comes down at a pick-up spot"""
+        if not _HELIGROUP: return False
+        a_ = getattr(getattr(self, "naval", None), "air", None)
+        try:
+            if a_ is None: return False
+            s_ = a_.st.get(self.driver_of(v)) or {}
+            if s_.get("heli") and s_.get("root") == v["root"] and s_.get("phase") == "pickup": return True
+            return v["y"] - a_.ground_h(v["x"], v["z"]) < 3.0
+        except Exception: self.ctx.inc("board_onground_exc"); return False
     def rclear_tick(self, now):
         """once per loop: road-clear jobs - the walk, the seat, the drive, their ends"""
         if not RCLEAR_ON or not self.rclear: return
@@ -4254,6 +5891,10 @@ class Crew:
                         why = "wrong seat"
                 elif bw is None or not pl_ or pl_.get("state") != "BOARD" or pl_.get("rclear") != r_: why = "the walk ended"
             elif ph == "drive" and sv != r_: why = "done" if q.get("moved") else "the driver left"
+            if ROADAGAIN_ON and why == "the walk ended" and q.get("tries", 1) < RCLEAR_TRIES:   # s8t436 ROADAGAIN
+                q["tries"] = q.get("tries", 1) + 1; q.setdefault("not", set()).add(w); q["who"] = None; q["phase"] = "ask"; why = None; self.ctx.inc("rclear_again")
+                if q.get("exit") in (w, -1): q["exit"] = None
+                self.ctx.log(f"RCLEAR {q.get('name')}: bot{w} did not get there ({now - q['t0']:.0f} s after the ask) - someone else goes (try {q['tries']})")
             if why is not None: self.rclear_end(r_, q, why, now)
     def rclear_board(self, i, b, pl, now):
         """bf42brain (a bot on foot, no enemy in sight, before want_board): a road-clear walk or the way back to its own vehicle -> True if a BOARD plan started"""
@@ -4271,7 +5912,7 @@ class Crew:
         if not self.rclear: return False
         t = self.team(i); best = None
         for r_, q in self.rclear.items():
-            if q.get("done") is not None or q.get("phase") != "ask" or q.get("team") != t: continue
+            if q.get("done") is not None or q.get("phase") != "ask" or q.get("team") != t or i in (q.get("not") or ()): continue
             ov = self.veh.v.get(r_)
             if ov is None: continue
             d = math.hypot(ov["x"] - b["x"], ov["z"] - b["z"])
@@ -4310,6 +5951,13 @@ class Crew:
         if h0 is None or now - h0 > MORT_HOLD_S + MORT_OFF_S: h0 = st["mort_h0"] = now
         if now - h0 > MORT_HOLD_S: self.ctx.inc("crew_mort_hold_off"); return None
         return (mf_[0] if ff_ else st.get("gun_want_hd") if w_ else None,)
+    def noway_out(self, v, st, role, tgt, now):
+        """s8t509 NOWAYOUT (rule at NOWAYOUT_ON): this truck / tank stands in a place no route leads out of"""
+        np0 = st.get("nopath_t0")
+        if not NOWAYOUT_ON or np0 is None or role not in ("apc", "tank", "td") or now - np0 <= NOWAY_EXIT_S or st.get("path"): return False
+        if st.get("nopath_n", 1 << 30) > POCKET_EXP or st.get("noplan", 0.0) - np0 < NOWAY_TWICE_S or now - st.get("noplan", 0.0) > NOWAY_EXIT_S: return False   # a pocket, found shut twice, lately
+        if st.get("spd", 0.0) >= 1.0 or (v.get("speed") or 0.0) >= 1.0 or st.get("wayout") or (tgt is not None and tgt.get("seen")): return False
+        return not (self.data(v).get("amphibious") and self.veh_wet(v)) and not self.rclear_by(v)
     def rclear_by(self, v):
         """a road-clear job runs for this held vehicle (its crew does not VABANDON meanwhile)"""
         return RCLEAR_ON and any(q.get("done") is None and q.get("by") == v.get("root") for q in self.rclear.values())
@@ -4366,6 +6014,8 @@ class Crew:
             ev = self.veh.v.get(q["key"])
             if ev is None or q["hp"] is None: self.ctx.inc("crew_hit_gone"); continue
             hit = ev.get("hp") is not None and ev["hp"] < q["hp"] - 0.5
+            if self.tpos is not None: self.tpos.shot(q["i"], hit)   # s8t489: a firing position from which nothing hits is left
+            if hit and self.killers is not None: self.killers.shot(q["i"], ev, now)   # s8t498 TOPKILLER
             if q.get("arm", True): self.ctx.inc("crew_hit" if hit else "crew_miss")   # armour (the v53t counters keep their meaning)
             else:   # v58r (USER 2026-11-02: log tank shots at AT guns; s7t40: 96 Grant shots at Pak40s, none checked): crew_hit_gun / crew_miss_gun + per 50 m band
                 band = int(q["d"] // 50) * 50; self.ctx.inc("crew_hit_gun" if hit else "crew_miss_gun"); self.ctx.inc(f"crew_{'hit' if hit else 'miss'}_gun_{band}")
@@ -4389,9 +6039,17 @@ class Crew:
                 self.ctx.inc("post_exc")
                 if self.ctx.rn("post_exc") <= 3: self.ctx.log(f"POST exception {e_!r}")
         self.shot_check(now); self.drive_sum(now)   # v59z215
+        if self.killers is not None:   # s8t498
+            try: self.killers.tick(now)
+            except Exception as ex: self.ctx.inc("killer_exc"); (self.ctx.log(f"TOPKILLER exception {ex!r}") if self.ctx.stats["killer_exc"] <= 3 else None)
+        try: self._wake_tick(now)   # s8t453 VEHWAKE clock
+        except Exception as ex: self.ctx.inc("crew_wake_exc"); (self.ctx.log(f"VEHWAKE clock exception {ex!r}") if self.ctx.stats["crew_wake_exc"] <= 3 else None)
         if self.dmem is not None:   # s8t427
             try: self.dmem.tick(now)
             except Exception as ex: self.ctx.inc("drivemem_exc"); (self.ctx.log(f"DRIVEMEM exception {ex!r}") if self.ctx.stats["drivemem_exc"] <= 3 else None)
+        if self.tpos is not None:   # s8t489 TANKPOS
+            try: self.tpos.tick(now)
+            except Exception as ex: self.ctx.inc("tankpos_exc"); (self.ctx.log(f"TANKPOS exception {ex!r}") if self.ctx.stats["tankpos_exc"] <= 3 else None)
         try: self.at_tick(now)
         except Exception as ex: self.ctx.inc("crew_at_exc"); (self.ctx.log(f"ATSET exception {ex!r}") if self.ctx.stats["crew_at_exc"] <= 3 else None)
         try: self.escorts_tick(now)
@@ -4400,7 +6058,14 @@ class Crew:
         except Exception as ex: self.ctx.inc("rclear_exc"); (self.ctx.log(f"RCLEAR exception (tick) {ex!r}") if self.ctx.stats["rclear_exc"] <= 3 else None)
         for i in [i for i in self.bs if (self.ctx.bots.get(i) or {}).get("veh") in (None, "0x00000000", "0")]:
             s = self.bs.pop(i); self.exit_req.pop(i, None); self.ctx.log(f"CREW bot{i} left the {s['role']} seat after {now - s['t0']:.0f} s")
+            if hasattr(self.ctx, "foot_slots"): self.ctx.foot_slots(i)   # s8t490 STALESTEER (rule in core.py)
         for r in [r for r in self.vs if r not in self.veh.v]: self.vs.pop(r)
+        if VSREUSE_ON:   # s8t480 VSREUSE: a root the game gave to another vehicle (vehicles.VEHREUSE counts its generation) starts a new mission state
+            rg_ = self.veh.__dict__.get("rgen") or {}
+            for r, s_ in list(self.vs.items()):
+                g_ = rg_.get(r, 0)
+                if "_gen" not in s_: s_["_gen"] = g_
+                elif s_["_gen"] != g_: self.vs.pop(r); self.ctx.inc("crew_vs_reuse")
         for i, (t_, want, vn, root) in list(self.seat_wait.items()):   # v53g: which seat the game gave (B 25 == root -> driver)
             b = self.ctx.bots.get(i) or {}; sv = b.get("veh"); age = time.time() - t_
             if sv not in (None, "0x00000000", "0"):
@@ -4422,12 +6087,18 @@ class Crew:
             # whose goal kept changing re-started its searches in front of the others; waits of 40-65 s [V FH log])
             js_ = [st for st in self.vs.values() if st.get("job")]
             if not js_: return
+            rc_ = getattr(self.vn, "rc", None)
+            if rc_ is not None and rc_.ready():   # s8t442 SECONDCORE: every waiting search goes to the route helper at once / its answer is taken; only what must be done here is sliced below
+                for s_ in sorted(js_, key=lambda s_: s_.get("plan_t", 0.0)):
+                    if not s_["job"].get("loc"): self.plan_step(s_, 1)
+                js_ = [st for st in self.vs.values() if st.get("job") and st["job"].get("loc")]
+                if not js_: return
             t0_ = time.perf_counter(); n_ = 0
             while js_ and n_ < (PLANQ_MAX_JOBS if PLANQ_ON else 1):
                 s_ = min(js_, key=lambda s_: s_.get("plan_t", 0.0)); self.plan_step(s_, 1500); n_ += 1   # [D] one slice per loop (ARCHITECTURE 0: loop budget)
                 # s8t421 PLANQUEUE: a search that finished early leaves the rest of the slice time (PLANQ_SLICE_MS) to the next in the queue
                 if s_.get("job") is not None or (time.perf_counter() - t0_) * 1000.0 >= PLANQ_SLICE_MS: break
-                js_ = [st for st in self.vs.values() if st.get("job")]
+                js_ = [st for st in self.vs.values() if st.get("job") and (rc_ is None or st["job"].get("loc") or not rc_.ready())]
             nq_ = len(js_) if js_ else 0
             if PLANQ_ON and nq_ >= PLANQ_LOG_N and time.time() - self.__dict__.get("_pq_log", 0.0) > PLANQ_LOG_S:
                 self._pq_log = time.time(); s_ = min(js_, key=lambda s_: s_.get("plan_t", 0.0)); j_ = s_.get("job") or {}
@@ -4435,13 +6106,22 @@ class Crew:
                              f"first {s_.get('name')} {s_.get('plan_why')} {j_.get('n', 0)} expansions{' (smoothing)' if j_.get('sm') is not None else ''}")
     # ---------------------------------------------------------------- driving
     def vstate(self, v):
-        st = self.vs.get(v["root"])
+        st = self.vs.get(v["root"]); rg_ = (getattr(self.veh, "rgen", None) or {}).get(v["root"], 0)
+        if st is not None and st.get("rgen", 0) != rg_: st = None; self.ctx.inc("crew_vstate_reuse")   # s8t475 VEHREUSE (brainlib/vehicles.py): another vehicle on this object now
         if st is None: st = self.vs[v["root"]] = dict(name=v["name"], mode=None, path=None, job=None, goal=None, t_mode=time.time(), odo=0.0, last_xz=None,
-                                                    stuck=None, back_until=0.0, unstick_n=0, halt_until=0.0, bound0=0.0, drop=0.0, spd=0.0, hd_prev=None)
+                                                    stuck=None, back_until=0.0, unstick_n=0, halt_until=0.0, bound0=0.0, drop=0.0, spd=0.0, hd_prev=None, rgen=rg_)
         return st
     def cp_list(self):
         return {n: (c[0], c[1], c[2] if len(c) > 2 else 15.0) for n, c in (self.nav.cps.items() if self.nav is not None else [])}
-    def objective(self, t, v, role, now):
+    def ride_near(self, i, t, v, now):
+        """s8t498 RIDEFAR (rule at RIDEFAR_ON): the point jeep / truck v would go to with bot i in it is the place where it stands"""
+        at_ = getattr(self, "ammo", None); dr_ = self.driver_of(v)
+        if (at_ is not None and at_.seat(v) is not None) or "H" in (v.get("crew") or []): return False
+        if dr_ is not None and dr_ != i: c = (self.cp_list() or {}).get((self.vs.get(v["root"]) or {}).get("cp"))
+        else: _, c = self.objective(t, v, "jeep", now, who=i)
+        return c is not None and math.hypot(c[0] - v["x"], c[1] - v["z"]) <= max(c[2] * 0.8, JEEP_DROP_M) + JEEP_ARRIVE_M
+    def objective(self, t, v, role, now, who=None):
+        """the point vehicle v goes to -> (name, (x, z, radius)); who = a man who thinks of driving it (s8t498: his choice is only asked, the vehicle's memory stays as it is)"""
         cps = self.cp_list(); own = self.cps.owner if self.cps is not None else {}
         if not cps: return None, None
         enemy_known = self.known_enemies(t, now)
@@ -4464,10 +6144,15 @@ class Crew:
                 # lift to the next flag; [V log 20:50:11] 'VJEEP Willy target point Axis_Bunker ... 1226 m' - the old rule took the point with
                 # the fewest known enemies farthest from them, the long flank): the driver's own squad task point when it is one to take, else
                 # the nearest point to take, each known enemy within 80 m of it counting JEEP_DEF_PEN_M [D]
-                cm_ = getattr(self.ctx, "cmd", None); dj_ = self.driver_of(v); tp_ = None
+                cm_ = getattr(self.ctx, "cmd", None); dj_ = self.driver_of(v) if who is None else who; tp_ = None
                 if cm_ is not None and isinstance(dj_, int):
                     try: tp_ = cm_.task_for(dj_, now)
                     except Exception: tp_ = None
+                # s8t506 JEEPOBJ. FACT [V audit, offline call with the positions of g527 03:36:48]: in the tick a driver sits down he is not yet in v['crew'] (177 of 192 jeep boardings): no task point, the nearest point was stored as the
+                # vehicle's goal and the 30 % rule below kept it against the squad's point: escoville (355 m) instead of cagny (519 m) for the whole ride; squad leaders' jeeps drove elsewhere 236 of 610 s. RULE [D] (switch jeepobj): without a
+                # driver nothing is stored; the squad's point replaces a goal held for JEEPOBJ_S
+                if JEEPOBJ_ON and who is None and dj_ is None:
+                    n = min(foe, key=lambda k: math.hypot(foe[k][0] - v["x"], foe[k][1] - v["z"]) + JEEP_DEF_PEN_M * enemies_near(foe[k])); self.ctx.inc("crew_jeep_nodriver"); return n, foe[n]
                 if tp_ in foe: n = tp_; self.ctx.inc("crew_jeep_squad_point")
                 else:
                     n = min(foe, key=lambda k: math.hypot(foe[k][0] - v["x"], foe[k][1] - v["z"]) + JEEP_DEF_PEN_M * enemies_near(foe[k])); self.ctx.inc("crew_jeep_near_point")
@@ -4478,22 +6163,38 @@ class Crew:
                     return math.hypot(c[0] - v["x"], c[1] - v["z"]) + TANK_DEF_PEN_M * enemies_near(c) + (TANK_UNREACH_PEN_M if bad else 0.0) - (TANK_MAIN_M if (getattr(self.ctx, "cmd_main", None) or {}).get(t) == k else 0.0)   # v59z214: the commander's main effort
                 n = min(foe, key=tsc)
             else: n = min(foe, key=lambda k: math.hypot(foe[k][0] - v["x"], foe[k][1] - v["z"]))
-            st = self.vs.get(v["root"])   # [D] hysteresis: keep the current objective while it is still not ours unless another is 30 % nearer
+            st = self.vs.get(v["root"]) if who is None else None   # [D] hysteresis: keep the current objective while it is still not ours unless another is 30 % nearer
             if st is not None:
                 o = st.get("obj")
                 sc_ = tsc if role == "tank" else (lambda k: math.hypot(foe[k][0] - v["x"], foe[k][1] - v["z"]))   # v59z52: tanks compare their own score (sim: BigBASE <-> midbase flips)
-                if o in foe and o != n and sc_(n) > 0.7 * sc_(o): n = o
+                if o in foe and o != n and sc_(n) > 0.7 * sc_(o) and not (JEEPOBJ_ON and role == "jeep" and n == tp_ and now - st.get("obj_t", -1e9) >= JEEPOBJ_S): n = o
                 if role == "tank" and o in foe and o != n and now - st.get("obj_t", -1e9) < TANK_OBJ_KEEP_S: n = o; self.ctx.inc("crew_obj_keep")   # v59z53
                 if n != o: st["obj_t"] = now
                 st["obj"] = n
             return n, foe[n]
         mine = {n: c for n, c in cps.items() if own.get(n) == t and only_.get(n) in (None, 0, 3 - t)} or {n: c for n, c in cps.items() if own.get(n) == t}   # all ours: defend the one most threatened / nearest the enemy (v59z41: one the enemy can take)
-        n = max(mine, key=lambda k: (enemies_near(mine[k], 150.0), -math.hypot(mine[k][0] - v["x"], mine[k][1] - v["z"]))) if mine else None
+        if role == "jeep" and JEEPDEF_ON and len(mine) > 1:   # s8t506 JEEPDEF
+            cm_ = getattr(self.ctx, "cmd", None); dj_ = self.driver_of(v) if who is None else who
+            try: tp_ = cm_.task_for(dj_, now) if cm_ is not None and isinstance(dj_, int) else None
+            except Exception: tp_ = None
+            if tp_ in mine: self.ctx.inc("crew_jeep_squad_def"); return tp_, mine[tp_]
+        fd_ = None
+        if DEFFRONT_ON and len(mine) > 1:   # s8t478 DEFFRONT (rule at DEFFRONT_ON): the front point first
+            eh_ = [c for k, c in cps.items() if own.get(k) == 3 - t] or ([(sum(e[0] for e in enemy_known) / len(enemy_known), sum(e[1] for e in enemy_known) / len(enemy_known))] if enemy_known else [])
+            if eh_: fd_ = {k: min(math.hypot(mine[k][0] - c[0], mine[k][1] - c[1]) for c in eh_) for k in mine}
+        if fd_ is not None: n = max(mine, key=lambda k: (enemies_near(mine[k], 150.0), -fd_[k], -math.hypot(mine[k][0] - v["x"], mine[k][1] - v["z"])))
+        else: n = max(mine, key=lambda k: (enemies_near(mine[k], 150.0), -math.hypot(mine[k][0] - v["x"], mine[k][1] - v["z"]))) if mine else None
+        if fd_ is not None and n is not None:
+            self.ctx.inc("crew_deffront")
+            n0_ = max(mine, key=lambda k: (enemies_near(mine[k], 150.0), -math.hypot(mine[k][0] - v["x"], mine[k][1] - v["z"])))
+            if n0_ != n:
+                self.ctx.inc("crew_deffront_moved"); sv_ = self.vs.get(v["root"]) if who is None else None
+                if sv_ is not None and sv_.get("df_log") != n and self.ctx.rn("crew_deffront_log") <= 12: sv_["df_log"] = n; self.ctx.inc("crew_deffront_log"); self.ctx.log(f"DEFFRONT {v.get('name')} team {t}: defends {n} ({fd_[n]:.0f} m from the enemy's nearest point), not {n0_} ({fd_[n0_]:.0f} m) - the front point first")
         # v59z118 (FACT [V sim Iwo 300 s with the new goal sources]: 20 GOALFLIP lines, all 'overwatch' - Chi-has sent between two of their own
         # points ~250 m apart, back within 2-23 s: the point to defend was re-chosen every tick by the count of known enemies within 150 m, with
         # no hysteresis (the attack branch above has one)): the defended point is kept DEF_OBJ_KEEP_S, and after that until another point
         # has DEF_OBJ_MORE more known enemies near it [D]
-        st = self.vs.get(v["root"])
+        st = self.vs.get(v["root"]) if who is None else None
         if n is not None and st is not None:
             o = st.get("dobj")
             if o in mine and o != n and (now - st.get("dobj_t", -1e9) < DEF_OBJ_KEEP_S or enemies_near(mine[n], 150.0) < enemies_near(mine[o], 150.0) + DEF_OBJ_MORE):
@@ -4509,13 +6210,47 @@ class Crew:
             th_ = so_.stop_tick(i, v, now)   # braking first (phase 'stop'), then out of the seat
             if th_ is not None: self.ctl_drive(i, s, th_, 0.0, now); return
             so_.step(i, b, now); self.ctl_drive(i, s, 0.0, 0.0, now); return
+        if LCTCREW_ON and self.naval is not None and self._deck_hold(v, now):   # s8t450 LCTCREW (rules at LCTCREW_ON): on a floating craft's deck - wait for the beach and the ramp
+            self.ctl_drive(i, s, 0.0, 0.0, now); self.ctx.inc("lct_deck_hold")
+            if self.ctx.rn("lct_deck_hold") == 1: self.ctx.log(f"LCTCREW bot{i} {v.get('name')} on a landing craft's deck at ({v['x']:.0f},{v['z']:.0f}): holds until it is beached with its ramp down")
+            return
+        if SHOREFIRST_ON and self.naval is not None and getattr(self.nav, "wl", None) is not None and v.get("y") is not None and not self.amphibious(v):   # s8t462 SHOREFIRST (2c): the hull's own track
+            tr_ = self.__dict__.setdefault("_wtr", {}).setdefault(v["root"], [])
+            if self.nav.wl - v["y"] <= DEEP_OK_UNDER_M and (not tr_ or now - tr_[-1][2] >= TRAIL_DT_S):
+                tr_.append((v["x"], v["z"], now))
+                while tr_ and now - tr_[0][2] > TRAIL_S: tr_.pop(0)
+        if LCTFRONT_ON and LCTCREW_ON and self.naval is not None and self.naval.sea is not None:   # s8t454 LCTFRONT (4)
+            of_ = self._deck_off(v, now)
+            if of_ is not None:
+                if not of_[2]: self.ctl_drive(i, s, 0.0, 0.0, now); return
+                e_ = wrap(math.degrees(math.atan2(of_[0] - v["x"], of_[1] - v["z"])) - _vh.hull_hd(b, v, now)); self.ctx.inc("lct_off_drive")
+                th_ = OFF_PIVOT_THR if (REEFSAFE_ON and abs(e_) > OFF_PIVOT_DEG) else 1.0   # s8t460 REEFSAFE: a tight turn off the ramp
+                sr_ = max(-1.0, min(1.0, e_ / STEER_FULL_DEG)) * self._sign(v, 1)
+                if RAMPTURN_ON:   # s8t463 RAMPTURN (b): the player's drive-off - full throttle with the steer, the throttle let off only above OFF_MAX_V
+                    vf_ = v.get("vx", 0.0) * v.get("fx", 0.0) + v.get("vz", 0.0) * v.get("fz", 0.0)
+                    th_ = 0.0 if vf_ > OFF_MAX_V else 1.0; self.ctx.inc("lct_off_fast_coast" if th_ == 0.0 else "lct_off_full")
+                elif SHOREFIRST_ON:   # s8t462 SHOREFIRST (1): crawl off the ramp, brake into the turn
+                    vf_ = v.get("vx", 0.0) * v.get("fx", 0.0) + v.get("vz", 0.0) * v.get("fz", 0.0)
+                    if abs(e_) > OFF_PIVOT_DEG and vf_ > OFF_RUN_V + OFF_BRAKE_DV: th_, sr_ = -1.0, 0.0; self.ctx.inc("lct_off_brake_turn")
+                    elif abs(e_) > OFF_PIVOT_DEG and vf_ > OFF_TURN_V: th_ = 0.0; self.ctx.inc("lct_off_coast_turn")   # (sim s462 3: braking with the steer off in every turn tick = 36 s drive-offs) - it turns while it slows
+                    elif abs(e_) <= OFF_PIVOT_DEG and vf_ > OFF_RUN_V + OFF_BRAKE_DV: th_, sr_ = -1.0, 0.0; self.ctx.inc("lct_off_brake_run")
+                    elif abs(e_) <= OFF_PIVOT_DEG and vf_ > OFF_RUN_V: th_ = 0.0; self.ctx.inc("lct_off_coast")
+                self.ctl_drive(i, s, th_, sr_, now); return
+        if DEEPESC_ON and self.naval is not None and self.vn is not None and getattr(self.vn, "fordc", None) is not None:   # s8t460 DEEPESC (rules at DEEPESC_ON)
+            try: de_ = self._deep_escape(i, b, v, now)
+            except Exception as e_:
+                de_ = None; self.ctx.inc("deepesc_exc")
+                if self.ctx.rn("deepesc_exc") <= 3: self.ctx.log(f"DEEPESC exception {e_!r}")
+            if de_ is not None: self.ctl_drive(i, s, de_[0], de_[1], now); return
         ctx = self.ctx; t = self.team(i); role = self.role(v) or "tank"; st = self.vstate(v); d = self.data(v); seats = self.seats(v)
-        hull = b["hd"]; b["vhd"] = hull
+        hull = _vh.hull_hd(b, v, now, self.ctx); b["vhd"] = hull   # s8t477 HULLHD: the driver row's heading unless this type's driver looks along its turret
         x, z = b.get("ox", v["x"]), b.get("oz", v["z"])
         if st["last_xz"] is not None:
             dt = max(1e-3, now - st["last_t"]); step = math.hypot(x - st["last_xz"][0], z - st["last_xz"][1])
             st["spd"] = 0.7 * st["spd"] + 0.3 * step / dt; st["odo"] += step
             if st["hd_prev"] is not None and dt > 0.02:
+                if STEERWATER_ON:   # s8t459: way on along the hull (+ ahead) for the afloat steering samples
+                    hr0_ = math.radians(hull); st["fwd"] = 0.6 * st.get("fwd", 0.0) + 0.4 * ((x - st["last_xz"][0]) * math.sin(hr0_) + (z - st["last_xz"][1]) * math.cos(hr0_)) / dt
                 hr_ = wrap(hull - st["hd_prev"]) / dt; self._learn_steer(st, v, hr_, now)
                 st["hrate"] = 0.6 * st.get("hrate", 0.0) + 0.4 * max(-150.0, min(150.0, hr_))   # v59z114: smoothed hull turn rate (STEER_LEAD_S)
         st["last_xz"], st["last_t"], st["hd_prev"] = (x, z), now, hull
@@ -4527,10 +6262,7 @@ class Crew:
             ctx.inc("tank_drv_ticks")
             if st["spd"] > 3.0: ctx.inc("tank_drv_moving")
         if self.vn:   # v54c: drive-throughs of learned cells (evidence against them next round)
-            kc_ = self.vn.k(x, z)
-            if kc_ != st.get("cell_k"):
-                st["cell_k"] = kc_
-                if kc_ in self.vn.prior or kc_ in self.vn.ev: self.vn.note_pass(kc_); ctx.inc("vlearn_pass")
+            _pp509.step(self.vn, st, x, z, now, ctx.inc)   # s8t509 PASSPROOF: counts when the vehicle got through
         if now - s["tl"] > (2.0 if self.n_drv < 600 else 5.0) and self.n_drv < 2400:   # v54: own budget (s7t19: the shared 600 ran out at 2 min)
             self.n_drv += 1; s["tl"] = now
             ctx.log(f"VDRV bot{i} {v['name']} {role} mode {st['mode']} pos ({x:.1f},{z:.1f}) B-hd {hull:.0f} vehs-hd {hd_of(v['fx'], v['fz']):.0f} vehs-pos ({v['x']:.1f},{v['z']:.1f}) spd {st['spd']:.1f} hp {v.get('hp')} goal {st.get('goal')} path {len(st['path'] or []) if st.get('path') else st.get('job') and 'planning'} steer-sign {self._sign(v, 1)}/{self._sign(v, -1)} ctl {st.get('cmd_thr', 0.0):+.0f}/{st.get('cmd_steer', 0.0):+.2f} why {st.get('why')} gun {'yes' if b.get('gun') is not None else 'no'} src {st.get('gsrc')}" + (f" halt {st.get('halt_why')}" if st.get('halt_why') else ""))
@@ -4538,13 +6270,16 @@ class Crew:
         # ---- gun (tank / TD driver seat carries the turret) ----
         tgt = None
         if seats and seats[0].get("weapons") and b.get("gun") is not None: tgt = self.turret(i, b, v, s, now, role); ctx.inc("crew_drv_gun")
+        # s8t486 GUNBACK: a gun answered beyond ENGAGE_M never steers the driving (the mission's 'seen armour = fight from the short halt' held two M10 40 s
+        # in the open in the sim, scenario tank_pak): the turret works, the driver goes on as if it were not there
+        if tgt is not None and tgt.get("gunback"): tgt = None; ctx.inc("crew_gunback_driveon")
         else:
             ctx.inc("crew_drv_nogun")
             if seats and seats[0].get("weapons") and now - s["t0"] > 3.0 and not s.get("treed") and ctx.stats.get("crew_tree", 0) < 6:
                 s["treed"] = True; ctx.inc("crew_tree"); ctx.send(f"tree {i}")   # v53l (DLL v102j): dump the seat subtree - why no gun fields
         # ---- mission ----
         mode = st["mode"]
-        pads_ = self.pads(t, now) if role in ("tank", "td") else []   # v59z65: usable repair pads (not stalled, not at an enemy-held point)
+        pads_ = self.pads(t, now, v) if role in ("tank", "td") else []   # v59z65: usable repair pads (not stalled, not at an enemy-held point)
         if role in ("tank", "td", "apc") and frac is not None and frac <= SELFREP_FRAC and mode != "repair" and self.selfrep_ok(i, v, st, t, now, tgt):
             st["selfrep_halt"] = now
             if v["speed"] < 1.0:
@@ -4574,8 +6309,10 @@ class Crew:
             dp_ = math.hypot(rp_["pos"][0] - v["x"], rp_["pos"][2] - v["z"]); hp_ = v.get("hp") or 0.0; w_ = st.get("rep_w")
             if w_ is None or w_["pad"] != tuple(rp_["pos"]) or hp_ > w_["hp"] + 0.5 or dp_ < w_["d"] - 5.0: st["rep_w"] = dict(pad=tuple(rp_["pos"]), hp=hp_, d=dp_, t=now)
             elif now - w_["t"] > REPAIR_STALL_S or not pads_:
-                k_ = (round(rp_["pos"][0]), round(rp_["pos"][2])); self.__dict__.setdefault("_pad_bad", {})[(t, k_)] = now + REPAIR_BAD_S; st.pop("rep_w", None)
-                ctx.inc("crew_repair_stalled"); ctx.log(f"REPAIRSTALL bot{i} {v.get('name')} at ({v['x']:.0f},{v['z']:.0f}) hp {hp_:.1f}: pad ({k_[0]},{k_[1]}) {dp_:.0f} m - no repair / no progress for {REPAIR_STALL_S:.0f} s -> pad off for team {t} {REPAIR_BAD_S:.0f} s, back to the fight")
+                k_ = (round(rp_["pos"][0]), round(rp_["pos"][2])); st.pop("rep_w", None)
+                pw_ = v["root"] if PADTYPES_ON and dp_ > (rp_.get("radius") or 5.0) + PAD_ON_M else t   # s8t506 PADTYPES (2)
+                self.__dict__.setdefault("_pad_bad", {})[(pw_, k_)] = now + REPAIR_BAD_S
+                ctx.inc("crew_repair_stalled"); ctx.log(f"REPAIRSTALL bot{i} {v.get('name')} at ({v['x']:.0f},{v['z']:.0f}) hp {hp_:.1f}: pad ({k_[0]},{k_[1]}) {dp_:.0f} m - no repair / no progress for {REPAIR_STALL_S:.0f} s -> pad off for {'team ' + str(t) if pw_ == t else 'this vehicle'} {REPAIR_BAD_S:.0f} s, back to the fight")
                 mode = self.set_mode(st, None, now, "repair stalled")
         else: st.pop("rep_w", None); st.pop("rpad", None)   # s8t341: a new repair run picks its pad afresh
         # v59z178 IDLE JEEP DRIVER (USER 2026-11-24: 'a few times, the R75 sat at cap points fully crewed doing nothing. If defending, there either
@@ -4592,6 +6329,10 @@ class Crew:
             if why_ is not None and self.jeep_threat_near(v, t, now, JEEP_NEAR_M) is None:
                 self.refused[v["root"]] = now + JEEP_IDLE_REFUSE_S; st.pop("nopath_t0", None); st.pop("hold_t0", None); ctx.inc("crew_jeep_idle_exit")
                 self.request_exit(i, f"jeep {v['name']} idle - {why_}: the driver gets out" + (" (the gunner stays on the gun)" if len(v.get("crew") or []) > 1 else ""), now)
+        if self.noway_out(v, st, role, tgt, now) and i not in self.exit_req:   # s8t509 NOWAYOUT
+            np0_ = st.pop("nopath_t0"); self.refused[v["root"]] = now + STUCK_REFUSE_S - 60.0; ctx.inc("crew_noway_out"); ctx.__dict__.setdefault("spawn_job_bad", {})[v["root"]] = now
+            ctx.log(f"VABANDON {v.get('name')} at ({v['x']:.1f},{v['z']:.1f}): no route out for {now - np0_:.0f} s - crew {self.crew_bots(v)} gets out, no boarding for {STUCK_REFUSE_S:.0f} s")
+            for c_ in self.crew_bots(v): self.request_exit(c_, "vehicle without a way out left", now)
         boarding = [j for j, p in ctx.plan.items() if p and p.get("state") == "BOARD" and p.get("root") == v["root"]]
         st["gsrc"] = None   # v59z118: the rule that gives this tick's goal (tank_mission names its own; else role:mode below)
         # v59z129 STOP-AND-GO (USER: 'Look at my LVT and Tank Gameplay ... model AI behavior accordingly'; asked for the speed fix. FACTS [V replay
@@ -4626,13 +6367,13 @@ class Crew:
         if rc_ is not None: goal, halt = rc_; st["gsrc"] = "roadclear"; ctx.inc("crew_rclear_drive")
         elif mort_ is not None: goal, halt = None, True; st["gsrc"] = "mortar"; st["halt_why"] = "mortar"; ctx.inc("crew_mort_halt")
         elif boarding and now - st.get("t0", st.setdefault("t0", now)) < WAIT_CREW_S and v["speed"] < 1.0 and role != "apc" and duel_ is not True:
-            ctx.inc("crew_wait_crew"); goal, halt = None, True; st["halt_why"] = "crew"   # v53c: let the teammates walking to the other seats get in
+            ctx.inc("crew_wait_crew"); goal, halt = None, True; st["halt_why"] = "crew"; st["cw_t"] = now   # v53c: let the teammates walking to the other seats get in
         elif now - st.get("selfrep_halt", -1e9) < 0.5: ctx.inc("crew_selfrep_halt"); goal, halt = None, True; st["halt_why"] = "selfrep"   # v59z109: stopping to repair
         elif role == "jeep" and self.jeep_dismount_tick(i, v, st, t, now): goal, halt = None, True; st["halt_why"] = "dismount"   # v59z133
-        elif boarding and TRUCKRIDE_ON and not fl_ and duel_ is not True and self._board_wait(v, st, t, now, x, z, boarding): goal, halt = None, True; st["halt_why"] = "crew"; st["gsrc"] = "boardwait"   # s8t429
+        elif boarding and TRUCKRIDE_ON and not fl_ and duel_ is not True and self._board_wait(v, st, t, now, x, z, boarding): goal, halt = None, True; st["halt_why"] = "crew"; st["gsrc"] = "boardwait"; st["cw_t"] = now   # s8t429
         elif duel_ == "watch": self.ctx.inc("crew_cas_watch"); goal, halt = None, True; st["gsrc"] = "watch"   # v59z214
         elif duel_: goal, halt = self.tank_mission(i, b, v, st, t, now, role, tgt); goal, halt = None, True; st["gsrc"] = "duel"   # v59z214: the mission's own back-offs (AT soldiers, packs) stay
-        elif role in ("tank", "td", "apc", "jeep") and not fl_ and st.get("mode") not in ("repair", "unload") and (opp_ := self._cap_opp(i, v, st, t, now)) is not None: goal, halt = opp_   # v59z102
+        elif role in ("tank", "td", "apc", "jeep") and not fl_ and st.get("mode") not in ("repair", "unload", "supply") and (opp_ := self._cap_opp(i, v, st, t, now)) is not None: goal, halt = opp_   # v59z102
         elif role == "apc": goal, halt = self.apc_mission(i, b, v, st, t, now)
         elif role == "jeep": goal, halt = self.jeep_mission(i, b, v, st, t, now)
         elif role == "arty": goal, halt = self.arty_mission(i, b, v, st, t, now)
@@ -4640,16 +6381,31 @@ class Crew:
             goal, halt = self.tank_mission(i, b, v, st, t, now, role, tgt)
             if GOAL_COMMIT and role in ("tank", "td") and goal is not None: goal = self._goal_commit(st, goal, v, now, st.get("gsrc"))
         if st.get("gsrc") is None: st["gsrc"] = "capopp" if st.get("capopp") is not None else f"{role}:{st.get('mode')}"
+        cw_ = st.get("halt_why") == "crew" and not (DECKOFF_ON and st.get("cw_t") != now)   # s8t483 DECKOFF: a crew wait of THIS tick (the 'crew' label outlives the wait)
+        if LANEHALT_ON and halt and rc_ is None and role in ("tank", "td", "apc", "jeep", "arty") and not cw_:   # s8t476 LANEHALT
+            lo_ = None
+            if DECKOFF_ON:   # s8t483 DECKOFF (rule at DECKOFF_ON): on a bridge deck, whichever way the hull stands
+                try: lo_ = self._deck_out(v, x, z, st.get("path"))
+                except Exception: lo_ = None; ctx.inc("crew_deckoff_exc")
+                if lo_ is not None: ctx.inc("crew_deckoff")
+            if lo_ is None and self._gun_stays(role, st): ctx.inc("crew_lanehalt_gun")
+            elif lo_ is None:
+                try: lo_ = self._lane_out(v, x, z, st.get("path"))
+                except Exception: lo_ = None; ctx.inc("crew_lanehalt_exc")
+            if lo_ is not None: goal, halt = lo_, False; st["gsrc"] = "lanehalt"; ctx.inc("crew_lanehalt")
         if GOAL_COMMIT and goal is not None and not halt and (role in ("apc", "jeep") or st["gsrc"] == "capopp"): goal = self._goal_commit_lt(st, goal, v, now, st["gsrc"])   # v59z216
         if so_ is not None and rc_ is None:   # v59z180 ONE-MAN CREW: alone, the better gun on another seat and something to shoot (artillery: at its battery) -> to the gun seat
             inp_ = role == "arty" and st.get("bat") is not None and math.hypot(st["bat"][0] - x, st["bat"][1] - z) < ARTY_INPOS_M
             wg_ = so_.want_gun(i, b, v, st, t, role, now, in_pos=inp_)
             if wg_ == "face": goal, halt = None, True; st["halt_why"] = "mortar face"; st["gsrc"] = "mortar"; ctx.inc("crew_mort_face")   # s8t333: the hull turns first (face block below)
             elif wg_: self.ctl_drive(i, s, 0.0, 0.0, now); return
-        if goal is not None and not halt and rc_ is None and role in ("tank", "td", "apc") and math.hypot(goal[0] - v["x"], goal[1] - v["z"]) > 25.0 and st.get("mode") != "repair":   # not the short cover moves (<= 24 m rings); v59z65: never the repair pad (Tobruk FACT: pad (1759,594), the two repairing PanzerIVs' goals (1750,646) / (1794,626), ~50 m off it - spread_goal moves goals > 25 m away [U which vehicle it spread from]; bot4 parked there 9 min)
-            goal = self.spread_goal(v, st, t, goal, now)   # v53u: intervals between vehicles
+        if goal is not None and not halt and rc_ is None and role in ("tank", "td", "apc") and math.hypot(goal[0] - v["x"], goal[1] - v["z"]) > 25.0 and st.get("mode") != "repair" and st.get("gsrc") not in ("firepos", "apchide") and not (FPDROP_ON and st.get("gsrc") == "held:firepos"):   # not the short cover moves (<= 24 m rings); v59z65: never the repair pad (Tobruk FACT: pad (1759,594), the two repairing PanzerIVs' goals (1750,646) / (1794,626), ~50 m off it - spread_goal moves goals > 25 m away [U which vehicle it spread from]; bot4 parked there 9 min)
+            dc_ = (self.__dict__.get("_dcap") or {}).get(v["root"]) if PIERCAP_ON else None
+            if dc_ is None or abs(dc_[1] - goal[0]) > 0.01 or abs(dc_[2] - goal[1]) > 0.01: goal = self.spread_goal(v, st, t, goal, now)   # v53u: intervals between vehicles; s8t460 PIERCAP: a place beside a deck is its own already
+            else: ctx.inc("piercap_nospread")
         if now < st.get("fire_halt", 0) and now >= st.get("back_until", 0):   # v53p: short halt for a main-gun shot
-            if mouth_ and goal is not None: ctx.inc("crew_lane_nohalt")   # v59z216
+            if mouth_ and goal is not None: ctx.inc("crew_lane_nohalt"); st["nohalt_t"] = now   # v59z216
+            elif goal is not None and not halt and st.get("gsrc") == "firepos": ctx.inc("firepos_nohalt"); st["nohalt_t"] = now   # s8t489: no stops for a shot on the way to its firing position
             else: goal, halt = None, True; st["halt_why"] = "shot"
         elif halt and st.get("halt_why") not in ("crew", "selfrep"): st["halt_why"] = "mission:" + str(st.get("gsrc"))
         if not halt: st["halt_why"] = None
@@ -4683,12 +6439,27 @@ class Crew:
                         ctx.log(f"CROSSWAIT {v['name']} at ({x:.0f},{z:.0f}): water crossing ({cx_['start'][0]:.0f},{cx_['start'][1]:.0f}) {cx_['d']:.0f} m ahead - waits for an own tank to lead it")
                 elif led_: ctx.inc("crew_cross_follow")
             else: st.pop("cross_wait", None); st["cross_halt"] = False
+        if SHOREFIRST_ON and role in ("tank", "td", "apc", "jeep", "arty"):   # s8t462 SHOREFIRST: st['wade'] (vdrive.advance reads it), every 0.5 s
+            w_ = st.get("wade_c")
+            if w_ is None or now - w_[0] > 0.5: w_ = st["wade_c"] = (now, self._wading(v, now))
+            st["wade"] = w_[1]
+        if SHOREFIRST_ON and (halt or goal is None) and st.get("wade"):   # s8t462 SHOREFIRST (3): in the water - drive on to land
+            sg_ = self._shore_goal(v, st, x, z, now)
+            if sg_ is not None:
+                if st.get("sf_log") != (round(sg_[0]), round(sg_[1])) and self.ctx.rn("shorefirst_log") < 40:
+                    st["sf_log"] = (round(sg_[0]), round(sg_[1])); self.ctx.inc("shorefirst_log")
+                    ctx.log(f"SHOREFIRST {v['name']} at ({x:.0f},{z:.0f}) origin {self.nav.wl - v['y']:.2f} m under the sea: no {st.get('halt_why') or st.get('gsrc') or 'halt'} in the water - on to land at ({sg_[0]:.0f},{sg_[1]:.0f})")
+                goal, halt = sg_, False; st["gsrc"] = "shorefirst"; ctx.inc("crew_shorefirst")
         # ---- route ----
         if goal is not None and not halt:
             # v59z151 LANE HOLD (USER 2026-11-21: 'A vehicle whose goal flips while it's on a bridge deck turns around there'. FACT [V sim
             # bridge_cross 06:23:34]: 7tpTwin on the stone bridge deck at (284.9,496.7), its goal (271.7,499.2) -> (738,514) behind it -> 'rev_turn',
             # 'VWATER ... wet 4.0 m ahead' x9, VSTUCK at (282,496.5), stood there to the end): inside a narrow lane a new goal more than LANE_TURN_DEG
             # off the hull waits while the route ahead still runs forward (at most LANE_HOLD_MAX_S) - the vehicle leaves the lane first [D]
+            # s8t506 LANELATCH. FACT [V audit, crete WillyMG 17:00:13-31]: within 5 m of a lane's exit the real goal came back, rolling on past it the exit was the goal again: turned round twice, 18 s; 35 of 54 goal flips on crete, 270
+            # vehicle-seconds there. RULE [D] (switch lanelatch): an exit that was reached is done
+            lo_ = st.get("lane_out")
+            if LANELATCH_ON and lo_ is not None and now - lo_[0] < LANE_HOLD_MAX_S and math.hypot(lo_[2][0] - x, lo_[2][1] - z) <= 5.0: lo_[0] = now - LANE_HOLD_MAX_S; ctx.inc("crew_lane_exit_done")
             og_ = st.get("goal"); pt_ = st.get("path")
             if og_ is not None and pt_ and math.hypot(goal[0] - og_[0], goal[1] - og_[1]) > 12.0 and abs(wrap(hd_of(goal[0] - x, goal[1] - z) - hull)) > LANE_TURN_DEG \
                     and abs(wrap(hd_of(pt_[0][0] - x, pt_[0][1] - z) - hull)) <= LANE_TURN_DEG and now - st.get("stuck_t", -1e9) > LANE_STUCK_S and self.in_lane(x, z, hull):
@@ -4699,20 +6470,25 @@ class Crew:
             else:
                 st.pop("lane_hold_t0", None); lb_ = getattr(getattr(self, "vdrv", None), "lb", None)   # s8t435 (FACT [sim s435c 20:54:02]: an M163 unloaded on the Razorback bridge - no goal, no route left to hold - and turned round there for its next one: crosswise on it 100 s): out at the front first
                 if lb_ is not None and st.get("wayout") is None and math.hypot(goal[0] - x, goal[1] - z) > 30.0 and abs(wrap(hd_of(goal[0] - x, goal[1] - z) - hull)) > LANE_TURN_DEG and now - st.get("stuck_t", -1e9) > LANE_STUCK_S \
-                        and st.get("mode") not in ("return", "flee", "repair") and not any(q_ in str(st.get("gsrc")) for q_ in LANE_OUT_NOT):   # (one that falls back or takes cover does not drive on at the enemy first)
-                    ex_ = lb_.ahead(x, z, hull); lo_ = st.get("lane_out")
+                        and st.get("mode") not in ("return", "flee", "repair") and not any(q_ in str(st.get("gsrc")) for q_ in LANE_OUT_NOT) and not (SHOREFIRST_ON and st.get("wade")):   # s8t462 SHOREFIRST (3): no lane exit back into the water   # (one that falls back or takes cover does not drive on at the enemy first)
+                    ex_ = _lx.lane_out(self, v, st, x, z, hull, now, goal) if _lx.ON else lb_.ahead(x, z, hull); lo_ = st.get("lane_out")   # s8t495 LANEEXIT (2), (3)
                     if ex_ is not None:
                         if lo_ is None or now - lo_[1] > 10.0: lo_ = st["lane_out"] = [now, now, ex_]; ctx.inc("lanebook_out"); ctx.log(f"LANEOUT {v['name']} at ({x:.0f},{z:.0f}) hd {hull:.0f}: its new goal ({goal[0]:.0f},{goal[1]:.0f}) lies behind it - first out of the lane to ({ex_[0]:.0f},{ex_[1]:.0f})") if ctx.rn("lanebook_out") <= 60 else None
                         lo_[1] = now
                         if now - lo_[0] < LANE_HOLD_MAX_S: goal = lo_[2]
                     elif lo_ is not None and now - lo_[0] < LANE_HOLD_MAX_S and now - lo_[1] < 8.0 and math.hypot(lo_[2][0] - x, lo_[2][1] - z) > 5.0: goal = lo_[2]   # (clear of the end before it turns)
+                elif LANEKEEP_ON and lb_ is not None and st.get("lane_out") is not None and st.get("wayout") is None and now - st.get("stuck_t", -1e9) > LANE_STUCK_S \
+                        and st.get("mode") not in ("return", "flee", "repair") and not any(q_ in str(st.get("gsrc")) for q_ in LANE_OUT_NOT) and not (SHOREFIRST_ON and st.get("wade")):   # s8t481 LANEKEEP (rule at LANEKEEP_ON)
+                    lo_ = st["lane_out"]
+                    if now - lo_[0] < LANE_HOLD_MAX_S and now - lo_[1] < 8.0 and math.hypot(lo_[2][0] - x, lo_[2][1] - z) > 5.0:   # s8t482: no lanebook.ahead test (None while the hull pivots across the lane mouth)
+                        goal = lo_[2]; ctx.inc("crew_lanekeep")
             # v59z121 (USER 2026-11-17: 'Tanks still seem slow to move cap point to cap point'. FACTS [V log 01:09-01:15]: 11 % of tank / APC /
             # arty VDRV samples stood still with the route 'planning'; 7tp bot57 stood 2.5 min at (240.9,733.7), 30 of 32 samples 'path planning',
             # its goal 560 m away moving between (782,574) / (786,586) / (?,595) as spread_goal re-spaced the vehicles - every move > 12 m started
             # a new search (finished searches: median 569, p90 12350, max 39926 expansions at 1500 per loop) that never ended): a far goal is
             # re-planned when it moved more than REPLAN_FRAC of the vehicle's distance to it (at least 12 m, as before) [D]
             dgo_ = math.hypot(goal[0] - v["x"], goal[1] - v["z"])
-            if st.get("goal") is None or math.hypot(goal[0] - st["goal"][0], goal[1] - st["goal"][1]) > max(12.0, REPLAN_FRAC * dgo_) or (st.get("path") is None and st.get("job") is None and now - st.get("noplan", -1e9) > (BADPLAN_RETRY_S if self.goal_bad(st, goal, now) else 5.0) and now - st.get("path_done", -1e9) > 5.0):   # v59z66: a goal the planner just found unreachable (all retries) is re-planned every 20 s, not 5 (Tobruk: 'cap after 60001 expansions' 42x for one PanzerIV)   # v58r audit: a path that ends short of the goal (goal cell blocked -> cell centre) was re-planned EVERY tick (s7t40: 'Wespe flee' 264x, crew_plans 1821, ~5 ms extra_fn each)
+            if st.get("goal") is None or math.hypot(goal[0] - st["goal"][0], goal[1] - st["goal"][1]) > (4.0 if st.get("gsrc") == "firepos" else max(12.0, REPLAN_FRAC * dgo_)) or (self.tpos is not None and self.tpos.replan(v, st, t, role, now)) or (st.get("path") is None and st.get("job") is None and now - st.get("noplan", -1e9) > (BADPLAN_RETRY_S if self.goal_bad(st, goal, now) else 5.0) and now - st.get("path_done", -1e9) > 5.0):   # v59z66: a goal the planner just found unreachable (all retries) is re-planned every 20 s, not 5 (Tobruk: 'cap after 60001 expansions' 42x for one PanzerIV)   # v58r audit: a path that ends short of the goal (goal cell blocked -> cell centre) was re-planned EVERY tick (s7t40: 'Wespe flee' 264x, crew_plans 1821, ~5 ms extra_fn each)
                 gh_ = st.setdefault("g_hist", [])   # v59z118 GOALFLIP: (goal, source, time it was left) of the last goals
                 og_ = st.get("goal")
                 if og_ is not None and math.hypot(goal[0] - og_[0], goal[1] - og_[1]) > 30.0:
@@ -4746,7 +6522,9 @@ class Crew:
                 # M11-39 halted for a shot at 9.3 m/s, 'face' put throttle + full steer on at that speed - it rolled 20 m off the road into the hill's
                 # edge): a moving hull is braked first, then turned where it stands
                 vf_ = v.get("vx", 0.0) * v.get("fx", 0.0) + v.get("vz", 0.0) * v.get("fz", 0.0); vf_ = vf_ if abs(vf_) < 1e-6 else math.copysign(min(abs(vf_), st["spd"] + 1.0), vf_)
+                cf_ = self.cas_fine(v, st, hull, e, gwh_, x, z, now) if (role in ("tank", "td") and gwh_ is not None and want_hd == gwh_) else None   # s8t507 CASFINE
                 if st["spd"] > FACE_BRAKE_V and abs(vf_) > 0.5: thr = -1.0 if vf_ > 0 else 1.0; steer = 0.0; st["why"] = "face brake"; ctx.inc("crew_face_brake")
+                elif cf_ is not None: steer, thr = cf_
                 elif abs(e) > (MORT_FACE_TOL_DEG if now - st.get("mface_t", -1e9) < 0.2 else 15.0):
                     fmax_ = MORT_FACE_MAX_S if now - st.get("mface_t", -1e9) < 0.2 else FACE_MAX_S   # s8t334 (soloswap MORT_ALIGN_PAD rule)
                     if st.get("face_for") is None or abs(wrap(st["face_for"] - want_hd)) > 30.0: st["face_for"], st["face_t0"] = want_hd, now
@@ -4774,10 +6552,25 @@ class Crew:
                 if thr == 0.0 and st["spd"] > HALT_BRAKE_V and role in ("tank", "td", "apc", "arty", "jeep"):   # v59z215: a halt is a stop, not 15-20 m of rolling on
                     vb_ = v.get("vx", 0.0) * v.get("fx", 0.0) + v.get("vz", 0.0) * v.get("fz", 0.0)
                     if abs(vb_) > 1.0: thr = -1.0 if vb_ > 0 else 1.0; ctx.inc("crew_halt_brake")
+                elif HALTCREEP_ON and thr == 0.0 and role in ("tank", "td", "apc", "arty", "jeep"):   # s8t471 HALTCREEP: no slow roll off a halt
+                    vb_ = v.get("vx", 0.0) * v.get("fx", 0.0) + v.get("vz", 0.0) * v.get("fz", 0.0)
+                    if CREEPCALM_ON:   # s8t475 CREEPCALM: held at the spot where it stopped, pushed back only while it leaves it
+                        an_ = st.get("halt_at")
+                        if an_ is None or now - an_[2] > 1.0: an_ = (x, z, now); ctx.inc("crew_halt_anchor")
+                        st["halt_at"] = (an_[0], an_[1], now)
+                        fx_, fz_ = v.get("fx", 0.0), v.get("fz", 0.0); fn_ = math.hypot(fx_, fz_) or 1.0
+                        al_ = ((x - an_[0]) * fx_ + (z - an_[1]) * fz_) / fn_
+                        db_ = HALT_ANCHOR_M if (role == "jeep" or ((d or {}).get("drive") or {}).get("type") == "c_ETCar") else HALT_ANCHOR_TRK_M   # wheels roll, tracks slide
+                        if abs(al_) > db_ and vb_ * al_ > 0 and abs(vb_) / fn_ > (HALT_CREEP_V if abs(al_) < 2.0 * db_ else HALT_SLIDE_V):
+                            thr = -math.copysign(min(1.0, HALT_CREEP_K * abs(vb_) / fn_ + HALT_CREEP_D * (abs(al_) - db_)), vb_); ctx.inc("crew_halt_creep")
+                    elif abs(vb_) > HALT_CREEP_V: thr = -1.0 if vb_ > 0 else 1.0; ctx.inc("crew_halt_creep")
                 st["why"] = "halt" if thr == 0.0 else st["why"] if thr != 0.0 and st.get("why") == "face brake" and steer == 0.0 else "face" if steer != 0.0 else "halt brake"
         if halt and ((role == "jeep" and st.get("mode") == "unload") or st.get("halt_why") == "cross") and v["speed"] > 2.0 and (v.get("vx", 0.0) * v.get("fx", 0.0) + v.get("vz", 0.0) * v.get("fz", 0.0)) > 0:   # v59z154: + the crossing wait (sim: an Opel rolled 21 m toward the bridge while 'waiting')
             thr = -1.0; steer = 0.0; st["why"] = "unload brake"; ctx.inc("crew_jeep_brake")   # v59z31: brake to a stop at the drop point
         chosen_ = False
+        if _vu.ON and self.esc is not None and getattr(self.vn, "dkb", None):   # s8t495 VUNDER (2)
+            try: _vu.tick(self, i, v, st, x, z, hull, now)
+            except Exception as ex_: self.ctx.inc("vunder_exc"); (self.ctx.log(f"VUNDER exception {ex_!r}") if self.ctx.stats["vunder_exc"] <= 3 else None)
         if self.gvw is not None:   # s8t429 PULLOFF
             try: self.gvw.watch(i, v, st, x, z, hull, now)
             except Exception as ex_: self.ctx.inc("gv_exc"); (self.ctx.log(f"GIVEWAY exception {ex_!r}") if self.ctx.stats["gv_exc"] <= 3 else None)
@@ -4792,17 +6585,19 @@ class Crew:
             except Exception as ex_: st.pop("wayout", None); steer = thr = 0.0; self.ctx.inc("esc_exc"); (self.ctx.log(f"ESCAPE exception {ex_!r}") if self.ctx.stats["esc_exc"] <= 3 else None)
         elif st.get("back_until", 0) > now:   # backing off (stuck / AT standoff); v53k: back_dir +1 = forward (stuck while reversing)
             thr = st.get("back_dir", -1.0); steer = st.get("back_steer", 0.0); st["why"] = "back"
-            if thr < 0 and not st.get("back_force") and not self.clear_dir(x, z, hull, -1.0) and not self.came_from(st, x, z, hull, -1.0, now):   # v59z113: a forced back-off (stuck 3x at one place) goes whatever the map says
+            if thr < 0 and not st.get("back_force") and not self.clear_dir(x, z, hull, -1.0) and not self.came_from(st, x, z, hull, -1.0, now) and not self._ford_clear(v, x, z, hull, -1.0):   # s8t462 FORDBACK; v59z113: a forced back-off (stuck 3x at one place) goes whatever the map says
                 # v59z102 (test 8 FACT [V]: crew_back_blocked 395 ticks, crew_at_standoff 349 - the AT stand-off backed bot11's Tiger against a mapped
                 # obstacle, stopped it, and was ordered again 2 s later, for 40 s): a blocked way back ends the stand-off for STANDOFF_OFF_S -
                 # the tank goes on with its mission (it moves; the turret keeps fighting)
                 thr = 0.0; st["back_until"] = 0.0; st["standoff_off"] = now + STANDOFF_OFF_S; self.ctx.inc("crew_back_blocked")   # v53k: never into a mapped obstacle
-        if thr != 0.0 and self.water_ahead(v, x, z, thr, steer):
+        dt_ = _dt509.turn(self, i, v, st, x, z, hull, 1.0 if thr > 0 else -1.0, role, now) if thr != 0.0 and st.get("dt") is not None else None   # s8t509 DECKTURN: a turn begun is finished
+        if dt_ is None and thr != 0.0 and self.water_ahead(v, x, z, thr, steer):
             if abs(steer) > TURN_STEER and not self.water_ahead(v, x, z, thr, 0.0, quiet=True): steer = 0.0; st["why"] = "water_straight"; ctx.inc("crew_water_straight")   # v58p: the turn sweeps the hull over water, straight on is dry -> straight until the turn is clear
             else:
-                sg_w = 1.0 if thr > 0 else -1.0
+                sg_w = 1.0 if thr > 0 else -1.0; dt_ = _dt509.turn(self, i, v, st, x, z, hull, sg_w, role, now) if _dt509.ON else None   # s8t509 DECKTURN (b): crosswise on a bridge
                 thr = 0.0; steer = 0.0; st["why"] = "water"; st["back_until"] = 0.0; st["face_t0"] = now - (MORT_FACE_MAX_S if now - st.get("mface_t", -1e9) < 0.2 else FACE_MAX_S)   # v58d; s8t334 review: a mortar face's own budget
-                self.water_hold(i, v, st, x, z, hull, sg_w, now)
+                if dt_ is None: self.water_hold(i, v, st, x, z, hull, sg_w, now)
+        if dt_ is not None: thr, steer = dt_; st["why"] = "deckturn"; st["back_until"] = 0.0
         thr_in_ = thr   # v59z150: the throttle the route asked for (before brakes / vehicle avoidance)
         self.friendly_brake(i, b, v, st, x, z, hull, t, thr)
         if st.get("brake"): thr = 0.0
@@ -4814,7 +6609,10 @@ class Crew:
         elif followed and thr > 0.0 and role in ("tank", "td", "apc", "jeep", "arty"): thr, steer = self.feel_ahead(i, v, st, x, z, hull, thr, steer, now)   # v59z181: objects ahead
         if not vd_ and followed and thr != 0.0 and abs(steer) >= PIVOT_STEER and (v.get("speed") or 0.0) < PIVOT_SPD and role in ("tank", "td", "apc", "jeep", "arty"):
             thr, steer = self.pivot_guard(i, v, st, x, z, hull, thr, steer, now)   # v59z188: a slow hard turn with the map blocked in front -> back off first
-        if VCLEAR_ON: thr, steer = self.edge_guard(i, v, st, x, z, hull, thr, steer, now)   # v59z216
+        if VCLEAR_ON and dt_ is None: thr, steer = self.edge_guard(i, v, st, x, z, hull, thr, steer, now)   # v59z216
+        if self.gvw is not None and thr != 0.0:   # s8t490 RUNWAIT (rule at giveway.RUNWAIT_ON): not into the way of a plane on its take-off run
+            try: thr = self.gvw.runwait(i, v, st, x, z, hull, thr, now)
+            except Exception as ex_: self.ctx.inc("gv_exc"); (self.ctx.log(f"RUNWAIT exception {ex_!r}") if self.ctx.stats["gv_exc"] <= 3 else None)
         # v54 (s7t19: 34 of 83 VSTUCK on open tank map - waiting behind another vehicle / braking for own soldiers counted as 'stuck' because the
         # check ran inside follow() on the INTENDED throttle; each one backed off, spun the hull and blocked a road cell team-wide): stuck check
         # on the throttle actually sent; a hold by vehicle_avoid / friendly_brake is not stuck
@@ -4825,7 +6623,8 @@ class Crew:
         # counts as stuck (v54), so the stuck escalation - longer and forced back-offs, re-plan - never ran): a hold behind a vehicle that will not
         # move by itself (empty, or not brain-driven and standing) longer than VEH_HOLD_STUCK_S goes to the stuck check on the asked throttle [D]
         vh_ = st.get("vhold")
-        if followed and thr == 0.0 and not st.get("brake") and vh_ is not None and now - vh_[1] > VEH_HOLD_STUCK_S and thr_in_ != 0.0:
+        if dt_ is not None: st["stuck"] = None   # s8t509 DECKTURN has its own end
+        elif followed and thr == 0.0 and not st.get("brake") and vh_ is not None and now - vh_[1] > VEH_HOLD_STUCK_S and thr_in_ != 0.0:
             ctx.inc("crew_vhold_stuck"); st["why"] = "vhold"; self.stuck_check(i, v, st, x, z, hull, thr_in_, now)
         elif followed and thr == 0.0: st["stuck"] = None; ctx.inc("crew_stuck_held"); st["why"] = "brake" if st.get("brake") else "vavoid"
         elif st.get("sx"): st["stuck"] = None   # v59z113: the spawn exit has its own 'no progress' rule
@@ -5004,7 +6803,8 @@ class Crew:
             # Each had to turn 25-70 deg AT the mouth point): when the approach to the first narrow point is more than LANE_ALIGN_DEG off the lane's
             # own direction or the vehicle is more than OWN_HALF_W off the lane's axis, a point LANE_LEAD_M before the mouth on the lane's axis is put in front of it (once per mouth; only where the 1 m map
             # is open a hull's width around it and on the way there) - the vehicle turns in the open and enters straight [D]
-            if nq_ is not None and len(pth) > nq_ + 1:
+            if nq_ is not None and len(pth) > nq_ + 1 and self._deck_mouth(st, pth[nq_]): self.ctx.inc("crew_lane_align_deck")
+            elif nq_ is not None and len(pth) > nq_ + 1:
                 m_ = pth[nq_]; n_ = pth[nq_ + 1]; ux_, uz_ = n_[0] - m_[0], n_[1] - m_[1]; Lu_ = math.hypot(ux_, uz_)
                 dm_ = math.hypot(m_[0] - x, m_[1] - z); mk_ = (round(m_[0] / 4.0), round(m_[1] / 4.0))
                 if Lu_ > 1e-3 and dm_ > LANE_LEAD_M + NARROW_ARRIVE_M and st.get("lane_al") != mk_:
@@ -5021,6 +6821,9 @@ class Crew:
                             pth.insert(nq_, a_); st["lane_al"] = mk_; self.ctx.inc("crew_lane_align")
                             if self.n_log < 600: self.n_log += 1; self.ctx.log(f"LANEALIGN {v.get('name')} at ({x:.0f},{z:.0f}): lane mouth ({m_[0]:.0f},{m_[1]:.0f}) dir {hd_of(ux_, uz_):.0f}, approach {hd_of(m_[0] - x, m_[1] - z):.0f} -> line up at ({a_[0]:.0f},{a_[1]:.0f})")
                         else: self.ctx.inc("crew_lane_align_blocked")
+            if DECKALIGN_ON and getattr(self.vn, "vdecks", None) and self.vn.deck_at(x, z, v.get("y")) is None:   # s8t483 DECKALIGN (rule at DECKALIGN_ON)
+                try: self._deck_align(v, st, pth, x, z)
+                except Exception: self.ctx.inc("crew_deckalign_exc")
         st["narrow"] = narrow_
         if self.vd_on(v):
             try: return self.vdrv.drive(i, b, v, st, x, z, hull, role, now)
@@ -5180,9 +6983,30 @@ class Crew:
         if sp_["until"] > now:
             st["why"] = "water_straight"; self.ctx.inc("crew_water_straight_ticks"); return 0.0, 1.0
         if abs(hr_) < WATER_SPIN_DPS or sp_["sg"] != sg_ or len(pth) < sp_["n"] or sp_["pid"] != id(pth):   # a slow turn, the other way, a point gained or a new route: the clock starts again
-            sp_["sg"], sp_["t0"], sp_["n"], sp_["pid"] = sg_, now, len(pth), id(pth)
+            sp_["sg"], sp_["t0"], sp_["n"], sp_["pid"] = sg_, now, len(pth), id(pth); sp_["ww"] = [0, 0]
+        elif STEERWATER_ON and abs(e) > WRONGWAY_DEG and not (STEERVOTE_ON and now - sp_["t0"] >= WATER_SPIN_S):   # s8t459 STEERWATER (2): does the hull turn toward the route point's side or away from it? (s8t461 STEERVOTE: the guard fires at WATER_SPIN_S whatever the error)
+            ww_ = sp_.setdefault("ww", [0, 0])
+            fl_ = st.get("fwd", 0.0) * (1.0 if st.get("cmd_thr", thr) >= 0 else -1.0)
+            if OBEYCHECK_ON and fl_ < -0.5 * CAL_FLOW_MS: sp_["dis"] = sp_.get("dis", 0) + 1   # s8t463 OBEYCHECK: the hull goes against its throttle
+            elif OBEYCHECK_ON and fl_ < CAL_FLOW_MS: self.ctx.inc("crew_water_slowtick")      # too slow to tell (as the calibration's flow test)
+            else: ww_[0 if (e > 0) == (hr_ > 0) else 1] += 1
         elif now - sp_["t0"] >= WATER_SPIN_S:
             sp_["n_trig"] = sp_["n_trig"] + 1 if now - sp_["t_trig"] < 60.0 else 1; sp_["t_trig"] = now; sp_["until"] = now + WATER_STRAIGHT_S; sp_["t0"] = now
+            ww_ = sp_.get("ww") or [0, 0]; sp_["ww"] = [0, 0]; dis_ = sp_.pop("dis", 0)
+            ok_flip = True
+            if OBEYCHECK_ON and STEERWATER_ON:   # s8t463 OBEYCHECK: no flip from a hull that does not obey its throttle, nor twice a minute from one hull
+                rf_ = self.__dict__.setdefault("_swflip", {})
+                if dis_ > OBEY_BAD_FRAC * (dis_ + sum(ww_)):
+                    ok_flip = False; self.ctx.inc("crew_water_ctllost")
+                    if self.ctx.rn("crew_water_ctllost") <= 20: self.ctx.log(f"CTLLOST bot{i} {v.get('name')} at ({x:.0f},{z:.0f}): the hull moved against its throttle in {dis_} of {dis_ + sum(ww_)} ticks of the spin (fwd {st.get('fwd', 0.0):+.1f} m/s, throttle {st.get('cmd_thr', thr):+.1f}) - it does not obey this bot (another input or a push); no steer sign learned from it")
+                elif now - rf_.get(v.get("root"), -1e9) < OBEY_REFLIP_S: ok_flip = False; self.ctx.inc("crew_water_reflip_hold")
+            if STEERWATER_ON and ok_flip and sum(ww_) >= WRONGWAY_MIN_N and ww_[1] >= WRONGWAY_FRAC * sum(ww_):   # steered the wrong way: the learned sign is turned round
+                if OBEYCHECK_ON: self.__dict__.setdefault("_swflip", {})[v.get("root")] = now
+                ck_ = ((v.get("name") or "").lower(), "steer+")
+                if STEERVOTE_ON: lk_ = self.cal.get(ck_); ck_ = ck_ + ("water",); self.cal.setdefault(ck_, [lk_[0] if lk_ else 1.0, 0, 0])   # s8t461 STEERVOTE (b): afloat - the water sign
+                c_ = self.cal.setdefault(ck_, [1.0, 0, 0]); c_[0] = -c_[0]; c_[1] = 0; c_[2] = 0
+                self.ctx.inc("crew_water_wrongway")
+                if self.ctx.rn("crew_water_wrongway") <= 20: self.ctx.log(f"STEERWATER bot{i} {v.get('name')} at ({x:.0f},{z:.0f}): turned away from its route point in {ww_[1]} of {sum(ww_)} ticks of the spin - steer sign of '{ck_[0]}' now {c_[0]:+.0f}")
             if sp_["n_trig"] >= 2 and len(pth) > 1: pth.pop(0)   # again within 60 s: that route point is given up
             self.ctx.inc("crew_water_spin")
             if self.ctx.stats["crew_water_spin"] <= WATER_SPIN_LOG_N:
@@ -5274,6 +7098,29 @@ class Crew:
         hx, hz = math.sin(math.radians(hull)) * sign, math.cos(math.radians(hull)) * sign
         a = (x + hx * HULL_HALF_M, z + hz * HULL_HALF_M); b_ = (a[0] + hx * dist, a[1] + hz * dist)
         return self.vn.line_wide(a, b_)
+    def _ford_clear(self, v, x, z, hull, sign, dist=REV_CHECK_M):
+        """s8t462 FORDBACK (rules at FORDBACK_ON): clear_dir for a vehicle that may ford - every 1 m point of the hull's way (centre and WIDE_HALF_M either side,
+        dist m past the hull end; sign -1 = behind) is open on the 1 m map, or holds no object metal and is a wading / bank cell with no water deeper than
+        FORD_DRIVE2_M or dry ground rising at most vnav.FORD_SLOPE per metre from the point before it (Tarawa trap: the beach rising 0.4 m in 2 m to the seawall)"""
+        vn = self.vn
+        if not FORDBACK_ON or vn is None or getattr(vn, "fordc", None) is None: return False
+        try:
+            if not self.can_ford(v): return False
+            wl = getattr(self.nav, "wl", None); hard = getattr(vn, "hard", None); hw = _vnav_mod.WIDE_HALF_M
+            hx, hz = math.sin(math.radians(hull)) * sign, math.cos(math.radians(hull)) * sign; lx, lz = hz, -hx
+            hp_ = {}
+            for q in range(int(HULL_HALF_M), int(HULL_HALF_M + dist) + 1):
+                for s_ in (-hw, 0.0, hw):
+                    px, pz = x + hx * q + lx * s_, z + hz * q + lz * s_; h_ = vn.height(px, pz); h0_ = hp_.get(s_); hp_[s_] = h_
+                    if vn.fine_open(px, pz): continue
+                    fx_, fz_ = int(px - vn.x0), int(pz - vn.z0)
+                    if hard is not None and 0 <= fx_ < vn.fw and 0 <= fz_ < vn.fh and (hard[(fz_ * vn.fw + fx_) >> 3] >> ((fz_ * vn.fw + fx_) & 7)) & 1: return False
+                    if wl is None or h_ is None: return False
+                    if vn.is_ford(px, pz):
+                        if wl - h_ > FORD_DRIVE2_M: return False
+                    elif not (wl - h_ <= 0.0 and h0_ is not None and h_ - h0_ <= _vnav_mod.FORD_SLOPE): return False   # dry ground rising gently, no metal
+            self.ctx.inc("crew_ford_back"); return True
+        except Exception: self.ctx.inc("crew_ford_back_exc"); return False
     def water_hold(self, i, v, st, x, z, hull, sg, now):
         """v59z118 (USER 2026-11-16: vehicles 'just stop'. FACT [V log]: 7tp bot15 stood at (280,490) from 21:46:05 for 457 s, 7tpTwin bot6 65 s at
         (447,545) - 53 VWATER lines 'wet 2.4 m ahead - no throttle that way', crew_water_stop 11849 ticks; the water rule cut the throttle, a held
@@ -5286,12 +7133,12 @@ class Crew:
         if now - w[0] < WATER_HOLD_S: return
         st.pop("wet", None); self.ctx.inc("crew_water_hold")
         fx, fz = sg * math.sin(math.radians(hull)), sg * math.cos(math.radians(hull)); n_ = 0
-        if self.vn:
+        if self.vn and _dt509.may_teach(self, v, x, z, sg):
             for d_ in (4.0, 8.0, 12.0):
                 for s_ in (-3.0, 0.0, 3.0):
                     px_, pz_ = x + fx * d_ + fz * s_, z + fz * d_ - fx * s_; k = self.vn.k(px_, pz_)
                     if k is not None and self.vn.fine_open(px_, pz_): self.ctx.inc("crew_water_hold_deck"); continue   # v59z139: the game's vehicle map is open there (a bridge deck)
-                    if k is not None: self.vn.note_stuck(k); n_ += 1
+                    if k is not None and _dt509.once(st, k): self.vn.note_stuck(k); n_ += 1
         dry_ = not self.water_ahead(v, x, z, -sg, 0.0, quiet=True)
         if dry_: st["back_until"] = now + WATER_BACK_S; st["back_why"] = "drive"; st["back_dir"] = -sg; st["back_steer"] = 0.0; st["back_force"] = False
         # the same bank again and again = the goal lies across water no route gets round: WATER_BAD_N holds within WATER_BAD_M make the goal
@@ -5375,15 +7222,20 @@ class Crew:
         if thr == 0.0 or st.get("back_until", 0) > now: st["stuck"] = None; return
         if sk is None: st["stuck"] = (now, x, z, hull); return
         if math.hypot(x - sk[1], z - sk[2]) >= STUCK_M: st["stuck"] = (now, x, z, hull); st.pop("turn_t0", None); return
+        slow_ = _slow500.grows(st, sk, x, z, hull, now)   # s8t500 SLOWMOVE (rules there): its way or turn still grows
         # v59z215 TURNING IS MOVING (facts in brainlib/vdrive.py: 48 of 77 VSTUCK of Anzio 2026-11-30 12:46 were a hull turning on the spot as commanded -
         # the rule broke the turn off and learned a wall): a hull that turned STUCK_TURN_DEG since the mark moves; a turn on one spot may go on
         # STUCK_TURN_MAX_S, then it counts as stuck (no wall learned)
         turn_ = False
         if abs(wrap(hull - sk[3])) >= STUCK_TURN_DEG:
-            tt_ = st.setdefault("turn_t0", now); self.ctx.inc("crew_stuck_turning")
-            if now - tt_ < STUCK_TURN_MAX_S: st["stuck"] = (now, x, z, hull); return
+            if "turn_t0" not in st: st["turn_sum"] = 0.0
+            tt_ = st.setdefault("turn_t0", now); self.ctx.inc("crew_stuck_turning"); st["turn_sum"] = st.get("turn_sum", 0.0) + abs(wrap(hull - sk[3]))
+            if now - tt_ < (_slow500.TURN_LONG_S if _slow500.ON and st["turn_sum"] < _slow500.TURN_SUM else STUCK_TURN_MAX_S): st["stuck"] = (now, x, z, hull); return
             turn_ = True; st.pop("turn_t0", None); self.ctx.inc("crew_stuck_turn_max")
         elif now - sk[0] < STUCK_S: return
+        elif slow_:
+            if not st.get("slow_said") == sk[0]: st["slow_said"] = sk[0]; self.ctx.inc("crew_slowmove")
+            return
         else: st.pop("turn_t0", None)
         # v54b (s7t20: a Priest stuck 9x at (2278,796) nose against a tank-map blob - each 1.5 s back-off gained ~1 m, the same path led back in):
         # repeated stucks within 8 m of the last one back off longer, 1.5 / 3 / 4.5 s [D]
@@ -5409,7 +7261,7 @@ class Crew:
             try: esc_ = self.esc.begin(i, v, st, x, z, hull, 1.0 if thr > 0 else -1.0, now, nl_)
             except Exception as ex_: st.pop("wayout", None); self.ctx.inc("esc_exc"); (self.ctx.log(f"ESCAPE exception {ex_!r}") if self.ctx.stats["esc_exc"] <= 3 else None)
         if not turn_ and self.vd_on(v): self.vdrv.bump(v, st, x, z, hull, 1.0 if thr > 0 else -1.0, now)   # v59z215
-        self.ctx.inc("crew_stuck"); self.__dict__.setdefault("_dsum", {}).setdefault(v.get("name"), [0.0, 0.0, 0.0, 0.0, 0])[4] += 1
+        _pp509.stuck(st, now); self.ctx.inc("crew_stuck"); self.__dict__.setdefault("_dsum", {}).setdefault(v.get("name"), [0.0, 0.0, 0.0, 0.0, 0])[4] += 1
         if self.vn:
             sg_ = 1.0 if thr > 0 else -1.0   # v54c: the cell in the direction it was pushing (was always ahead, also when stuck reversing)
             ax, az = x + sg_ * math.sin(math.radians(hull)) * 6.0, z + sg_ * math.cos(math.radians(hull)) * 6.0; k = self.vn.k(ax, az)
@@ -5422,7 +7274,7 @@ class Crew:
         # s8t423 WETCAP: the 4th stuck at one spot plans the route again (the closed cells count) - the T63 rejoined the same route 123 times
         st["stuck_t"] = now; rj_ = self._rejoin(st, v, x, z, now) if (nl_ < STUCK_REJOIN_MAX or not STUCK_REJOIN_MAX) else False   # v59z151: back onto the route it has (see _rejoin)
         if not rj_: st["goal"] = None; st["path"] = None; st["job"] = None
-        self.ctx.log(f"VSTUCK {v['name']} at ({x:.1f},{z:.1f}) hd {hull:.0f} - backing off, {'turning on the spot' if turn_ else 'cell ahead blocked'} (stuck #{st['unstick_n']})" + (" - back onto its route" if rj_ else " - a way out first" if esc_ else " - route planned again") + f" | why {st.get('why')} thr {thr:+.0f} steer {st.get('cmd_steer', 0.0):+.2f}")
+        self.ctx.log(f"VSTUCK {v['name']} at ({x:.1f},{z:.1f}) hd {hull:.0f} - backing off, {'turning on the spot' if turn_ else 'cell ahead blocked'} (stuck #{st['unstick_n']})" + (" - back onto its route" if rj_ else " - a way out first" if esc_ else " - route planned again") + f" | moved {math.hypot(x - sk[1], z - sk[2]):.1f} m turned {abs(wrap(hull - sk[3])):.0f} deg in {now - sk[0]:.1f} s | why {st.get('why')} thr {thr:+.0f} steer {st.get('cmd_steer', 0.0):+.2f}")
         # s8t427 ESCAPE: unstick_n counts the vehicle's whole life - the 6th single stuck of a long drive put the crew of a jeep / APC out; now 6 in a row at one spot
         if (nl_ if _esc_mod427.ON else st["unstick_n"]) >= 6 and self.role(v) in ("jeep", "apc") and not (self.data(v).get("amphibious") and self.veh_wet(v)):   # [D] hopeless: crew dismounts; v59z135: an amphibious one in the water keeps trying (nobody bails into the water)
             for c in self.crew_bots(v): self.request_exit(c, "vehicle stuck 6x", now)
@@ -5451,6 +7303,7 @@ class Crew:
         if k is None or not vn.slip_near[k] or self.amphibious(v): st.pop("etr", None); st.pop("climb", None); return thr, steer
         y = v.get("y"); slips = vn.slips
         if y is not None and y - vn.height(x, z) > EDGE_DECK_M: return thr, steer   # on a deck
+        if vn.fordc is not None and self.can_ford(v): slips = lambda px, pz: vn.slips(px, pz) and not vn.ford_safe(px, pz)   # s8t455 FORD: a slope into shallows is no danger to it
         h = math.radians(hull); sh, ch = math.sin(h), math.cos(h); tr = st.setdefault("etr", []); tr.append((now, x, z)); del tr[:-8]; dt_ = now - tr[0][0]
         vs = ((x - tr[0][1]) * sh + (z - tr[0][2]) * ch) / dt_ if dt_ > 0.05 else st.get("spd", 0.0) * (1.0 if thr >= 0 else -1.0)
         fp = self.data(v).get("footprint") or (-1.3, 1.3, -2.8, 2.9); hw = max(abs(fp[0]), abs(fp[1])); front, rear = max(0.5, fp[3]), max(0.5, -fp[2])
@@ -5563,6 +7416,20 @@ class Crew:
             return 0.0, steer
         st.pop("vjam_plan", None); st.pop("vhold", None)
         return thr, steer
+    # s8t506 SOLLEAD. FACTS [V 18 server rounds, audit]: every soldier in targets_for had the speed 0, so the lead of tank guns and coaxial MGs was 0 for men on the run: 502 main-gun shells went at soldiers, 262 beyond 150 m, flight 0.74 s in the
+    # middle, 188 of them 1 s or longer; at 4 m/s the shell comes down 3-5 m behind. The stationary guns lead soldiers with their measured speed (gunner.tvel) and show no trailing. RULE [D] (switch sollead): the same here - the speed from his
+    # positions >= SOLV_DT_S apart, half old half new, 0 under SOLV_MIN (he stands or shifts), capped at SOLV_MAX; the lead counts at most SOLLEAD_MAX_S of flight (nobody runs straight longer). 0 = as before
+    def sol_vel(self, e, x, z, now):
+        if not SOLLEAD_ON: return (0.0, 0.0)
+        h = self.__dict__.setdefault("_solv", {}); r = h.get(e)
+        if r is None or now - r[2] > 1.5: h[e] = (x, z, now, None); return (0.0, 0.0)
+        if now - r[2] >= SOLV_DT_S:
+            dt = now - r[2]; vx, vz = (x - r[0]) / dt, (z - r[1]) / dt; n_ = math.hypot(vx, vz)
+            if n_ > 15.0: h[e] = (x, z, now, None); return (0.0, 0.0)   # respawned / teleported
+            if n_ > SOLV_MAX: vx, vz = vx * SOLV_MAX / n_, vz * SOLV_MAX / n_
+            if r[3] is not None: vx, vz = 0.5 * (vx + r[3][0]), 0.5 * (vz + r[3][1])
+            r = h[e] = (x, z, now, (vx, vz))
+        v = r[3]; return v if v is not None and math.hypot(v[0], v[1]) >= SOLV_MIN else (0.0, 0.0)
     def sol_speed(self, e, x, z, now):
         """v59z63: ground speed of soldier target e from its positions >= 0.5 s apart (the previous estimate until then; 99 until known)"""
         h = self.__dict__.setdefault("_solsp", {}); r = h.get(e)
@@ -5616,10 +7483,10 @@ class Crew:
     def friendly_brake(self, i, b, v, st, x, z, hull, t, thr):
         """[D] do not drive over own soldiers: a teammate within 7 m ahead (+-35 deg) while moving -> brake"""
         st["brake"] = False
-        if thr != 0.0: self.yield_requests(i, v, x, z, thr, t)   # v58: ask soldiers in the drive corridor to step aside (also while braked / stopped)
+        if thr != 0.0 and not (YIELDHALT_ON and st.get("why") == "halt brake"): self.yield_requests(i, v, x, z, thr, t)   # v58: ask soldiers in the drive corridor to step aside (also while braked / stopped); s8t476 YIELDHALT
         if thr == 0.0 or st["spd"] < 1.0: return False
-        for j, bj in self.ctx.bots.items():
-            if j == i or bj["kind"] != 2 or bj.get("veh") not in (None, "0x00000000", "0") or self.team(j) != t: continue
+        for j, bj in self._foot(t):   # s8t442
+            if j == i: continue
             dx, dz = bj["x"] - x, bj["z"] - z; d = math.hypot(dx, dz)
             if d < 7.0 and abs(wrap(hd_of(dx, dz) - (hull if thr > 0 else hull + 180.0))) < 35.0: st["brake"] = True; self.ctx.inc("crew_brake"); return True
         return False
@@ -5669,7 +7536,7 @@ class Crew:
             if k not in c: c[k] = [self.vn.start(p[0], p[1], cp[0], cp[1], None, max_total=AMPH_WAY_EXP, amph=True, solid=self._solid(v)), 0]
             j = c[k][0]
             if j is not None and not j.get("done"):
-                self.vn.step(j, 300); c[k][1] += 1
+                self.vn.step(j, 300); c[k][1] += 1 if j.get("rid") is None else 0   # s8t442: (the route helper has it: no slice used)
                 if not j.get("done") and c[k][1] < 20: return None
             pth = j.get("path") if j is not None else None; d = math.hypot(cp[0] - p[0], cp[1] - p[1])
             if not pth: ok = False; L = None
@@ -5703,6 +7570,52 @@ class Crew:
     def amphibious(self, v):
         """v59z125: the vehicle floats (vehicles_<mod>.json 'amphibious' = a FloatingBundle in its template tree, tools/vehcrew.py)"""
         return bool(self.data(v).get("amphibious"))
+    def can_ford(self, v):
+        """s8t455 FORD (rules at vnav.FORD_ON): a land vehicle whose template takes no damage from water (naval.json 'water_dmg', map build; unknown = no)"""
+        if not _vnav_mod.FORD_ON or self.vn is None or self.vn.fordc is None or self.naval is None or self.amphibious(v): return False
+        nm = (v.get("name") or "").lower(); c = self.__dict__.setdefault("_cford", {}); r = c.get(nm)
+        if r is None:
+            r = ((self.naval.nd or {}).get("water_dmg") or {}).get(nm) == 0 and self.role(v) in ("tank", "td", "apc", "jeep", "arty")
+            if r and FORDSAFE_ON:   # s8t457 FORDSAFE: only a vehicle whose own limit reaches the layer's depth
+                w_ = self.wade_m(v); r = w_ is not None and w_ >= _vnav_mod.FORD_SAFE_M - 0.005
+                if not r: self.ctx.inc("ford_too_low")
+            c[nm] = r
+        return r
+    def wade_m(self, v):
+        """s8t457 FORDSAFE: the water depth vehicle v stands in unharmed = its origin's height over the ground + FORD_UNDER_M; None without data"""
+        d = self.data(v) or {}; by = d.get("body_y"); gy = d.get("ground_y"); h = []
+        if by and by[0] is not None and by[0] < 0: h.append(-float(by[0]))
+        if gy is not None and gy < 0: h.append(-float(gy) - FORD_SPRING_M)
+        return (max(h) + FORD_UNDER_M) if h else None
+    def water_mode(self, v):
+        """s8t455: what a route of v may cross - True all water (it floats), 'ford' the shallows, False none"""
+        return True if self.amphibious(v) else ("ford" if self.can_ford(v) else False)
+    def craft_landed(self, W, now):
+        """s8t455 REEFLAND (rules at LCT_REEF_ON): landing craft W lies where its load can leave it - beached, or at rest LCT_REST_S in water its own draft fills (+ LCT_UNDER_M)"""
+        if self.naval is None or W is None: return False
+        if self.naval.beached(W, now): return True
+        if not LCT_REEF_ON or W["root"] in (getattr(getattr(self.naval, "ferry", None), "st", None) or {}) and (self.naval.ferry.st[W["root"]].get("phase") not in ("ramp", "unload")): return False
+        k = (self.naval.sd(W) or {}).get("keel_y"); c = self.__dict__.setdefault("_lcland", {})
+        if k is None or (W.get("speed") or 0.0) > LCT_REST_V or self.naval.depth(W["x"], W["z"]) > max(0.5, -k) + LCT_UNDER_M: c.pop(W["root"], None); return False
+        return now - c.setdefault(W["root"], now) >= LCT_REST_S
+    def puddle(self, x, z):
+        """s8t454 PUDDLE (rules at PUDDLE_ON): the wet cell at (x, z) belongs to a small shallow hollow"""
+        nv = self.nav; P = self.__dict__.get("_puddles")
+        if P is None or P[0] is not nv:
+            s = frozenset()
+            try:
+                import numpy as np
+                from scipy import ndimage
+                wet = np.frombuffer(bytes(nv.wet), np.uint8).reshape(nv.h, nv.w) != 0; lab, n = ndimage.label(wet, np.ones((3, 3))); c = np.bincount(lab.ravel()); small = np.flatnonzero(c <= PUDDLE_M2); small = small[small > 0]
+                zz, xx = np.nonzero(np.isin(lab, small)); bad = set()
+                for a, b in zip(xx.tolist(), zz.tolist()):
+                    h = self.vn.height(nv.x0 + a + 0.5, nv.z0 + b + 0.5) if self.vn is not None else None
+                    if h is None or nv.wl - h > PUDDLE_DEPTH_M: bad.add(int(lab[b, a]))
+                s = frozenset(b * nv.w + a for a, b in zip(xx.tolist(), zz.tolist()) if int(lab[b, a]) not in bad)
+                if s: self.ctx.log(f"PUDDLE {len(set(lab[zz, xx].tolist()) - bad)} hollows of at most {PUDDLE_M2} m2 and {PUDDLE_DEPTH_M} m under the water level are no water for vehicles ({len(s)} m2)")
+            except Exception as e_: self.ctx.log(f"PUDDLE failed {e_!r}")
+            P = self._puddles = (nv, s)
+        k = nv._k(x, z); return k is not None and k in P[1]
     def water_ahead(self, v, x, z, thr, steer=0.0, quiet=False):
         """v58d (USER 2026-11-02 s7t25: tanks drove into the water and blew up - most land vehicles are not amphibious). FACTS s7t25: the M10
         (bot12) and an M3 Grant (bot20) left the open bank (bank terrain 72.3 / 73.1 vs water level 72.0) while halted-facing ('face': full
@@ -5712,6 +7625,20 @@ class Crew:
         is ON_DECK_M above the water (a bridge deck over wet cells)."""
         nv = self.nav
         if nv is None or not hasattr(nv, "is_wet") or nv.wl is None: return False
+        dk_ = self.vn.on_vdeck(x, z, v.get("y")) if self.vn is not None and getattr(self.vn, "vdy", None) else None
+        if dk_ is not None:   # s8t454 VDECK: on a pier - no throttle over its edge (hull end and leading corners), whatever lies below
+            n_ = math.hypot(v.get("fx", 0.0), v.get("fz", 0.0))
+            if n_ < 1e-6: return False
+            sg = 1.0 if thr > 0 else -1.0; fx, fz = sg * v["fx"] / n_, sg * v["fz"] / n_; hz = getattr(self.ctx, "hazards", None)
+            fp = (hz.fp.get((v.get("name") or "").lower()) if hz else None) or (-1.8, 1.8, -3.0, 4.3); end = fp[3] if sg > 0 else -fp[2]; hw = max(abs(fp[0]), abs(fp[1])) - 0.2
+            for al, ac in ((end + 0.5 + 0.6 * max(0.0, v.get("speed") or 0.0), 0.0), (end, hw), (end, -hw)):
+                if self.vn.vdeck_off(x + fx * al + fz * ac, z + fz * al - fx * ac, dk_):
+                    if quiet: return True
+                    self.ctx.inc("crew_vdeck_edge")
+                    if self.__dict__.setdefault("_vdlog", {}).get(v["root"], -1e9) < time.time() - 10.0:
+                        self._vdlog[v["root"]] = time.time(); self.ctx.log(f"VDECKEDGE {v['name']} at ({x:.1f},{z:.1f}) on a deck (y {dk_:.1f}): its edge {al:.1f} m {'ahead' if sg > 0 else 'behind'} - no throttle that way")
+                    return True
+            return False
         if self.amphibious(v): self.ctx.inc("crew_water_amph"); return False   # v59z125: it floats
         if v.get("y") is not None and v["y"] - nv.wl > ON_DECK_M: return False
         n_ = math.hypot(v.get("fx", 0.0), v.get("fz", 0.0))
@@ -5735,12 +7662,18 @@ class Crew:
         # water so the ON_DECK_M rule never held): a wet point the 1 m vehicle map marks open is a deck, not water; on a deck (the hull centre or
         # an axis probe) the corner probes over the side are not water stops either [D]
         vn_ = self.vn
-        deck_ = (lambda px, pz: vn_ is not None and nv.is_wet(px, pz) and vn_.fine_open(px, pz))
+        iw_ = (lambda px, pz: nv.is_wet(px, pz) and not self.puddle(px, pz)) if PUDDLE_ON else nv.is_wet   # s8t454 PUDDLE
+        if vn_ is not None and self.can_ford(v):   # s8t455 FORD: water up to FORD_DRIVE_M deep does not stop it
+            iw0_ = iw_; hh_ = vn_.height
+            def iw_(px, pz):
+                if not iw0_(px, pz): return False
+                h_ = hh_(px, pz); return h_ is None or nv.wl - h_ > (FORD_DRIVE2_M if FORDSAFE_ON else FORD_DRIVE_M)
+        deck_ = (lambda px, pz: vn_ is not None and iw_(px, pz) and vn_.fine_open(px, pz))
         axis_n = 2
         on_deck = deck_(x, z) or any(deck_(x + ox_, z + oz_) for ox_, oz_, _ in pts[:axis_n])
         for pi_, (ox_, oz_, d_) in enumerate(pts):
             if pi_ >= axis_n and on_deck: continue
-            if nv.is_wet(x + ox_, z + oz_) and not deck_(x + ox_, z + oz_):
+            if iw_(x + ox_, z + oz_) and not deck_(x + ox_, z + oz_):
                 if quiet: return True
                 self.ctx.inc("crew_water_stop")
                 if self.n_log < 600 and self.__dict__.setdefault("_wlog", {}).get(v["root"], -1e9) < time.time() - 10.0:
@@ -5755,12 +7688,13 @@ class Crew:
         signed lateral offset); bf42brain.yield_pass turns it into a short side-step [D]."""
         n_ = math.hypot(v.get("fx", 0.0), v.get("fz", 0.0))
         if n_ < 1e-6: return
-        sg = 1.0 if thr > 0 else -1.0; fx, fz = sg * v["fx"] / n_, sg * v["fz"] / n_
+        sg = yield_sign(thr, v, v["fx"] / n_, v["fz"] / n_); fx, fz = sg * v["fx"] / n_, sg * v["fz"] / n_
+        if sg * thr < 0: self.ctx.inc("crew_yield_roll")
         hz = getattr(self.ctx, "hazards", None); fp = (hz.fp.get((v.get("name") or "").lower()) if hz else None) or (-1.8, 1.8, -3.0, 4.3)
         hw = max(-fp[0], fp[1]); front = fp[3] if sg > 0 else -fp[2]
         yr = self.ctx.__dict__.setdefault("yreq", {}); now = time.time()
-        for j, bj in self.ctx.bots.items():
-            if j == i or bj.get("kind") != 2 or bj.get("veh") not in (None, "0x00000000", "0") or bj.get("x") is None or self.team(j) != t: continue
+        for j, bj in self._foot(t):   # s8t442
+            if j == i: continue
             dx, dz = bj["x"] - x, bj["z"] - z
             if abs(dx) > YIELD_AHEAD_M + 5.0 or abs(dz) > YIELD_AHEAD_M + 5.0: continue
             al = dx * fx + dz * fz; lat = dx * fz - dz * fx
@@ -5777,21 +7711,53 @@ class Crew:
         s["fire"] = 0
     # ---- steer sign learning (VCAL) ----
     def _sign(self, v, gear):
-        c = self.cal.get(((v.get("name") or "").lower(), "steer+" if gear >= 0 else "steer-"))
+        k_ = ((v.get("name") or "").lower(), "steer+" if gear >= 0 else "steer-")
+        if STEERVOTE_ON and self._sv_wet(v):   # s8t461 STEERVOTE (b): afloat - the template's water sign once it has one
+            cw_ = self.cal.get(k_ + ("water",))
+            if cw_: return cw_[0]
+        c = self.cal.get(k_)
         return c[0] if c else 1.0
+    def _sv_wet(self, v):
+        """s8t461 STEERVOTE: an amphibious hull afloat (cached per vehicle 0.5 s)"""
+        import time as _tm_
+        c_ = self.__dict__.setdefault("_svw", {}); r_ = v.get("root"); h_ = c_.get(r_); t_ = _tm_.monotonic()
+        if h_ is not None and t_ - h_[0] < 0.5: return h_[1]
+        w_ = bool(self.amphibious(v) and self.veh_wet(v)); c_[r_] = (t_, w_)
+        return w_
     def _learn_steer(self, st, v, rate, now):
         s = st.get("cmd_steer", 0.0); thr = st.get("cmd_thr", 0.0)
+        if STEERVOTE_ON and st.get("sv_cs") != st.get("cmd_since"): st["sv_cs"] = st.get("cmd_since"); st["sv_r0"] = rate   # s8t461 STEERVOTE (b): the yaw rate as this command began
         if abs(s) < 0.8 or abs(rate) < 6.0: return
         if now - st.get("cmd_since", now) < CAL_HOLD_S: self.ctx.inc("vcal_skip_hold"); return   # v53h: the hull still turns from the previous command
+        wet_ = STEERVOTE_ON and self._sv_wet(v)
+        if STEERWATER_ON and ((st.get("why") or "").startswith("water") or wet_):   # s8t459 STEERWATER (1): afloat - the yaw lags, and way on astern turns it the other way; s8t461: every afloat sample
+            if now - st.get("cmd_since", now) < CAL_HOLD_WATER_S: self.ctx.inc("vcal_skip_water_hold"); return
+            if st.get("fwd", 0.0) * (1.0 if thr >= 0 else -1.0) < CAL_FLOW_MS: self.ctx.inc("vcal_skip_water_flow"); return
         key = ((v.get("name") or "").lower(), "steer+" if thr >= 0 else "steer-")
         obs = 1.0 if (rate > 0) == (s > 0) else -1.0          # +steer raised the heading -> +1
+        if STEERVOTE_ON:   # s8t461 STEERVOTE (rules at STEERVOTE_ON)
+            svt_ = self.__dict__.setdefault("_svt", {}); r_ = v.get("root")
+            if now - svt_.get(r_, -1e9) < SV_GAP_S: self.ctx.inc("vcal_skip_gap"); return   # (a) one sample per vehicle per SV_GAP_S
+            if wet_:   # (b) afloat: the change of the yaw rate since the command began
+                dr_ = rate - st.get("sv_r0", rate)
+                if abs(dr_) < SV_DRATE: self.ctx.inc("vcal_skip_momentum"); return
+                obs = 1.0 if (dr_ > 0) == (s > 0) else -1.0
+                lk_ = self.cal.get(key); key = key + ("water",)
+                if key not in self.cal: self.cal[key] = [lk_[0] if lk_ else 1.0, 0, 0]
+            svt_[r_] = now
         c = self.cal.setdefault(key, [1.0, 0, 0])
         if obs == c[0]: c[1] += 1
         else:
             c[2] += 1
             nf = c[3] if len(c) > 3 else 0   # v53h: every flip of this key doubles the disagreements the next one needs (offline sim: a hull that keeps
-            if c[2] >= CAL_FLIP_N * (2 ** nf) and c[2] > c[1]:   # turning whatever the command still flipped 3x in 4 s with the hold rule alone; now 1x)
+            ok_ = c[2] >= CAL_FLIP_N * (2 ** nf) and c[2] > c[1]   # turning whatever the command still flipped 3x in 4 s with the hold rule alone; now 1x)
+            if STEERVOTE_ON:   # s8t461 STEERVOTE (c): a clear majority, from 2+ vehicles when 2+ of this template are alive
+                dv_ = self.__dict__.setdefault("_svd", {}).setdefault(key, set()); dv_.add(v.get("root"))
+                if ok_ and c[2] < SV_MAJ * c[1]: ok_ = False; self.ctx.inc("vcal_hold_majority")
+                if ok_ and len(dv_) < 2 and sum(1 for w_ in self.veh.v.values() if (w_.get("name") or "").lower() == key[0] and self.veh.alive(w_)) >= 2: ok_ = False; self.ctx.inc("vcal_hold_onehull")
+            if ok_:
                 c[0], c[1], c[2] = obs, c[2], 0; self.ctx.inc("vcal_flip")
+                if STEERVOTE_ON: self._svd[key] = set()
                 if len(c) > 3: c[3] += 1
                 else: c.append(1)
         if (obs == c[0] and c[1] in (3, 20, 100)) or (obs != c[0] and c[2] == CAL_FLIP_N * (2 ** (c[3] if len(c) > 3 else 0))): self.ctx.log(f"VCAL {key[0]} {key[1]}: steer {s:+.2f} -> heading rate {rate:+.1f} deg/s; sign now {c[0]:+.0f} (agree {c[1]}, disagree {c[2]})")
@@ -6153,7 +8119,7 @@ class Crew:
                     self.ctx.log(f"VSWARM {v['name']} fighting {tgt.get('name', tgt.get('key'))}: {len(near_)} enemy soldier(s) within {SWARM_M:.0f} m ({sum(1 for e in near_ if e[4])} anti-armour), no friendly infantry within {SWARM_SUPPORT_M:.0f} m - falling back to ({sw_[0][0]:.0f},{sw_[0][1]:.0f})")
         if sw_ and now < sw_[1] and math.hypot(sw_[0][0] - x, sw_[0][1] - z) > 6.0: return self._gs(st, "swarm", sw_[0]), False
         if st["mode"] == "repair":
-            rp = self.repair_pad(st, self.pads(t, now) or self.repair, x, z, False)   # s8t341 PADKEEP_ON (counted in the drive block)
+            rp = self.repair_pad(st, self.pads(t, now, v) or self.repair, x, z, False)   # s8t341 PADKEEP_ON (counted in the drive block)
             dp_ = math.hypot(rp["pos"][0] - x, rp["pos"][2] - z)
             if dp_ < rp.get("radius", 5.0) * 0.8: return None, True
             if dp_ < REPAIR_DIRECT_M and st.get("path") is None and st.get("job") is None and st.get("goal") is not None:
@@ -6161,6 +8127,13 @@ class Crew:
                 # stretch straight onto the pad (stuck checks and REPAIRSTALL still apply) [D]
                 st["path"] = [(rp["pos"][0], rp["pos"][2])]; self.ctx.inc("crew_repair_direct")
             return self._gs(st, "repair", (rp["pos"][0], rp["pos"][2])), False
+        if self.tpos is not None and not sg_:   # s8t489 TANKPOS (4): a firing position before the breakout, the orders and the point itself
+            try:   # s8t509 ARTYPREP: waits for the own howitzers before several field guns see it
+                if self.tpos.prep.hold(v, st, t, now, role, tgt): self.ctx.inc("crew_prep_halt"); return self._gs(st, "artyprep", None), True
+            except Exception as e_: self.ctx.inc("artyprep_exc"); (self.ctx.log(f"ARTYPREP exception {e_!r}") if self.ctx.stats["artyprep_exc"] <= 3 else None)
+            try: fp_ = self.tpos.mission(i, v, st, t, now, role, tgt)
+            except Exception as e_: fp_ = None; self.ctx.inc("tankpos_exc"); (self.ctx.log(f"TANKPOS position exception {e_!r}") if self.ctx.stats["tankpos_exc"] <= 3 else None)
+            if fp_ is not None: return fp_
         # v59z130 (FACT [V log 22:37:00-22:39:36]: 'GOALFLIP bot7 FlakPanzer at (378,303)' 78x - breakout <-> standoff every 2 s on the same spot,
         # the tank never left it: the armour test follows the target's 'seen' flag, which comes and goes with VEH_SEEN_S 2.0): an armour stop
         # holds BO_STOP_HOLD_S after its last true test [D]
@@ -6218,7 +8191,7 @@ class Crew:
             # v59z41 (USER s8t75: 'The Shermans never left the beach'. FACTS [V s8t75 log]: crew_main_shots 0, crew_tgt_elev_skip 156318, crew_inf_assault 17
             # (needs a SEEN target - the elevation skips left none), crew_wait_urban 27, Sherman bot45 'halt' at (817,1104) for 13 s then goals along the
             # beach (790,1186)): known enemy soldiers within ASSAULT_SEEK_M -> close in on the nearest (the planner climbs the slope) [D]
-            sol_ = [e for e in known if e[2] == "soldier" and math.hypot(e[0] - x, e[1] - z) < ASSAULT_SEEK_M]
+            sol_ = [e for e in known if e[2] == "soldier" and math.hypot(e[0] - x, e[1] - z) < ASSAULT_SEEK_M and not self._rides_by(e[3])]
             og_ = self.order_goal(st, x, z, now)   # v59z141 (2): on an order / a squad pairing only soldiers near or along the way
             if og_ is not None and sol_:
                 ob_ = hd_of(og_[0] - x, og_[1] - z); n0_ = len(sol_)
@@ -6247,8 +8220,22 @@ class Crew:
             # the tank to its far objective, and tactics set the support goal again at its 20 s refresh): a tankfm goal that is reached = halt
             # there while the pairing keeps it fresh (TANKFM_GOAL_S; tactics 'SOLO' still sends a tank on alone when its squad lags) [D]
             fm_ = st.get("cmd_goal_src") == "tankfm"
+            if fm_ and FMROLL_ON:   # s8t447 FMROLL (rule at FMROLL_ON): how fast its squad's support spot moves
+                fp_ = st.get("fm_prev")
+                if fp_ is None or math.hypot(cg_[0] - fp_[0], cg_[1] - fp_[1]) > 3.0:
+                    if fp_ is not None and 0.0 < cg_[2] - fp_[2] <= FM_ROLL_WIN_S: st["fm_vel"] = ((cg_[0] - fp_[0]) / (cg_[2] - fp_[2]), (cg_[1] - fp_[1]) / (cg_[2] - fp_[2]), now)
+                    st["fm_prev"] = (cg_[0], cg_[1], cg_[2])
+                fv_ = st.get("fm_vel")
+                if fv_ is not None and now - fv_[2] <= FM_ROLL_WIN_S and math.hypot(fv_[0], fv_[1]) >= FM_ROLL_V and now - cg_[2] <= TANKFM_GOAL_S and not self.goal_bad(st, cg_, now):
+                    sp_ = math.hypot(fv_[0], fv_[1]); ax_, az_ = cg_[0] + fv_[0] / sp_ * FM_ROLL_AHEAD_M, cg_[1] + fv_[1] / sp_ * FM_ROLL_AHEAD_M
+                    if math.hypot(ax_ - x, az_ - z) >= CMD_GOAL_REACH_M * 0.5 and self._progress(bo, (ax_, az_), x, z):
+                        self.ctx.inc("crew_fm_roll"); st["gsrc"] = "cmd:tankfm roll"; return self._gs(st, "cmd:tankfm", (ax_, az_)), False
             if fm_ and now - cg_[2] <= TANKFM_GOAL_S and math.hypot(cg_[0] - x, cg_[1] - z) < CMD_GOAL_REACH_M and not self.goal_bad(st, cg_, now) and self._progress(bo, cg_, x, z):
                 self.ctx.inc("crew_fm_hold"); st["gsrc"] = "cmd:tankfm hold"; return None, True
+            # s8t506 SPREADREACH. FACT [V audit, 15 logs]: spread_goal moves an order's goal to a ring of 35 / 52.5 m round it when another vehicle is there, 'reached' was asked of the order's own point (25 m): 484 s of standing there without a
+            # target until the order ran out (Irving PT76 80 s, T34-85 70 s; 10 of 14 stands of 15 s or more were 50-54 m from the point). RULE [D] (switch spreadreach): the tank at its spread place has reached the order
+            so_ = st.get("spread") if SPREADREACH_ON else None
+            if so_ and so_[1] != so_[0] and math.hypot(so_[0][0] - cg_[0], so_[0][1] - cg_[1]) < 1.0 and math.hypot(so_[1][0] - x, so_[1][1] - z) < SPREADREACH_M: self.ctx.inc("crew_spread_reached"); cg_ = st["cmd_goal"] = (x, z) + tuple(cg_[2:])
             if now - cg_[2] > self.order_life(st, x, z) or math.hypot(cg_[0] - x, cg_[1] - z) < CMD_GOAL_REACH_M or self.goal_bad(st, cg_, now) \
                     or (st.get("cmd_goal_src") == "tankfm" and not self._progress(bo, cg_, x, z)):
                 # v59z158 diagnostic (USER 2026-11-22: 'add that log line' - why a tank's order goes; 29 of 80 GOALFLIP were order <-> cover)
@@ -6292,12 +8279,14 @@ class Crew:
                 if att is not None and eatt is not None and self.face_dmg(att, ev["name"], self.aspect(ev, x, z)) < 0.5 * self.face_dmg(eatt, v["name"], "front"): want = "full"
             cg = self.cover_goal(i, v, st, (tgt["x"], tgt["y"] + 0.5, tgt["z"]), now, want)
             if cg is not None and bo is not None and not self._progress(bo, cg, x, z): cg = None; self.ctx.inc("crew_bo_skip_cover")   # v59z58
+            if cg is not None and role == "tank" and soft_back(tgt, cg, x, z, tb_ or near_at, armour): cg = None; self.ctx.inc("crew_cover_soft")   # s8t490 (rule at SOFTCOVER_ON)
             if cg is not None:
                 if ORDSEEN_ON and cg_ is not None: st["ord_cover"] = ((cg[0], cg[1]), now)   # s8t362 review ORDSEEN: the hold drives on to this spot
                 self.ctx.inc("crew_cover_move"); return self._gs(st, "cover", cg), False
             return None, True                         # fight from the short halt [D doctrine]
         if now < st.get("halt_until", 0) and bo is None: return None, True   # v59z58: no bounding halts while breaking out
-        if role == "td": st["gsrc"] = "td"; return self.siege_pos(i, b, v, st, t, now, known) if sg_ else self.td_ambush(i, b, v, st, t, now, armour)
+        if role == "td" and not sg_ and self.td_front(v, t, armour): self.ctx.inc("crew_tdfront")   # s8t490 TDFRONT: with the tanks (the rules below)
+        elif role == "td": st["gsrc"] = "td"; return self.siege_pos(i, b, v, st, t, now, known) if sg_ else self.td_ambush(i, b, v, st, t, now, armour)
         fg = self.flank_goal(i, v, st, t, now, x, z)   # v53k: manoeuvre to the side of enemy armour that shows us its front
         if fg is not None and bo is not None and not self._progress(bo, fg, x, z): fg = None; self.ctx.inc("crew_bo_skip_flank")   # v59z58: breaking out - only forward flanks
         if fg is not None: return self._gs(st, "flank", fg), False
@@ -6314,11 +8303,34 @@ class Crew:
                 g = (cp[0] + (ex_ - cp[0]) / dd * 60.0, cp[1] + (ez_ - cp[1]) / dd * 60.0)
                 if OWKEEP_ON: g = self._ow_keep(st, n, cp, (ex_ - cp[0]) / dd, (ez_ - cp[1]) / dd, g, now)   # s8t362 OWKEEP (rule at OWKEEP_ON)
             else: g = (cp[0], cp[1])
+            if OWSTAND_ON: g = self._stand_spot(g)   # s8t482 OWSTAND (rule at OWSTAND_ON)
+            if DEFFRONT_ON and self.gvw is not None:   # s8t478 DEFFRONT: no defence hold on a runway / take-off line
+                ok_ = st.get("def_off")
+                if ok_ is None or math.hypot(ok_[0][0] - g[0], ok_[0][1] - g[1]) > 3.0:
+                    g2_ = None
+                    try:
+                        if self.gvw.on_strip(g[0], g[1], time.time(), 6.0) is not None: g2_ = self._off_road(v, g[0], g[1])
+                    except Exception: self.ctx.inc("crew_def_offstrip_exc")
+                    ok_ = st["def_off"] = (g, g2_)
+                    if g2_ is not None:
+                        self.ctx.inc("crew_def_offstrip")
+                        if self.ctx.rn("crew_def_offstrip") <= 12: self.ctx.log(f"DEFFRONT {v.get('name')} at ({x:.0f},{z:.0f}): its defence spot ({g[0]:.0f},{g[1]:.0f}) is on a runway - holds at ({g2_[0]:.0f},{g2_[1]:.0f})")
+                if ok_[1] is not None: g = ok_[1]
+            oc_ = st.get("owc") if OWCOVER_ON else None   # s8t480 OWCOVER: the cover spot taken from this overwatch spot stays the goal
+            if oc_ is not None and known and math.hypot(oc_[0][0] - g[0], oc_[0][1] - g[1]) < 6.0:
+                dc_ = math.hypot(oc_[1][0] - x, oc_[1][1] - z)
+                if dc_ < 10.0 or now - oc_[2] < OWC_KEEP_S:
+                    if dc_ < 10.0: st["owc"] = (oc_[0], oc_[1], now)
+                    self.ctx.inc("crew_owcover_keep")
+                    if dc_ < 4.0: return None, True   # on the hull-down spot (cover_goal's own arrival distance): hold there
+                    return self._gs(st, "cover", oc_[1]), False
             if self.at_goal(st, g, x, z, 10.0):   # v58r: + the spread spot
                 if known:   # v53k: overwatch from a hull-down spot facing the known enemy
                     ex_ = sum(e[0] for e in known) / len(known); ez_ = sum(e[1] for e in known) / len(known)
                     cg = self.cover_goal(i, v, st, (ex_, (self.vn.height(ex_, ez_) if self.vn else v["y"]) + 1.5, ez_), now, "hull")
-                    if cg is not None: return self._gs(st, "cover", cg), False
+                    if cg is not None:
+                        if OWCOVER_ON: st["owc"] = ((g[0], g[1]), (cg[0], cg[1]), now)
+                        return self._gs(st, "cover", cg), False
                 return None, True
             return self._gs(st, "overwatch", g), False
         if defended and d_cp < TANK_STANDOFF_M:   # standoff: shoot the defenders from range, let infantry close in [D]; v53k from a hull-down spot
@@ -6427,6 +8439,7 @@ class Crew:
             need_ = min(dFE + SIEGE_BEHIND_M, SIEGE_RING_M[-1]) if F else 0.0
             ax_ = (F[0] - E[0], F[1] - E[1]) if F else (x - E[0], z - E[1]); al_ = math.hypot(*ax_) or 1.0; ux_, uz_ = ax_[0] / al_, ax_[1] / al_
             pl_ = self.seats(v)[0].get("pitch") or {}; ey_ = (self.vn.height(E[0], E[1]) + 1.5) if self.vn else (v.get("y") or 0.0); best = None
+            cl_ = self._spot_claims(v, t) if TDCLAIM_ON else []   # s8t480 TDCLAIM
             for ang in range(0, 360, 20):
                 for rr in SIEGE_RING_M:
                     if rr < need_: continue
@@ -6435,6 +8448,7 @@ class Crew:
                     sc = math.hypot(cx - x, cz - z) * 0.1 + abs((cx - E[0]) * uz_ - (cz - E[1]) * ux_) / 5.0   # walk + off the enemy -> front axis
                     if (cx - E[0]) * ux_ + (cz - E[1]) * uz_ < 0.0: sc += 300.0   # the enemy's far side
                     if last_ is not None and math.hypot(cx - last_[0], cz - last_[1]) < SIEGE_SCOOT_M: sc += 60.0   # shoot and scoot: not the spot it fired from
+                    if cl_: sc += self._claim_pen(cl_, cx, cz)   # s8t480 TDCLAIM
                     if self.vn:
                         hy = self.vn.height(cx, cz)
                         if pl_.get("min") or pl_.get("max"):
@@ -6457,10 +8471,50 @@ class Crew:
                 self.ctx.log(f"SIEGEPOS bot{i} {v.get('name')} (stand-off gun) -> ({best[1][0]:.0f},{best[1][1]:.0f}), {best[2]:.0f} m from the enemy at ({E[0]:.0f},{E[1]:.0f})"
                              + (f", behind the front {fn} ({dFE:.0f} m from it)" if F else " (no own point: stand-off from the point to take)"))
         if sp_ is None: return None, True   # (no spot yet, search paused after a miss)
-        if self.at_goal(st, sp_[0], x, z, 8.0):
+        if self.at_goal(st, sp_[0], x, z, self._td_r(st, "sg_in", sp_[0])):   # s8t482 TDHOLD: + TD_HOLD_M once there
+            if TDHOLD_ON: st["sg_in"] = (sp_[0][0], sp_[0][1])
             if st.get("face_hd") is None: st["face_hd"] = hd_of(sp_[1][0] - x, sp_[1][1] - z)
             self.ctx.inc("crew_siege_hold"); return None, True
+        st.pop("sg_in", None)   # s8t482 TDHOLD: left it - the plain 8 m again
         return self._gs(st, "siege", sp_[0]), False
+    def _spot_claims(self, v, t):
+        """s8t480 TDCLAIM: the places other own crewed vehicles hold - their hulls and their ambush / siege spots"""
+        out = []; root_ = v["root"]
+        for r, ov in self.veh.v.items():
+            if r == root_ or not (ov.get("crew") or ov.get("pcrew")) or not self.veh.alive(ov) or self.veh.vteam(ov) != t: continue
+            out.append((ov["x"], ov["z"])); s_ = self.vs.get(r) or {}
+            if s_.get("amb"): out.append(tuple(s_["amb"][:2]))
+            if s_.get("siege"): out.append(tuple(s_["siege"][0][:2]))
+        return out
+    def _claim_pen(self, cl, cx, cz):
+        if TDCLAIM_ON and any(math.hypot(cx - px, cz - pz) < VEH_SPACING_M for px, pz in cl): self.ctx.inc("crew_tdclaim_pen"); return TD_CLAIM_W
+        return 0.0
+    def _stand_spot(self, g):
+        """s8t482 OWSTAND (rule at OWSTAND_ON) -> g when a vehicle can stand there (spot_ok), else the nearest spot that passes on rings of 4-24 m
+        (12 directions, the first ring with one, in a fixed order) - kept per goal metre, so it never flickers; none -> g"""
+        if self.vn is None: return g
+        c_ = self.__dict__.setdefault("_ows_c", {}); k_ = (round(g[0]), round(g[1]))
+        if k_ in c_: return c_[k_] or g
+        if len(c_) > 600: c_.clear()
+        out = None
+        if not self.spot_ok(g[0], g[1]):
+            for R in (4.0, 8.0, 12.0, 16.0, 20.0, 24.0):
+                for k in range(12):
+                    a_ = math.radians(30.0 * k); px, pz = g[0] + math.sin(a_) * R, g[1] + math.cos(a_) * R
+                    if self.spot_ok(px, pz): out = (px, pz); break
+                if out is not None: break
+            self.ctx.inc("crew_owstand_moved" if out is not None else "crew_owstand_none")
+        c_[k_] = out; return out or g
+    def td_front(self, v, t, armour):
+        """s8t490 TDFRONT (rule at TDFRONT_ON) -> True: tank hunter v of team t advances with the tanks instead of guarding an own point"""
+        if not TDFRONT_ON or not (self.ctx.__dict__.get("cmd_atk") or {}).get(t): return False
+        own = self.cps.owner if self.cps is not None else {}; mine = [c for n, c in self.cp_list().items() if own.get(n) == t]
+        return not any(math.hypot(e[0] - c[0], e[1] - c[1]) < TD_FRONT_M for e in armour or () for c in mine)
+    def _td_r(self, st, key, spot):
+        """s8t482 TDHOLD (rule at TDHOLD_ON) -> the arrival radius of a TD's ambush / siege spot: 8 m, + TD_HOLD_M while it is the spot it already reached"""
+        h_ = st.get(key) if TDHOLD_ON else None
+        if h_ is not None and math.hypot(h_[0] - spot[0], h_[1] - spot[1]) < 1.0: self.ctx.inc("crew_tdhold"); return 8.0 + TD_HOLD_M
+        return 8.0
     def td_ambush(self, i, b, v, st, t, now, armour):
         """tank destroyer (USER: kills enemy tanks): overwatch the enemy armour's approach to the own point it must hold (or the point being
         attacked) from 130-190 m on the own side, preferring a spot whose hull the terrain masks from the route while the gun sees over it
@@ -6492,7 +8546,7 @@ class Crew:
             if not pts: st["amb"] = (ref[0], ref[1]); rp = (ax_, az_)
             else:
                 rp = min(pts, key=lambda p: abs(math.hypot(p[0] - ref[0], p[1] - ref[1]) - 180.0))
-                d_rp = math.hypot(rp[0] - ref[0], rp[1] - ref[1]); best = None
+                d_rp = math.hypot(rp[0] - ref[0], rp[1] - ref[1]); best = None; cl_ = self._spot_claims(v, t) if TDCLAIM_ON else []
                 for ang in range(0, 360, 30):
                     for rr in (130.0, 160.0, 190.0):
                         cx, cz = rp[0] + math.sin(math.radians(ang)) * rr, rp[1] + math.cos(math.radians(ang)) * rr
@@ -6503,6 +8557,7 @@ class Crew:
                         # perpendicular to that direction) scores better: + TD_SIDE_W x |cos| of the angle [D]
                         lx_, lz_ = rp[0] - cx, rp[1] - cz; mx_, mz_ = ref[0] - rp[0], ref[1] - rp[1]; ll_ = (math.hypot(lx_, lz_) * math.hypot(mx_, mz_)) or 1.0
                         sc += TD_SIDE_W * abs((lx_ * mx_ + lz_ * mz_) / ll_)
+                        if cl_: sc += self._claim_pen(cl_, cx, cz)   # s8t480 TDCLAIM
                         if self.vn:
                             hy = self.vn.height(cx, cz); ry = self.vn.height(rp[0], rp[1]) + 1.5
                             pl_ = self.seats(v)[0].get("pitch") or {}   # v58j (s7t33: the StuG's hill spots needed 7-11 deg depression, limit 6): the gun must reach the route point
@@ -6515,8 +8570,10 @@ class Crew:
                 st["amb"] = best[1] if best else (ref[0], ref[1])
             st["amb_t"] = now; st["amb_look"] = hd_of(rp[0] - st["amb"][0], rp[1] - st["amb"][1])
             self.ctx.log(f"VAMBUSH {v['name']} guarding {ref_n} -> ({st['amb'][0]:.0f},{st['amb'][1]:.0f}) watching ({rp[0]:.0f},{rp[1]:.0f}) on the enemy armour approach")
-        if self.at_goal(st, st["amb"], x, z, 8.0):   # v58r: + the spread spot
+        if self.at_goal(st, st["amb"], x, z, self._td_r(st, "amb_in", st["amb"])):   # v58r: + the spread spot; s8t482 TDHOLD: + TD_HOLD_M once there
+            if TDHOLD_ON: st["amb_in"] = st["amb"]
             st["face_hd"] = st.get("amb_look") if not armour else st.get("face_hd"); return None, True
+        st.pop("amb_in", None)
         return st["amb"], False
     def repair_pad(self, st, pads, x, z, count=True):
         """s8t341 PAD KEEP (rules at PAD_SWITCH_M): the pad of this repair run - the kept one (st 'rpad', its position) while it is among 'pads' and no other pad
@@ -6531,16 +8588,23 @@ class Crew:
                 if count: self.ctx.inc("crew_pad_kept")
                 return cur_
         st["rpad"] = (near_["pos"][0], near_["pos"][2]); return near_
-    def pads(self, t, now):
+    def pads(self, t, now, v=None):
         """v59z65: repair pads team t may use: not stalled for it (REPAIRSTALL, _pad_bad) and not beside a control point the enemy holds (Tobruk's
         two pads lie in the two main bases - a tank must not drive into the enemy base for repairs) [D]"""
         bad = self.__dict__.get("_pad_bad") or {}; cpl = self.cp_list(); own_ = self.cps.owner if self.cps is not None else {}; out = []
+        cs_ = self.nav.cps if self.nav is not None else None; pc_ = self.__dict__.get("_padcp")   # s8t442 SAMEWORK: the point nearest each pad looked up once
+        if pc_ is None or pc_[0] is not cs_ or pc_[1] != len(cpl): pc_ = self._padcp = (cs_, len(cpl), {})
         for r in self.repair or []:
             k_ = (round(r["pos"][0]), round(r["pos"][2]))
             if bad.get((t, k_), 0) > now: continue
+            if v is not None and PADTYPES_ON:   # s8t506 PADTYPES
+                if r.get("types") is not None and (v.get("name") or "").lower() not in r["types"]: self.ctx.inc("crew_pad_not_ours"); continue
+                if bad.get((v["root"], k_), 0) > now: continue
             if cpl:
-                n_ = min(cpl, key=lambda n: math.hypot(cpl[n][0] - r["pos"][0], cpl[n][1] - r["pos"][2]))
-                if math.hypot(cpl[n_][0] - r["pos"][0], cpl[n_][1] - r["pos"][2]) < PAD_CP_M and own_.get(n_) not in (t, 0, None): continue
+                q_ = pc_[2].get((r["pos"][0], r["pos"][2]))
+                if q_ is None: n_ = min(cpl, key=lambda n: math.hypot(cpl[n][0] - r["pos"][0], cpl[n][1] - r["pos"][2])); q_ = pc_[2][(r["pos"][0], r["pos"][2])] = (n_, math.hypot(cpl[n_][0] - r["pos"][0], cpl[n_][1] - r["pos"][2]))
+                n_ = q_[0]
+                if q_[1] < PAD_CP_M and own_.get(n_) not in (t, 0, None): continue
             out.append(r)
         return out
     def own_land_spawns(self, t):
@@ -6558,7 +8622,7 @@ class Crew:
         r_ = False
         try:
             if self.data(v).get("category") == "VCLand" and v.get("mobile") and not self.amphibious(v):
-                lab = self.vn._parts(); kv = self.vn.nearest_open(v["x"], v["z"], 4)
+                lab = self.vn._parts(); kv = self.vn.start_cell(v["x"], v["z"], 4)   # s8t454 STARTPART: where its route would start
                 if lab is not None and kv is not None and int(lab[kv]):
                     pv = int(lab[kv]); own = self.cps.owner if self.cps is not None else {}
                     goals = [(q[1][0], q[1][2]) for q in om.enemy_targets(t)] + ([] if OBJCREW_ON else [(q[1], q[2]) for q in om.own_targets(t)])   # s8t376: the own factory is no drive goal
@@ -6620,6 +8684,7 @@ class Crew:
                 cr_ = e.get("crew") or []; cb_ = [c for c in cr_ if isinstance(c, int)]
                 if cb_ and len(cb_) == len(cr_) and not e.get("pcrew") and not any(self.veh.sees(c, v["root"], now, APC_FLEE_SEEN_S) for c in cb_):
                     self.ctx.inc("apc_flee_unseen"); continue
+            if lim is not None and d < lim and d > APCSTAY_NEAR_M and self.tpos is not None and _tp489m.APCSTAY_ON and not self.tpos.sees(e, v["x"], v["z"], now): self.ctx.inc("apc_threat_hidden"); continue   # s8t489 APCSTAY (1)
             if lim is not None and d < lim and (best is None or d < best[1]): best = (e, d)
         return best
     def apc_gunners_out(self, i, v, t, n, cp, pas, now, under_fire):
@@ -6712,6 +8777,98 @@ class Crew:
             return True
         if s_.get("team") not in (0, None) or not cpl: return False
         n_ = min(cpl, key=lambda n: math.hypot(cpl[n][0] - s_["pos"][0], cpl[n][1] - s_["pos"][2])); return own_.get(n_) == t
+    def _deck_cp_goal(self, v, n, cp, x, z):
+        """s8t458 APCDECK -> cp, or (x, z, radius) of the ground-level place within the point's radius nearest the APC when the point stands on a raised deck (cached per point / side)"""
+        nv = self.nav; vn = self.vn
+        if nv is None or not getattr(nv, "deck", None): return cp
+        if not any(nv._k(cp[0] + dx, cp[1] + dz) in nv.deck for dx in range(-4, 5) for dz in range(-4, 5) if dx * dx + dz * dz <= 16): return cp   # a deck cell within 4 m (the field's goal cells)
+        rad = cp[2] if len(cp) > 2 and cp[2] else 15.0; amph = self.amphibious(v); best = None
+        pc_ = getattr(self, "piercap", None)
+        if PIERCAP_ON and pc_ is not None and pc_.has_spots(n):   # s8t460 PIERCAP (rule at PIERCAP_ON)
+            g_ = self._cap_goal(v, n, cp, rad, amph, x, z)
+            if g_ is not None: return g_
+        for r in [q for q in (6.0, 8.0, 10.0, 12.0, 14.0) if q <= rad - 1.0] or [rad - 1.0]:
+            for a in range(0, 360, 15):
+                gx, gz = cp[0] + r * math.sin(math.radians(a)), cp[1] + r * math.cos(math.radians(a)); q = nv._k(gx, gz)
+                if q is None or q in nv.deck or q in (getattr(nv, "deck_rim", None) or ()): continue
+                if vn is not None:
+                    kv = vn.k(gx, gz)
+                    if kv is None or (vn.vdy and (int(math.floor(gx)), int(math.floor(gz))) in vn.vdy): continue
+                    if vn.grid[kv] and not (amph and getattr(vn, "wetc", None) is not None and vn.wetc[kv]): continue
+                d = math.hypot(gx - x, gz - z)
+                if best is None or d < best[0]: best = (d, gx, gz)
+        if best is None: self.ctx.inc("apc_deckcp_none"); return cp
+        self.ctx.inc("apc_deckcp")
+        lg_ = self.__dict__.setdefault("_dcpl", set())
+        if (v.get("root"), n) not in lg_ and len(lg_) < 200:
+            lg_.add((v.get("root"), n)); self.ctx.log(f"APCDECK {v.get('name')} at ({x:.0f},{z:.0f}): {n} stands on a raised deck - its goal is the ground beside it at ({best[1]:.0f},{best[2]:.0f}), {math.hypot(best[1] - cp[0], best[2] - cp[1]):.0f} m from the point")
+        return (best[1], best[2], max(4.0, rad - math.hypot(best[1] - cp[0], best[2] - cp[1])))
+    def _cap_goal(self, v, n, cp, rad, amph, x, z):
+        """s8t460 PIERCAP -> (x, z, radius left) the place beside point n's deck nearest the point inside its radius that APC v may drive to, on the APC's
+        own side of the deck, or None. The places are found once per point and vehicle kind (water level + 0.2 m for a hull afloat, the ground otherwise;
+        the point's own height from bf42brain's piercap.pts); a place whose straight line toward the APC crosses the deck within PIERCAP_SIDE_M scores
+        +PIERCAP_SIDE_X (the far side means a run round the pier's head); the choice is kept PIERCAP_KEEP_S per vehicle and for good inside 40 m"""
+        c_ = self.__dict__.setdefault("_capg", {}); key = (n, bool(amph)); nv = self.nav
+        if key not in c_:
+            vn = self.vn; p_ = self.piercap.pts.get(n) or {}; cy = p_.get("y"); ud = getattr(nv, "ud_swim", None) or set(); rr = int(math.ceil(PIERCAP_ROOF_M))
+            dk = nv.deck; rim = getattr(nv, "deck_rim", None) or (); L = []
+            for ix in range(int(cp[0] - rad), int(cp[0] + rad) + 1):
+                for iz in range(int(cp[1] - rad), int(cp[1] + rad) + 1):
+                    gx, gz = ix + 0.5, iz + 0.5; r = math.hypot(gx - cp[0], gz - cp[1])
+                    if r > rad: continue
+                    q = nv._k(gx, gz)
+                    if q is None or q in dk or q in rim or q in ud: continue
+                    if any(nv._k(gx + a, gz + c) in ud for a in range(-rr, rr + 1) for c in range(-rr, rr + 1)): continue   # the hull clear of the piles under the deck
+                    gy = None
+                    if vn is not None:
+                        kv = vn.k(gx, gz)
+                        if kv is None or (vn.vdy and (int(math.floor(gx)), int(math.floor(gz))) in vn.vdy): continue
+                        wet_ = getattr(vn, "wetc", None) is not None and vn.wetc[kv]
+                        if vn.grid[kv] and not (amph and wet_): continue
+                        h_ = vn.height(gx, gz); gy = (max(h_, nv.wl + 0.2) if (amph and nv.wl is not None and h_ is not None) else h_)
+                    d3 = math.dist((gx, (gy if gy is not None else (nv.wl or 0.0)) + 1.0, gz), (cp[0], cy, cp[1])) if cy is not None else r
+                    if d3 <= rad - PIERCAP_IN_M: L.append((d3, gx, gz))
+            L.sort(); c_[key] = L[:400]
+            self.ctx.log(f"PIERCAP {v.get('name')} for {n}: {len(L)} places beside the deck inside its radius" + (f", nearest the point ({L[0][1]:.1f},{L[0][2]:.1f}) {L[0][0]:.1f} m" if L else " - none, APCDECK's ring as before"))
+        L = c_[key]
+        if not L: self.ctx.inc("piercap_goal_none"); return None
+        ch_ = self.__dict__.setdefault("_capch", {}); h_ = ch_.get(v["root"]); now_ = time.time(); use_ = self.__dict__.setdefault("_capuse", {})
+        oth_ = [(q[1], q[2]) for r_, q in use_.items() if r_ != v["root"] and q[0] == n and now_ - q[3] < PIERCAP_USE_S and r_ in self.veh.v]   # the places other APCs drive to now
+        if h_ is not None and h_[0] == n and (now_ - h_[1] < PIERCAP_KEEP_S or math.hypot(h_[2][0] - x, h_[2][1] - z) < 40.0): g_ = h_[2]   # (a new choice never lies within PIERCAP_GAP_M of another APC's place in use)
+        else:
+            dk = nv.deck; rim = getattr(nv, "deck_rim", None) or (); best = None
+            for d3, gx, gz in L:
+                if best is not None and d3 >= best[0]: break   # (sorted by d3: no later place can score less)
+                dd = math.hypot(x - gx, z - gz); ux, uz = (x - gx) / max(dd, 0.1), (z - gz) / max(dd, 0.1)
+                sc = d3 + PIERCAP_NEAR_W * dd + (PIERCAP_TAKEN_X if any(math.hypot(gx - a, gz - c) < PIERCAP_GAP_M for a, c in oth_) else 0.0)
+                for k in range(1, int(min(dd, PIERCAP_SIDE_M) * 2) + 1):
+                    q = nv._k(gx + ux * k * 0.5, gz + uz * k * 0.5)
+                    if q in dk or q in rim: sc += PIERCAP_SIDE_X; break
+                if best is None or sc < best[0]: best = (sc, gx, gz, d3)
+            if best is None: best = (L[0][0], L[0][1], L[0][2], L[0][0]); self.ctx.inc("piercap_goal_shared")   # every place taken: the best one, shared
+            g_ = (best[1], best[2], max(4.0, rad - best[3])); ch_[v["root"]] = (n, now_, g_)
+            if h_ is None or h_[2][:2] != g_[:2]:
+                self.ctx.log(f"PIERCAP {v.get('name')} at ({x:.0f},{z:.0f}) for {n}: parks beside the deck at ({g_[0]:.1f},{g_[1]:.1f}), {best[3]:.1f} m from the point" + (" (its own side)" if best[0] < best[3] + PIERCAP_SIDE_X else " (the far side - no place on its own)"))
+        use_[v["root"]] = (n, g_[0], g_[1], now_)
+        self.ctx.inc("piercap_goal"); self.__dict__.setdefault("_dcap", {})[v["root"]] = (n, g_[0], g_[1]); return g_
+    def _cap_drop(self, i, v, st, t, n, cp, pas, d_cp, now):
+        """s8t460 PIERCAP -> None when APC v is not on a deck capture leg; else (goal, flag) for apc_mission: on to the place beside the deck, then everyone out there"""
+        dc_ = (self.__dict__.get("_dcap") or {}).get(v["root"])
+        if not (PIERCAP_ON and dc_ and dc_[0] == n and abs(dc_[1] - cp[0]) < 0.5 and abs(dc_[2] - cp[1]) < 0.5): return None
+        if self.cps is not None and self.cps.owner.get(n) == t: return None
+        sp_ = v.get("speed") or 0.0
+        if sp_ > 0.5: st.pop("cap_rest", None)
+        elif d_cp <= cp[2] + 6.0: st.setdefault("cap_rest", now)
+        pp_ = (getattr(self, "piercap", None).pts.get(n) if getattr(self, "piercap", None) is not None else None) or {}
+        inr_ = pp_.get("x") is not None and math.hypot(v["x"] - pp_["x"], v["z"] - pp_["z"]) <= pp_["rad"] - PIERCAP_IN_M   # (sim s460 3: an LVT coasted past its place at 12.7 m/s; slowed inside the radius = there, as the player)
+        at_ = ((d_cp <= PIERCAP_STOP_M or inr_) and sp_ <= PIERCAP_STOP_V) or (st.get("cap_rest") is not None and now - st["cap_rest"] >= PIERCAP_REST_S)
+        if not at_: self.ctx.inc("piercap_leg_ticks"); return (cp[0], cp[1]), False
+        cb_ = [c for c in self.crew_bots(v) if c != i]
+        for c in cb_: self.request_exit(c, f"capture of {n} from beside its deck - everyone out", now, v["root"])
+        st["drop"] = now; st["capout"] = now; st["gun_out"] = [c for c in cb_ if c not in pas]; st["gun_out_t"] = now
+        self.set_mode(st, "unload", now, f"beside {n}'s deck, {d_cp:.0f} m from the place - everyone out for the capture")
+        self.ctx.inc("piercap_drop"); self.ctx.log(f"PIERCAP {v.get('name')} at ({v['x']:.1f},{v['z']:.1f}) beside {n}'s deck: {len(cb_)} men out, the driver bot{i} after them")
+        return None, True
     def apc_mission(self, i, b, v, st, t, now):
         x, z = v["x"], v["z"]; pas = [c for c in self.crew_bots(v) if c != i and (self.role_or_gap(c, v, now) if CREWGAP_ON else self.seat_role(c, self.ctx.bots.get(c) or {}, v)) == "passenger"]   # s8t369 CREWGAP: a row gap keeps the seat role
         if PAX_FIRE_ON:   # s8t332: one hull damage record per vehicle (_hull_dmg), noted every drive tick (capopp / flee / duel ticks too) and by passengers of a player's vehicle
@@ -6723,6 +8880,14 @@ class Crew:
                 if st.get("hp_prev") is not None and hp_ < st["hp_prev"] - APC_DMG_MIN: st["dmg_t"] = now
                 st["hp_prev"] = hp_
         th_ = self.apc_threat(v, t, now)   # v59z62i: retreat from tanks / AT guns first - a half-track cannot fight them
+        if LANDPRESS_ON and (th_ is not None or st.get("flee")) and self.amphibious(v) and self.veh_wet(v) and self.nav is not None and hasattr(self.nav, "is_wet"):   # s8t457 LANDPRESS (rules at LANDPRESS_ON)
+            rf_ = [(c[0], c[1]) for n, c in self.cp_list().items() if (self.cps.owner if self.cps is not None else {}).get(n) == t] + [(s_["pos"][0], s_["pos"][2]) for s_ in self.own_land_spawns(t)]
+            if not any(self._land_xz(c[0], c[1]) for c in rf_):
+                self.ctx.inc("apc_flee_press")
+                if th_ is not None and now - st.get("press_log", -1e9) > 30.0:
+                    st["press_log"] = now
+                    if self.ctx.rn("apc_flee_press_log") < 20: self.ctx.inc("apc_flee_press_log"); self.ctx.log(f"VFLEE {v['name']}: {th_[0].get('name')} ({th_[0].get('vtype')}) {th_[1]:.0f} m away - afloat with no refuge on land: presses on to its drop ({len(pas)} passengers aboard)")
+                th_ = None; st.pop("flee", None)
         if th_ is not None or (st.get("flee") and now < st["flee"][1]):
             if th_ is not None:
                 e, de = th_; ex, ez = e["x"], e["z"]
@@ -6750,7 +8915,9 @@ class Crew:
                 if keep_:
                     if math.hypot(fo_[0][0] - pick[0], fo_[0][1] - pick[1]) > 30.0: self.ctx.inc("apc_flee_keep")
                     pick = fo_[0]
-                if APC_FLEE_ROUTE_ON: pick = self._flee_route(i, v, st, pick, far, e, x, z, now)   # s8t368 APCFLEEROUTE: no far / route-less refuge
+                hs_ = self.tpos.hide(v, st, t, now) if self.tpos is not None else None   # s8t489 APCSTAY (2): the nearest hidden place, not a flag behind the bridge
+                if hs_ is not None: pick = hs_
+                elif APC_FLEE_ROUTE_ON: pick = self._flee_route(i, v, st, pick, far, e, x, z, now)   # s8t368 APCFLEEROUTE: no far / route-less refuge
                 if not st.get("flee") or math.hypot(st["flee"][0][0] - pick[0], st["flee"][0][1] - pick[1]) > 30.0:
                     self.ctx.inc("apc_flee"); self.ctx.log(f"VFLEE {v['name']}: {e.get('name')} ({e.get('vtype')}) {de:.0f} m away - retreat to ({pick[0]:.0f},{pick[1]:.0f}), {math.hypot(pick[0] - ex, pick[1] - ez):.0f} m from it"
                                                           + (f" | passengers {pas} get out" if pas else ""))
@@ -6766,6 +8933,7 @@ class Crew:
                     st["cyc_post"] = True   # review s8t331: its support clock starts at the first support tick (after the retreat and the flee wait), not here
             self.ctx.inc("apc_flee_ticks")
             if APCCLOSE_ON and th_ is not None and not wet_: self._apc_close_out(i, v, st, e, de, now)   # s8t428
+            if st.get("hide") is not None and st["flee"][0] == (st["hide"][0], st["hide"][1]): st["gsrc"] = "apchide"   # s8t489: that very place
             return st["flee"][0], False
         st.pop("flee", None)
         if APC_HITMOVE_ON:   # s8t368 APCHITMOVE: a lone driver under fire swaps to the gun or moves out of the fire (before the pick-up, the flee wait and the mission)
@@ -6782,7 +8950,7 @@ class Crew:
             if cq_ is None or math.hypot(cq_[0] - ff_[0], cq_[1] - ff_[1]) < APC_FLEE_TANK_M:
                 if st.get("narrow") and st.get("path"): self.ctx.inc("apc_flee_lane"); return ff_[3], False
                 if AMPH_REFUGE_ON and self.veh_wet(v): self.ctx.inc("apc_flee_wait_wet"); return ff_[3], False   # s8t332: no halt afloat (FH Iwo: the LVT4 drifted and faced about in the surf) - on to the refuge
-                self.ctx.inc("apc_flee_wait"); st["flee_wait"] = now; return None, True
+                self.ctx.inc("apc_flee_wait"); st["flee_wait"] = now; return self._apc_stay(v, st, t, x, z, cq_, now)
         if st["mode"] is None: self.set_mode(st, "load" if self.is_base(v) or not pas else "transport", now, "start")
         # v59z17 (USER s8t46: 'When a half track loses its gunner, another bot should occupy the gun'): gun seat empty while transporting /
         # supporting -> a passenger gets out and re-boards as the gunner (want_board gives the free gun seat to a bot next to a stopped APC)
@@ -6808,12 +8976,20 @@ class Crew:
                 st["gun_giveup"] = now; st.pop("gunless_t", None); st.pop("gswap", None)
                 self.ctx.log(f"VGUN {v['name']}: nobody took the gun in {GUN_REFILL_S:.0f} s - drives on")
         if st["mode"] == "load":
+            if self.soft is not None and self.soft.stay(i, v, st, t, pas, now): return None, True   # s8t504 SOFTRIDE
             free = len(self.seats(v)) - len(v.get("crew") or []) - len(v.get("pcrew") or [])
             boarding = sum(1 for p in self.ctx.plan.values() if p and p.get("state") == "BOARD" and p.get("root") == v["root"])
+            if WETGO_ON and not boarding and now - st["t_mode"] > WETGO_S and self.veh_wet(v):   # s8t447 WETGO (rule at WETGO_ON)
+                self.ctx.inc("apc_load_wet_go"); self.set_mode(st, "transport", now, f"afloat, nobody boarding - {len(pas)} passengers aboard"); st["carried"] = len(pas); return None, True
             if (pas and (free == 0 or now - st["t_mode"] > APC_LOAD_S) and not boarding) or (now - st["t_mode"] > APC_LOAD_S * 2.5):
                 self.set_mode(st, "transport", now, f"{len(pas)} passengers aboard"); st["carried"] = len(pas)
             return None, True
         n, cp = self.objective(t, v, "apc", now)
+        if APCDECK_ON and cp is not None and n is not None:   # s8t458 APCDECK (rule at APCDECK_ON)
+            try: cp = self._deck_cp_goal(v, n, cp, x, z)
+            except Exception as e_:
+                self.ctx.inc("apc_deckcp_exc")
+                if self.ctx.rn("apc_deckcp_exc") <= 3: self.ctx.log(f"APCDECK exception {e_!r}")
         if cp is None: return None, True
         if st["mode"] == "transport":
             known = self.known_enemies(t, now); hit = self.hits.last_hit.get(i)
@@ -6827,11 +9003,19 @@ class Crew:
                 uf_ = self.pax_under_fire(v, now, pas)
                 if uf_: under_fire = True; self.ctx.inc("apc_under_fire_aim")
             if under_fire and (self.veh_deep(v) if PAX_FIRE_ON else self.veh_wet(v)): under_fire = False; self.ctx.inc("apc_under_fire_wet")
+            if self.soft is not None and self.soft.soft(v):   # s8t504 SOFTDROP
+                if dm == APC_DROP_M: dm = _sr504.GUN_DROP_M
+                if pas and not under_fire:
+                    sd_ = self.soft.drop(v, st, t, n, cp, d_cp, pas, now)
+                    if sd_: self.soft.note(v, sd_, pas); st["drop"] = now; st["gun_out"] = []; self.set_mode(st, "unload", now, sd_); return None, True
             if not pas: under_fire = False   # v59z129: nobody to put out - an empty APC does not stop 'to unload' under fire
             # v59z123 (USER Hellendoorn: 'LVT's were exhibiting weird/slow movement'. FACT [V VPLAN / GOALFLIP]: the LVT's transport goal moved every
             # 3-10 s - (511,724) -> (510,778) -> (514,724) -> (502,654) -> (528,718), 14 apc GOALFLIPs, a new 2300-3600-expansion route each time: the
             # drop point was re-derived each tick from the direction CP -> vehicle (which turns as the route bends) and from enemies near the CP,
             # which came and went): the approach direction is fixed when the leg starts (per objective), the drop distance only grows in a leg [D]
+            if not under_fire:   # s8t460 PIERCAP (rule at PIERCAP_ON): a deck capture leg - to the place beside the deck itself, everyone out there (afloat too)
+                cd_ = self._cap_drop(i, v, st, t, n, cp, pas, d_cp, now)
+                if cd_ is not None: return cd_
             lg_ = st.get("apc_leg")
             if not lg_ or lg_[0] != n or lg_[4] != st.get("t_mode"):
                 lg_ = st["apc_leg"] = [n, (x - cp[0]) / max(d_cp, 1.0), (z - cp[1]) / max(d_cp, 1.0), dm, st.get("t_mode")]
@@ -6844,11 +9028,19 @@ class Crew:
             if (d_cp <= dm or under_fire) and (self.veh_deep(v) if PAX_FIRE_ON else self.veh_wet(v)):   # v59z230 (review s8t330): never unloads afloat; s8t332: grounded in wading depth it does (under_fire is cleared there) - on toward the point until it is on land
                 self.ctx.inc("apc_drop_wet")
                 return (cp[0], cp[1]), False
+            if not under_fire and d_cp > dm and self.tpos is not None and self.tpos.apc_short(v, st, t, now):   # s8t489 APCSTAY (6): stops in cover short of a known gun's sight - its men go on from there
+                if pas and d_cp < (APCSTAY_DROP_M if self.soft is None or not self.soft.soft(v) else 1.5 * APCSTAY_DROP_M) and not self._lane_stop(st, x, z, d_cp, now) and not self.veh_wet(v):
+                    st["drop"] = now; self.set_mode(st, "unload", now, f"in cover {d_cp:.0f} m from {n}, known enemy guns watch the way ahead"); st["gun_out"] = []; self.ctx.inc("apc_short_unload"); return None, True
+                return self._apc_stay(v, st, t, x, z, cp, now)
             if d_cp <= dm and not under_fire and self._lane_stop(st, x, z, d_cp, now): return (cp[0], cp[1]), False   # s8t435: not on a bridge / at its mouth
             if d_cp <= dm or under_fire:
                 st["drop"] = now; self.set_mode(st, "unload", now, "under fire - unload here" if under_fire else f"drop point {d_cp:.0f} m from {n}")
                 st["gun_out"] = self.apc_gunners_out(i, v, t, n, cp, pas, now, under_fire)   # v59z230: the MG gunners too when the point needs men on foot
                 if st["gun_out"]: st["gun_out_t"] = now
+                if under_fire and _sr504.SOFTDROP_ON and self.soft is not None and self.soft.soft(v):   # s8t504 SOFTDROP: they jump at once, at any speed (as from a jeep, v59z133b)
+                    self.soft.note(v, "under fire", pas)
+                    if SOFTBACK_ON: self.jeject[v["root"]] = (now, "under fire (soft truck)", now); self.ctx.inc("crew_softback")   # s8t506 SOFTBACK: nobody in again for JEEP_BACK_S / while an enemy is near
+                    for c in pas: self.request_exit(c, "soft truck under fire", now, v["root"])
                 return None, True
             # v59z215 (USER 2026-11-30 Anzio: vehicles that do not move on. FACTS [V 12:47:55-12:50:14 log]: the Hanomag with 4 men aboard stood at (1006,1471)
             # for 2 min 18 s - its drop point, 85 m short of o_bunker on the straight line, (1057,1422), lies inside a hill; the planner's nearest open cell
@@ -6858,6 +9050,12 @@ class Crew:
             return (cp[0] + lg_[1] * (dm - 5.0), cp[1] + lg_[2] * (dm - 5.0)), False
         if st["mode"] == "unload":
             go_ = [c for c in st.get("gun_out") or () if c in self.crew_bots(v)]   # v59z230: ordered-out gunners still aboard
+            if PIERCAP_ON and st.get("capout") is not None:   # s8t460 PIERCAP: the others out, then the driver (the player's way: everyone out, under the deck)
+                if now - st["capout"] > 30.0 or (st.get("cap_drv") is not None and now - st["cap_drv"] > 15.0):
+                    st.pop("capout", None); st.pop("cap_drv", None); self.set_mode(st, "support", now, "capture drop over - the driver stayed aboard"); return None, True
+                if st.get("cap_drv") is None and ((not pas and not go_) or now - st["t_mode"] > PIERCAP_DRV_S + 4.0):
+                    st["cap_drv"] = now; self.request_exit(i, "capture beside the deck - the driver out too", now, v["root"]); self.ctx.inc("piercap_driver_out")
+                return None, True
             if (not pas and not go_) or now - st["t_mode"] > 8.0: self.set_mode(st, "support", now, "unloaded")
             return None, True
         if st["mode"] == "support":
@@ -6869,7 +9067,7 @@ class Crew:
             # round vs 426 driver / 132 gunner): a trip that carried nobody keeps its support post while its gun is manned; without a gunner it
             # goes back for troops as before [D]
             if gunner:   # v59z193 APC SPEARHEAD: with the tanks while one is near; the support / return clock starts when it ends
-                esc_ = self.apc_escort(v, t, x, z, st, now)
+                esc_ = self.apc_escort(v, t, x, z, st, now, cp=cp)
                 if esc_ is not None: st["t_mode"] = now; return esc_
             if not st.get("carried") and gunner:
                 # s8t429 SUPPORTBACK. FACT [V round 2026-12-12 11:31-11:38]: after '2 retreats in 150 s' a M113 and a M113 Mk19 stood at their refuges beside the US base,
@@ -6882,7 +9080,11 @@ class Crew:
                         if on_:
                             self.ctx.inc("apc_support_onward"); self.set_mode(st, "transport", now, f"nobody to fight here, no tank near - on to {n}, {dp_:.0f} m, with its gun"); return (cp[0], cp[1]), False
                         self.ctx.inc("apc_support_back"); self.set_mode(st, "return", now, f"its post is {dp_:.0f} m from {n}, nobody to fight here - back for men")
-                return None, True
+                lb_ = getattr(getattr(self, "vdrv", None), "lb", None)
+                if ESCPICK_ON and lb_ is not None and math.hypot(cp[0] - x, cp[1] - z) > 30.0 and lb_.near(x, z, LANE_CLEAR_M):   # s8t475 ESCPICK: no post on a bridge / at its mouth
+                    if self.tpos is not None and _tp489m.APCSTAY_ON: return self._apc_stay(v, st, t, x, z, cp, now)   # s8t489
+                    self.ctx.inc("apc_post_lane"); return (cp[0], cp[1]), False
+                return self._apc_stay(v, st, t, x, z, cp, now)   # s8t489 APCSTAY (5): its post is a hidden one
             if gout_ and not gunner: self.ctx.inc("apc_gunout_hold"); return None, True   # v59z230: its gunners fight on foot nearby - it holds its post (no trip back without guns) for GUNOUT_KEEP_S
             if now - st["t_mode"] > (APC_SUPPORT_S * 3 if gunner else APC_SUPPORT_S): self.set_mode(st, "return", now, "back for more troops")
             return None, True
@@ -6897,6 +9099,7 @@ class Crew:
             if not sp: self.ctx.inc("apc_return_nobase"); self.set_mode(st, "support", now, "no own land base to return to"); return None, True
             s0 = min(sp, key=lambda s: math.hypot(s["pos"][0] - x, s["pos"][2] - z))
             if math.hypot(s0["pos"][0] - x, s0["pos"][2] - z) < 15.0: self.set_mode(st, "load", now, "at base")
+            elif APCBACK_ON and self.at_goal(st, (s0["pos"][0], s0["pos"][2]), x, z, 15.0): self.ctx.inc("crew_apcback_spread"); self.set_mode(st, "load", now, "at base (its spread spot)")   # s8t481 APCBACK
             return (s0["pos"][0], s0["pos"][2]), False
         return None, True
     def apc_front(self, v, st, t, now, x, z):
@@ -6920,34 +9123,70 @@ class Crew:
         vn = self.vn
         if vn is None: return True
         if not vn.fine_open(x, z): return False
+        if _dt509.ON and _dt509.over_water(self, x, z): self.ctx.inc("spot_over_water"); return False   # s8t509 DECKTURN (a): a bridge the vehicle map knows as open ground, or a ford
         if vn.slip1 is not None:
             b = int(z - vn.z0) * vn.fw + int(x - vn.x0)
             if (vn.slip1[b >> 3] >> (b & 7)) & 1: return False
         return min(sum(vn.span(x, z, a_, b_, NARROW_W)) for a_, b_ in ((1.0, 0.0), (0.0, 1.0), (0.707, 0.707), (0.707, -0.707))) >= NARROW_W * 0.8
-    def apc_escort(self, v, t, x, z, st, now):
+    def _apc_stay(self, v, st, t, x, z, cp, now):
+        """s8t489 APCSTAY (rules at APCSTAY_NEAR_M): a half-track that waits -> (goal, halt): here, or on to the nearest hidden place when it stands on a bridge / in a lane or in a known gun's sight"""
+        if self.tpos is None or not _tp489m.APCSTAY_ON or self.tpos.hts is None or self.veh_wet(v): return None, True
+        dk_ = self._deck_out(v, x, z)
+        if dk_ is not None: self.ctx.inc("apc_stay_deck"); return dk_, False
+        lb_ = getattr(getattr(self, "vdrv", None), "lb", None); ln_ = self.tpos.at_mouth(x, z) or lb_ is not None and lb_.near(x, z, LANE_CLEAR_M)
+        if not ln_ and not self.tpos.seen_at(t, x, z, now): self.ctx.inc("apc_stay_here"); return None, True
+        h_ = self.tpos.hide(v, st, t, now, cp)
+        if h_ is not None and math.hypot(h_[0] - x, h_[1] - z) > 5.0: self.ctx.inc("apc_stay_hide"); st["gsrc"] = "apchide"; return h_, False
+        if ln_ and h_ is None and cp is not None and math.hypot(cp[0] - x, cp[1] - z) > 60.0: self.ctx.inc("apc_stay_on"); return (cp[0], cp[1]), False   # nowhere to hide near: on out of the bridge's mouth
+        return None, True
+    def apc_escort(self, v, t, x, z, st, now, cp=None):
         """v59z193 APC SPEARHEAD: the nearest own tank / TD with a driver (bot or the player) within APC_ESCORT_M -> (goal, halt): a point
         APC_ESCORT_BACK_M behind it and APC_ESCORT_SIDE_M to the half-track's side, kept until the tank moved APC_ESCORT_MOVE_M; None = no tank"""
-        best = None
+        best = None; stay_ = self.tpos is not None and _tp489m.APCSTAY_ON and cp is not None
         eo_ = (st.get("esc") or (None,))[0] if ESCKEEP_ON and now - st.get("esc_t", -1e9) < APC_ESCORT_KEEP_S else None   # s8t433: the tank it follows right now
         for w in self.veh.v.values():
             if w is v or not self.veh.alive(w) or self.role(w) not in ("tank", "td") or self.own_team(w) != t: continue
             if self.driver_of(w) is None and "H" not in (w.get("crew") or []) and not w.get("pcrew"): continue
+            if stay_ and (st.get("esc_skip") or {}).get(w["root"], 0.0) > now: continue   # s8t489 APCSTAY: it did not come
             d = math.hypot(w["x"] - x, w["z"] - z)
+            if ESCPICK_ON and cp is not None:   # s8t475 ESCPICK: the tank it follows stays; a new one is ahead toward the point or on its way there
+                if eo_ is not None and w["root"] == eo_:
+                    if d < APC_ESCORT_LOSE_M: best = (-1.0, w)
+                    continue
+                if best is not None and best[0] < 0: continue
+                ah_ = math.hypot(w["x"] - cp[0], w["z"] - cp[1]) < math.hypot(x - cp[0], z - cp[1]) - ESC_AHEAD_M
+                sp_w = (w.get("speed") or 0.0); dcw_ = math.hypot(cp[0] - w["x"], cp[1] - w["z"]) or 1.0
+                tw_ = sp_w > ESC_TOWARD_V and (cp[0] - w["x"]) * (w.get("vx") or 0.0) + (cp[1] - w["z"]) * (w.get("vz") or 0.0) > ESC_TOWARD_COS * sp_w * dcw_   # within 60 deg of the way to the point
+                if not (ah_ or tw_): self.ctx.inc("apc_escort_behind_skip"); continue
             if d < (APC_ESCORT_LOSE_M if eo_ is not None and w["root"] == eo_ else APC_ESCORT_M) and (best is None or d < best[0]): best = (d, w)
+        if best is not None and best[0] < 0: best = (math.hypot(best[1]["x"] - x, best[1]["z"] - z), best[1])
         if best is None:
             if st.pop("esc", None) is not None: self.ctx.inc("apc_escort_end")
             return None
         d, w = best; es = st.get("esc"); st["esc_t"] = now
         if d >= APC_ESCORT_M: self.ctx.inc("apc_escort_far")
+        if stay_:   # s8t489 APCSTAY (3): the tank comes from behind - wait for it here, never drive back to it
+            dme_ = math.hypot(x - cp[0], z - cp[1])
+            if math.hypot(w["x"] - cp[0], w["z"] - cp[1]) > dme_ - ESC_AHEAD_M:
+                ew_ = st.get("esc_wait")
+                if ew_ is None or ew_[0] != w["root"] or now - ew_[2] > 5.0: ew_ = st["esc_wait"] = [w["root"], now, now]; self.ctx.inc("apc_escort_wait")
+                ew_[2] = now
+                if now - ew_[1] > APCSTAY_WAIT_S: st.setdefault("esc_skip", {})[w["root"]] = now + APCSTAY_SKIP_S; st.pop("esc_wait", None); st.pop("esc", None); self.ctx.inc("apc_escort_nocome"); return None
+                st["esc"] = (w["root"], x, z, -1e6, -1e6); return self._apc_stay(v, st, t, x, z, cp, now)
+            st.pop("esc_wait", None)
         if es is None or es[0] != w["root"] or math.hypot(w["x"] - es[3], w["z"] - es[4]) > APC_ESCORT_MOVE_M:
             fx, fz = w.get("fx") or 0.0, w.get("fz") or 0.0; n_ = math.hypot(fx, fz)
+            if ESCPICK_ON and cp is not None and math.hypot(cp[0] - w["x"], cp[1] - w["z"]) > 1.0: fx, fz = cp[0] - w["x"], cp[1] - w["z"]; n_ = math.hypot(fx, fz)   # s8t475 ESCPICK: 'behind' = away from the point
             if n_ < 1e-3: fx, fz = (x - w["x"]) / max(d, 1.0), (z - w["z"]) / max(d, 1.0); fx, fz = -fx, -fz   # no heading: 'behind' = toward the half-track
             else: fx, fz = fx / n_, fz / n_
             sd_ = 1.0 if fx * (z - w["z"]) - fz * (x - w["x"]) >= 0.0 else -1.0   # the half-track's side of the tank
             gx = None
+            hid_ = stay_ and not self.tpos.seen_at(t, x, z, now); sn_ = False
             for q_ in (sd_, -sd_, 0.0):   # v59z216 (FACTS [V sim s310_n17]: escort points (1164,1308) on the canal slope, (1170,1282) / (1178,1282) on the bridge - the half-track turned round there)
                 px_, pz_ = w["x"] - fx * APC_ESCORT_BACK_M - fz * q_ * APC_ESCORT_SIDE_M, w["z"] - fz * APC_ESCORT_BACK_M + fx * q_ * APC_ESCORT_SIDE_M
+                if stay_ and (hid_ and self.tpos.seen_at(t, px_, pz_, now) or math.hypot(px_ - cp[0], pz_ - cp[1]) > dme_ + 5.0): sn_ = True; continue   # s8t489 APCSTAY (4): not out of a hidden place into a known gun's sight, not back
                 if self.spot_ok(px_, pz_): gx, gz = px_, pz_; break
+            if gx is None and sn_: self.ctx.inc("apc_escort_hidden"); return self._apc_stay(v, st, t, x, z, cp, now)
             if gx is None:   # nowhere to stand behind it: on to the spot it had, or it stays near it; far off the support clock runs on (s8t311)
                 self.ctx.inc("apc_escort_nospot")
                 if es is not None and es[0] == w["root"]: return (None, True) if math.hypot(es[1] - x, es[2] - z) < APC_ESCORT_NEAR_M else ((es[1], es[2]), False)
@@ -7291,11 +9530,39 @@ class Crew:
         seen after a gap > HDMG_GAP_S since the last call (no bot drove, passengers call it only while stopped) is old damage: resynced, not stamped 'now'"""
         hd_ = self.__dict__.setdefault("_hdmg", {}); r_ = hd_.get(v["root"]); hp_ = v.get("hp")
         if hp_ is None: return r_[1] if r_ else -1e9
-        if r_ is None: hd_[v["root"]] = r_ = [hp_, -1e9, now]
+        if r_ is None: hd_[v["root"]] = r_ = [hp_, -1e9, now, 0.0]
+        sp_ = v.get("speed") or 0.0
         if hp_ < r_[0] - APC_DMG_MIN:
-            if now - r_[2] <= HDMG_GAP_S: r_[1] = now
+            if now - r_[2] <= HDMG_GAP_S:
+                w_ = self._scrape(v, now, r_[0] - hp_, r_[3], sp_) if SCRAPE_ON else None   # s8t506 SCRAPE
+                if w_ is None: r_[1] = now
+                else:
+                    self.ctx.inc("crew_scrape")
+                    if self.ctx.rn("crew_scrape") <= 40: self.ctx.log(f"SCRAPE {v.get('name')} {v['root']} at ({v['x']:.0f},{v['z']:.0f}) lost {r_[0] - hp_:.1f} hp: {w_} - no enemy fire")
             else: self.ctx.inc("crew_hull_dmg_stale")
+        if now > r_[2]: r_[3] = sp_
         r_[0] = hp_; r_[2] = now; return r_[1]
+    def _scrape(self, v, now, drop, sp0, sp):
+        """s8t506 SCRAPE (rule at SCRAPE_ON) -> what vehicle v rubbed against when it lost drop hp, None = a hit"""
+        fa_ = (self.ctx.__dict__.get("fired_at") or {}).get(v["root"]); t = self.own_team(v)
+        if fa_ and now - fa_[0] < JEEP_FIRE_S or drop > max(SCRAPE_HP, SCRAPE_F * (v.get("hpmax") or 0.0)) or t not in (1, 2): return None
+        if any(math.hypot(e[0] - v["x"], e[1] - v["z"]) < SCRAPE_R for e in self.known_enemies(t, now)): return None
+        st = self.vs.get(v["root"]) or {}
+        if now < st.get("back_until", 0.0) + JEEP_BUMP_S: return "backing off"
+        if sp0 - sp >= JEEP_CRASH_DV: return f"sudden stop {sp0:.0f} -> {sp:.0f} m/s"
+        bx = hullwalk.boxes(self.data(v), v.get("vtype")) or [(-1.4, 1.4, -3.2, 3.2)]; fr = hullwalk.Frame(v); p = SCRAPE_PAD_M
+        inside = lambda x, z: any(b[0] - p <= q[0] <= b[1] + p and b[2] - p <= q[1] <= b[3] + p for q in (fr.loc((x, z)),) for b in bx)
+        for r, ov in self.veh.v.items():
+            if r == v["root"] or ov.get("x") is None or abs(ov["x"] - v["x"]) > 9.0 or abs(ov["z"] - v["z"]) > 9.0 or abs((ov.get("y") or 0.0) - (v.get("y") or 0.0)) > 3.0: continue
+            f2 = hullwalk.Frame(ov); b2 = hullwalk.boxes(self.data(ov), ov.get("vtype")) or [(-1.4, 1.4, -3.2, 3.2)]
+            if any(inside(*f2.wld((x_, z_))) for b in b2 for x_ in (b[0], 0.0, b[1]) for z_ in (b[2], 0.5 * (b[2] + b[3]), b[3])): return f"{ov.get('name')} beside it"
+        nv = getattr(self.ctx, "nav", None)
+        if nv is not None:
+            for ox in range(-7, 8):
+                for oz in range(-7, 8):
+                    k = nv._k(v["x"] + ox, v["z"] + oz)
+                    if k is not None and nv.grid[k] and inside(nv.x0 + k % nv.w + 0.5, nv.z0 + k // nv.w + 0.5): return f"an object at ({nv.x0 + k % nv.w},{nv.z0 + k // nv.w})"
+        return None
     def pax_under_fire(self, v, now, aboard=None):
         """s8t332 -> why (str) when vehicle v or a man aboard is under fire now, else None: hull damage or a man aboard hit within APC_HIT_S; an enemy brain gunner
         whose target is a man aboard or the vehicle and who fired within PAX_SHOT_S (or sits on a gun with that target for 1 s); the perception danger of a
@@ -7322,6 +9589,9 @@ class Crew:
     def jeep_eject(self, root, now):
         """v59z133: (until, why, t0) while jeep root's crew is to dismount under threat, else None"""
         e = self.jeject.get(root); return e if e and now < e[0] else None
+    def jeep_back(self, je_, now):
+        """s8t490 JEEPBACK (rule at JEEPBACK_ON): je_ = the jeep's dismount record (until, why, t0) -> True while nobody gets in again"""
+        return bool(JEEPBACK_ON and je_ and now - je_[2] < JEEP_BACK_S and je_[1].startswith("under fire"))
     def jeep_threat_near(self, v, t, now, r, mem=JEEP_MEM_S):
         """v59z133: nearest known enemy (soldier or crewed vehicle) within r m of vehicle v (team memory mem s) -> (d, key) or None"""
         best = None
@@ -7356,9 +9626,12 @@ class Crew:
         if dd > arr_r + JEEP_NEAR_M: return None
         if self.veh_wet(v): self.ctx.inc("crew_jeep_eject_wet_wait"); return None   # v59z135 (USER 2026-11-18: 'Jeeps such as the Schwimmwagen shouldn't bail out when they're still in water. They should wait before they're on land')
         why = None
-        if now - st.get("vhit_t", -1e9) < JEEP_FIRE_S: why = "under fire (jeep hit)"
+        at_ = getattr(self, "ammo", None); at_ = at_ if at_ is not None and at_.seat(v) is not None else None   # s8t496 AMMOTRUCK rule (6)
+        if now - st.get("vhit_t", -1e9) < JEEP_FIRE_S:
+            why = "under fire (jeep hit)"
+            if at_ is not None: at_.hot(v, now)
         else:
-            for c in v.get("crew") or []:
+            for c in (v.get("crew") or []) if at_ is None else ():
                 bc = self.ctx.bots.get(c) if c != "H" else None
                 if bc is None: continue
                 try: dg_ = self.perc.danger(c, bc, now, self.hits)
@@ -7473,6 +9746,16 @@ class Crew:
         ss = self.seats(W) or []; coming = [p.get("seat") for p in self.ctx.plan.values() if p and p.get("state") == "BOARD" and p.get("root") == W["root"]]
         free = len(ss) - len(W.get("crew") or []) - len(W.get("pcrew") or []) - len(coming); pas = sum(1 for q in ss[1:] if q.get("role") == "passenger")
         return free, ("passenger" if pas else "gunner"), len(coming), coming.count("driver")
+    def _roof_reach(self, v, seat, b, near_m, need_reach):
+        """s8t443 ROOFREACH -> True: bot b stands on aircraft v's level within near_m (xz) and, with need_reach, one of the wanted seat's entries is in
+        the game's 3D reach (crew.reach_ents, as BOARDREACH)"""
+        if b.get("y") is None or v.get("y") is None or abs(b["y"] - v["y"]) > ROOF_LEVEL_DY or math.hypot(v["x"] - b["x"], v["z"] - b["z"]) > near_m: return False
+        if not need_reach: return True
+        if seat not in ("driver", "gunner", "passenger") or (seat == "driver" and self._drv_taken(v)): return False
+        ents_ = self.reach_ents(v, seat, b)
+        if not ents_: return False
+        lx_, lz_ = hullwalk.Frame(v).loc((b["x"], b["z"]))
+        return any(math.hypot(lx_ - e_[0], lz_ - e_[1]) <= e_[2] for e_ in ents_)
     def _roof_step(self, i, b, v, pl, now):
         """s8t429 ROOFBOARD -> 'walk' (on his way up), 'fail', or None = go on as usual (not on a roof / he is up there)"""
         r = pl.get("roof"); ctx = self.ctx; n3 = getattr(ctx, "nav3d", None); G = getattr(n3, "pg", None); bw = getattr(ctx, "bwalk", None)
@@ -7572,7 +9855,8 @@ class Crew:
         self.ctx.log(f"TRUCKRIDE bot{i} {v['name']} leaves after {w:.0f} s ({tr['ph']}) with {n_} men aboard -> {st.get('cp')} {dcp:.0f} m") if self.ctx.rn("truck_wait") <= 4000 and (n_ > 0 or w > 2.0) else None
         tr.update(ph="go", last=now); return False
     def jeep_mission(self, i, b, v, st, t, now):
-        x, z = v["x"], v["z"]
+        x, z = v["x"], v["z"]; at_ = getattr(self, "ammo", None)
+        if at_ is not None and at_.seat(v) is not None: return at_.mission(i, v, st, t, now)   # s8t496 AMMOTRUCK (rules at brainlib/ammotruck.py)
         pg_ = self.pickup_goal(v, st, x, z, now)
         if pg_ is not None: return pg_
         if FIELDRIDE_ON:   # s8t375 FIELDRIDE: a waiter's ride to his airfield comes before the point
@@ -7598,7 +9882,10 @@ class Crew:
             if v["speed"] < 2.0 and not self.veh_wet(v): self.request_exit(i, f"jeep at {st.get('cp')}", now)   # v59z135: on land only
             return None, True
         drop_ = dcp < max(cp[2] * 0.8, JEEP_DROP_M) + JEEP_LEAD_S * v["speed"] and own.get(n) != t and math.hypot(x - bs["j0"][0], z - bs["j0"][1]) > JEEP_DROP_M
-        if drop_ and st["mode"] != "unload" and self._lane_stop(st, x, z, dcp, now): return (cp[0], cp[1]), False   # s8t435: first clear of the narrow way
+        if not drop_ and self.soft is not None and st["mode"] != "unload" and self.soft.truck(v):   # s8t504 SOFTDROP: a truck full of men stops short
+            pas_ = [c for c in self.crew_bots(v) if c != i and self.seat_role(c, self.ctx.bots.get(c) or {}, v) == "passenger"]; sd_ = self.soft.drop(v, st, t, n, cp, dcp, pas_, now) if len(pas_) >= 2 else None
+            if sd_: self.soft.note(v, sd_, pas_ + [i]); drop_ = True
+        elif drop_ and st["mode"] != "unload" and self._lane_stop(st, x, z, dcp, now): return (cp[0], cp[1]), False   # s8t435: first clear of the narrow way
         if drop_:
             # s8t50 (USER s8t49: 'Jeep occupants should move quick and quickly get out when at their destinations'): at a point we do not own,
             # everybody gets out (passengers: mode 'unload' + slow -> exit; driver: below 2 m/s) and takes it on foot [D]
@@ -7651,6 +9938,35 @@ class Crew:
             for p in c_:
                 if vn.open_soft(vn.k(*p)) and vn.fine_open(*p) and not wet_(*p) and not near_(*p) and min(vn.span(p[0], p[1], 1.0, 0.0, 6.0) + vn.span(p[0], p[1], 0.0, 1.0, 6.0)) >= 2.5 and self._route_ok(v, p): return p
         return None
+    @staticmethod
+    def _burst(now):
+        """2 s of fire, 1 s of rest: the barrel (PomPom: 0.12 heat a round, cools 0.4 a second) stays under its limit"""
+        return now % 3.0 < 2.0
+    def _gun_stays(self, role, st):
+        """s8t500 SLOWGUN: a gun at its battery is not sent out of a lane. FACT [V bs501]: the Ger77er of Broodseinde (0.6 m/s) stood at its battery (919,781), the pit reads as a one-lane stretch:
+        'src lanehalt' drove it toward a point 100 m away from 13:41 to 13:49 - 7 of the round's 21 VSTUCK, no shot from 13:42 to 13:44"""
+        return role == "arty" and SLOWGUN_ON and st.get("bat_noway") is not None
+    def _slow_gun(self, v, st, t, x, z, now):
+        """s8t500 SLOWGUN: a gun that drives at walking pace and has its objective in range -> True, its battery is here (st['bat_noway'])"""
+        if not (SLOWGUN_ON and ARTY_NOWAY_ON) or self.hill is None or now - st.get("slow_t", -1e9) < SLOWGUN_S or now - st.get("noway_shift_t", -1e9) <= ARTY_NOWAY_KEEP_S: return False
+        st["slow_t"] = now; s_ = self.hill.flat(v.get("name"))
+        if s_ is None or s_ >= SLOWGUN_V or any(math.hypot(x - mx, z - mz) < 15.0 for mx, mz in st.get("masked_pts", [])): return False
+        n, cp = self.objective(t, v, "arty", now)
+        if cp is None or math.hypot(cp[0] - x, cp[1] - z) > SLOWGUN_OBJ_M: return False
+        st["bat_noway"] = (x, z, now, "slow"); self.ctx.inc("crew_arty_slowgun")
+        if self.ctx.rn("crew_arty_slowgun") <= 20: self.ctx.log(f"VBATTERY {v['name']} drives {s_:.1f} m/s, {n} is {math.hypot(cp[0] - x, cp[1] - z):.0f} m away - battery here at ({x:.0f},{z:.0f})")
+        return True
+    def arty_stays(self, v, t, now):
+        """s8t506 ARTYSTAYS (rule at ARTYSTAYS_ON): True = there is nowhere for gun v to flee to"""
+        if not ARTYSTAYS_ON: return False
+        st = self.vstate(v); c_ = st.get("a_stays")
+        if c_ is None or now - c_[0] > 5.0:
+            r_ = st.get("bat_noway") is not None
+            if not r_:
+                try: d_ = min((math.hypot(s_["pos"][0] - v["x"], s_["pos"][2] - v["z"]) for s_ in self.mode_spawns() if self.spawner_mine(s_, t)), default=None); r_ = d_ is None or d_ < ARTY_HERE_M
+                except Exception: self.ctx.inc("crew_arty_stays_exc")
+            c_ = st["a_stays"] = (now, r_)
+        return c_[1]
     def arty_mission(self, i, b, v, st, t, now):
         x, z = v["x"], v["z"]; known = self.known_enemies(t, now)
         kthr = [e for e in known if self._arty_thr(v, e, x, z)]   # s8t332: what can hurt it (the flee rules); the battery placement still keeps clear of every known enemy
@@ -7663,6 +9979,7 @@ class Crew:
             if now - sd_[2] > ARTY_STAND_S or math.hypot(sd_[0] - x, sd_[1] - z) > 60.0: st.pop("arty_stand", None); sd_ = None; st["bat"] = None
         close = [e for e in kthr if math.hypot(e[0] - x, e[1] - z) < (120.0 if sd_ is None else ARTY_STAND_M)]
         if close and AMPH_REFUGE_ON and now - st.get("arty_nr", -1e9) < 20.0: close = []; self.ctx.inc("crew_arty_nr_hold")   # s8t332: it found no dry refuge 20 s ago and stands - no flee / stand flip every tick
+        if close and st["mode"] != "flee" and self.arty_stays(v, t, now) and not self.veh_wet(v): close = []; self.ctx.inc("crew_arty_stays")   # s8t506 ARTYSTAYS
         if close and sd_ is not None: st.pop("arty_stand", None); sd_ = None
         if close and st["mode"] != "flee":
             st.pop("bat_near", None); self.set_mode(st, "flee", now, f"enemy {close[0][3]} at {math.hypot(close[0][0] - x, close[0][1] - z):.0f} m")
@@ -7719,6 +10036,8 @@ class Crew:
                 except Exception: self.ctx.inc("crew_arty_flee_land_exc")
             if sp:
                 s0 = min(sp, key=lambda s: math.hypot(s["pos"][0] - x, s["pos"][2] - z))
+                rk_ = refuge_keep(self.ctx, st, (s0["pos"][0], s0["pos"][2]), kthr, now)   # s8t498 REFUGEKEEP
+                if rk_ != (s0["pos"][0], s0["pos"][2]): s0 = dict(pos=(rk_[0], 0.0, rk_[1]), spawner="kept")
                 pe_ = st.get("arty_pe")   # the route to a spawner can end 14 m or more short of it (its cell is blocked)
                 if pe_ is None or pe_[0] != (s0["pos"][0], s0["pos"][2]):
                     kq_ = self.vn.nearest_open(s0["pos"][0], s0["pos"][2], 12) if self.vn else None; pe_ = st["arty_pe"] = ((s0["pos"][0], s0["pos"][2]), self.vn.xz(kq_) if kq_ is not None else (s0["pos"][0], s0["pos"][2]))
@@ -7737,6 +10056,7 @@ class Crew:
             if shut_:
                 nw_ = st["bat_noway"] = (x, z, now, "map"); self.ctx.inc("crew_arty_noway_map")
                 if self.ctx.rn("crew_arty_noway_map") <= 20: self.ctx.log(f"VBATTERY {v['name']} at ({x:.0f},{z:.0f}): the vehicle map has no open cell near it (no route out) - battery here")
+        if nw_ is None and self._slow_gun(v, st, t, x, z, now): nw_ = st["bat_noway"]   # s8t500 SLOWGUN
         if nw_ is not None:
             if st.get("bat") != (nw_[0], nw_[1]): st["bat"] = (nw_[0], nw_[1]); st["bat_here"] = st["bat"]; st["bat_shifted"] = st["bat"]; st["bat_logged"] = None
             st["bat_t"] = now
@@ -7768,7 +10088,11 @@ class Crew:
                 # battery needs does not move it (20:33:42 a Sherman engaged the Wespe from 150 m: with a 180 m rule it would have left all the
                 # same); inside 120 m the 'flee' rule above takes over, as before
                 o_ = st.get("bat")
-                if (o_ is not None and ARTY_HB_OBJ_M[0] <= math.hypot(o_[0] - cp[0], o_[1] - cp[1]) <= ARTY_HB_OBJ_M[1]
+                # s8t506 BATKEEP. FACT [V audit]: a new battery is stepped back from known enemies to as much as 540 m from the point (goodwood 9 of 21 picks beyond 330 m, k523 3 of 8, weiss 2 of 4), kept was only one within 330 m: it was picked
+                # anew every 45 s and the gun drove instead of firing (weiss SdKfz7Flak18: 423, 362 m, a third place; no shot). RULE [D] (switch batkeep): the place it was given for this point is kept up to BATKEEP_M beyond its first distance
+                far_ = max(ARTY_HB_OBJ_M[1], st["bat_far"][1] + BATKEEP_M) if BATKEEP_ON and (st.get("bat_far") or (None,))[0] == n else ARTY_HB_OBJ_M[1]
+                if o_ is not None and ARTY_HB_OBJ_M[1] < math.hypot(o_[0] - cp[0], o_[1] - cp[1]) <= far_: self.ctx.inc("crew_arty_far_kept")
+                if (o_ is not None and ARTY_HB_OBJ_M[0] <= math.hypot(o_[0] - cp[0], o_[1] - cp[1]) <= far_
                         and not any(math.hypot(o_[0] - mx, o_[1] - mz) < 15.0 for mx, mz in st.get("masked_pts", []))):
                     if math.hypot(o_[0] - g[0], o_[1] - g[1]) > 15.0: self.ctx.inc("crew_arty_bat_kept")
                     g = o_
@@ -7782,6 +10106,7 @@ class Crew:
                 if g != o_:
                     gr_ = self._off_road(v, g[0], g[1])   # s8t428 ARTYROAD
                     if gr_ is not None: g = gr_; self.ctx.inc("crew_arty_off_road")
+                    st["bat_far"] = (n, math.hypot(g[0] - cp[0], g[1] - cp[1]))   # s8t506 BATKEEP
                 st["bat"] = g
             if st.get("bat_shifted") and any(math.hypot(st["bat"][0] - mx, st["bat"][1] - mz) < 15.0 for mx, mz in st.get("masked_pts", [])):
                 st["bat"] = st["bat_shifted"]   # v57: never back to a spot whose fire was masked
@@ -7800,6 +10125,8 @@ class Crew:
         # corner for the rest of the round): the count only runs while NO brain gunner is aboard (the case v58e was written for)
         if any(j != i and (self.bs.get(j) or {}).get("root") == v["root"] and (self.bs.get(j) or {}).get("role") == "gunner" for j in (v.get("crew") or [])):
             st["solo0"] = s0 = now; self.ctx.inc("crew_arty_solo_has_gunner")
+        elif SOLODRV_ON and (self.arty_mg_seats(v) or any(j != i and (self.ctx.bots.get(j) or {}).get("gun") is not None for j in (v.get("crew") or []))):
+            st["solo0"] = s0 = now; self.ctx.inc("crew_arty_solo_drvgun")   # s8t480 SOLODRV: the driver works the artillery gun / a gunner.py gunner is aboard
         if now - max(s0, st.get("gun_t", -1e9)) > ARTY_SOLO_S:
             ex = st.get("solo_exit")
             if not ex or ex[0] != i:
@@ -7857,11 +10184,19 @@ class Crew:
         for e, ts in (pc.seen_all.get(i) or {}).items():
             if now - ts > SEEN_S or armour_only: continue
             o = pc._obj(e)
-            if o: out.append(dict(key=e, x=o["x"], y=o["y"] + GUN_AIM_DY + self._pdy(e), z=o["z"], vx=0.0, vz=0.0, seen=True, armour=False, at=self.is_at_soldier(e), mat=None))
+            sv_ = self.sol_vel(e, o["x"], o["z"], now) if o else None
+            if o: out.append(dict(key=e, x=o["x"], y=o["y"] + GUN_AIM_DY + self._pdy(e), z=o["z"], vx=sv_[0], vz=sv_[1], seen=True, armour=False, at=self.is_at_soldier(e), mat=None))
         fu_ = self.__dict__.get("futile") or {}
         for v in self.veh.seen_by(i, t, now, max_age=VEH_SEEN_S):   # v59z129: a vehicle seen within VEH_SEEN_S (its position is the game's own)
-            if not (v.get("crew") or v.get("pcrew")): self.ctx.inc("crew_tgt_skip_empty"); continue   # v59z139: empty and unarmed (a tractor); v59z167 (USER 2026-11-22: 'Bots shouldn't target empty enemy vehicles'): any empty one
+            if not (v.get("crew") or v.get("pcrew")): self.ctx.inc("crew_tgt_skip_empty"); continue   # v59z139
+            if _vh.OWNVEH_ON and self.veh.vteam(v) in (0, t): self.ctx.inc("crew_tgt_skip_own"); continue   # s8t472 OWNVEH (rules at vehicles.OWNVEH_ON): manned by the other side only: empty and unarmed (a tractor); v59z167 (USER 2026-11-22: 'Bots shouldn't target empty enemy vehicles'): any empty one
             if fu_.get((i, v["root"]), 0.0) > now: self.ctx.inc("crew_tgt_skip_futile"); continue   # v59z139
+            if COAXNEST_ON and _vh.mg_nest(v):   # s8t447 COAXNEST (rule at COAXNEST_ON): the man behind the gun, not the gun
+                gm_ = [c_ for c_ in (v.get("crew") or []) + list(v.get("pcrew") or []) if c_ in self.ctx.bots or c_ == "H"]
+                go_ = pc._obj(gm_[0]) if gm_ else None
+                if go_ is None or go_.get("x") is None or math.hypot(go_["x"] - v["x"], go_["z"] - v["z"]) > COAXNEST_SEAT_M: self.ctx.inc("crew_tgt_skip_nest_empty"); continue
+                if any(o_["key"] == gm_[0] for o_ in out): continue
+                self.ctx.inc("crew_tgt_nest_gunner"); out.append(dict(key=gm_[0], x=go_["x"], y=go_["y"] + GUN_AIM_DY + self._pdy(gm_[0]), z=go_["z"], vx=0.0, vz=0.0, seen=True, armour=False, at=False, mat=None, name=f"{v['name']} gunner")); continue
             out.append(dict(key=v["root"], x=v["x"], y=v["y"] + self.aim_dy(v), z=v["z"], vx=v.get("vx", 0.0), vz=v.get("vz", 0.0), seen=True, armour=v.get("vtype") in HUNT_TYPES, at=v.get("vtype") == "VTATGun" and bool(v.get("crew") or v.get("pcrew")), mat=v.get("material"), name=v["name"], t=v.get("t"), vt=v.get("vtype")))   # v58r: AT guns aimed at the middle of their collision box
         # v59z31: soldiers the TEAM reported (memory < KNOWN_SOL_S) within KNOWN_SOL_M -> 'known' targets (the turret turns toward them; it
         # fires only once the crew sees them) - tanks reacted only to what their own crew saw [D]
@@ -7873,7 +10208,7 @@ class Crew:
                 o = pc._obj(e)
                 if o: out.append(dict(key=e, x=o["x"], y=o["y"] + GUN_AIM_DY + self._pdy(e), z=o["z"], vx=0.0, vz=0.0, seen=False, armour=False, at=self.is_at_soldier(e), mat=None))
         for v in self.veh.known_for(t, now):
-            if v.get("vtype") in HUNT_TYPES and not any(o["key"] == v["root"] for o in out) and (v["crew"] or v.get("pcrew")):
+            if v.get("vtype") in HUNT_TYPES and not any(o["key"] == v["root"] for o in out) and (v["crew"] or v.get("pcrew")) and not (_vh.OWNVEH_ON and self.veh.vteam(v) in (0, t)):   # s8t472 OWNVEH
                 out.append(dict(key=v["root"], x=v["x"], y=v["y"] + self.aim_dy(v), z=v["z"], vx=v.get("vx", 0.0), vz=v.get("vz", 0.0), seen=False, armour=True, at=False, mat=v.get("material"), name=v["name"]))
         return out
     def aim_dy(self, v):
@@ -8030,26 +10365,31 @@ class Crew:
         hit several, and they do not mask each other's fire): a goal within VEH_SPACING_M of another friendly vehicle (its position or its goal)
         is moved to the open point on a ring around it that keeps the most distance; the choice is kept SPREAD_KEEP_S per original goal."""
         sp = st.get("spread")
-        others = []
-        for r, ov in self.veh.v.items():
-            if r == v["root"] or not (ov.get("crew") or ov.get("pcrew")) or self.veh.vteam(ov) != t or not self.veh.alive(ov) or not ov.get("mobile", True): continue
-            others.append((ov["x"], ov["z"])); og = (self.vs.get(r) or {}).get("goal")
+        # s8t442 SAMEWORK (profile: 8.8 % of the brain's work on Hastings - 16 ring spots looked up and measured for 10 vehicles every loop): the team's crewed vehicles are listed
+        # once per state packet, the ring spots round a goal once per goal and map state; the goals of the others are read every time
+        others = []; s_ = getattr(self.ctx, "s_seq", None); c_ = self.__dict__.get("_spr_c"); V_ = self.veh.v; root_ = v["root"]; vs_ = self.vs
+        if c_ is None or c_[0] != s_ or c_[1] is not V_ or s_ is None: c_ = self._spr_c = (s_, V_, {})
+        rows_ = c_[2].get(t)
+        if rows_ is None: rows_ = c_[2][t] = [(r, ov["x"], ov["z"]) for r, ov in V_.items() if (ov.get("crew") or ov.get("pcrew")) and ov.get("mobile", True) and self.veh.alive(ov) and self.veh.vteam(ov) == t]
+        for r, ox, oz in rows_:
+            if r == root_: continue
+            others.append((ox, oz)); og = (vs_.get(r) or {}).get("goal")
             if og: others.append((og[0], og[1]))
-        def clear(px, pz): return min((math.hypot(px - ox, pz - oz) for ox, oz in others), default=1e9)
+        def clear(px, pz):
+            b_ = 1e18; bx = bz = 0.0
+            for ox, oz in others:
+                dx = px - ox; dz = pz - oz; d = dx * dx + dz * dz
+                if d < b_: b_ = d; bx = dx; bz = dz
+            return math.hypot(bx, bz) if others else 1e9
         # v53y (s7t17: a Panzer IV's goal moved 5x in 60 s - the spot was re-chosen every 10 s from moving neighbours -> replans, stops, turns):
         # keep the chosen spot while the original goal stays (< 6 m) and the spot keeps at least half the spacing
         if sp and math.hypot(sp[0][0] - goal[0], sp[0][1] - goal[1]) < 6.0 and clear(*sp[1]) >= VEH_SPACING_M * 0.5: return sp[1]
         if clear(*goal) >= VEH_SPACING_M: st["spread"] = (goal, goal, now); return goal
         best = (clear(*goal), goal, 1e9)
-        for R in (VEH_SPACING_M, VEH_SPACING_M * 1.5):
-            for k in range(8):
-                a_ = math.radians(45.0 * k); px, pz = goal[0] + math.sin(a_) * R, goal[1] + math.cos(a_) * R
-                kk = self.vn.nearest_open(px, pz, 4) if self.vn else None
-                if self.vn and kk is None: continue
-                if kk is not None: px, pz = self.vn.xz(kk)
-                c = clear(px, pz); det = math.hypot(px - v["x"], pz - v["z"])   # v53y: among spots with the full spacing, the one nearest the tank (least detour)
-                if c >= VEH_SPACING_M and (best[0] < VEH_SPACING_M or det < best[2]): best = (c, (px, pz), det)
-                elif best[0] < VEH_SPACING_M and c > best[0]: best = (c, (px, pz), det)
+        for px, pz in self._ring_spots(goal):
+            c = clear(px, pz); det = math.hypot(px - v["x"], pz - v["z"])   # v53y: among spots with the full spacing, the one nearest the tank (least detour)
+            if c >= VEH_SPACING_M and (best[0] < VEH_SPACING_M or det < best[2]): best = (c, (px, pz), det)
+            elif best[0] < VEH_SPACING_M and c > best[0]: best = (c, (px, pz), det)
         cc_ = self._cap_r(t, goal)   # v59z53 (USER s8t99: 'The tank ... stopped beside the cap outside of the radius ... should get within the cap
         # radius'. FACT [V s8t99 log]: Sherman bot47's goal BigBASE (1101.5,918.2) was spread 52.5 m (1.5 x VEH_SPACING_M) to (1078,966); at_goal
         # counts the spread spot as arrived -> 52 m from a 25 m point for 2 min): a goal inside a point to capture keeps its spot within CAP_SPREAD_F x radius
@@ -8061,6 +10401,22 @@ class Crew:
             best = (best[0], (px, pz) if math.hypot(px - cc_[0], pz - cc_[1]) <= cc_[2] else goal, best[2]); self.ctx.inc("crew_spread_cap")
         if best[1] != goal: self.ctx.inc("crew_spread")
         st["spread"] = (goal, best[1], now); return best[1]
+    def _ring_spots(self, goal):
+        """spread_goal: the open spots on the two rings round a goal (8 directions each) - s8t442: made once per goal, again when the planner's map changed"""
+        g_ = self.vn.grid if self.vn else None; gv_ = getattr(g_, "v", None); c_ = self.__dict__.get("_rs_c")
+        if c_ is None or c_[0] is not g_ or c_[1] != gv_ or len(c_[2]) > 600: c_ = self._rs_c = (g_, gv_, {})
+        k_ = (goal[0], goal[1]); out = c_[2].get(k_) if (g_ is None or gv_ is not None) else None
+        if out is not None: return out
+        out = []
+        for R in (VEH_SPACING_M, VEH_SPACING_M * 1.5):
+            for k in range(8):
+                a_ = math.radians(45.0 * k); px, pz = goal[0] + math.sin(a_) * R, goal[1] + math.cos(a_) * R
+                kk = self.vn.nearest_open(px, pz, 4) if self.vn else None
+                if self.vn and kk is None: continue
+                if kk is not None: px, pz = self.vn.xz(kk)
+                if SLOTSPOT_ON and self.vn and not self.spot_ok(px, pz): self.ctx.inc("crew_slotspot_skip"); continue   # s8t482 SLOTSPOT (rule at SLOTSPOT_ON)
+                out.append((px, pz))
+        c_[2][k_] = out; return out
     def _cap_r(self, t, goal):
         """v59z53: (x, z, radius) of the point to capture (not the team's own) whose capture radius holds the goal; else None"""
         own = self.cps.owner if self.cps is not None else {}
@@ -8097,7 +10453,10 @@ class Crew:
         if not self.vn: return None
         x, z = v["x"], v["z"]; cj = st.get("cjob"); res = st.get("cover")
         if cj:
-            if not (self.ctx.ray_ready(cj["gm"]) or now - cj["t"] > 0.5): return res[0] if res else None
+            if not (self.ctx.ray_ready(cj["gm"]) or now - cj["t"] > 0.5):
+                if COVERSTALE_ON and res and res[0] is not None and math.hypot(res[2][0] - x, res[2][1] - z) >= COVER_MOVE_M:   # s8t480 COVERSTALE
+                    self.ctx.inc("crew_cover_stale"); return None
+                return res[0] if res else None
             rr = self.ctx.ray_take(cj["gm"]); st["cjob"] = None; best = None
             from .core import BODY_VT
             for n_, (cx, cz, dist_) in enumerate(cj["cands"]):
@@ -8110,7 +10469,7 @@ class Crew:
                 if ok and (best is None or dist_ < best[0]): best = (dist_, (cx, cz), "terrain" if len(h) > 2 and h[2] == "0x00000000" else "object")
             if best is None: st["cover"] = (None, now, (x, z), tp); self.ctx.inc(f"crew_cover_{want}_none"); return None
             if best[0] < 2.0: st["cover"] = (None, now, (x, z), tp); self.ctx.inc(f"crew_cover_{want}_here"); st["cover_at"] = (x, z, hd_of(tp[0] - x, tp[2] - z), now); return None
-            st["cover"] = (best[1], now, (x, z), tp); self.ctx.inc(f"crew_cover_{want}_{best[2]}")
+            st["cover"] = (best[1], now, (x, z), tp); st["cover_w"] = want; self.ctx.inc(f"crew_cover_{want}_{best[2]}")
             if self.n_log < 600: self.n_log += 1; self.ctx.log(f"VCOVER {v['name']} {want}-down spot {best[0]:.0f} m away at ({best[1][0]:.0f},{best[1][1]:.0f}) behind {best[2]}, threat ({tp[0]:.0f},{tp[2]:.0f})")
             return best[1]
         # v54b (USER: tanks stop and face random directions; s7t20 VDRV: a Sherman took 9 cover goals 6-50 m apart in 60 s, the hull swinging
@@ -8119,6 +10478,13 @@ class Crew:
         ch = st.get("cover_at"); tb_ = hd_of(tp[0] - x, tp[2] - z)
         if ch and now - ch[3] < COVER_HOLD_S and math.hypot(ch[0] - x, ch[1] - z) < 6.0 and abs(wrap(tb_ - ch[2])) < COVER_HOLD_DEG:
             self.ctx.inc("crew_cover_hold"); return None
+        if COVERKEEP_ON and res and res[0] is not None and st.get("cover_w") == want:   # s8t490 COVERKEEP
+            g = res[0]; dg_ = math.hypot(g[0] - x, g[1] - z); b0_ = hd_of(res[3][0] - res[2][0], res[3][2] - res[2][1])
+            if dg_ >= 4.0 and dg_ < math.hypot(g[0] - res[2][0], g[1] - res[2][1]) + 4.0 and abs(wrap(tb_ - b0_)) < COVER_HOLD_DEG:
+                if now - res[1] < COVER_KEEP_S:
+                    if now - res[1] >= COVER_EVERY_S: self.ctx.inc("crew_cover_keep")
+                    return g
+                if now - res[1] < COVER_KEEP_S + 5.0 and want == "hull": st["cover"] = None; st["cover_at"] = (x, z, tb_, now); self.ctx.inc("crew_cover_giveup"); return None
         if res and now - res[1] < COVER_EVERY_S and math.hypot(res[2][0] - x, res[2][1] - z) < COVER_MOVE_M and math.hypot(res[3][0] - tp[0], res[3][2] - tp[2]) < 30.0:
             g = res[0]
             if g is not None and math.hypot(g[0] - x, g[1] - z) < 4.0: st["cover_at"] = (x, z, tb_, now); return None
@@ -8146,10 +10512,38 @@ class Crew:
     def dmg(self, att, dfn):
         try: return float(((self.veh.data.get("damage") or {}).get(str(att)) or {}).get(str(dfn)) or 0.0)
         except (TypeError, ValueError): return 0.0
+    def _tank_first(self, i, v, s, t, tg, ed, g, bx, bz, now):
+        """s8t490 TANKFIRST (rule at TANKFIRST_ON): does enemy vehicle tg go before other vehicles and soldiers?"""
+        k_ = tg["key"]; ev = self.veh.v[k_]
+        if ed < FIRST_DMG or not (ev.get("crew") or ev.get("pcrew")) or not self.armed_at(ev, v): return False
+        L = s.setdefault("fl", {}); q = L.get(k_)
+        if tg["seen"] or self.veh.sees(i, k_, now, DUEL_SEEN_S): L.pop(k_, None); return True
+        if q is not None and now < q[2]: self.ctx.inc("crew_first_off"); return False   # looked there, nothing to see
+        kn = (self.veh.known.get(t) or {}).get(k_); fixed = ev.get("vtype") in ("VTATGun", "VTDefGun") or (ev.get("vtype") == "VTArtillery" and not ev.get("mobile"))
+        if kn is None or now - kn[0] > (FIRST_GUN_S if fixed else FIRST_KNOWN_S): return False
+        if self.vn is None or not hasattr(self.vn, "terrain_los"): return False
+        C = s.setdefault("flc", {}); c = C.get(k_)
+        if c is None or now - c[0] > 0.5:
+            if len(C) > 40: C.clear()
+            h0, h1 = self.vn.height(bx, bz), self.vn.height(tg["x"], tg["z"])
+            c = C[k_] = (now, h0 is not None and h1 is not None and bool(self.vn.terrain_los((bx, bz), h0 + 2.2, (tg["x"], tg["z"]), h1 + (1.0 if fixed else 1.8))))
+        if not c[1]: return False
+        if k_ == s.get("tgt") and g is not None and abs(wrap(hd_of(tg["x"] - bx, tg["z"] - bz) - hd_of(g[0], g[2]))) < FIRST_AIM_DEG:   # the gun is on it: time without a sight of it
+            q = L[k_] = [(q[0] if q else 0.0) + min(0.3, max(0.0, now - q[1])) if q else 0.0, now, 0.0]
+            if q[0] > FIRST_LOOK_S: L[k_] = [0.0, now, now + FIRST_OFF_S]; self.ctx.inc("crew_first_nosee"); return False
+        self.ctx.inc("crew_first_known"); return True
     def weapon_vs(self, w, tg):
         """damage potential of seat weapon w against target tg from the damage table (direct + splash groups) [V data]"""
         dfn = tg["mat"] if tg.get("mat") is not None else 40
         return max(self.dmg(w.get("att_direct"), dfn), self.dmg(w.get("att_splash"), dfn) if w.get("att_splash", -1) >= 0 else 0.0)
+    def _lay_known(self, i, s, best, now):
+        """s8t498 LAYKEEP (rule at LAYKEEP_ON) -> True when the best target is another enemy vehicle that this crew does not see"""
+        if best is None: return False
+        b_ = best[1]
+        return bool(b_["armour"] and not b_.get("ship") and b_["key"] != s.get("tgt") and not (b_["seen"] or self.veh.sees(i, b_["key"], now, DUEL_SEEN_S)))
+    def _lay_keep(self, i, cur, best, now):
+        """s8t498 LAYKEEP -> True when the current target is an enemy vehicle this crew saw within LAY_KEEP_S"""
+        return bool(cur is not None and best[1]["key"] != cur[1]["key"] and cur[1]["armour"] and not cur[1].get("ship") and self.veh.sees(i, cur[1]["key"], now, LAY_KEEP_S))
     def _arm_hold(self, i, v, s, tl_, cands_, main, bx, bz, hit_recent, now, elc=None):
         """s8t362 ARMHOLD (rule at ARMHOLD_ON) -> (score, target, distance) keeping the current armour target that is no candidate this tick
         (its last pick's score, its live position from the vehicle list), or None. s8t362 review: elc = (by_, mvel, mgm, hp_, tg_grad_, up_lim,
@@ -8202,7 +10596,7 @@ class Crew:
         main = next((w for w in ws if w.get("fire_slot") == 8), None); coax = next((w for w in ws if w.get("fire_slot") == 23 and (w.get("projectile") or "").lower() != "depthcharge"), None)   # v59z62h
         if main is not None and coax is None and (main.get("rof") or 0.0) >= AUTO_ROF_MIN: coax, main = main, None   # v59z129: an automatic weapon in the main slot and no cannon (FlakPanzer driver MG42, 12 /s) = a held-trigger MG, not one pulse per reload: a destroyer's AltFire = depth charges [V vehicles data] - never a 'coax' (naval ASW drops them)
         g = b.get("gun"); bx, by_, bz = (float(q) for q in b["bpos"]) if b.get("bpos") and b["bpos"][0] != "-" else (b["x"], b["y"], b["z"])
-        tg_all = [q for q in self.targets_for(i, b, t, now, armour_only=False, known_m=(SHORE_R if role in SHORE_ROLES else None)) if (self.veh.v.get(q["key"]) or {}).get("vtype") not in PLANE_VTS and not self.plane_crew(q["key"])]   # v59z62d: + plane crews   # s8t51 (USER s8t50: 'Tank main guns should not engage planes either'): no driver / main-gun turret takes a plane
+        tg_all = [] if self._aboard_craft(v, now) is not None else [q for q in self.targets_for(i, b, t, now, armour_only=False, known_m=(SHORE_R if role in SHORE_ROLES else None)) if (self.veh.v.get(q["key"]) or {}).get("vtype") not in PLANE_VTS and not self.plane_crew(q["key"])]   # v59z62d: + plane crews   # s8t51 (USER s8t50: 'Tank main guns should not engage planes either'): no driver / main-gun turret takes a plane
         hp_now = v.get("hp")   # s8t50 (USER s8t49 pic 1 'this tank was very slow to react'; FACT: Sherman bot19 took 3 Panzershreck hits from bot17 at 33 m,
         if hp_now is not None and s.get("hp_prev") is not None and hp_now < s["hp_prev"] - 0.5: s["hit_t"] = now   # 20:30:15-25, while its coax
         s["hp_prev"] = hp_now                                                                              # kept on a soldier 20 m the other way)
@@ -8239,6 +10633,21 @@ class Crew:
                 except Exception as e_:
                     self.ctx.inc("crew_ship_counter_exc")
                     if self.ctx.rn("crew_ship_counter_exc") <= 3: self.ctx.log(f"CREWCTR bot{i} {v.get('name')} exception {e_!r}")
+        if SHIPEMPL_ON and role in SHORE_ROLES and self.naval is not None and self.naval.is_ship(v) and hasattr(self.naval, "emplacements"):   # s8t457 SHIPEMPL (rules at naval.SHIPEMPL_ON)
+            try:
+                have = {q["key"]: q for q in tg_all}
+                for e_ in self.naval.emplacements(t, now):
+                    k_ = e_["key"]; W_ = e_["W"]
+                    if abs(W_["x"] - v["x"]) > SHORE_R or abs(W_["z"] - v["z"]) > SHORE_R: continue   # out of the ship's reach: not a candidate at all
+                    if k_ in have:
+                        have[k_]["empl"] = True
+                        if e_["manned"]: have[k_]["ctr"] = True
+                        continue
+                    have[k_] = q_ = dict(key=k_, x=W_["x"], y=W_["y"] + self.aim_dy(W_), z=W_["z"], vx=0.0, vz=0.0, seen=False, armour=True, at=False, mat=W_.get("material"), name=W_.get("name"), t=W_.get("t"), vt=W_.get("vtype"), empl=True, ctr=bool(e_["manned"]))
+                    tg_all.append(q_); self.ctx.inc("crew_ship_empl_manned" if e_["manned"] else "crew_ship_empl_empty")
+            except Exception as e_:
+                self.ctx.inc("crew_ship_empl_exc")
+                if self.ctx.rn("crew_ship_empl_exc") <= 3: self.ctx.log(f"SHIPEMPL bot{i} {v.get('name')} exception {e_!r}")
         best = None; matt = main.get("att_direct") if main else None; cands_ = []; band_ = []; band_drop_ = False   # v59z193 ARMOUR_KEEP_M
         ydps_ =((self.seats(v)[0].get("yaw") or {}).get("max_speed") or 0.0)   # v59z139: turret traverse deg/s (data)
         # v56b (s7t22 Cassino: an M10 held a target 211 m away and ~70 m up the hill for 2 min, GATE elevation error +11.4 deg, gun not moving =
@@ -8290,6 +10699,9 @@ class Crew:
         for tg in tg_all:
             d = math.hypot(tg["x"] - bx, tg["z"] - bz)
             r0_ = SHIP_GUN_R if tg.get("ship") else (SHORE_R if shore_ else ENGAGE_M); r_ = _pm_.view_cap(r0_)
+            ev_ = self.veh.v.get(tg["key"]) if GUNBACK_ON and d > ENGAGE_M and not shore_ and tg.get("armour") else None
+            if ev_ is not None and gun_back(tg, main, ev_, self.data(ev_), lambda: self.armed_at(ev_, v), _tp489m.SLOWSHELL_ON and _tp489m.flat_gun(self, ev_)): r0_ = r_ = gun_back_m(_pm_); tg["gunback"] = d <= r_; self.ctx.inc("crew_gunback_cand" if d <= r_ else "crew_gunback_far")   # s8t486 GUNBACK
+            if shore_ and tg.get("empl") and getattr(_NV_mod_, "EMPLRANGE_ON", False): r0_ = r_ = min(SHORE_R, _NV_mod_.EMPL_FIRE_M); self.ctx.inc("crew_ship_empl_far")   # s8t457 EMPLRANGE: a map-known emplacement, no view cap
             if d > r_ or d < 3.0:
                 if r_ < d <= r0_: self.ctx.inc("crew_fogcap_skip")
                 continue
@@ -8374,21 +10786,36 @@ class Crew:
             # tank only KNOWN within ARMOUR_KNOWN_M outranked soldiers at the hull): the duel rank needs the enemy vehicle SEEN - a clear sight ray of
             # this crew within DUEL_SEEN_S (rays come every few ticks; the sim's tank_duel showed 12 soldier picks with the 'seen this tick' flag) -
             # or it just hit us
-            duel_ = (tg["armour"] and not tg.get("ship") and d < TANK_DUEL_M and (tg["seen"] or hot or self.veh.sees(i, tg["key"], now, DUEL_SEEN_S)) and main is not None
+            dsee_ = tg["armour"] and (tg["seen"] or hot or self.veh.sees(i, tg["key"], now, DUEL_SEEN_S))
+            if (DUELHOLD_ON and tg["armour"] and not dsee_ and tg["key"] == s.get("tgt") and d < TANK_DUEL_M
+                    and self.veh.sees(i, tg["key"], now, DUEL_HOLD_S)): dsee_ = True; self.ctx.inc("crew_duelhold")   # s8t480 DUELHOLD
+            duel_ = (tg["armour"] and not tg.get("ship") and d < TANK_DUEL_M and dsee_ and main is not None
                      and tg["key"] in self.veh.v and self.weapon_vs(main, tg) > 0 and self.armed_at(self.veh.v[tg["key"]], v))
             if duel_: self.ctx.inc("crew_tgt_duel")
             cls2_ = -2 if duel_ else -1 if close_ else 0 if tg["armour"] else (1 if (tg["at"] or tg["cluster"]) else 2 if sup else 3)
+            first_ = False
+            if TANKFIRST_ON and tg["armour"] and not tg.get("ship") and not duel_ and main is not None and matt is not None and tg["key"] in self.veh.v and not tg.get("gunback") and role in ("tank", "td"):
+                try:
+                    if self._tank_first(i, v, s, t, tg, ed, g, bx, bz, now): first_ = True; cls2_ = -0.5; self.ctx.inc("crew_first")
+                    elif cls2_ == 0 and max(self.face_dmg(matt, self.veh.v[tg["key"]]["name"], q_) for q_ in ("front", "side", "rear")) < FIRST_NONE: cls2_ = 2.5; self.ctx.inc("crew_first_useless")
+                except Exception as e_:
+                    self.ctx.inc("crew_first_exc")
+                    if self.ctx.rn("crew_first_exc") <= 3: self.ctx.log(f"TANKFIRST exception bot{i} {v.get('name')}: {e_!r}")
+            if tg.get("gunback"): cls2_ = 1.5   # s8t486 GUNBACK: after armour and AT soldiers within ENGAGE_M, before the other soldiers
             near_arm = tg["armour"] and not tg.get("ship") and d < ARMOUR_KNOWN_M   # v59z62g (USER s8t126 pic 2: 'The Japanese tank drove straight past the US half
             # track without destroying it'; FACT [V s8t126 CREWTGT bot60 Chi-ha]: M3A1 'armour 87 / 81 / 65 m known' (engine-heard, not SEEN) lost to soldiers 200+ m
             # away 'SEEN' - its sight rays need it inside the turret's view cone, so a known vehicle beside the tank never got seen): enemy armour this close counts as seen
             if (tg["armour"] and not tg.get("ship") and not near_arm and not (tg["seen"] or hot or close_) and d < ARMOUR_KEEP_M
                     and tg["key"] == s.get("tgt")):
-                near_arm = True; band_.append(tg["key"])   # v59z193: the current armour target, 150..175 m - held unless a threat soldier appears (after the loop)
+                if first_ and BANDFIRST_ON: self.ctx.inc("crew_bandfirst")   # s8t498
+                else: near_arm = True; band_.append(tg["key"])   # v59z193: the current armour target, 150..175 m - held unless a threat soldier appears (after the loop)
             tm_ = 0.0
             if ydps_ and g is not None and math.hypot(g[0], g[2]) > 1e-3:   # v59z139 slow turrets: the target the gun reaches sooner (TURN_M_PER_S)
                 tm_ = abs(wrap(hd_of(tg["x"] - bx, tg["z"] - bz) - hd_of(g[0], g[2]))) / ydps_ * TURN_M_PER_S
-            score = (-1 if tg.get("ship") else (0 if tg["seen"] or hot or close_ or near_arm else 2), cls2_, -round(ed * 2) / 2.0 - tg["cluster"], d + tm_)   # v59z16: ships first
+            score = (-1 if tg.get("ship") else (0 if tg["seen"] or hot or close_ or near_arm or first_ else 2), cls2_, -round(ed * 2) / 2.0 - tg["cluster"], d + tm_)   # v59z16: ships first
             if SHIPCTR_ON and tg.get("ctr") and not tg.get("ship"): score = (-0.5, -3, 0.0, d + tm_); self.ctx.inc("crew_ship_counter_cand")   # s8t368 SHIPCOUNTER: after enemy ships, before every soldier
+            if SHIPEMPL_ON and tg.get("empl") and not tg.get("ship"):   # s8t457 SHIPEMPL: a manned emplacement right after enemy ships, an empty one last
+                score = (-0.5, -3, 0.0, d + tm_) if tg.get("ctr") else (3, 5, 0.0, d + tm_); self.ctx.inc("crew_ship_empl_cand")
             cands_.append((score, tg, d))
             if best is None or score < best[0]: best = (score, tg, d)
         if band_:   # v59z193: the held armour target (150..175 m) gives way to a threat soldier - ranked as plain known armour again, no 'seen' memory
@@ -8414,9 +10841,11 @@ class Crew:
         if cur is None and best is not None and tl_ is not None and tl_[1][1]["key"] == s.get("tgt") and now - tl_[0] < TGT_GRACE_S:
             cur = best = tl_[1]; self.ctx.inc("crew_tgt_grace")
         hold_ = False
-        if ARMHOLD_ON and cur is None and (best is None or not (best[1]["armour"] or best[1].get("ship"))):   # s8t362 ARMHOLD (rule at ARMHOLD_ON)
+        lay_ = LAYKEEP_ON and not hit_recent and self._lay_known(i, s, best, now)   # s8t498 LAYKEEP: the best one is only known
+        if ARMHOLD_ON and cur is None and (best is None or lay_ or not (best[1]["armour"] or best[1].get("ship"))):   # s8t362 ARMHOLD (rule at ARMHOLD_ON)
             ah_ = self._arm_hold(i, v, s, tl_, cands_, main, bx, bz, hit_recent, now, elc=(by_, mvel, mgm, hp_, tg_grad_, up_lim, dn_lim))
             if ah_ is not None: cur = best = ah_; hold_ = True
+        if lay_ and self._lay_keep(i, cur, best, now): best = cur; self.ctx.inc("crew_laykeep")   # s8t498 LAYKEEP
         if cur is not None and best[1]["key"] != cur[1]["key"]:
             ts_ = s.get("tgt_seen"); c0_ = 0 if (ts_ is not None and ts_[0] == cur[1]["key"] and now - ts_[1] < TGT_SEEN_MEM_S and cur[0][0] > 0 and not band_drop_) else cur[0][0]
             # v59z193 (s8t284 FACTS [V]: real last 8 rounds 155 of 641 switches went back within 3 s, 44 of them known -> SEEN -> the known one
@@ -8447,7 +10876,11 @@ class Crew:
             self.ctx.inc("crew_ship_counter_pick")
             if self.ctx.rn("crew_ship_counter_pick") <= SHIPCTR_LOG_N: self.ctx.log(f"CREWCTR bot{i} {v.get('name')}: hit - turns on {best[1].get('name') or best[1]['key']} {best[2]:.0f} m (shooting the ship)")
         if best is not None and best[1].get("shore") and self.naval is not None:   # s8t368 FSSTATION (rule at naval.FSSTATION_ON): the ship's gun has a ground target
+            # s8t506 SHIPFIRE. FACT [V audit]: the station was kept for a target the gun had only PICKED: Tarawa 04:35-04:46 the Fletcher stood 11 minutes for a gun 632 m away without a shot, Wake's Hatsuzuki 446 s. RULE [D] (switch shipfire): a
+            # picked target counts SHIPFIRE_NEW_S, then only while the main gun fires (a shot in the last SHIPFIRE_S)
             fn_ = getattr(self.naval, "fs_note", None)
+            if best[1]["key"] != s.get("fs_key"): s["fs_key"] = best[1]["key"]; s["fs_new"] = now
+            if SHIPFIRE_ON and now - s.get("fs_new", now) > SHIPFIRE_NEW_S and now - (self.vs.get(v["root"]) or {}).get("main_t", -1e9) > SHIPFIRE_S: fn_ = None; self.ctx.inc("crew_ship_nofire")
             if fn_ is not None: fn_(v, now)
         if best is None and eskip_ and main is not None and role in ("tank", "td"): self._elev_goal(i, v, eskip_, bx, by_, bz, up_lim, dn_lim, now)
         if best is not None and not best[1]["armour"] and best[0][1] == 2: self.ctx.inc("crew_tgt_support")
@@ -8455,13 +10888,17 @@ class Crew:
         s["coax"] = 0; s["look"] = 0.0; s["ly"] = 0.0
         hd_gun = hd_of(g[0], g[2]); el_gun = math.degrees(math.asin(max(-1.0, min(1.0, g[1]))))
         b["hd"] = hd_gun   # perception looks along the gun (gunner.py rule)
+        if main is not None: _va.note_gun(self.ctx, v["root"], hd_gun, now)   # s8t494 SATGUN / FAUSTHUNT
         if best is None:   # v58j (USER s7t33: guns left pointing at the sky): no target -> bring the gun back to level (world elevation 0)
             s["tgt"] = None
-            if abs(el_gun) > 2.0: s["ly"] = max(-1.0, min(1.0, -el_gun / (s.get("ry", 47) * TURRET_TAU))) * s.get("ysign", -1.0); self.ctx.inc("crew_gun_level")
+            if abs(el_gun) > 2.0:
+                gy_ = _ga.cmd(plim, s, "p", -el_gun, el_gun, 0.0, now)   # s8t498 GUNACCEL
+                s["ly"] = (max(-1.0, min(1.0, -el_gun / (s.get("ry", 47) * TURRET_TAU))) if gy_ is None else gy_) * s.get("ysign", -1.0); self.ctx.inc("crew_gun_level")
             if role in ("tank", "td", "apc") and (v.get("fx") or v.get("fz")):   # v59z73: no target -> the gun comes back to the front
                 e0_ = wrap(hd_of(v["fx"], v["fz"]) - hd_gun)
                 if abs(e0_) > IDLE_FWD_DEG:
-                    s["look"] = self._slew(s, e0_, s.get("rx", 40.0)) * self._tsign(v); self.ctx.inc("crew_gun_forward")
+                    gx_ = _ga.cmd(self.seats(v)[0].get("yaw"), s, "y", e0_, wrap(hd_gun - hd_of(v["fx"], v["fz"])), 0.0, now) if abs(e0_) <= SLEW_COMMIT_DEG else None   # s8t498 GUNACCEL
+                    s["look"] = (self._slew(s, e0_, s.get("rx", 40.0)) if gx_ is None else gx_) * self._tsign(v); self.ctx.inc("crew_gun_forward")
                 else: s["slew_dir"] = None
             return None
         _, tg, d = best
@@ -8494,6 +10931,7 @@ class Crew:
         # v53s: the vehicle list is polled every 0.5 s (vehicles.POLL_S) - a 7 m/s tank is up to 3.5 m from its listed position -> lead by age + flight time
         age_ = max(0.0, min(1.0, now - tg["t"])) if tg.get("t") else 0.0
         if LEADLAG_ON and tg.get("t") and not tg.get("ship"): age_ += LEADLAG_S   # s8t434 LEADLAG: the round trip game -> brain -> trigger
+        if SOLLEAD_ON and not tg.get("t") and not tg["armour"] and (tg.get("vx") or tg.get("vz")): age_ = (LEADLAG_S if LEADLAG_ON else 0.0) + min(0.0, SOLLEAD_MAX_S - d / vel); self.ctx.inc("crew_sollead")   # s8t506 SOLLEAD: at most SOLLEAD_MAX_S of flight
         tof = d / vel; ax, az = tg["x"] + tg.get("vx", 0.0) * (tof + age_), tg["z"] + tg.get("vz", 0.0) * (tof + age_)
         # v59z79 OWN MOTION (USER Tobruk test s8t148: the Tiger 'is aiming too high. It should be easily killing Shermans'). FACTS: the round leaves
         # with the SHOOTER's velocity added [V rounds.py / DLL v79]; [V s8t148 ROCKETLAUNCH] 8 of the Tiger's 10 shells left at 104.8-107.0 m/s
@@ -8519,7 +10957,9 @@ class Crew:
             rel_ = wrap(yaw_t - b["vhd"])
             if not (ymn + 1.0 <= rel_ <= ymx - 1.0): stv["gun_want_hd"] = yaw_t; stv["gun_want_t"] = now; self.ctx.inc("crew_hull_traverse")
             else: stv["gun_want_hd"] = None
-        else: stv["gun_want_hd"] = None
+        else:
+            stv["gun_want_hd"] = slow_turret(s, b.get("vhd"), wrap(yaw_t - hd_gun), tg, dd) if use is main else None   # s8t490 SLOWTURRET
+            if stv["gun_want_hd"] is not None: stv["gun_want_t"] = now; self.ctx.inc("crew_slow_turret")
         po, yo = self.launch_off(use)   # v53s: the round leaves at (gun reading + offset) -> aim the reading at (target - offset)
         ey = wrap(yaw_t - yo - hd_gun); ep = (el_t - po) - el_gun
         sy = self._tsign(v)
@@ -8550,9 +10990,10 @@ class Crew:
         if s["prev"]:   # online rate learning: heading change per unit lookX, elevation change per unit lookY (gunner.py idea)
             pyaw, pel, pt, plx, ply = s["prev"]; dt = now - pt
             if dt > 0.02:
+                gr_ = _ga.steady_run(ylim, s, "y", plx, now)   # s8t498 GUNACCEL: a slow gun still swings the old way
                 if abs(plx) >= 0.3:
                     r_ = wrap(yaw_m - pyaw) / dt / plx
-                    if 3.0 < abs(r_) < 400.0:
+                    if 3.0 < abs(r_) < 400.0 and gr_:
                         s["rx"] = 0.8 * s["rx"] + 0.2 * abs(r_); self._learn_tsign(v, 1.0 if r_ > 0 else -1.0)
                 lim_ = not (ymn == 0.0 and ymx == 0.0) and ymx - ymn < 300.0 and vh_ is not None
                 if lim_ and abs(plx) >= 0.5 and abs(ey) > XSTUCK_DEG and stv.get("gun_want_hd") is None and min(abs(yaw_m - ymn), abs(yaw_m - ymx)) < XSTOP_DEG \
@@ -8597,6 +11038,7 @@ class Crew:
                     else:
                         s["ystk"] = 0.0
                         if YSIGNBOTH_ON and abs(ply) >= 0.5 and abs(el_m - pel) >= 0.02 * dt * 30.0: s["ystkn"] = 0   # s8t368 YSIGNBOTH: it moved - the count starts again
+                elif YSIGNFIX_ON: self._ysign_fix(i, v, s, el_m, el_gun, pel, ply, dt, now)   # s8t498
                 elif abs(ply) >= 0.3:
                     r2 = (el_m - pel) / dt / ply
                     if 2.0 < abs(r2) < 300.0:
@@ -8637,9 +11079,14 @@ class Crew:
                     else:
                         s["ystk"] = 0.0
                         if YSIGNBOTH_ON and abs(ply) >= 0.5 and abs(el_m - pel) >= 0.02 * dt * 30.0: s["ystkn"] = 0   # s8t368 YSIGNBOTH: it moved - the count starts again
-        lx = self._slew(s, ey, s["rx"]) * sy   # v59z73: direction kept beyond SLEW_COMMIT_DEG
+        rr_ = dd * dd   # s8t490 TURRETFF: how fast the target's bearing moves (its motion less ours)
+        wb_ = math.degrees(((tg.get("vx", 0.0) - v.get("vx", 0.0)) * (az - bz) - (tg.get("vz", 0.0) - v.get("vz", 0.0)) * (ax - bx)) / rr_) if rr_ > 25.0 else 0.0
+        fy_, fp_ = turret_ff(s, vh_, el_gun - el_m if s.get("gp_live") else None, wb_, now)
+        gx_ = _ga.cmd(ylim, s, "y", ey, yaw_m, fy_, now) if abs(ey) <= SLEW_COMMIT_DEG else None; gy_ = _ga.cmd(plim, s, "p", ep, el_m, fp_, now)   # s8t498 GUNACCEL (rule at brainlib/gunacc.py)
+        if gx_ is not None: s["slew_dir"] = None; self.ctx.inc("crew_gunacc_x")
+        lx = (self._slew(s, ey, s["rx"], fy_) if gx_ is None else gx_) * sy   # v59z73: direction kept beyond SLEW_COMMIT_DEG
         lys = s.get("ysign", -1.0)   # v51c FACT: lookY + = gun DOWN on every gun type seen -> raising needs lookY < 0 (sign -1 per +elevation)
-        ly = max(-1.0, min(1.0, ep / (s["ry"] * TURRET_TAU))) * lys
+        ly = (max(-1.0, min(1.0, (ep + fp_ * TURRET_TAU) / (s["ry"] * TURRET_TAU))) if gy_ is None else gy_) * lys
         s["look"], s["ly"] = lx, ly; s["prev"] = (yaw_m, el_m, now, lx, ly)   # v59z159: mount elevation (see el_m); v59z194: mount yaw (see yaw_m)
         tol = math.degrees(math.atan2(1.6 if tg["armour"] else 0.6, max(d, 1.0))) + 0.4
         if use is coax and not tg["armour"]: tol = math.degrees(math.atan2(COAX_HALF_M, max(d, 1.0))) + COAX_TOL_DEG * min(1.0, COAX_TOL_FULL_M / max(d, 1.0))   # v59z36: an MG walks its burst onto the target (s8t68: 284 coax ticks all round); v59z41 (USER s8t75: 'coaxial MG is a bit inaccurate, especially at range'): the +1 deg shrinks beyond COAX_TOL_FULL_M (1 deg = 1.7 m at 100 m)
@@ -8680,7 +11127,7 @@ class Crew:
             ready = now - s["last_fire"] >= max(0.5, 1.0 / (use.get("rof") or 0.3))
             # FM 17-12 / FM 18-5 practice: fire from the short halt - a ready gun on a seen target stops the tank for the shot
             st_ = self.vs.get(v["root"]) or {}
-            if ready and tg["seen"] and tg.get("armour") and abs(ey) < 4.0 and st_.get("spd", 0.0) > MAIN_HALT_SPD and now >= st_.get("back_until", 0) and dd > MAIN_HALT_MIN_M:   # v59z129: close armour is fired at on the move   # v59z40: vs soldiers fire on the move (USER s8t74 run: 4-14 m/s, stops <= 3 s)
+            if ready and tg["seen"] and tg.get("armour") and not tg.get("gunback") and abs(ey) < 4.0 and st_.get("spd", 0.0) > MAIN_HALT_SPD and now >= st_.get("back_until", 0) and dd > MAIN_HALT_MIN_M:   # v59z129: close armour is fired at on the move   # v59z40: vs soldiers fire on the move (USER s8t74 run: 4-14 m/s, stops <= 3 s)
                 if now >= st_.get("fire_halt", 0): self.ctx.inc("crew_fire_halt")
                 st_["fire_halt"] = max(st_.get("fire_halt", 0), now + MAIN_HALT_S)
             # v59z180 SHORT HALT FOR ANY SEEN TARGET (USER 2026-11-24: 'apply similar fixes to the tanks regarding reaction time, movement, aim, tactics
@@ -8697,11 +11144,14 @@ class Crew:
             # were for one 150-260 m away): a soldier farther than HALT_INF_M, or past CAS_INF_M when the hull has to turn more than CAS_INF_DEG for him, does not
             # stop a driving tank (the gun still fires when he is in its arc) [D]
             far_ok_ = bool(tg.get("armour") or tg.get("ship") or (tg.get("at") and dd <= 150.0)) or (dd <= CAS_INF_M if cas_ and abs(ey) > CAS_INF_DEG else dd <= HALT_INF_M)
+            if tg.get("gunback"): far_ok_ = False   # s8t486 GUNBACK: no halt and no hull turn for a gun beyond ENGAGE_M
             if not far_ok_ and ready and tg["seen"]: self.ctx.inc("crew_halt_far_skip")
             if far_ok_ and ready and tg["seen"] and dd >= HALT_MIN_M and (cas_ or abs(ey) < HALT_EY_DEG) and st_.get("spd", 0.0) > MAIN_HALT_SPD \
                     and now >= st_.get("back_until", 0) and now >= st_.get("halt_cool", 0.0) and now >= st_.get("fire_halt", 0):
                 st_["fire_halt"] = now + (CAS_HALT_S if cas_ else MAIN_HALT_S); st_["halt_cool"] = st_["fire_halt"] + HALT_COOL_S
                 self.ctx.inc("crew_fire_halt_cas" if cas_ else "crew_fire_halt_any")
+                if cas_: _ch.begin(st_, now)
+            _ch.tick(self.ctx, st_, now, tg["seen"], ey)   # s8t507 CASHOLD
             # v53q (s7t11: 16 main-gun shots vs 102 in s7t10 with the same 2059 / 2175 targets - the gate was too strict and the fallback
             # needed 4 s of UNBROKEN old-gate time): fallback = cumulative old-gate time while the gun is ready
             if ready and on: s["near_acc"] = s.get("near_acc", 0.0) + (now - s.get("near_lt", now))
@@ -8714,6 +11164,10 @@ class Crew:
                 self.ctx.log(f"GATE bot{i} {v['name']} d {dd:.0f} ey {ey:+.2f}/{ytol:.2f} ep {ep:+.2f}/{ptol:.2f} slew {ry_:.1f}/{rp_:.1f} steady_n {s.get('steady_n', 0)} near {s.get('near_acc', 0):.1f} spd {st_.get('spd', 0.0):.1f}"
                              f" | mount yaw {yaw_m:+.1f} sign {sy:+.0f} lx {lx:+.2f}")
             on = s["steady_n"] >= MAIN_STEADY_N or (on and s.get("near_acc", 0.0) > MAIN_FALLBACK_S)   # fallback: the old gate after a long wait
+            if on and s["steady_n"] < MAIN_STEADY_N:   # s8t490 FARFALL
+                ff_ = far_shot(ey, ep, dd, s.get("near_acc", 0.0))
+                if ff_ != 1: self.ctx.inc("crew_farfall_wait" if ff_ == 0 else "crew_farfall_late")
+                if ff_ == 0: on = False
             if on: self.ctx.inc("crew_gate_" + ("fine" if s["steady_n"] >= MAIN_STEADY_N else "fallback"))
         if tg["key"] != s.get("tgt"):
             if tg["key"] == s.get("tgt_prev") and now - s.get("tgt_t", 0.0) < 1.0:   # v59z73 diagnostics: back to the target left less than 1 s ago
@@ -8721,6 +11175,7 @@ class Crew:
                 if self.ctx.rn("crew_tgt_pingpong") <= 30: self.ctx.log(f"TGTFLIP bot{i} {v['name']}: back to {tg.get('name', tg['key'])} {d:.0f} m after {now - s.get('tgt_t', 0.0):.2f} s; the target between {'was no candidate this tick' if cur is None else 'lost on score ' + str(cur[0]) + ' vs ' + str(best[0])}")
             s["tgt_prev"] = s.get("tgt")
         if isinstance(tg["key"], str) and tg.get("armour"): self.ctx.__dict__.setdefault("crew_tgt", {})[i] = (tg["key"], now)   # v59z129: its sight ray goes first (vehicles.senses)
+        elif not tg.get("armour") and (isinstance(tg["key"], int) or tg["key"] == "H"): self.ctx.__dict__.setdefault("look_tgt", {})[i] = (tg["key"], now)   # s8t490 LOOKFAIR (perception.py): the same for a soldier
         if tg["key"] != s.get("tgt"): s["tgt"] = tg["key"]; s["tgt_t"] = now; s["tgt_bearing"] = None; self.ctx.log(f"CREWTGT bot{i} {v['name']} -> {tg.get('name', tg['key'])} {'armour' if tg['armour'] else 'soldier'} {d:.0f} m {'SEEN' if tg['seen'] else 'known'} weapon {use['name']} el {el_t:+.1f}" + (f" its {tg['sector']} faces us" if tg.get("sector") else ""))
         if on and use is coax and d >= CLOSE_INF_M:
             # v59z67 (USER 2026-11-11 'Lets do 1, 2 and 3' - 2 = human firing rhythm). FACT [V replay d8hmhsud5e, 338 coax bursts with an enemy within
@@ -8744,9 +11199,9 @@ class Crew:
             on = False; self.ctx.inc("crew_atg_nofire")
         # v59z79: the main gun at armour waits for the halt it asked for (MAIN_HALT_S above) - at most MAIN_HALT_WAIT_S, then it fires on the move
         # with the own-motion lead [D]; soldiers are still fired at on the move (v59z40)
-        if on and use is main and tg.get("armour") and (self.vs.get(v["root"]) or {}).get("spd", 0.0) > MAIN_HALT_SPD and dd > MAIN_HALT_MIN_M:
+        if on and use is main and tg.get("armour") and not tg.get("gunback") and (self.vs.get(v["root"]) or {}).get("spd", 0.0) > MAIN_HALT_SPD and dd > MAIN_HALT_MIN_M:
             if s.get("hw0") is None: s["hw0"] = now
-            if now - s["hw0"] < MAIN_HALT_WAIT_S: on = False; self.ctx.inc("crew_fire_wait_halt")
+            if now - s["hw0"] < MAIN_HALT_WAIT_S and not (NOHALTFIRE_ON and 0.0 <= now - (self.vs.get(v["root"]) or {}).get("nohalt_t", -1e9) < 0.5): on = False; self.ctx.inc("crew_fire_wait_halt")   # s8t490 NOHALTFIRE: this halt does not come
             else: self.ctx.inc("crew_fire_moving")
         elif use is main: s["hw0"] = None
         if on and use is main:
@@ -8763,6 +11218,7 @@ class Crew:
                                                                            launch_y=ey_, g=g_use, v=vel, wname=use["name"], pose=None, bx=bx, bz=bz, el_cmd=None, now=now, gm=gm,
                                                                            crew=True, raw_yaw=hd_gun, gx=gx0_, gz=gz0_, gy0=gy0_)
                 self.ctx.__dict__.setdefault("fired_at", {})[tg["key"]] = (time.time(), i, use["name"], self.role(v) or "veh")   # v59z57: who shot at a vehicle last (humanrec death cause)
+                if self.tpos is not None: self.tpos.muzzle(v, ey_)   # s8t489: the type's muzzle height
                 self.ctx.log(f"CREWFIRE bot{i} {v['name']} {use['name']} -> {tg.get('name', tg['key'])} d {dd:.0f} m el {el_t:+.1f} (gun {el_gun:+.1f}) yaw err {ey:+.1f} tof {tof:.2f} s")
                 if tg["key"] in self.veh.v:   # v53t: hit check - the target's HP 1 s after the round should have arrived; v58r: every vehicle target (AT guns, MGs), not only armour
                     self.shotq.append(dict(i=i, key=tg["key"], hp=self.veh.v[tg["key"]].get("hp"), t=now + tof + 1.0, d=dd, w=use["name"], arm=bool(tg["armour"]), vt=self.veh.v[tg["key"]].get("vtype")))
@@ -8804,6 +11260,22 @@ class Crew:
                 o2 = (o[0] + vx / L * ro, o[1] + vy / L * ro, o[2] + vz / L * ro); L2 = L - ro
                 st["job"] = (self.ctx.ray_submit({"b": (i, o2, (vx / L * L2, vy / L * L2, vz / L * L2))}), now, L2); st["t"] = now; self.ctx.inc("crew_blast_rays"); self.ctx.inc("rays")
         return bool(st["ok"]) and now - st["ok_t"] < BLAST_OK_S
+    def _ysign_fix(self, i, v, s, el_m, el_gun, pel, ply, dt, now):
+        """s8t498 YSIGNFIX (rule at YSIGNFIX_ON): the rate as before; the sign from this gun type's proofs only"""
+        if abs(ply) >= 0.3:
+            r2 = (el_m - pel) / dt / ply
+            if 2.0 < abs(r2) < 300.0: s["ry"] = 0.8 * s["ry"] + 0.2 * abs(r2)
+        k = (v.get("name") or "").lower(); q = self.__dict__.setdefault("_ysg", {}).setdefault(k, [0, 0]); d = 1 if ply >= 0.5 else -1 if ply <= -0.5 else 0; h = s.get("yrun")
+        if d == 0 or h is None or h[0] != d or dt > 0.5 or not s.get("gp_live"): s["yrun"] = (d, now, None, None)
+        elif h[2] is None:
+            if now - h[1] >= YFIX_LAG_S + _ga.stop_s(self.seats(v)[0].get("pitch")): s["yrun"] = (d, h[1], el_m, el_gun)
+        elif abs(el_m - h[2]) >= YFIX_DEG:
+            m, w = el_m - h[2], el_gun - h[3]; s["yrun"] = (d, h[1], el_m, el_gun)
+            if m * w > 0.0 and abs(w) >= 0.5 * YFIX_DEG: n = 0 if m * d < 0.0 else 1; q[n] += 1; self.ctx.inc("crew_yfix_against" if n else "crew_yfix_ok")
+        sg = 1.0 if q[1] >= YFIX_N and q[1] > 3 * q[0] else -1.0
+        if s.get("ysign", -1.0) != sg:
+            s["ysign"] = sg; self.ctx.inc("crew_yfix_flip")
+            if self.ctx.rn("crew_yfix_flip") <= 20: self.ctx.log(f"GUNSIGN bot{i} {v.get('name')}: pitch input sign now {sg:+.0f} (proofs: right way {q[0]}, the other {q[1]})")
     def has_weapon(self, ev):
         """v59z139: a seat of vehicle ev carries a weapon that fires something (data; horns are dropped at load)"""
         c_ = self.__dict__.setdefault("_hasw", {}); k_ = (ev.get("name") or "").lower()
@@ -8842,7 +11314,7 @@ class Crew:
         lo = (self.ctx.__dict__.get("launch_off") or {}).get(w.get("name")) or []
         if len(lo) < LAUNCH_OFF_MIN_N: return (LAUNCH_OFF_DEF if w.get("fire_slot") == 8 else 0.0), 0.0
         ps = sorted(a for a, _ in lo); ys = sorted(c for _, c in lo); return ps[len(ps) // 2], ys[len(ys) // 2]
-    def _slew(self, s, ey, rx):
+    def _slew(self, s, ey, rx, ff=0.0):
         """v59z73 yaw command -1..1 for the yaw error ey: proportional, but beyond SLEW_COMMIT_DEG the direction first taken is kept (an error
         that flips sign around 180 deg - sensor noise, two targets either side of it - no longer reverses the turret every tick)"""
         if abs(ey) > SLEW_COMMIT_DEG:
@@ -8851,7 +11323,7 @@ class Crew:
             elif (ey > 0) != (d_ > 0): self.ctx.inc("crew_slew_commit")
             return d_
         s["slew_dir"] = None
-        return max(-1.0, min(1.0, ey / (rx * TURRET_TAU)))
+        return max(-1.0, min(1.0, (ey + ff * TURRET_TAU) / (rx * TURRET_TAU)))   # s8t490 TURRETFF: ff
     def _tsign(self, v):
         c = self.cal.get(((v.get("name") or "").lower(), "turret")); return c[0] if c else 1.0
     def _learn_tsign(self, v, obs):
@@ -8862,14 +11334,32 @@ class Crew:
             c[2] += 1
             if c[2] >= 3 and c[2] > c[1]: c[0], c[1], c[2] = obs, c[2], 0; self.ctx.log(f"VCAL {key[0]} turret: +lookX -> heading {'up' if obs > 0 else 'down'} (sign {c[0]:+.0f})"); self.ctx.inc("vcal_tflip")
         if c[1] in (5, 30): self.ctx.log(f"VCAL {key[0]} turret sign {c[0]:+.0f} confirmed {c[1]}x")
+    def foe_bases(self, t, now):
+        """s8t490 ARTYBASE -> [(x, z, r)] the other team's bases that nobody can take (kept 5 s)"""
+        if t not in (1, 2): return []   # s8t496: a man whose team is not known yet (22:19:15 bot48, TypeError)
+        q = self.__dict__.setdefault("_foe_b", {}).get(t)
+        if q is not None and now - q[0] < 5.0: return q[1]
+        out = []; cap = self.capturable
+        if ARTYBASE_ON and cap is not None and self.cps is not None:
+            C = self.cp_list(); own = self.cps.owner; only_ = getattr(self.ctx, "cp_only", None) or {}; F = [C[n] for n in C if n in cap]
+            for n, c in C.items():
+                if n not in cap and own.get(n) == 3 - t and only_.get(n) != 3 - t:
+                    out.append((c[0], c[1], min([ARTYBASE_M] + [ARTYBASE_F * math.hypot(c[0] - f[0], c[1] - f[1]) for f in F])))
+        self._foe_b[t] = (now, out); return out
     def arty_gunner(self, i, b, v, s, now):
         """artillery gun seat (Wespe / Priest / Katyusha PCO1): shell the enemy concentration the TEAM knows best (splash radius from the
-        projectile data), ballistic low arc within the gun's pitch limits; ask the driver to turn the hull when outside the yaw limits."""
-        t = self.team(i); g = b.get("gun"); seat = next((q for q in self.seats(v)[1:] if q.get("weapons")), None)
+        projectile data), ballistic low arc within the gun's pitch limits; ask the driver to turn the hull when outside the yaw limits.
+        s8t500 ARTYAIM. FACTS [V ROCKETLAUNCH / ROCKET lines of 26 rounds, all mods]: tank guns leave within 0.1 deg of the plan (launch_off), every artillery gun left above it -
+        Ger77er +0.54 deg (1880 shells), PomPom +1.37 (162), 18pdr +0.50, M109 +0.38: of 635 Ger77er shells at 438 m 73 % came down 20 m and more PAST the target, 11 % within
+        10 m (tank guns 46-71 %). This gunner neither measured nor used the offset, aimed from 1 m over the vehicle's middle, with the model's gravity, 1 m over the ground, and
+        fired up to 1 deg off. RULES [D]: as a tank gun - the measured offset, the gun's own place, its measured drop; a splash shell goes to a soldier's feet; it fires within
+        ARTY_TOL_F of its splash radius, after ARTY_TOL_S near the aim as before; three shells in a row that stop under ARTY_SHORT3_F of the way mask the bearing. Switch artyaim."""
+        t = self.team(i); g = b.get("gun"); seat = self._arty_seat(i, v)
         if g is None or seat is None: return
         w = seat["weapons"][0]; vel = w.get("velocity") or 100.0; gm = w.get("gravity_mod"); gm_eff = GM_DEFAULT if gm is None else gm; R = max(5.0, w.get("radius") or 10.0)
         bx, by_, bz = (float(q) for q in b["bpos"]) if b.get("bpos") and b["bpos"][0] != "-" else (b["x"], b["y"], b["z"])
-        known = self.known_enemies(t, now, 15.0); friends = [(bj["x"], bj["z"]) for j, bj in self.ctx.bots.items() if bj["kind"] == 2 and self.team(j) == t and bj.get("veh") in (None, "0x00000000", "0")]
+        known = self.known_enemies(t, now, 15.0); friends = [(bj["x"], bj["z"]) for j, bj in self._foot(t)]; pc_ = getattr(self, "perc", None)
+        if _ar.ARTYSEEN_ON and pc_ is not None: known = _ar.last_seen(known, pc_.mem.get(t) or {}, self.veh.known.get(t) or {}, now)   # s8t507 ARTYSEEN (rules at artyrule.py)
         best = None
         # v59z79 (USER Tobruk test s8t148: the Wespe 'is driving everywhere but where it should be and still isn't firing'. FACTS [V s8t148 log]:
         # 21:18:43-21:19:28 it fired 10 shells from its battery (1794,703); the 10th, on a new bearing (108), 'stopped 19 m out of 289' -> VMASK
@@ -8881,9 +11371,12 @@ class Crew:
         bad_ = {k_[2] for k_, c_ in mk_.items() if k_[:2] == pk_ and not c_[1] and now - c_[0] <= ARTY_MASK_KEEP_S}
         direct_ = (w.get("radius") or 0.0) < ARTY_SPLASH_MIN   # v59z144: a flat-shooting gun (see ARTY_SPLASH_MIN)
         if direct_: self.ctx.inc("crew_arty_direct_ticks")
+        fb_ = [] if direct_ else self.foe_bases(t, now); rq0_ = (self.ctx.__dict__.get("arty_req") or {}).get(t)   # s8t490 ARTYBASE
+        if fb_ and rq0_ and now - rq0_[2] < 60.0: fb_ = [h for h in fb_ if math.hypot(h[0] - rq0_[0], h[1] - rq0_[1]) >= h[2] + 60.0]
         for e in known:
             dd = math.hypot(e[0] - bx, e[1] - bz)
             if dd < 60.0 or any(math.hypot(f[0] - e[0], f[1] - e[1]) < R + 10.0 for f in friends): continue   # no friendly fire [D]
+            if fb_ and any(math.hypot(e[0] - h[0], e[1] - h[1]) < h[2] for h in fb_): self.ctx.inc("crew_arty_base_skip"); continue
             if direct_:
                 if dd > ARTY_DIRECT_M: continue
                 lc_ = s.setdefault("los", {}); lk_ = (e[3], round(bx), round(bz)); lv_ = lc_.get(lk_)
@@ -8916,14 +11409,30 @@ class Crew:
                 cand_.append((rt_.get((q[0], q[1]), 0.0), -q[2], dd, q))
             if cand_:
                 _, _, dd, q = min(cand_); best = (0, (q[0], q[1], "registered", f"cell {q[2]} kills"), dd); reg_ = True; s["reg_cur"] = (q[0], q[1])
+        ae_ = tt_ = None
+        if best: tt_ = (best[1][0], best[1][1])
+        if best and _ar.ARTYERR_ON and pc_ is not None and not reg_ and not direct_:   # s8t507 ARTYERR (rules at artyrule.py): the gunner does not see it himself
+            e_ = best[1]; own_ = self.veh.sees(i, e_[3], now, 2.0) if e_[2] == "vehicle" else now - (pc_.seen_all.get(i) or {}).get(e_[3], -1e9) <= 2.0
+            if own_: self.ctx.inc("crew_arty_err_seen")
+            else:
+                ae_ = _ar.error(s, tt_[0], tt_[1], bx, bz, friends, R + 10.0, now)
+                if ae_ is None: self.ctx.inc("crew_arty_err_friend"); best = None
+                else: best = (best[0], (ae_[0], ae_[1]) + tuple(e_[2:]), math.hypot(ae_[0] - bx, ae_[1] - bz))
         if best:
-            _, e, dd = best; ty = (self.vn.height(e[0], e[1]) + 1.0) if self.vn else by_
-            el_t = ballistic_el(dd, ty - (by_ + 1.0), vel, rocket_g(self.ctx) * gm_eff); yaw_t = hd_of(e[0] - bx, e[1] - bz)
+            _, e, dd = best; ty = (self.vn.height(e[0], e[1]) + 1.0) if self.vn else by_; lx_, ly_, lz_, g_, po_, yo_ = bx, by_ + 1.0, bz, rocket_g(self.ctx) * gm_eff, 0.0, 0.0
+            if ARTYAIM_ON:
+                gp_ = b.get("gpos"); po_, yo_ = self.launch_off(w); g_ = weapon_g(self.ctx, w["name"], g_) if gm_eff > 0 else 0.0
+                if gp_ and math.hypot(gp_[0] - bx, gp_[2] - bz) < 8.0: lx_, lz_ = gp_[0], gp_[2]; ly_ = gp_[1] + (self.launch_h(w) if MUZZLEY_ON else 0.0)
+                if e[2] != "vehicle" and not direct_ and self.vn: ty -= 0.7
+            el_t = ballistic_el(math.hypot(e[0] - lx_, e[1] - lz_), ty - ly_, vel, g_); yaw_t = hd_of(e[0] - lx_, e[1] - lz_)
             lim = seat.get("yaw") or {}; ymin, ymax = lim.get("min", -180.0), lim.get("max", 180.0)
             gy = b.get("gyaw") or 0.0; h0 = hd_gun - gy; rel = wrap(yaw_t - h0)
             if ymax - ymin < 300.0 and not (ymin + 2.0 <= rel <= ymax - 2.0): st["gun_want_hd"] = yaw_t; st["gun_want_t"] = now   # driver turns the hull [D]
             else: st["gun_want_hd"] = None
-            ey = wrap(yaw_t - hd_gun); ep = el_t - el_gun
+            ey = wrap(yaw_t - yo_ - hd_gun); ep = el_t - po_ - el_gun; tol_ = 1.0
+            if ARTYAIM_ON:
+                if abs(ey) >= 1.0 or abs(ep) >= 1.0: s.pop("near_t", None)
+                elif now - s.setdefault("near_t", now) < ARTY_TOL_S: tol_ = max(0.2, min(1.0, math.degrees(math.atan(max(2.0, ARTY_TOL_F * R) / dd))))
             s["look"] = max(-1.0, min(1.0, ey / (20.0 * TURRET_TAU))) * self._tsign(v); s["ly"] = max(-1.0, min(1.0, ep / (15.0 * TURRET_TAU))) * -1.0
             if (v.get("speed") or 0.0) >= 0.5: st["arty_mv_t"] = now
             bat_ = st.get("bat")
@@ -8931,17 +11440,32 @@ class Crew:
             if "arty_mv_t" not in st: st["arty_mv_t"] = now
             if not inpos_: self.ctx.inc("crew_arty_enroute")
             clear_ = inpos_ and self.arty_mask(i, b, v, s, st, bx, by_, bz, yaw_t, el_t, now)
-            if abs(ey) < 1.0 and abs(ep) < 1.0 and el_t < 44.0 and clear_:
+            if abs(ey) < tol_ and abs(ep) < tol_ and el_t < 44.0 and clear_:
                 per = max(ARTY_REG_S if reg_ else 1.0, 1.0 / (w.get("rof") or 0.2))
+                if SLOWGUN_ON and not reg_ and (w.get("rof") or 0.0) >= FLAK_ROF_MIN and now - s["last_fire"] < per and self._burst(now): fire = 1; self.ctx.inc("crew_arty_burst")   # s8t500 SLOWGUN: an automatic gun keeps the trigger down between the counted rounds
                 if now - s["last_fire"] >= per:
                     s["last_fire"] = now; fire = 1; s["shots"] += 1; self.ctx.inc("crew_arty_shots")
                     if reg_: s.setdefault("reg_t", {})[s["reg_cur"]] = now; self.ctx.inc("crew_arty_registered")
                     if v["root"] in self.vs: self.vs[v["root"]]["gun_t"] = now   # v58e: a brain gunner fires from this vehicle
                     s["mask_cnt"] = 0   # v59z79
-                    self.ctx.__dict__.setdefault("rocket_watch", {})[i] = dict(t=time.time(), tgt=(e[0], ty, e[1]), el=el_t, raw=el_gun, d=dd, root=e[3], eye=1.0, launch_y=by_ + 1.0,
-                                                                               g=rocket_g(self.ctx) * gm_eff, v=vel, wname=w["name"], pose=None, bx=bx, bz=bz, el_cmd=None, now=now, gm=gm)
-                    self.ctx.log(f"ARTYFIRE bot{i} {v['name']} -> {e[2]} {e[3]} ({e[0]:.0f},{e[1]:.0f}) d {dd:.0f} m el {el_t:+.1f} (gun {el_gun:+.1f}) group {best[0]}")
+                    if ae_ is not None: _ar.fired(s, tt_[0], tt_[1], ae_[4], now); self.ctx.inc("crew_arty_err")   # s8t507
+                    if getattr(self, "killers", None) is not None: self.killers.shell(v["root"], t, e[0], e[1], R, now + dd / max(20.0, vel * math.cos(math.radians(el_t))), now)   # s8t507 COUNTERBAT
+                    self.ctx.__dict__.setdefault("rocket_watch", {})[i] = dict(t=time.time(), tgt=(e[0], ty, e[1]), el=el_t, raw=el_gun, d=dd, root=e[3], eye=1.0, launch_y=ly_,
+                                                                               g=g_, v=vel, wname=w["name"], pose=None, bx=lx_, bz=lz_, el_cmd=None, now=now, gm=gm)
+                    if ARTYAIM_ON: self.ctx.rocket_watch[i].update(arty=True, raw_yaw=hd_gun, **(dict(gx=gp_[0], gy0=gp_[1], gz=gp_[2]) if gp_ else {}))   # rounds.py measures the launch as it does a tank gun's
+                    self.ctx.log(f"ARTYFIRE bot{i} {v['name']} -> {e[2]} {e[3]} ({e[0]:.0f},{e[1]:.0f}) d {dd:.0f} m el {el_t:+.1f} (gun {el_gun:+.1f}) group {best[0]}" + (f" | aimed {ae_[2]:+.0f} m long {ae_[3]:+.0f} m right of it, error x{ae_[4]:.2f}" if ae_ is not None else ""))
         self.ctx.send(f"ctl {i} 0 {s['look']:.3f} {CTL_MS_V} {fire} {s['ly']:.3f}")
+    # s8t506 ARTYSEAT. FACTS [V audit, Hastings]: arty_gunner took the first armed seat behind the driver for the gun of whoever aims: EoD's M125 mortar carrier has the Browning there (1000 m/s, no blast), the mortar (65 m/s, blast 14 m) in
+    # seat 4: bot11 on the mortar was aimed 0.1 deg up at 170-467 m (it needs +19 at 194 m), 24 shells 'stopped 4-17 m out', which also masked the place and moved the battery; the T63 mortar never fired (crew_arty_direct_nolos 100607).
+    # RULE [D] (switch artyseat): the seat the man sits in (gunner.seat_of: its limits), else the first seat with a splash weapon, else the first armed one. 0 = as before
+    def _arty_seat(self, i, v):
+        L_ = [q for q in self.seats(v)[1:] if q.get("weapons")]; first = L_[0] if L_ else None
+        if not ARTYSEAT_ON or len(L_) < 2: return first
+        gn = getattr(self, "gunner", None); W, s_ = gn.seat_of(i) if gn is not None and hasattr(gn, "seat_of") else (None, None)
+        if s_ is not None and s_.get("weapons") and W is not None and W.get("root") == v.get("root"):
+            if s_ is not first: self.ctx.inc("crew_arty_own_seat")
+            return s_
+        return next((q for q in L_ if float((q["weapons"][0] or {}).get("radius") or 0.0) >= 5.0), first)
     def arty_mask(self, i, b, v, s, st, bx, by_, bz, yaw_t, el_t, now):
         """v57 (USER 2026-11-02 Cassino: a Priest at the Allied base fired into a building at spawn; s7t22 FACT: bot4's shells hit 22-26 m away
         on targets 250 m off, 46 shots): MASK CLEARANCE before a shot - a game ray along the launch direction (from ARTY_RAY0_M out of the gun
@@ -8954,7 +11478,12 @@ class Crew:
             s["mask_imp_t"] = ri[0]
             if ri[1] < min(ARTY_MASK_M, ARTY_SHORT_FRAC * ri[2]):
                 mc[s.get("last_mkey") or key] = (now + ARTY_MASK_SHORT_S - ARTY_MASK_KEEP_S, False); self.ctx.inc("crew_arty_short")   # the ray had called it clear: masked longer
-                self._arty_shift(v, st, bx, bz, yaw_t, now, f"shell stopped {ri[1]:.0f} m out of {ri[2]:.0f}", s)
+                self._arty_shift(v, st, bx, bz, yaw_t, now, f"shell stopped {ri[1]:.0f} m out of {ri[2]:.0f}", s); s["short_n"] = 0
+            elif ARTYAIM_ON:   # s8t500: something farther out stands in the way
+                s["short_n"] = s.get("short_n", 0) + 1 if ri[1] < ARTY_SHORT3_F * ri[2] else 0
+                if s["short_n"] >= 3:
+                    s["short_n"] = 0; mc[s.get("last_mkey") or key] = (now + ARTY_MASK_SHORT_S - ARTY_MASK_KEEP_S, False); self.ctx.inc("crew_arty_short3")
+                    self._arty_shift(v, st, bx, bz, yaw_t, now, f"three shells stopped short, the last {ri[1]:.0f} m out of {ri[2]:.0f}", s)
         job = s.get("mask_job")
         if job and (self.ctx.ray_ready(job["gm"]) or now - job["t"] > 0.6):
             h = self.ctx.ray_take(job["gm"]).get("m"); s["mask_job"] = None
@@ -8996,7 +11525,7 @@ class Crew:
         st = self.vs.get(v["root"]) or {}; drv = self.driver_of(v); frac = self.veh.frac(v)
         self.ctx.send(f"ctl {i} 0 0 {CTL_MS_V} 0 0")
         afl_ = self.veh_deep(v) if PAX_FIRE_ON else self.veh_wet(v)   # s8t332: men step out in wading depth (an LVT4 grounded in the surf), never in deeper water
-        if st.get("mode") == "unload" and v["speed"] < 2.0 and not afl_: return self.request_exit(i, "drop point", now)   # v59z135: a jeep in the water - out on land; v59z230: any vehicle afloat (an LVT4)
+        if st.get("mode") == "unload" and v["speed"] < 2.0 and (not afl_ or (PIERCAP_ON and st.get("capout") is not None)): return self.request_exit(i, "drop point", now)   # s8t460 PIERCAP: out afloat beside the deck   # v59z135: a jeep in the water - out on land; v59z230: any vehicle afloat (an LVT4)
         je_ = self.jeep_eject(v["root"], now)   # v59z133; v59z133b: under fire = out at any speed (no braking first); v59z135: not in the water
         if je_ and (v["speed"] < JEEP_EJECT_V or je_[1].startswith("under fire")) and not self.veh_wet(v): return self.request_exit(i, "jeep dismount: " + je_[1], now)
         if frac is not None and frac <= 0.25: return self.request_exit(i, f"vehicle health {frac:.2f}", now)

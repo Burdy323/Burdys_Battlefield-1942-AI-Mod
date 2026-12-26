@@ -43,6 +43,7 @@ RULES [D]:
           reason the rules give. A section of Maps/<key>/audit_report.txt; Maps/<key>/vehlearn.json holds the counts.
 """
 import os, json, math, time
+from . import howitzer as _how   # s8t502 HOWITZER
 
 VT_MIN_ROUNDS, VT_MIN_MIN, VT_RECHECK, VT_BETTER, VT_ABS = 3, 6.0, 5, 1.25, 0.05   # [D]
 HIT_S, CREDIT_S = 3.0, 6.0                                                         # [D]
@@ -71,9 +72,9 @@ def _dmg(w):
 
 
 def _els(s):
-    p = s.get("pitch") or {}
-    lo = -_f(p.get("max")) if p.get("max") is not None else 0.0   # pitch: negative = up (gunner.indirect: elevation = -pitch)
-    hi = -_f(p.get("min")) if p.get("min") is not None else 0.0
+    p = s.get("pitch") or {}; o = _f(p.get("base")) if _how.HOWITZER_ON else 0.0   # s8t502: the barrel's tilt on its mount
+    lo = -(_f(p.get("max")) + o) if p.get("max") is not None else 0.0   # pitch: negative = up (gunner.indirect: elevation = -pitch)
+    hi = -(_f(p.get("min")) + o) if p.get("min") is not None else 0.0
     return min(lo, hi), max(lo, hi)
 
 
@@ -92,6 +93,8 @@ def profile(name, d, g=9.81, role=None):
     seats = [s for s in (d.get("seats") or []) if isinstance(s, dict)]
     vt = d.get("vtype"); cat = d.get("category")
     mobile = (bool(d.get("ai_max_speed")) or vt in SHIP_VT) and vt != "VTStationaryMG"
+    if not mobile and vt != "VTStationaryMG" and bool((d.get("phys") or {}).get("heli")):   # s8t479 HELIMOBILE: the row rule (vehicles.is_mobile), same switch
+        from . import switches as _sw79; mobile = _sw79.flag("helimobile", True)
     ws_ = [(si, s, [w for w in (s.get("weapons") or []) if isinstance(w, dict)]) for si, s in enumerate(seats)]
     ws_ = [q for q in ws_ if q[2]]
     P = dict(name=name, vtype=vt, mobile=mobile, seats=len(seats), wseats=[q[0] for q in ws_], pax=sum(1 for s in seats if s.get("role") == "passenger"),
@@ -105,6 +108,8 @@ def profile(name, d, g=9.81, role=None):
         s0 = main[0][1]; lo, hi = _els(s0)
         vmax = max(_f(w.get("velocity")) for _, _, w in main); rof = max(_f(w.get("rof")) for _, _, w in main); rad = max(_f(w.get("radius")) for _, _, w in main)
         P.update(vel=vmax, splash=rad, reach=max(reach_of(w, s, g) for _, s, w in main), indirect=lo >= IND_MIN_EL, direct=lo <= 0.0 <= hi or (lo == hi == 0.0))
+        h_ = _how.arc_gun(s0)   # s8t502 HOWITZER: a barrel that cannot be laid level
+        if h_ is not None: P.update(arc=h_, indirect=True, direct=False, cls="mortar", reach=_how.reach(h_, g)[1]); return P
         if lo >= IND_MIN_EL: P["cls"] = "mortar"
         elif hi >= 60.0 and vmax >= 250.0: P["cls"] = "aa"
         elif rad >= 5.0 and vmax >= 80.0: P["cls"] = "field_gun"
@@ -142,12 +147,14 @@ def armed_mount(p):
     return ws == [0] or (ARMED_ON and bool(ws) and ws[0] == 0)
 
 
-def range_for(p):
+def range_for(p, g=14.2, k=1.0):
     """profile p -> (rmin, rmax, reach) soldier range of a static gun template (REACH), None when the data say nothing new. Review s8t339: only
     mortars, flame guns and splash field guns - an AA gun / MG / plain gun keeps gunuse's 15..120 m (its gunner counts a far soldier only when
     he is seen or within 120 m, GUN_KNOWN_KEEP_M); a direct-fire field gun up to FIELD_MAX_M. s8t344: a module function (tools/assetaudit.py uses it)"""
     if not p or p.get("mobile") or p.get("cls") not in ("mortar", "short", "field_gun"): return None
     r = p.get("reach") or 0.0
+    if p.get("arc"):   # s8t502 HOWITZER: what its elevations reach; k = the range its own shells showed (mortarfix)
+        a, b = _how.reach(p["arc"], g, k); return (a, max(a + 20.0, min(b, IND_MAX_M)), b)
     if p.get("indirect"): return (IND_MIN_M, max(IND_MIN_M + 20.0, min(r, IND_MAX_M)), r)
     if p.get("cls") == "short": return (5.0, max(20.0, min(120.0, r)), r)
     return (15.0, max(120.0, min(r, FIELD_MAX_M)), min(r, IND_MAX_M))
@@ -215,7 +222,10 @@ class VehLearn:
 
     def range_of(self, name):
         """-> (rmin, rmax, reach) soldier range of a static gun template (REACH), None when the data say nothing new (range_for)"""
-        return range_for(self.prof_of(name))
+        p = self.prof_of(name); k = 1.0
+        if p.get("arc"):
+            from . import mortarfix as _mf; k = _mf.fix(self.ctx, p["arc"].get("name"))[0]
+        return range_for(p, self.g, k)
 
     def gun_key(self, gi, team=None):
         """template key of gun gi: 'v:<vehicle>' or 'g:<pco>' - second review: the pco of the team that walks / sits (byTeam), as gunuse.info and
@@ -482,8 +492,8 @@ class VehLearn:
                 tmp = self.path + ".tmp"; json.dump(d, open(tmp, "w"), separators=(",", ":")); os.replace(tmp, self.path)
             except OSError as e: self.log(f"VEHLEARN vehlearn.json not written {e!r}")
             try:
-                pp = os.path.join(self.lvl, "veh_profile.json"); tmp = pp + ".tmp"
-                json.dump({n: p for n, p in self.prof.items() if n in self.vt_seen or ("v:" + n) in self.cur}, open(tmp, "w"), indent=1); os.replace(tmp, pp)
+                pp = os.path.join(self.lvl, "veh_profile.json"); tmp = pp + ".tmp"; pr_ = {n: p for n, p in self.prof.items() if n in self.vt_seen or ("v:" + n) in self.cur}
+                if pr_: json.dump(pr_, open(tmp, "w"), indent=1); os.replace(tmp, pp)   # s8t509: a brain that saw no vehicle (the seconds after a server restart) leaves the last one's profiles
             except OSError: pass
         use = sorted(self.cur.items(), key=lambda e: -(e[1]["seat_s"] + e[1]["walk_s"]))[:8]
         self.log(f"VEHLEARN {why} end ({d['rounds']} rounds): " + "; ".join(f"{k} [{self.arm_cur.get(k, 'normal')}] walks {c['walks']} in {c['enter']} seat {c['seat_s'] / 60:.1f} min cred {c['cred']:.1f} deaths {c['cdeath']}+{c['wdeath']}" for k, c in use)

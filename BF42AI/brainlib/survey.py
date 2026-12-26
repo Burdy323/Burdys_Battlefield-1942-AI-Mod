@@ -18,6 +18,7 @@ What the replay showed for one map this module finds on EVERY map with the game'
 codes agree with the cells replay players walked / jumped; two bot stuck events on an opened cell block it again (learned_blocks)."""
 import os, json, math
 from .core import BODY_VT
+from . import navfile   # s8t501 NAVPACK
 W_MAX, AXES = 3, ((1, 0), (0, 1))   # [D] strips up to 3 cells: 64 % of the walked blocked cells [V]. v59z70: the 2 grid axes only - a diagonal strip's side
 # rays clip the corner cells beside it, and a diagonal step needs both of those open anyway (no corner cutting), where the axis strips see it
 SCAN_PER_TICK, PEND_N, QUEUE_MAX, NEAR_BUCKET, RAY_WAIT_S = 250, 3, 8, 64, 1.0   # [D] scan slices <= 2.6 ms [V Tobruk 35258 strips, 250 slices]; 3 strips in flight (<= 27 rays of the 64 per tick), none while 8+ rays wait
@@ -37,7 +38,7 @@ class Survey:
         self.sig = [nav.x0, nav.z0, nav.w, nav.h]; g = None
         try:   # the walking map before any learned cell: <nav>_prelearn.bin (kept by the first bake, tools/navlearn_auto.py), else the map as loaded
             import struct
-            with open(nav.path[:-4] + "_prelearn.bin", "rb") as fh:
+            with navfile.opened(nav.path[:-4] + "_prelearn.bin") as fh:
                 n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n))
                 if [m["x0"], m["z0"], m["w"], m["h"]] == self.sig: g = fh.read(nav.w * nav.h)
         except (OSError, ValueError, KeyError): g = None

@@ -20,8 +20,19 @@ try:
     from . import switches as _sw347; PEEK_AUDIT = _sw347.flag("peekaudit", True)
 except Exception: PEEK_AUDIT = True
 PEEK_QUIET_S = 2.0   # [D] s8t348: state packets for this long after a peek, and still no answer = lost (rule at _peek_note)
+TX_WAIT_S, TX_MAX_B, TX_ASKS = 0.0015, 1300, 10   # [D] s8t436 CMDBATCH (rule at _tx): longest wait of a command, bytes per datagram, questions to the DLL
+try: CMDBATCH_ON = _sw347.flag("cmdbatch", True)
+except Exception: CMDBATCH_ON = True
 try: PEEK_QUIET = _sw347.flag("peekquiet", True)
 except Exception: PEEK_QUIET = True
+# s8t490 STALESTEER. FACT [V server Alpenfestung 2026-12-21 05:28:30-05:28:55: bot52 left a Sherman105 (driver, last steer +1) at 05:28:17 and ran circles of 1.5 m round
+# his point for 25 s, under plain ctl and under the vector drive alike; each step pointed ~40 deg to the right of his heading]: a driver's steer is a ctlx override of input
+# slot 0, which on foot is the sideways step; the DLL's ctlWrite lays the overrides over the 'mv' strafe and keeps them until 'ctl ms 0' (release) or 'ctlx -1'. The order
+# to get out sends 'ctlx 0 0' = no sideways step at all: the strafe half of every 'mv' (fights, dodging) was dead for such a man; one thrown out / rowed out got nothing.
+# RULE: the vehicle's overrides (steer 0, 1, 2, coax 23) go when a man leaves his seat, and before the first walk order on foot that finds one. Switch stalesteer
+STEER_SLOTS = (0, 1, 2)
+try: STALESTEER_ON = _sw347.flag("stalesteer", True)
+except Exception: STALESTEER_ON = True
 def _peek_site(mod, tag):
     """'<module>:<tag letters>' - the tag's leading letters (max 3) name the reading place inside its module (tags carry ids / addresses after them)"""
     n = 0
@@ -76,6 +87,17 @@ def ground_dy(ctx, b, cx, cz):
     hb = T.h_in(b["x"], b["z"]); hc = T.h_in(cx, cz)
     if hb is None or hc is None or b["y"] - hb > TERR_FLOOR_M: return 0.0
     return hc - hb
+class VDict(dict):
+    """s8t442 SAMEWORK: a dict that counts its changes (v) - results made from it are kept until the next change (crew.known_enemies)"""
+    __slots__ = ("v",)
+    def __init__(self, *a, **k): dict.__init__(self, *a, **k); self.v = 0
+    def __setitem__(self, k, x): self.v += 1; dict.__setitem__(self, k, x)
+    def __delitem__(self, k): self.v += 1; dict.__delitem__(self, k)
+    def pop(self, *a): self.v += 1; return dict.pop(self, *a)
+    def popitem(self): self.v += 1; return dict.popitem(self)
+    def clear(self): self.v += 1; dict.clear(self)
+    def update(self, *a, **k): self.v += 1; dict.update(self, *a, **k)
+    def setdefault(self, k, d=None): self.v += 1; return dict.setdefault(self, k, d)
 def terrain_lip(ctx, x, z, tx, tz, eye_up, ty_eye, dmax=TERRAIN_NEAR_M):
     """v53h: heightmap check - from a spot (x, z) with an eye eye_up m above its terrain toward a point (tx, ty_eye, tz): distance (m) of the first
     terrain sample within dmax (1 m steps) that rises above the sight line, else None (also without heights)"""
@@ -85,8 +107,11 @@ def terrain_lip(ctx, x, z, tx, tz, eye_up, ty_eye, dmax=TERRAIN_NEAR_M):
     if h0 is None: return None
     ey = h0 + eye_up; L = math.hypot(tx - x, tz - z)
     if L < 1.0: return None
-    ux, uz = (tx - x) / L, (tz - z) / L
-    for d in range(1, int(min(dmax, L - 1.0)) + 1):
+    ux, uz = (tx - x) / L, (tz - z) / L; n_ = int(min(dmax, L - 1.0))
+    if n_ >= 24 and hasattr(T, "line_over"):   # s8t442 SAMEWORK (profile: 1437 of 1444 height reads a frame on Hastings came from here, 7 % of the brain's work - a gun's line over up to 400 m, metre by metre): the same samples in one go
+        r_ = T.line_over(x, z, ux, uz, n_, ey, ty_eye - ey, L)
+        if r_ is not NotImplemented: return r_
+    for d in range(1, n_ + 1):
         hs = T.h_in(x + ux * d, z + uz * d)
         if hs is not None and hs > ey + (ty_eye - ey) * d / L: return float(d)
     return None
@@ -122,6 +147,18 @@ RAY_PRIO, RAY_LOW_FLOOR, RAY_LOW_SHARE = True, 6, 0.4
 DEDUP_CMDS, DEDUP_S = frozenset(("ctl", "wp", "mv", "aimt", "aim")), 0.25   # v59z175: identical stateful commands per bot inside DEDUP_S are not re-sent (send)
 BOT_CMDS = frozenset(("ctl", "ctlx", "mv", "wp", "use", "jump", "aim", "aimt", "aimpw", "fly", "sel", "place", "spawnpref", "kitpref", "gunseat",
                       "pull", "alt", "radio", "chat", "dpose", "gheat", "vwake"))   # v59z54: commands whose 2nd token is the bot row
+def keep_log(src, dst, wait=5.0):
+    """s8t500 LOGKEEP: the last brain's log goes to logs/ before this one opens its own. FACT [V Amiens server round 2026-12-22 13:09:50]: the old brain's port was
+    free a moment before Windows let go of its log file: the move failed once, was given up, and the new log overwrote a whole round. Now: again for `wait` s, then a copy"""
+    t = time.time() + wait
+    while True:
+        try: os.replace(src, dst); return "moved"
+        except PermissionError:
+            if time.time() > t: break
+            time.sleep(0.05)
+    import shutil; shutil.copyfile(src, dst); return "copied"
+
+
 class Ctx:
     """Everything modules share: live bot table, per-bot plans, stats, logging, DLL I/O."""
     def __init__(self, logname="bf42brain.log"):
@@ -139,7 +176,7 @@ class Ctx:
                 import gzip as _gz, shutil as _sh, threading as _th
                 ld_ = os.path.join(HERE, "logs"); os.makedirs(ld_, exist_ok=True)
                 dst_ = os.path.join(ld_, time.strftime("bf42brain_%Y%m%d_%H%M%S", time.localtime(os.path.getmtime(lp_))) + "_prev.log")
-                os.replace(lp_, dst_)
+                keep_log(lp_, dst_)
                 def _pack(src=dst_, d=ld_):
                     try:
                         with open(src, "rb") as fi, _gz.open(src + ".gz", "wb", compresslevel=6) as fo: _sh.copyfileobj(fi, fo, 1 << 20)
@@ -149,8 +186,11 @@ class Ctx:
                     except OSError: pass
                 _th.Thread(target=_pack, daemon=True).start()
         except Exception: pass
-        self.logf = open(os.path.join(HERE, logname), "w")
+        from . import logthread as _lt498; self.logf = _lt498.open_log(os.path.join(HERE, logname), "w")   # s8t498 LOGTHREAD
+        import atexit; atexit.register(self.tx_flush)   # s8t436: the last commands (bots handed back) leave with the process
         self.bots, self.rays, self.plan, self.stats = {}, {}, {}, {}
+        from . import planspin as _ps498   # s8t498 PLANSPIN (rules there)
+        if _ps498.PLANSPIN_ON: self.plan = _ps498.PlanTable(self)
         self.rbase = {}   # s8t335: the counters at this round's start (roundsum) - rn(k) = this round's count, for per-round log caps
         self.speed = {}           # v21c: botIdx -> measured ground speed m/s while driven (move.py), used for FMOVE timeouts
         self.botrep = {}          # botIdx -> dict of the latest botrep fields (mag, weap, ...)
@@ -215,6 +255,16 @@ class Ctx:
         for i, (v, t) in list(wp.items()):
             if only is not None and i != only: continue
             if now - t >= 0.3: self.send(f"dpose {i} {v}"); wp[i] = (v, now); self.inc("dpose_sent")
+    def foot_slots(self, i):
+        """s8t490 STALESTEER (rule above): bot i is on foot - the overrides of a vehicle he drove are dropped, others stay. -> True: there was one"""
+        xs = self.__dict__.get("xs", {}).get(i)
+        if not xs or not STALESTEER_ON or not any(s in xs for s in STEER_SLOTS): return False
+        old = {s: xs[s] for s in xs if s in STEER_SLOTS or s == 23}; keep = {s: x for s, x in xs.items() if s not in old and float(x) != 0.0}
+        self.inc("stalesteer"); self.inc("stalesteer_on" if any(float(x) != 0.0 for x in old.values()) else "stalesteer_zero")
+        if self.stats["stalesteer"] <= 40: self.log(f"STALESTEER bot{i} on foot with the vehicle's controls still set {old} - cleared")
+        self._tx(f"ctlx {i} -1"); xs.clear()
+        for s, x in keep.items(): self._tx(f"ctlx {i} {s} {x}"); xs[s] = x
+        return True
     def send(self, cmd):
         k_ = cmd.split(" ", 1)[0]; sc_ = self.__dict__.setdefault("sendc", {}); sc_[k_] = sc_.get(k_, 0) + 1   # v59z14 SENDSTAT
         if k_ == "peek" and PEEK_AUDIT: self._peek_note(cmd)   # s8t347
@@ -232,6 +282,11 @@ class Ctx:
             except (IndexError, ValueError): pass
         if cmd.startswith("mv "):             # v40d: last walk-to command per bot (rounds.py: is the bot moving when it fires, and which way)
             p = cmd.split()
+            if len(p) >= 6 and p[4] != "0" and self.__dict__.get("xs"):   # s8t490 STALESTEER
+                try:
+                    i_ = int(p[1])
+                    if (self.bots.get(i_) or {}).get("veh") in (None, "0x00000000", "0"): self.foot_slots(i_)
+                except ValueError: pass
             f_ = self.__dict__.get("mv_filter")   # v54 (USER: avoid barbed wire / vehicles): every walk command passes brainlib/hazards.py
             if f_ is not None and len(p) >= 6 and p[4] != "0":
                 try:
@@ -248,7 +303,7 @@ class Ctx:
                     if i_ in self.fire_ovl and ((self.__dict__.get("plan") or {}).get(i_) or {}).get("state") == "OBJ": cmd = cmd + " 1 0"; self.stats["medwalk_fire_ctl"] = self.stats.get("medwalk_fire_ctl", 0) + 1
                 except ValueError: pass
         if cmd.startswith("ctl "):            # v29c: last ctl per bot (and whether it handed the bot back: ms 0) for item-change diagnostics
-            p = cmd.split(); self.ctl_t = getattr(self, "ctl_t", {}); self.ctl_t[int(p[1])] = (time.time(), len(p) > 4 and p[4] == "0")
+            p = cmd.split(); self.ctl_t = getattr(self, "ctl_t", {}); self.ctl_t[int(p[1])] = (time.time(), len(p) > 4 and p[4] == "0"); self.__dict__.setdefault("ctl_thr", {})[int(p[1])] = p[2]   # s8t498: throttle for wpwatch.py
             if len(p) > 4 and p[4] == "0": self.__dict__.setdefault("xs", {}).pop(int(p[1]), None)   # DLL: ctl ms 0 clears ctlx overrides
         elif cmd.startswith("ctlx "):
             # v36z9: the DLL keeps at most 4 ctlx slots per bot ('ctlx err max 4 slots', bf42ai.c v54) and a slot written 0 still occupies
@@ -263,8 +318,8 @@ class Ctx:
                     keep = {k: x for k, x in xs.items() if float(x) != 0.0}
                     self.inc("ctlx_repack")
                     if len(keep) >= 4: self.inc("ctlx_full"); self.log(f"bot{i} ctlx full {keep} - slot {sl}={v} dropped") if self.stats["ctlx_full"] <= 20 else None; return
-                    self.sock.sendto(f"ctlx {i} -1".encode(), DLL); xs.clear()
-                    for k, x in keep.items(): self.sock.sendto(f"ctlx {i} {k} {x}".encode(), DLL); xs[k] = x
+                    self._tx(f"ctlx {i} -1"); xs.clear()
+                    for k, x in keep.items(): self._tx(f"ctlx {i} {k} {x}"); xs[k] = x
                 xs[sl] = v
         if k_ in DEDUP_CMDS:
             # v59z175 SEND DEDUP (USER 2026-11-22: 'optimize so that the average loop time gets back down to around the original baseline goal (31ms)'. FACTS
@@ -283,7 +338,23 @@ class Ctx:
         elif k_ in BOT_CMDS and self.__dict__.get("_dd"):   # any other per-bot command (fly, use, seat, ctlx ...) may change that bot's DLL state -> its next ctl / wp / aim goes out
             try: self._dd.pop(cmd.split(" ", 2)[1], None)
             except IndexError: pass
-        self.sock.sendto(cmd.encode(), DLL)
+        self._tx(cmd)
+    def _tx(self, cmd):
+        """s8t436 CMDBATCH (DLL v106m; facts at its pktEnd): commands wait at most TX_WAIT_S / TX_MAX_B to share a datagram, one per line; pump() sends what is left
+        before it waits. On only after the DLL has answered 'cmdbatch 1' (switch cmdbatch; an older DLL gets one datagram per command as before)"""
+        if not self.__dict__.get("txb"): self.sock.sendto(cmd.encode(), DLL); return
+        q = self._tq; t_ = time.perf_counter()
+        if q and (self._tn + len(cmd) > TX_MAX_B): self.tx_flush(); q = self._tq
+        if not q: self._tt = t_
+        q.append(cmd); self._tn += len(cmd) + 1
+        if t_ - self._tt > TX_WAIT_S: self.tx_flush()
+    def tx_flush(self):
+        q = self.__dict__.get("_tq")
+        if q: self._tq = []; self._tn = 0; self.stats["tx_batches"] = self.stats.get("tx_batches", 0) + 1; self.sock.sendto("\n".join(q).encode(), DLL)
+    def _tx_ask(self, now):
+        """state packets arrive: the DLL is asked up to TX_ASKS times whether it takes batches"""
+        if CMDBATCH_ON and not self.__dict__.get("txb") and self.__dict__.get("_txn", 0) < TX_ASKS and now - self.__dict__.get("_txt", 0.0) > 2.0:
+            self._txn = self.__dict__.get("_txn", 0) + 1; self._txt = now; self._tq = []; self._tn = 0; self.sock.sendto(b"cmdbatch 1", DLL)
     def _peek_note(self, cmd):
         """s8t347: remember a peek with the module that sent it (frame 2 = send's caller); every PEEK_LOST_S the unanswered ones are reported"""
         p = cmd.split()
@@ -327,7 +398,7 @@ class Ctx:
     def pump(self, until=0.0, stop_on_state=False):
         """Receive packets until 'until' or until nothing is waiting. v48o: stop_on_state = return as soon as a NEW state packet was
         processed and nothing else is queued (the loop runs in step with the DLL's per-frame state, DLL v96) - 'until' is then the cap."""
-        s0 = getattr(self, "s_seq", 0)
+        s0 = getattr(self, "s_seq", 0); self.tx_flush()
         while True:
             # v59z175 (USER 2026-11-22: loop time back to ~31 ms. FACTS [V 22:58 log]: TIMING pump 15 / pre 11 / vision 1 / plan 14 ms, loop 43 ms while the
             # DLL sent a state packet every 33.1 ms (DLLCOST); [V code] with stop_on_state the pump returned only on a socket.timeout - a 5 ms quiet gap
@@ -340,7 +411,7 @@ class Ctx:
                 # may listen on 42430-42437 instead; commands go to the port its packets come FROM
                 global DLL
                 if adr_ != DLL and adr_[0] == "127.0.0.1" and (adr_[1] == 42420 or 42430 <= adr_[1] <= 42437):
-                    self.log(f"BRIDGE the game's DLL sends from port {adr_[1]} (commands went to {DLL[1]}) - commands go to {adr_[1]} now"); DLL = (adr_[0], adr_[1]); self.inc("bridge_port_change")
+                    self.log(f"BRIDGE the game's DLL sends from port {adr_[1]} (commands went to {DLL[1]}) - commands go to {adr_[1]} now"); DLL = (adr_[0], adr_[1]); self.inc("bridge_port_change"); self.txb = False; self._txn = 0
             except socket.timeout:
                 if time.time() >= until or (stop_on_state and getattr(self, "s_seq", 0) != s0): return
                 continue
@@ -349,63 +420,76 @@ class Ctx:
                 if time.time() >= until: return
                 continue
             if time.time() > until + 0.5: return
-            if data.startswith("S "):
-                nb = {}; self.frame_clock(data, time.time())   # s8t428
-                for p in (l.split() for l in data.splitlines()):
-                    if len(p) >= 6 and p[0] == "S":      # v36 (DLL v76): S <tick> <handle> x y z = human player position ('humanp') or '- - -'
-                        self.human_pos = None if p[3] == "-" else (float(p[3]), float(p[4]), float(p[5]))
-                        self.human_fwd = (float(p[6]), float(p[7])) if len(p) >= 8 and p[6] != "-" else None   # v58i (DLL v103f): human matrix forward x z
-                    if len(p) >= 17 and p[0] == "B":
-                        nb[int(p[1])] = dict(kind=int(p[3]), x=float(p[5]), y=float(p[6]), z=float(p[7]),
-                            hd=math.degrees(math.atan2(float(p[8]), float(p[9]))), thr=p[10],
-                            t=None if p[12] == "-" else (float(p[12]), float(p[13]), float(p[14])), lof=int(p[15]),
-                            inp=p[2], sol=p[4], terr=None if len(p) < 18 or p[17] == "-" else float(p[17]),
-                            ghd=None if len(p) < 20 or p[19] == "-" else float(p[19]),   # v40 (DLL v80): gun yaw from the weapon matrix
-                            pose=int(p[20]) if len(p) > 24 else -1, seated=int(p[21]) if len(p) > 24 else -1,   # v40v (DLL v83): game state, read
-                            cur=int(p[22]) if len(p) > 24 else -9, dying=int(p[23]) if len(p) > 24 else -1,     # every tick: pose 0/1/2 stand/crouch/prone,
-                            owned=int(p[24]) if len(p) > 24 else 0,
-                            veh=p[25] if len(p) > 25 else None, bpos=(p[26], p[27], p[28]) if len(p) > 28 else None,   # v49z (DLL v97): vehicle, body position
-                            bseat=int(p[29]) if len(p) > 29 else 0,                                                       # v98: entered with 'use'
-                            gun=None if len(p) <= 34 or p[30] == "-" else (float(p[30]), float(p[31]), float(p[32])),     # v99: MG gun direction
-                            gyaw=None if len(p) <= 34 or p[33] == "-" else float(p[33]), gpitch=None if len(p) <= 34 or p[34] == "-" else float(p[34]),
-                            glim=None if len(p) <= 38 or p[35] == "-" else (float(p[35]), float(p[36]), float(p[37]), float(p[38])),   # v99: yaw min/max, pitch min/max (min = max = 0: 360 deg)
-                            gsign=-1 if len(p) > 39 and p[39] == "-1" else 1,          # v101: -1 = gun mounted reversed on its pitch bundle (tank MG42)
-                            gnest=int(p[40]) if len(p) > 40 and p[40] in ("0", "1") else 0,   # v101: seat PCO hangs under a vehicle part (tank MG)
-                            vhp=None if len(p) <= 41 or p[41] == "-" else float(p[41]),        # v101b: vehicle health fraction (armor component)
-                            gammo=None if len(p) <= 42 or p[42] == "-" else int(p[42]),        # v101b: rounds left in the seat's gun, -1 unlimited
-                            team=int(p[43]) if len(p) > 43 and p[43] in ("1", "2") else None,  # v53o (DLL v102m): team from the player object
-                            gpos=None if len(p) <= 46 or p[44] == "-" else (float(p[44]), float(p[45]), float(p[46])),   # v53r (DLL v102q): gun world position
-                            pid=int(p[47]) if len(p) > 47 and p[47].lstrip("-").isdigit() else None,   # v53t (DLL v102s): player id
-                            ammo=int(p[48]) if len(p) > 49 and p[48].lstrip("-").isdigit() else None,   # v53w (DLL v102u): rounds left in the current weapon (-1 unlimited)
-                            citem=int(p[49]) if len(p) > 49 and p[49].lstrip("-").isdigit() else None,
-                            person=len(p) > 50 and p[50] == "1")   # s8t347 (DLL v105r personRows, DISCUSS_WITH_BURD 'way B'): a human player's row, never commanded (ab.controlled)
-                        d_ = nb[int(p[1])]; d_["ox"], d_["oz"] = d_["x"], d_["z"]   # v53: fields 5/7 = the soldier object's matrix (a driver: the vehicle) before the seat replacement
-                        # v50d (step 5 part 3): a SEATED soldier is where its body is (B 26-28), not at the vehicle matrix
-                        if d_.get("veh") not in (None, "0x00000000", "0") and d_.get("bpos") and d_["bpos"][0] != "-":
-                            d_["x"], d_["y"], d_["z"] = (float(v_) for v_ in d_["bpos"])                                            # seated (anim = in-vehicle), held item, b26d
-                self.bots = nb; self.s_seq = getattr(self, "s_seq", 0) + 1; self.t_state = time.time()   # v53m: last state packet (game-closed exit)
-            elif data.startswith("botrep "):
-                p = data.split()
-                if len(p) < 2 or not p[1].isdigit():   # s8t347: 'botrep err' (an index the DLL refuses, e.g. a person row) - nothing to store
-                    self.inc("botrep_err")
-                else:
-                    self.botrep[int(p[1])] = dict(kv.split("=", 1) for kv in p[2:] if "=" in kv); self.botrep_seq[int(p[1])] = self.botrep_seq.get(int(p[1]), 0) + 1
-                    for pre, fn in self.handlers:
-                        if pre == "botrep": fn(data)
-            elif data.startswith("brainquit"):   # v59s: a newer brain asks this one to stop (map change / relaunch)
-                self.quit_req = data.strip()
-            elif data.startswith("ray ") and not data.startswith("ray k"):
-                p = data.split(); self.rays[p[1]] = (int(p[2]), float(p[3]), p[11] if len(p) > 11 else "?")   # kind, dist, hit vtable (v44)
-                if p[1].startswith("Dr") and len(p) > 10: self.__dict__.setdefault("ray_obj", {})[p[1]] = p[10]   # v59z198: door probes (breach.py) read the hit object's template
-                if len(p) > 12 and p[12].startswith("us="):   # v59z106 + DLL v104j; v59z108 + DLL v104k: object / terrain share
-                    self._ray_cost(p[1], p[12][3:], p[13][3:] if len(p) > 14 and p[13].startswith("uo=") else None, p[14][3:] if len(p) > 14 and p[14].startswith("ut=") else None)
-            else:   # v59z175 (sim profile with the pump: 19.8 M startswith = ~2800 per pump - every packet against all 55 prefixes): handlers per first word
-                sp_ = data.find(" "); hd_ = data[:sp_] if sp_ >= 0 else data
-                if hd_ == "peek" and PEEK_AUDIT: self._peek_reply(data)   # s8t347
-                dsp_ = self.__dict__.setdefault("_disp", {}); hs_ = dsp_.get(hd_)
-                if hs_ is None: hs_ = dsp_[hd_] = [(pre, fn) for pre, fn in self.handlers if hd_.startswith(pre) or pre.startswith(hd_ + " ") or pre == hd_]
-                for pre, fn in hs_:
-                    if data.startswith(pre): fn(data); break
+            for data in (data.split("\x01") if "\x01" in data else (data,)): self._packet(data)   # s8t436: the replies of one command batch share a datagram
+    def _packet(self, data):
+        """one packet of the DLL (s8t436: the body of pump)"""
+        if data.startswith("S "):
+            nb = {}; self.frame_clock(data, time.time())   # s8t428
+            for p in (l.split() for l in data.splitlines()):
+                if len(p) >= 6 and p[0] == "S":      # v36 (DLL v76): S <tick> <handle> x y z = human player position ('humanp') or '- - -'
+                    self.human_pos = None if p[3] == "-" else (float(p[3]), float(p[4]), float(p[5]))
+                    self.human_fwd = (float(p[6]), float(p[7])) if len(p) >= 8 and p[6] != "-" else None   # v58i (DLL v103f): human matrix forward x z
+                    self.human_gun = (float(p[8]), float(p[9]), float(p[10])) if len(p) >= 11 and p[8] != "-" else None   # s8t495 (DLL v107c): forward of the gun of the seat he holds
+                if len(p) >= 17 and p[0] == "B":
+                    nb[int(p[1])] = dict(kind=int(p[3]), x=float(p[5]), y=float(p[6]), z=float(p[7]),
+                        hd=math.degrees(math.atan2(float(p[8]), float(p[9]))), thr=p[10],
+                        t=None if p[12] == "-" else (float(p[12]), float(p[13]), float(p[14])), lof=int(p[15]),
+                        inp=p[2], sol=p[4], terr=None if len(p) < 18 or p[17] == "-" else float(p[17]),
+                        ghd=None if len(p) < 20 or p[19] == "-" else float(p[19]),   # v40 (DLL v80): gun yaw from the weapon matrix
+                        pose=int(p[20]) if len(p) > 24 else -1, seated=int(p[21]) if len(p) > 24 else -1,   # v40v (DLL v83): game state, read
+                        cur=int(p[22]) if len(p) > 24 else -9, dying=int(p[23]) if len(p) > 24 else -1,     # every tick: pose 0/1/2 stand/crouch/prone,
+                        owned=int(p[24]) if len(p) > 24 else 0,
+                        veh=p[25] if len(p) > 25 else None, bpos=(p[26], p[27], p[28]) if len(p) > 28 else None,   # v49z (DLL v97): vehicle, body position
+                        bseat=int(p[29]) if len(p) > 29 else 0,                                                       # v98: entered with 'use'
+                        gun=None if len(p) <= 34 or p[30] == "-" else (float(p[30]), float(p[31]), float(p[32])),     # v99: MG gun direction
+                        gyaw=None if len(p) <= 34 or p[33] == "-" else float(p[33]), gpitch=None if len(p) <= 34 or p[34] == "-" else float(p[34]),
+                        glim=None if len(p) <= 38 or p[35] == "-" else (float(p[35]), float(p[36]), float(p[37]), float(p[38])),   # v99: yaw min/max, pitch min/max (min = max = 0: 360 deg)
+                        gsign=-1 if len(p) > 39 and p[39] == "-1" else 1,          # v101: -1 = gun mounted reversed on its pitch bundle (tank MG42)
+                        gnest=int(p[40]) if len(p) > 40 and p[40] in ("0", "1") else 0,   # v101: seat PCO hangs under a vehicle part (tank MG)
+                        vhp=None if len(p) <= 41 or p[41] == "-" else float(p[41]),        # v101b: vehicle health fraction (armor component)
+                        gammo=None if len(p) <= 42 or p[42] == "-" else int(p[42]),        # v101b: rounds left in the seat's gun, -1 unlimited
+                        team=int(p[43]) if len(p) > 43 and p[43] in ("1", "2") else None,  # v53o (DLL v102m): team from the player object
+                        gpos=None if len(p) <= 46 or p[44] == "-" else (float(p[44]), float(p[45]), float(p[46])),   # v53r (DLL v102q): gun world position
+                        pid=int(p[47]) if len(p) > 47 and p[47].lstrip("-").isdigit() else None,   # v53t (DLL v102s): player id
+                        ammo=int(p[48]) if len(p) > 49 and p[48].lstrip("-").isdigit() else None,   # v53w (DLL v102u): rounds left in the current weapon (-1 unlimited)
+                        citem=int(p[49]) if len(p) > 49 and p[49].lstrip("-").isdigit() else None,
+                        vgun=(float(p[51]), float(p[52]), float(p[53])) if len(p) > 53 and p[51] != "-" else None,   # s8t495 (DLL v107c): a player's vehicle gun
+                        person=len(p) > 50 and p[50] == "1")   # s8t347 (DLL v105r personRows, DISCUSS_WITH_BURD 'way B'): a human player's row, never commanded (ab.controlled)
+                    d_ = nb[int(p[1])]; d_["ox"], d_["oz"] = d_["x"], d_["z"]   # v53: fields 5/7 = the soldier object's matrix (a driver: the vehicle) before the seat replacement
+                    # v50d (step 5 part 3): a SEATED soldier is where its body is (B 26-28), not at the vehicle matrix
+                    if d_.get("veh") not in (None, "0x00000000", "0") and d_.get("bpos") and d_["bpos"][0] != "-":
+                        d_["x"], d_["y"], d_["z"] = (float(v_) for v_ in d_["bpos"])                                            # seated (anim = in-vehicle), held item, b26d
+            ro_ = self.__dict__.get("rowown")   # s8t509 ROWOWN: rows of dead men that show another bot's player go out
+            if ro_ is None: from .rowown import RowOwn; ro_ = self.rowown = RowOwn(self)
+            try: ro_.clean(nb, time.time())
+            except Exception as e_:
+                self.inc("rowown_exc")
+                if self.stats.get("rowown_exc", 0) <= 3: self.log(f"ROWOWN exception {e_!r}")
+            self.bots = nb; self.s_seq = getattr(self, "s_seq", 0) + 1; self.t_state = time.time(); self._tx_ask(self.t_state)   # v53m: last state packet (game-closed exit)
+        elif data.startswith("botrep "):
+            p = data.split()
+            if len(p) < 2 or not p[1].isdigit():   # s8t347: 'botrep err' (an index the DLL refuses, e.g. a person row) - nothing to store
+                self.inc("botrep_err")
+            else:
+                self.botrep[int(p[1])] = dict(kv.split("=", 1) for kv in p[2:] if "=" in kv); self.botrep_seq[int(p[1])] = self.botrep_seq.get(int(p[1]), 0) + 1
+                for pre, fn in self.handlers:
+                    if pre == "botrep": fn(data)
+        elif data.startswith("cmdbatch ok"):   # s8t436
+            if not self.__dict__.get("txb"): self.txb = True; self.log("CMDBATCH the DLL takes many commands per datagram")
+        elif data.startswith("brainquit"):   # v59s: a newer brain asks this one to stop (map change / relaunch)
+            self.quit_req = data.strip()
+        elif data.startswith("ray ") and not data.startswith("ray k"):
+            p = data.split(); self.rays[p[1]] = (int(p[2]), float(p[3]), p[11] if len(p) > 11 else "?")   # kind, dist, hit vtable (v44)
+            if p[1].startswith("Dr") and len(p) > 10: self.__dict__.setdefault("ray_obj", {})[p[1]] = p[10]   # v59z198: door probes (breach.py) read the hit object's template
+            if len(p) > 12 and p[12].startswith("us="):   # v59z106 + DLL v104j; v59z108 + DLL v104k: object / terrain share
+                self._ray_cost(p[1], p[12][3:], p[13][3:] if len(p) > 14 and p[13].startswith("uo=") else None, p[14][3:] if len(p) > 14 and p[14].startswith("ut=") else None)
+        else:   # v59z175 (sim profile with the pump: 19.8 M startswith = ~2800 per pump - every packet against all 55 prefixes): handlers per first word
+            sp_ = data.find(" "); hd_ = data[:sp_] if sp_ >= 0 else data
+            if hd_ == "peek" and PEEK_AUDIT: self._peek_reply(data)   # s8t347
+            dsp_ = self.__dict__.setdefault("_disp", {}); hs_ = dsp_.get(hd_)
+            if hs_ is None: hs_ = dsp_[hd_] = [(pre, fn) for pre, fn in self.handlers if hd_.startswith(pre) or pre.startswith(hd_ + " ") or pre == hd_]
+            for pre, fn in hs_:
+                if data.startswith(pre): fn(data); break
     # v48r NON-BLOCKING RAYS (USER: max tick rate). Modules submit rays during a tick; ray_flush() sends them all at the end of the tick; the
     # replies arrive with the next frame (the DLL answers before its state packet) and are taken next tick. Ids get a per-round prefix "A<seq>."
     # so a late reply can never be taken for a newer request.

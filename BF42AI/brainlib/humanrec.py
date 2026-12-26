@@ -40,6 +40,14 @@ WALK_VEH_T, WALK_MAX_MS, LOCAL_PID = 0.7, 8.0, 255   # v59z57: + speed x 0.7 s n
 # 4 DRIVE SESSIONS: per human drive - time, distance, mean speed, % moving (> DRV_MOVE_MS), stops, longest stop, kills / hits in it (HUMANTANK
 #   line, with the bot tank drivers' moving share this round for comparison).
 DRIVE_ROLES, DRIVE_SEG_M, DRV_MOVE_MS = ("tank", "td", "apc", "jeep", "arty"), 20.0, 3.0
+# s8t461 HDAFLOAT (found by the s8t455 HDWET check on round 12-18 12:30's learned data: 7 cells 1.7-2.7 m deep at (1394-1398, 1094-1114) beside
+# FH Tarawa's pier, where the player parked an LVT4 afloat to cap the Pier, came back open for every land vehicle - close_wet keeps a deep cell
+# within two cells of the game's own tank map open over deep water (its bridge rule), and the pier is that). RULE [D] (switch hdafloat): an
+# amphibious vehicle afloat (crew.veh_wet) marks no driven cells; its drive is still timed and measured. 0 = as before
+try:
+    from . import switches as _sw461
+    HDAFLOAT_ON = _sw461.flag("hdafloat", True)
+except Exception: HDAFLOAT_ON = True
 SPOT_CELL, SPOT_W_MIN, SPOT_W_MAX, SPOT_DEATH_W, SPOT_TRUST, SPOT_R, SPOT_CAP = 4.0, 0.3, 2.0, 1.0, 2.0, 8.0, 6.0
 VEH_DEATH_S, VEH_FIRE_S = 5.0, 15.0   # a death this soon after leaving / losing a vehicle = in the vehicle; a shot at it this recent = the killer
 # v59z85 LIVE LESSONS (USER 2026-11-13: 'Does the brain and AI commander automatically learn from the players ... routes taken, firing positions,
@@ -224,6 +232,10 @@ class HumanRec:
         else:
             S["still"] += dt
             if S["stop_t"] is None: S["stop_t"] = now; S["stops"] += 1
+        if HDAFLOAT_ON:   # s8t461 HDAFLOAT (rules at HDAFLOAT_ON): afloat - no driven cells
+            try: af_ = bool(c.amphibious(v) and c.veh_wet(v))
+            except Exception: af_ = False
+            if af_: self.ctx.inc("human_drive_afloat"); S.update(px=v["x"], pz=v["z"], pt=now); return
         ks = vn.k(v["x"], v["z"])
         if ks is not None: self.dsamp.add(ks)
         if d <= DRIVE_SEG_M:
@@ -344,7 +356,7 @@ class HumanRec:
             if n in self.owner and self.owner[n] != o and o in (1, 2):
                 c = (getattr(self.nav, "cps", None) or {}).get(n)
                 hc_ = 0
-                for h in self.H.values():
+                for key, h in self.H.items():   # s8t479 (tests/test_static.py undef check): 'key' was read below without being set in this loop (only with switch anonplayers 0)
                     if c and h["team"] == o and h["alive"] and h["last"] and math.hypot(h["last"][1] - c[0], h["last"][2] - c[1]) < c[2]:
                         h["captures"].append([round(time.time() - self.t0), n]); hc_ += 1
                         if self.strat is not None:   # v59z86: which point, by which route

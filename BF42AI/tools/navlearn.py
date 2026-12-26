@@ -5,10 +5,11 @@ Cells with >= MIN_EVENTS events are set blocked; the walking-COST fields (steeri
 (objective picking only; slightly stale next to new blocks - [D]). The input is kept as nav_<level>_prelearn.bin (first run only).
 usage: python3 navlearn.py nav_stalingrad.bin learned_blocks.json out.bin [min_events]"""
 import sys, json, struct, heapq, array
+import navio   # s8t501: walking maps, packed or not
 MIN_EVENTS = 2   # [D] one stuck event can be another soldier / a vehicle; two independent events = a wall
 def main():
     src, lj, dst = sys.argv[1:4]; mn = int(sys.argv[4]) if len(sys.argv) > 4 else MIN_EVENTS
-    data = open(src, 'rb').read(); n = struct.unpack_from('<I', data, 0)[0]; meta = json.loads(data[4:4 + n]); p = 4 + n
+    data = navio.read(src); n = struct.unpack_from('<I', data, 0)[0]; meta = json.loads(data[4:4 + n]); p = 4 + n
     X0, Z0, w, hh = meta['x0'], meta['z0'], meta['w'], meta['h']; sz = w * hh
     grid = bytearray(data[p:p + sz]); p += sz
     order = meta['order']; p += 2 * sz * len(order)                    # old cost fields (rebuilt)
@@ -60,7 +61,7 @@ def main():
     meta['src'] = meta.get('src', '') + f'; v48x navlearn: +{added} learned blocked cells (>= {mn} stuck events), v59z72 {opened} cells opened (walked + rays clear / jump cells)'
     meta['learned'] = meta.get('learned', 0) + added
     hdr = json.dumps(meta).encode()
-    with open(dst, 'wb') as f:
+    with navio.create(dst) as f:
         f.write(struct.pack('<I', len(hdr))); f.write(hdr); f.write(bytes(grid))
         for o in out: f.write(o)
         f.write(metric)

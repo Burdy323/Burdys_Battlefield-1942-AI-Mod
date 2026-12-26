@@ -14,12 +14,15 @@ from .core import occupied   # s8t347 (DLL v105s pcrew)
 from .core import person_row   # s8t347
 
 GROUPS_EVERY_S = 20.0   # [D] refresh of the group list (new points are learned at every spawn)
+from . import spawntrap as _TRAP   # s8t490
 SEL_EVERY_S = 1.0       # [D] preference refresh for dead bots (the DLL keeps one for 30 s)
 RESEND_S = 10.0
 JOB_BAD_S = 180.0            # [D] v59z41
 JOB_NEAR_M = 120.0           # [D] v59z39: a vehicle job needs an own spawn point this near the vehicle
+WAKE_JOB_M = 200.0           # [D] s8t453 VEHWAKE (rules at crew.VEHWAKE_ON): a vehicle that has stood empty (crew.veh_waking) is a job from own points this near
 EXPLORE_S, EXPLORE_MAX, CRAFT_UNREACH_S = 20.0, 3, 60.0   # [D] v59z53c: spawn at an own group with no known point every 20 s, 3 tries per group / skip a craft men on deck could not reach for 60 s
 SPAWN_JITTER_M = 40.0   # [D] v59z55: random walking-metre cost added per option per pick (variety)
+LCT_COST = -60.0            # [D] s8t455 LCTSPAWN: before the empty tanks on land (VEH_COST)
 JOB_S = 60.0                 # [D] v59z39: a spawn job reserves its seat this long (= crew.SPAWN_JOB_S)
 LAND_CACHE_S = 5.0           # [D] land spawn cost cache per (team, point)
 POST_COST, PLANE_COST = 120.0, 100.0   # [D] v59z52 (USER s8t97 favour land spawns): a missing ship post / a free plane cost this many walking metres (was -2 / -1 = always first: s8t97 25 of 66 US spawns went to PrinceOW gun posts)
@@ -47,7 +50,7 @@ GATE_NEAR_M, GATE_REL_S, HOLD_REPICK_S = 250.0, 30.0, 3.0   # [D] v59z187 _gate:
 # reason holds, for the dead man's own squad - and not inside a point the enemy holds (gunuse.enemy_cp); a non-mobile vehicle gunuse does not know stays a
 # job as before. Switch 'staticjob'.
 try:
-    from . import switches as _sw36; STATIC_REASON = _sw36.flag("staticjob", True)
+    from . import switches as _sw36; STATIC_REASON = _sw36.flag("staticjob", True); LCTSPAWN_ON = _sw36.flag("lctspawn", True)   # s8t455 LCTSPAWN (rules at crew.LCT_REEF_ON)
 except Exception: STATIC_REASON = True
 # s8t348 A SEATED MAN IS NOT DEAD (USER Iwo Jima co-op test 2026-12-06: 'Allied bots seem to not take the planes as frequently as they should').
 # FACTS [V bf42brain.log 01:31-01:38]: bot9 VANISH 01:31:57 entering the Lcvp at the PrinceOW (the B row of a seated passenger goes, the V row lists
@@ -183,6 +186,7 @@ class SpawnSel:
                 if d is not None and kz_ is not None:
                     kc_ = kz_.land_cost(t, cp, px, pz)
                     if kc_ > 0.0: d += kc_; self.ctx.inc("spawnsel_land_kz")
+                if d is not None and self.__dict__.get("trap") is not None: d += self.trap.cost(t, g, px, pz, (getattr(self.nav, "cps", None) or {}).get(cp), now)   # s8t490 SPAWNTRAP (rules in spawntrap.py)
                 if d is not None and (best is None or d < best[0]): best = (d, g)
         if wet_: self.ctx.inc("spawnsel_land_wet_skip", wet_)
         self.__dict__.setdefault("_wetc_last", {})[k] = wet_ > 0 and best is None
@@ -296,6 +300,7 @@ class SpawnSel:
         for g, v in sorted(self.groups.items()):
             if v["team"] != t or not v["ok"] or v["pts"] or g in tg_: continue   # v59z136: never a random first spawn on a transport plane
             if g in pg_: continue   # v59z230: a plane-only ship's group (shipresv) - only plane / post picks spawn there
+            if LCTSPAWN_ON and g in self._lct_groups(): continue   # s8t455 LCTSPAWN: men go aboard for a wheel / a tank only (_lct_opts), never to look round on an empty deck
             n_, t_ = tr.get(g, (0, -1e9))
             if n_ >= EXPLORE_MAX or now - t_ < EXPLORE_S: continue
             tr[g] = (n_ + 1, now); self.ctx.inc("spawnsel_explore"); return g
@@ -323,9 +328,9 @@ class SpawnSel:
         s = (self.crew.data(v).get("seats") or [None])[0] or {}
         ws = s.get("weapons") or []; pmin = (s.get("pitch") or {}).get("min", 0.0) or 0.0
         return bool(ws) and max((w.get("rof") or 0.0) for w in ws) < rof_max and pmin > -up_min
-    def _near_own(self, t, x, z):
-        """True if an own usable spawn group has a known point within JOB_NEAR_M of (x, z) - else a job there would spawn the bot elsewhere"""
-        return any(v["team"] == t and v["ok"] and any(math.hypot(px - x, pz - z) < JOB_NEAR_M for px, _, pz in v["pts"]) for v in self.groups.values())
+    def _near_own(self, t, x, z, r=JOB_NEAR_M):
+        """True if an own usable spawn group has a known point within r (JOB_NEAR_M) of (x, z) - else a job there would spawn the bot elsewhere"""
+        return any(v["team"] == t and v["ok"] and any(math.hypot(px - x, pz - z) < r for px, _, pz in v["pts"]) for v in self.groups.values())
 
     def _land_bias(self, t):
         """v59z52 (USER s8t97: 'Instead of the sinking ship spawn rule, just have the commander favor land spawns more in certain instances as it's
@@ -361,8 +366,10 @@ class SpawnSel:
             if ro not in ("tank", "td", "apc", "jeep", "arty") or nv.is_ship(v) or not self.crew.veh.alive(v) or occupied(v) or v["root"] in res: continue
             if OBJNOVEH_ON and v.get("objective"): self.ctx.inc("spawnsel_objective_row"); continue   # s8t409 OBJNOVEH: 'SPAWNSEL ... -> veh Britain_Factory_AI as driver' - an objective target row is no vehicle
             if self.crew.own_team(v) != t or (self.crew.veh.frac(v) is not None and self.crew.veh.frac(v) < 0.25) or (v.get("speed") or 0.0) > 1.0: continue
-            if not self._near_own(t, v["x"], v["z"]): continue
+            wk_ = hasattr(self.crew, "veh_waking") and self.crew.veh_waking(v, now) and self.crew.wake_place(v)   # s8t453 VEHWAKE (rules at crew.VEHWAKE_ON): a long-empty
+            if not self._near_own(t, v["x"], v["z"], max(JOB_NEAR_M, WAKE_JOB_M) if wk_ else JOB_NEAR_M): continue   # vehicle is a job from own points within WAKE_JOB_M
             if hasattr(self.crew, "veh_useless") and self.crew.veh_useless(v, t, now): self.ctx.inc("spawnsel_veh_useless"); continue   # s8t374 VEHUSE (rule at crew.VEHUSE_ON)
+            if getattr(self.crew, "soft", None) is not None and self.crew.soft.no_ride(i, v, t, "driver", now): self.ctx.inc("spawnsel_softride"); continue   # s8t504 SOFTRIDE
             if self.crew.refused.get(v["root"], -1e9) > now: self.ctx.inc("spawnsel_refused"); continue   # v59z156: under a long refusal (stuck abandon) - see the plane rule below
             if STATIC_REASON and not v.get("mobile") and not self._static_reason(v, t, i, now): self.ctx.inc("spawnsel_static_noreason"); continue   # s8t336
             out.append(((VEH_COST if ro in ("tank", "td") else VEH_LIGHT_COST), v["root"], "driver", "veh", v["x"], v["z"], v.get("name")))
@@ -389,7 +396,7 @@ class SpawnSel:
         if gu is not None and hasattr(gu, "wanted"):
             for gi, gx, gz, ne in gu.wanted(t, now):
                 k_ = f"gun{gi}"
-                if k_ in res or not self._near_own(t, gx, gz): continue
+                if k_ in res or not self._near_own(t, gx, gz, max(JOB_NEAR_M, gu.job_reach(gi))): continue   # s8t504 ARCWALK
                 out.append((GUN_COST, k_, "gunner", "gun", gx, gz, f"gun {gi} ({ne} enemies in its arc)"))
         for W in nv.veh.v.values():
             kind = CRAFT_VT.get(W.get("vtype"))
@@ -417,6 +424,80 @@ class SpawnSel:
                 if not self._near_own(t, W["x"], W["z"]): continue
                 cost = (math.hypot(W["x"] - cpos[0], W["z"] - cpos[1]) * CRAFT_K + self._craft_over(t) + self._land_bias(t)) if cpos else CRAFT_NOTASK_COST
                 out.append((cost, W["root"], "passenger", "craft", W["x"], W["z"], W.get("name")))
+        if job and LCTSPAWN_ON:   # s8t455 LCTSPAWN
+            try: out.extend(self._lct_opts(i, t, now, res))
+            except Exception as e_x:
+                self.ctx.inc("spawnsel_lct_exc")
+                if self.ctx.stats.get("spawnsel_lct_exc", 0) <= 3: self.ctx.log(f"SPAWNSEL landing craft options failed {e_x!r}")
+        if job and cpos is not None:   # s8t443 HELISPAWN (rule at heli.HELISPAWN_ON)
+            try: out.extend(self._heli_opts(i, t, now, cpos, res))
+            except Exception as e_x:
+                self.ctx.inc("spawnsel_heli_exc")
+                if self.ctx.stats.get("spawnsel_heli_exc", 0) <= 3: self.ctx.log(f"SPAWNSEL helicopter options failed {e_x!r}")
+        return out
+
+    def _lct_groups(self):
+        """s8t455: the spawn groups of landing craft that carry vehicles of their own (naval.json: spawners + spawnpoints 'group')"""
+        g = self.__dict__.get("_lctg")
+        if g is None:
+            nv = getattr(self.crew, "naval", None); g = set()
+            for d in ((getattr(nv, "nd", None) or {}).get("ships") or {}).values():
+                if d.get("vtype") == "VTLcvp" and d.get("spawners"): g |= {p.get("group") for p in d.get("spawnpoints") or [] if p.get("group") is not None}
+            self._lctg = g
+        return g
+    def _lct_opts(self, i, t, now, res):
+        """s8t455 LCTSPAWN (rules at crew.LCT_REEF_ON): -> spawn options aboard a landing craft that carries vehicles and has its own spawn group: its wheel while it is afloat with
+        nobody driving, and every empty vehicle on its deck, bow first - afloat or landed (its deck spawner brings new ones)"""
+        nv = self.crew.naval; cr = self.crew; out = []
+        for W in nv.veh.v.values():
+            if W.get("vtype") != "VTLcvp" or not cr.veh.alive(W) or nv.craft_ship(W) is not None: continue
+            gs = sorted({p_.get("group") for p_ in (nv.sd(W).get("spawnpoints") or []) if p_.get("group") is not None}); g = next((q for q in gs if q in self.groups and self.groups[q]["team"] == t and self.groups[q]["ok"]), None)
+            if g is None: continue
+            M = sorted(cr._deck_mates({}, W), key=lambda q: -q[0])
+            if not M: continue
+            if any(c != "H" and cr.team(c) not in (t, None) for c in (W.get("crew") or [])): continue
+            on = [j for j, b in self.ctx.bots.items() if b.get("x") is not None and b.get("kind") == 2 and b.get("veh") in (None, "0x00000000", "0") and abs(b["x"] - W["x"]) < 25.0 and abs(b["z"] - W["z"]) < 25.0
+                  and cr.team(j) == t and cr.craft_under(b["x"], b.get("y"), b["z"]) is W]   # men on its deck who have no seat yet take the first jobs
+            jobs = []
+            if cr.driver_of(W) is None and not ("H" in (W.get("crew") or []) or W.get("pcrew")) and not cr.craft_landed(W, now): jobs.append(W)
+            jobs += [o for _, o in M if cr.driver_of(o) is None and not occupied(o)]
+            jobs = [o for o in jobs[len(on):] if o["root"] not in res]
+            if jobs: o = jobs[0]; out.append((LCT_COST, o["root"], "driver", "lct", W["x"], W["z"], f"{o.get('name')} on {W.get('name')}" if o is not W else W.get("name"), g)); self.ctx.inc("spawnsel_lct_opt")
+        return out
+
+    def _heli_opts(self, i, t, now, cpos, res):
+        """s8t443 HELISPAWN -> [(cost, root, 'passenger', 'heli', x, z, name)]: own unarmed transport helicopters whose bot pilot waits on the ground for
+        men (phase 'board') beside an own spawn group, with a seat free after the crew, the walkers to it and the other spawn jobs (rule at heli.HELISPAWN_ON)"""
+        from brainlib import heli as _hm
+        nv = getattr(self.crew, "naval", None); air_ = getattr(nv, "air", None) if nv is not None else None
+        if not _hm.HELISPAWN_ON or air_ is None or not hasattr(air_, "is_heli"): return []
+        out = []; st_ = getattr(air_, "st", None) or {}
+        for W in self.crew.veh.v.values():
+            if not air_.is_heli(W) or not self.crew.veh.alive(W) or self.crew.own_team(W) != t or (W.get("speed") or 0.0) > 1.0 or self.crew.burning(W): continue
+            ss_ = self.crew.seats(W) or []
+            if not ss_ or (ss_[0].get("weapons") or []) or sum(1 for q in ss_ if q.get("role") == "passenger") < 2: continue   # a transport: unarmed pilot, 2+ passenger seats
+            p_ = st_.get(self.crew.driver_of(W)) or {}
+            if p_.get("phase") != "board" or p_.get("root") != W["root"]: continue   # its bot pilot waits on the ground for men
+            if "bad" in res.get(W["root"], []) or now - self.crew.refused.get(W["root"], -1e9) < 60.0: continue
+            dc_ = math.hypot(W["x"] - cpos[0], W["z"] - cpos[1])
+            if dc_ < _hm.HELI_RIDE_MIN_M: continue
+            cl_ = sum(1 for j, p in self.ctx.plan.items() if j != i and p and p.get("state") == "BOARD" and p.get("root") == W["root"])
+            if len(W.get("crew") or []) + len(W.get("pcrew") or []) + cl_ + len(res.get(W["root"], [])) >= len(ss_): continue
+            if not self._near_own(t, W["x"], W["z"]): continue
+            out.append((dc_ * _hm.HELI_SPAWN_K + _hm.HELI_SPAWN_OVER_M + self._land_bias(t), W["root"], "passenger", "heli", W["x"], W["z"], W.get("name")))
+            self.ctx.inc("spawnsel_heli_opt")
+        if getattr(_hm, "GUNSPAWN_ON", False):   # s8t447 GUNSPAWN (rules at heli.GUNSPAWN_ON): a gunship waiting on its pad for a gunner
+            for W in self.crew.veh.v.values():
+                if not air_.is_heli(W) or not self.crew.veh.alive(W) or self.crew.own_team(W) != t or (W.get("speed") or 0.0) > 1.0 or self.crew.burning(W): continue
+                if not air_.has_guns(W): continue
+                p_ = st_.get(self.crew.driver_of(W)) or {}
+                if p_.get("phase") != "board" or p_.get("root") != W["root"]: continue
+                if "bad" in res.get(W["root"], []) or now - self.crew.refused.get(W["root"], -1e9) < 60.0: continue
+                gs_ = _hm.gun_seats(air_, W)
+                cl_ = sum(1 for j, p in self.ctx.plan.items() if j != i and p and p.get("state") == "BOARD" and p.get("root") == W["root"])
+                if not gs_ or len(W.get("crew") or []) - 1 + cl_ + len(res.get(W["root"], [])) >= len(gs_): continue
+                if not self._near_own(t, W["x"], W["z"]): continue
+                out.append((_hm.HELI_GUNSPAWN_COST, W["root"], "gunner", "heli", W["x"], W["z"], W.get("name"))); self.ctx.inc("spawnsel_gunship_opt")
         return out
 
     def _plan_set(self, i, o, now, job):
@@ -465,6 +546,10 @@ class SpawnSel:
         if job and air_ is not None and cp:
             try: ao_ = air_.spawn_opt(i, t, cp, self.groups, now)
             except Exception as e: self.ctx.inc("spawnsel_air_exc"); self.ctx.log(f"SPAWNSEL air option failed {e!r}")
+        lo_ = [q for q in opts if q[3] == "lct"]
+        if job and lo_:   # s8t455 LCTSPAWN: a craft with empty tanks aboard comes first - two or three men, then it is full
+            o = min(lo_, key=lambda q: q[0]); self.ctx.__dict__.setdefault("spawn_job", {})[i] = (o[1], o[2], o[3], now); self.ctx.inc("spawnsel_job_lct"); self._plan_set(i, o, now, job)
+            return (o[4], o[5]), f"{o[6]} as driver (a landing craft with tanks aboard)", o[7]
         tgt_air = ao_ is not None and len(ao_) > 4 and ao_[4]   # v59z160: a drop on the point the transport circles beats vehicle / ship options (air.spawn_opt)
         if job and gate is None and not (ao_ is not None and (land is None or ao_[0] < land[0])):
             # v59z188 THE PLANES STAY FILLED AFTER A CAPTURE (USER 2026-11-25 on v59z187's 'once you capture a point that can be reached on foot,
@@ -474,6 +559,13 @@ class SpawnSel:
             # bot (not a standing preference: a full plane would not seat an unseen respawn) takes an empty own fighter first, else a free seat of an
             # own transport plane (air.trans_seat_opt: free after pending air jobs, flying first) while the team has a point to take - a plane's
             # seats, so the rest still spawn at the captured point [D]
+            # s8t443 HELISPAWN [V sim s8t443a: spawnsel_heli_opt 5, spawnsel_job_heli 0 - every dead bot near the base took an empty parked plane first]: a
+            # transport helicopter waiting on its pad leaves within a minute, a parked plane waits - its seats come first when the ride beats his walk
+            ho_ = [q for q in opts if q[3] == "heli" and (land is None or q[0] < land[0])]
+            if ho_:
+                o = min(ho_, key=lambda q: q[0]); self.ctx.__dict__.setdefault("spawn_job", {})[i] = (o[1], o[2], o[3], now)
+                self.ctx.inc("spawnsel_job_heli"); self._plan_set(i, o, now, job)
+                return (o[4], o[5]), f"heli {o[6]} as {o[2]} (a {'gunship' if o[2] == 'gunner' else 'transport helicopter'} waits; cost {o[0]:.0f}" + (f" vs land {land[0]:.0f} m" if land else "") + ")", None
             fo_ = [q for q in opts if q[3] == "plane"]
             if fo_:
                 o = min(fo_, key=lambda q: q[0]); self.ctx.__dict__.setdefault("spawn_job", {})[i] = (o[1], o[2], o[3], now)
@@ -603,6 +695,13 @@ class SpawnSel:
                 ab_[i][2] = now; self.ctx.inc("spawnsel_exit_alive"); continue
             if now - tl > ABSENT_MAX_S: ab_.pop(i, None); dp_.pop(i, None); continue
             if now - tl >= ABSENT_S: rows.append((i, b0, True, True))
+        if _TRAP.ON:   # s8t490 SPAWNTRAP
+            try:
+                if self.__dict__.get("trap") is None: self.trap = _TRAP.SpawnTrap(self.ctx)
+                for i, b, dead, absent in rows: self.trap.row(i, ab_[i][0] if (absent and i in ab_) else self.crew.team(i), b, dead, self.groups, now)
+            except Exception as e_:
+                self.ctx.inc("spawntrap_exc")
+                if self.ctx.stats.get("spawntrap_exc", 0) <= 3: self.ctx.log(f"SPAWNTRAP exception {e_!r}")
         for i, b, dead, absent in rows:
             d_ = dp_.get(i)
             if d_ is not None:

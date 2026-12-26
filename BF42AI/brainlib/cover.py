@@ -1,6 +1,7 @@
 """Cover planning: is the bot exposed to its threat, and which nearby spot is reachable and hidden from it (own raycasts)."""
 import math
 from . import switches as _sw
+from . import vehalert as _va   # s8t494
 from .core import EYE, CHEST, blocked, cover_hit, ground_dy, terrain_lip, COVER_SPACING_M
 
 RINGS, DIRS = (6.0, 12.0), 8
@@ -63,8 +64,10 @@ class CoverJobs:
                 req = next(g_)
                 while True: req = g_.send(self.ctx.cast_batch(req))
             except StopIteration as e: return e.value
-        k = (i, "hide" if hide else advance); ck = self._key(b); d = self.done.get(k)
-        if d and now - d[0] < COVER_TTL_S and d[1] == ck: self.ctx.inc("cover_cache_hit"); return d[2]
+        k = (i, "hide" if hide else advance); ck = self._key(b); d = self.done.get(k); hk_ = hide and _va.HIDEKEEP_ON
+        if hk_: ck = (b["x"], b["z"]) + tuple(b["t"])   # s8t494 HIDEKEEP
+        if d and now - d[0] < COVER_TTL_S and (_va.kept(d[1], b) if hk_ else d[1] == ck): self.ctx.inc("cover_cache_hit"); return d[2]
+        if hk_ and d and now - d[0] < COVER_TTL_S: self.ctx.inc("hide_search_lost")
         if k in self.jobs: self.ctx.inc("cover_busy"); return PENDING
         g = plan_hide_g(self.ctx, i, b) if hide else plan_cover_g(self.ctx, i, b, advance)
         try: req = next(g)
@@ -134,8 +137,11 @@ def plan_hide_g(ctx, i, b):
     eye_clear = not hb(res.get(f"e{i}"))
     exposed = eye_clear   # the vehicle's sight, not the game's line-of-fire flag (that is about the bot's soldier target)
     ob = b.get("obj"); dbo = math.hypot(ob[0] - b["x"], ob[1] - b["z"]) if ob else 0.0
+    pv = b.get("pv")   # s8t494 HIDEMOVE: where the vehicle will be (also the first of b['t2'])
+    def dveh(cx, cz): dv = math.hypot(tx - cx, tz - cz); return dv if pv is None else min(dv, math.hypot(pv[0] - cx, pv[1] - cz))
     def gain(cx, cz):   # v59z176: metres this spot brings an attacker toward its point
         if not ob or math.hypot(tx - cx, tz - cz) < HIDE_ADV_VEH_M: return 0.0
+        if _va.HIDEMOVE_ON and dveh(cx, cz) < min(d - 2.0, _va.NEARER_M): return 0.0
         return max(0.0, dbo - max(math.hypot(ob[0] - cx, ob[1] - cz), HIDE_ADV_NEAR_M))
     seen_o = sum(1 for k in range(len(oth)) if f"o{i}_{k}" in reqs and not hb(res.get(f"o{i}_{k}")))   # v59z177: other vehicles that see the bot now
     hidden_now = not eye_clear and not seen_o
@@ -145,7 +151,8 @@ def plan_hide_g(ctx, i, b):
     for n, (r, cx, cz, dyc) in enumerate(cands):
         pose = "crouch" if hb(res.get(f"c{i}_{n}")) else "prone" if hb(res.get(f"p{i}_{n}")) else None
         if pose is None: continue
-        closer = max(0.0, d - math.hypot(tx - cx, tz - cz))   # metres gained toward the vehicle
+        dv_ = dveh(cx, cz); closer = max(0.0, d - dv_)   # metres gained toward the vehicle
+        if _va.HIDEMOVE_ON and dv_ < min(d, _va.KEEP_OFF_M): closer += _va.KEEP_OFF_COST
         g_ = gain(cx, cz)
         if hidden_now and g_ < HIDE_ADV_MIN_M: continue   # v59z176: already hidden - move only to a hidden spot nearer the point
         if ob: hid.append((0, r + 1.5 * closer - HIDE_ADV_W * g_ + (HIDE_ADV_PRONE_M if pose == "prone" else 0.0), n, pose, g_))

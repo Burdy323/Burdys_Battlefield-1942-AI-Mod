@@ -7,26 +7,57 @@ round and used to throw away at the end, kept in BF42AI/learned_calib.json (map 
 import os, json
 KEEP_SHOTS, CAL_KEEP_N = 15, 5   # [D] 5 = crew.CAL_FLIP_N: a wrong carried-over sign flips after > 5 disagreeing samples
 
-def load(ctx, here, log=print):
+# s8t509. FACT [V learned_calib.json, 1.07 MB]: 3,549 of 4,190 launch_off keys were 'gun ... @veh 0x<address>' - a vehicle's memory address, new every round, never found again; 479 were 'gun ... @x,z' without the map, so a gun of another map at the same
+# place took them over. RULE: a vehicle key lives for its round only; a place key is stored with its map ('@<map>:x,z'), the other maps' keys are kept aside (ctx.launch_other) and written back. OTHER_N = most place keys kept
+OTHER_N = 1500
+def split_keys(lo, lvl):
+    """stored launch_off -> (this round's, the other maps')"""
+    a, b = {}, {}
+    for w, v in lo.items():
+        n, s, p = w.partition(" @")
+        if not s: a[w] = v
+        elif p.startswith("veh"): continue
+        elif ":" in p:
+            m, q = p.rsplit(":", 1)
+            if m == lvl: a[f"{n} @{q}"] = v
+            else: b[w] = v
+    return a, b
+def join_keys(lo, other, lvl):
+    """-> what is stored"""
+    r = {}
+    for w, v in lo.items():
+        n, s, p = w.partition(" @")
+        if s and p.startswith("veh"): continue
+        r[f"{n} @{lvl}:{p}" if s and lvl else w] = v
+    k = [w for w in other if w not in r]
+    for w in k[max(0, len(k) - OTHER_N):]: r[w] = other[w]
+    return r
+def load(ctx, here, log=print, lvl=None):
     fp = os.path.join(here, "learned_calib.json")
     try: d = json.load(open(fp))
     except (OSError, ValueError): return
     lo = {w: [tuple(x) if isinstance(x, list) else x for x in v][-KEEP_SHOTS:] for w, v in (d.get("launch_off") or {}).items()}
+    ctx.__dict__["launch_lvl"] = lvl; lo, ctx.__dict__["launch_other"] = split_keys(lo, lvl)
     ctx.__dict__.setdefault("launch_off", {}).update(lo)
     ctx.__dict__.setdefault("coax_lat", {}).update({w: list(v)[-KEEP_SHOTS:] for w, v in (d.get("coax_lat") or {}).items()})   # v59z123
     cal = ctx.__dict__.setdefault("crew_cal", {})
     for key, c in (d.get("crew_cal") or {}).items():
         name, kind = key.split("|", 1); cal[(name, kind)] = [c[0], min(c[1], CAL_KEEP_N), 0]
+    from . import vehicles as _v509
+    hh_ = _v509.hhd_load(d.get("turret_hd"))   # s8t509 HULLHDKEEP
+    if hh_: log(f"LEARNED start: the driver looks along the turret, the hull's heading comes from the vehicle row: {', '.join(hh_)}")
     log(f"LEARNED start: launch offsets for {len(lo)} weapons, {len(d.get('crew_cal') or {})} steer / turret calibrations from earlier rounds ({fp})")
 
 def save(ctx, here):
     fp = os.path.join(here, "learned_calib.json")
     lo = {w: [list(x) if isinstance(x, tuple) else x for x in v][-KEEP_SHOTS:] for w, v in (ctx.__dict__.get("launch_off") or {}).items() if v}
+    lo = join_keys(lo, ctx.__dict__.get("launch_other") or {}, ctx.__dict__.get("launch_lvl"))   # s8t509
     cal = {f"{k[0]}|{k[1]}": [c[0], c[1]] for k, c in (ctx.__dict__.get("crew_cal") or {}).items() if isinstance(k, tuple) and len(k) == 2 and c}
     cl = {w: list(v)[-KEEP_SHOTS:] for w, v in (ctx.__dict__.get("coax_lat") or {}).items() if v}   # v59z123: coax launch-point offsets (crew.coax_lat)
     # s8t339 (brainlib/housekeep.py): written to a .tmp and swapped in - a crash mid-write no longer leaves half a file (the next start read it as empty)
+    from . import vehicles as _v509   # s8t509 HULLHDKEEP
     tmp = fp + ".tmp"
-    with open(tmp, "w") as f_: json.dump({"note": "v54d brainlib/learnstore.py", "launch_off": lo, "crew_cal": cal, "coax_lat": cl}, f_, indent=0)
+    with open(tmp, "w") as f_: json.dump({"note": "v54d brainlib/learnstore.py", "launch_off": lo, "crew_cal": cal, "coax_lat": cl, "turret_hd": _v509.hhd_save()}, f_, indent=0)
     os.replace(tmp, fp)
     return fp, len(lo), len(cal)
 

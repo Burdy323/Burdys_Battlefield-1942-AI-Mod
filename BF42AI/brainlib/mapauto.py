@@ -51,6 +51,8 @@ def status(here, key, cur=None):
     # that step - fast_done stays True with the step not done, old_gen False, so nothing would start it again. Such a build counts as old_gen (stage
     # ALL in the background; the data stays usable this round). The fast steps are tools/mapbuild.py's fast_done list. Switch fastredo.
     if bj is not None and not old_gen and bj.get("fast_done") and FASTREDO_ON and not all(((bj.get("steps") or {}).get(n_) or {}).get("ok") for n_ in FAST_STEPS): old_gen = True
+    # s8t456 VDBBASE (tools/mapbuild.py naval_steps): the first map of a new mod was built with the base game's vehicles and the mod's own file is there now -> those steps again, in the background
+    if bj is not None and bj.get("vdb_base") and os.path.exists(os.path.join(here, f"vehicles_{bj.get('mod')}.json")): old_gen = True
     return {"fast": fast and not stale, "slow": slow and not stale, "stale": stale, "old_gen": old_gen, "built_by": "mapbuild" if bj is not None else ("hand" if fast else None),
             "error": (bj or {}).get("error"), "naval_missing": bj is not None and "navalgen" not in (bj.get("steps") or {})}
 

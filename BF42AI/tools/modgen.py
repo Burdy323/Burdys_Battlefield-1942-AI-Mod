@@ -13,7 +13,13 @@ usage: python modgen.py <game root> <mod>"""
 import sys, os, json, time, shutil, subprocess, traceback
 TOOLS = os.path.dirname(os.path.abspath(__file__)); HERE = os.path.dirname(TOOLS); sys.path.insert(0, TOOLS)
 import gamefs
-GEN_VER = 13   # s8t434: 13 = aim_y / aim_p / ground_y / body_y (tools/hullaim.py) + sizes and armour of vehicles whose mesh file has another name than its template; s8t418: 12 = vehphys heli (helicopters: throttle engine + pitch/roll tilt bundle, no aileron) + vehdata tolerant ints (EoD crashed); s8t332: 11 = item projectile physics gm / bounce / coll / die_coll, reload / num_mag / cam_dof / ai_indirect / ai_thrown (vehdata) + altMelee only for a colliding, soldier-hurting AltFire child (weapgen: the FH Katana yell is not a stab); v59z142: 10 = weapons fireOnce (weapgen) + seat weapons minDev / fireDev / devMod (vehcrew); v59z130: 9 = weapons pellets / altMelee / thrown / _items and materialDamage from damage_system files (weapgen); v59z125: 8 = 'amphibious' (a Floater in the template tree, vehcrew); v59z123: 7 = a seat's pitch from the child bundle when the yaw bundle's pitch is 0/0 (vehcrew.seat_info: LVT4 / C47 / raft / XA42 Brownings, FH Gato AA); v59z113: 6 = FH random-geometry vehicles get their seats / entry points (vehcrew.walk); v56b: a new generator version rebuilds every mod's files once (v57: 3 = AT guns in guns_<mod>.json; v59: 4 = air / sea phys; v59z28: 5 = vehsize hull_y)
+GEN_VER = 18   # s8t502 HOWITZER: 18 = seat pitch "base" (tools/vehcrew.base_pitch: the barrel's tilt on its mount - BF1918 heavy guns 10 deg up); s8t488: 17 = armour of every land driver, boat hulls (hull_box), turning circles (turn), AI plug-ins by the real link (ai_template), aircraft outlines, self-check (modcheck); s8t487: 16 = hull sizes without the wreck / far model (53 of 186 FH land drivers were too big); 15 = hull sizes of the vehicles with random geometries (FH gmc, opelblitz, bedford, zis5, the ...random tanks) and of land drivers listed as boats / planes (tools/vehsize.py); s8t468: 14 = seat pitch "mount" (tools/vehcrew.fire_mount: the barrel's turn on its pitch bundle); s8t434: 13 = aim_y / aim_p / ground_y / body_y (tools/hullaim.py) + sizes and armour of vehicles whose mesh file has another name than its template; s8t418: 12 = vehphys heli (helicopters: throttle engine + pitch/roll tilt bundle, no aileron) + vehdata tolerant ints (EoD crashed); s8t332: 11 = item projectile physics gm / bounce / coll / die_coll, reload / num_mag / cam_dof / ai_indirect / ai_thrown (vehdata) + altMelee only for a colliding, soldier-hurting AltFire child (weapgen: the FH Katana yell is not a stab); v59z142: 10 = weapons fireOnce (weapgen) + seat weapons minDev / fireDev / devMod (vehcrew); v59z130: 9 = weapons pellets / altMelee / thrown / _items and materialDamage from damage_system files (weapgen); v59z125: 8 = 'amphibious' (a Floater in the template tree, vehcrew); v59z123: 7 = a seat's pitch from the child bundle when the yaw bundle's pitch is 0/0 (vehcrew.seat_info: LVT4 / C47 / raft / XA42 Brownings, FH Gato AA); v59z113: 6 = FH random-geometry vehicles get their seats / entry points (vehcrew.walk); v56b: a new generator version rebuilds every mod's files once (v57: 3 = AT guns in guns_<mod>.json; v59: 4 = air / sea phys; v59z28: 5 = vehsize hull_y)
+
+RC_BUSY = 3   # s8t456: another modgen of this mod is at work (the brain waits for that one)
+def put(obj, path):
+    """s8t456: written beside, then moved into place - a brain that starts meanwhile reads the old file or the new one, never half of one"""
+    with open(path + ".tmp", "w") as f: json.dump(obj, f, indent=1, sort_keys=True)
+    os.replace(path + ".tmp", path)
 
 def main():
     root, mod = sys.argv[1:3]
@@ -27,6 +33,10 @@ def main():
     outs = {k: os.path.join(HERE, f"{k}_{mod}.json") for k in ("vehicles", "weapons", "guns")}
     if st.get("gen") == GEN_VER and gamefs.sig_same(sg, st.get("sources"), objs + games + meshes, st.get("sources_crc")) and all(os.path.exists(p) for p in outs.values()):   # s8t345 sigsize: gamefs.sig_same
         log("up to date"); return 0
+    # s8t456 (USER 2026-12-17, FHSW on a slow PC: no vehicles_ / weapons_ / guns_FHSW.json): the brain no longer ends this program after 300 s - it goes on beside the game, so a
+    # second start must not empty the work folder under it
+    lk = gamefs.lock_take(os.path.join(work, "modgen.lock"), wait=2.0)
+    if lk is None: log("another modgen of this mod is at work - exit"); return RC_BUSY
     sgc = gamefs.crc_map(objs + games + meshes)   # s8t345 review: the crc of the archives this run reads, taken before it reads them (next to sg)
     t0 = time.time(); log(f"MODGEN {mod}: chain {[os.path.basename(c) for c in chain]} objects {[os.path.basename(f) for f in objs]} game {[os.path.basename(f) for f in games]}")
     odir, gdir = os.path.join(work, "objects"), os.path.join(work, "game")
@@ -50,7 +60,7 @@ def main():
     def run(args, name):
         with open(os.path.join(work, name + ".log"), "w") as lf: r = subprocess.call([sys.executable] + args, cwd=work, env=env, stdout=lf, stderr=subprocess.STDOUT)
         log(f"{name}: rc {r}"); return r == 0
-    if land: run([os.path.join(TOOLS, "armorfaces.py"), land, ",".join(meshes), tmpv], "armorfaces")
+    run([os.path.join(TOOLS, "armorfaces.py"), land or "-", ",".join(meshes), tmpv, odir], "armorfaces")
     run([os.path.join(TOOLS, "vehsize.py"), odir, os.pathsep.join(meshes), tmpv], "vehsize")
     run([os.path.join(TOOLS, "vehphys.py"), odir, tmpv], "vehphys")   # v59: air / sea controls + physics (USER 2026-11-03: automatic per mod)
     J = json.load(open(tmpv))
@@ -73,9 +83,21 @@ def main():
     # stationary guns (game part of guns.py; an empty level folder for its map part)
     empty = os.path.join(work, "nolevel"); os.makedirs(empty, exist_ok=True)
     run([os.path.join(TOOLS, "guns.py"), odir, empty, os.path.join(work, "guns.json"), os.path.join(work, "guns_map.json")], "guns")
-    json.dump(J, open(outs["vehicles"], "w"), indent=1, sort_keys=True)
-    json.dump(Wg, open(outs["weapons"], "w"), indent=1, sort_keys=True)
-    if os.path.exists(os.path.join(work, "guns.json")): shutil.copy2(os.path.join(work, "guns.json"), outs["guns"])
+    if os.path.exists(os.path.join(work, "guns.json")): shutil.copy2(os.path.join(work, "guns.json"), outs["guns"] + ".tmp"); os.replace(outs["guns"] + ".tmp", outs["guns"])
+    # s8t488: damage of the attack materials seat weapons carry that have no row in the damage table (0 = a dummy: deploy items, mine layers), and what no step could measure
+    J["att_damage"] = {a: md.get(a) for a in sorted({str(w.get("att_direct")) for v in J["vehicles"].values() for s in v.get("seats") or [] for w in s.get("weapons") or []}) if a not in (J.get("damage") or {})}
+    import modcheck
+    try: est_ = modcheck.fill(J); log(f"estimated {len(est_)}: " + ", ".join(f"{k} {f} < {n}" for k, f, n in est_[:20]))
+    except Exception as e_: log(f"modcheck.fill failed {e_!r}")
+    put(Wg, outs["weapons"]); put(J, outs["vehicles"])
+    af = os.path.join(work, "airframes.json")   # s8t488: aircraft outlines at every build, the live file replaced only when they changed (its time stamp is in every map's taxi signature)
+    if run([os.path.join(TOOLS, "airframe.py"), mod, af], "airframe"):
+        afl = os.path.join(HERE, f"airframes_{mod}.json")
+        try: same_ = open(af, "rb").read() == open(afl, "rb").read()
+        except OSError: same_ = False
+        if not same_: shutil.copy2(af, afl + ".tmp"); os.replace(afl + ".tmp", afl); log("airframes changed")
+    try: modcheck.report(HERE, mod, work, J, log)
+    except Exception as e_: log(f"modcheck.report failed {e_!r}")
     st = {"gen": GEN_VER, "sources": sg, "sources_crc": sgc, "mod": mod,   # s8t345: crc32 per archive (gamefs.sig_same)
  "chain": [os.path.basename(c) for c in chain], "vehicles": len(J.get("vehicles", {})), "items": len(J.get("items", {})),
           "weapons": len([k for k in Wg if not k.startswith("_")]), "critical": nc, "seconds": round(time.time() - t0)}

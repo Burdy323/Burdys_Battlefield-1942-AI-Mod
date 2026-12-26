@@ -1,38 +1,28 @@
 # Body-clearance post-pass [D]: node flag 32 = some collision triangle closer than BODY_R to the soldier's axis at knee/waist/chest
-# height above the node (soldier half width 0.29 m, REFERENCE 3.3). Reads nav_bld.bin, rewrites it with the flag.
-import sys, os, math, time, struct, zlib, array, pickle, collections
+# height above the node (soldier half width 0.29 m, REFERENCE 3.3). Reads nav_bld.bin, rewrites it with the flag. s8t441: in batches on several processes (305 s -> seconds, same flags).
+import sys, os, time, struct, zlib, pickle
 import numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import worldnav, navgraph
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fastgeo, workers
 BODY_R = 0.30; HS = (0.5, 1.0, 1.5)
-def closest_pt(p, A, B, C):
-    """Ericson closest point on triangles (vectorized) -> distances."""
-    ab, ac, ap = B - A, C - A, p - A; d1 = (ab * ap).sum(1); d2 = (ac * ap).sum(1)
-    bp = p - B; d3 = (ab * bp).sum(1); d4 = (ac * bp).sum(1); cp = p - C; d5 = (ab * cp).sum(1); d6 = (ac * cp).sum(1)
-    va = d3 * d6 - d5 * d4; vb = d5 * d2 - d1 * d6; vc = d1 * d4 - d3 * d2
-    den = va + vb + vc; den = np.where(np.abs(den) < 1e-12, 1e-12, den); v = vb / den; w = vc / den
-    res = A + ab * v[:, None] + ac * w[:, None]
-    def put(m, val):
-        nonlocal res; res = np.where(m[:, None], val, res)
-    m = (vc <= 0) & (d1 >= 0) & (d3 <= 0); t = d1 / np.where(np.abs(d1 - d3) < 1e-12, 1e-12, d1 - d3); put(m, A + ab * t[:, None])
-    m = (vb <= 0) & (d2 >= 0) & (d6 <= 0); t = d2 / np.where(np.abs(d2 - d6) < 1e-12, 1e-12, d2 - d6); put(m, A + ac * t[:, None])
-    m = (va <= 0) & ((d4 - d3) >= 0) & ((d5 - d6) >= 0); t = (d4 - d3) / np.where(np.abs((d4 - d3) + (d5 - d6)) < 1e-12, 1e-12, (d4 - d3) + (d5 - d6)); put(m, B + (C - B) * t[:, None])
-    put((d1 <= 0) & (d2 <= 0), A); put((d3 >= 0) & (d4 <= d3), B); put((d6 >= 0) & (d5 <= d6), C)
-    return np.linalg.norm(res - p, axis=1)
-objfile, store, hm, binf = sys.argv[1:5]
-objs, tris, owner, zones, T = worldnav.build(objfile, pickle.load(open(store, 'rb')), open(hm, 'rb').read())
-lo = tris.min(1); hi = tris.max(1); bk = collections.defaultdict(list)
-for k in range(len(tris)):
-    for i in range(int(math.floor(lo[k, 0] - BODY_R)), int(math.floor(hi[k, 0] + BODY_R)) + 1):
-        for j in range(int(math.floor(lo[k, 2] - BODY_R)), int(math.floor(hi[k, 2] + BODY_R)) + 1): bk[(i, j)].append(k)
-bk = {k: np.array(v) for k, v in bk.items()}
-G = navgraph.NavGraph(binf); flags = bytearray(G.flags); n32 = 0; t0 = time.time()
-for k in range(G.n):
-    x, y, z = G.p(k); ks = bk.get((int(math.floor(x)), int(math.floor(z))))
-    if ks is None: continue
-    sel = ks[(lo[ks, 1] < y + max(HS) + BODY_R) & (hi[ks, 1] > y + min(HS) - BODY_R)]
-    if not len(sel): continue
-    A, B, C = tris[sel, 0], tris[sel, 1], tris[sel, 2]
-    if any((closest_pt(np.array([x, y + h, z]), A, B, C) < BODY_R).any() for h in HS): flags[k] |= 32; n32 += 1
-print('nodes', G.n, 'body-tight (flag 32)', n32, '%.0f s' % (time.time() - t0))
-raw = zlib.decompress(open(binf, 'rb').read()); n = G.n; off = 17 + 12 * n
-raw = raw[:off] + bytes(flags) + raw[off + n:]; open(binf, 'wb').write(zlib.compress(raw, 6))
+_G = None
+def _init(tris): global _G; _G = fastgeo.Tris(tris, BODY_R)
+def _tight(P):
+    """bool per node (x, y, z)"""
+    G = _G; bad = np.zeros(len(P), bool); f = lambda v: np.floor(v).astype(np.int64)
+    for s in range(0, len(P), 4000):
+        p = P[s:s + 4000]; q, t = G.at(f(p[:, 0]), f(p[:, 2])); m = (G.lo[t, 1] < p[q, 1] + max(HS) + BODY_R) & (G.hi[t, 1] > p[q, 1] + min(HS) - BODY_R); e = BODY_R + 1e-6
+        for a in (0, 2): m &= (G.lo[t, a] < p[q, a] + e) & (G.hi[t, a] > p[q, a] - e)   # its box farther away than BODY_R: the triangle is too
+        q, t = q[m], t[m]; b = np.zeros(len(p), bool)
+        for h in HS:
+            m = (G.lo[t, 1] < p[q, 1] + h + e) & (G.hi[t, 1] > p[q, 1] + h - e); qq, tt = q[m], t[m]
+            if len(qq): w = p[qq]; w[:, 1] = w[:, 1] + h; b[qq[fastgeo.point_tri(w, G.A[tt], G.B[tt], G.C[tt]) < BODY_R]] = True
+            m = ~b[q]; q, t = q[m], t[m]
+        bad[s:s + 4000] = b
+    return bad
+if __name__ == "__main__":
+    import worldnav
+    objfile, store, hm, binf = sys.argv[1:5]; t0 = time.time(); objs, tris, owner, zones, T = worldnav.build(objfile, pickle.load(open(store, 'rb')), open(hm, 'rb').read())
+    raw = zlib.decompress(open(binf, 'rb').read()); assert raw[:5] == b'BFNV1'; n = struct.unpack_from('<i', raw, 5)[0]; P = np.frombuffer(raw, '<f4', 3 * n, 17).reshape(n, 3).astype(float); off = 17 + 12 * n
+    J = [P[k:k + 20000] for k in range(0, n, 20000)]; nw = workers.count(len(J)); bad = np.concatenate(list(workers.run(_tight, J, nw, _init, (np.asarray(tris, float),)))) if n and len(tris) else np.zeros(n, bool)
+    flags = np.frombuffer(raw, np.uint8, n, off) | (bad * np.uint8(32)); print('nodes', n, 'body-tight (flag 32)', int(bad.sum()), '%.0f s' % (time.time() - t0), 'processes', nw)
+    fastgeo.passing(binf).write(zlib.compress(raw[:off] + flags.tobytes() + raw[off + n:], 1))   # level 1: navstep, the last of the three, packs it tight

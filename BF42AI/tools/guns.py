@@ -11,11 +11,12 @@ def _num(v):
     m = re.match(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?', v); return float(m.group(0)) if m else 0.0   # s8t418: EoD e_SmokeIdleDark 'setPosition -/0.0/-30' - a bare '-' is 0 (atof), as in the other tools
 def vec(s): return [_num(v) for v in s.split('/')]   # v53: Tobruk ObjectSpawns has '0.0884857s' (leading number kept)
 def parse_objects(root):
+    import objfiles   # s8t441: a folder or <folder>.pack
     T = {}; cur = None; last_child = None
-    for dp, _, fs in os.walk(root):
+    for dp, _, fs in objfiles.walk(root):
         for f in fs:
             if not f.lower().endswith('.con'): continue
-            for line in open(os.path.join(dp, f), encoding='latin1'):
+            for line in objfiles.open_(os.path.join(dp, f)):
                 p = line.split()
                 if not p or p[0].lower() == 'rem': continue
                 k = p[0].lower()

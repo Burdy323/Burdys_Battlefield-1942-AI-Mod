@@ -40,6 +40,7 @@ MINE_OWNROUTE_M = 8.0   # [D] v59z26 (offline sim, both Stalingrad runs: 2 Sovie
 OWNPATH_TICK_MS = 12.0   # [D] v59z138: own planner-path A* time per brain tick, all engineers together (sim Hellendoorn s8t222: 3000
 #   expansions per call cost 50-80 ms and stood in 2 SLOW loops (0.20 / 0.24 s) while 131 paths were built)
 OWNPATH_EXP = 3000   # [D] v59z26: tank-map A* expansions per want_mine call while the own planner paths are built
+OWNPATH_FLY = 12   # [D] s8t442: own-path searches at the route helpers at the same time
 MINE_SPAWN_CLEAR_M = 55.0   # [D] v52g: no own mines within this of a vehicle spawner (v59z63: any team, 40 -> 55 m) (s6t4: team-2 mines 25-30 m from its tank spawners)
 DISARM_SEEK_M, DISARM_MAX_S, DISARM_WORK_S, DISARM_CROUCH_S = 40.0, 45.0, 8.0, 3.0   # [D] v52b
 # [D] v52c (USER 2026-11-01): an OWN mine is disarmed only when it is in the way of a crewed friendly vehicle: the mine lies in a corridor ahead
@@ -233,6 +234,8 @@ def shiprep_men(ctx, root, now, skip=None):
     for j, a in list((ctx.__dict__.get("shiprep") or {}).items()):
         if j != skip and a[0] == root and now - a[1] < SHIPREP_JOB_S: out.add(j)
     return out
+from . import legsight   # s8t493
+from . import vehalert as _va   # s8t494
 from . import itemuse
 # s8t432 MINEWAY, the engineer's side (USER 2026-12-12 Wake test: 'the axis engineers should remove the mines so the tanks can advance', facts and the
 # vehicle's side at brainlib/mineway.py). RULE [D] (switch mineway): a mine a vehicle asked for (ctx.mine_clear) is disarmed whatever way the vehicle
@@ -255,6 +258,10 @@ except Exception: MINEBRAVE_ON = True
 try: MINEKEEP_ON = _sw32b.flag("minekeep", True)
 except Exception: MINEKEEP_ON = True
 ASK_SEEK_M, ASK_GROW_MPS, ASK_MEN, ASK_AGAIN_S, KEEP_CPS, ASK_ARRIVE_M = 160.0, 10.0, 2, 60.0, 4, 3.0
+
+from . import switches as _sw506e
+NOPATHNOTE_ON = _sw506e.flag("nopathnote", True)   # s8t506: two repair walks without a path -> the team leaves that vehicle alone for REPAIR_FAIL_S
+
 
 class Engineer:
     def __init__(self, ctx, veh, items, weapons, nav, mover, perc, hits, cps, fm):
@@ -331,7 +338,19 @@ class Engineer:
             st = self._opaths[t] = {"keys": keys, "todo": [k for k in keys if k not in cache], "job": None, "jk": None, "sig": sig}
         cache = self.__dict__.setdefault("_opcache", {})
         tk_ = getattr(self, "_optick", None); spent_ = tk_[1] if (tk_ is not None and now is not None and tk_[0] == now) else 0.0
-        t0_ = time.perf_counter()
+        t0_ = time.perf_counter(); rc_ = getattr(vn, "rc", None); fly = st.setdefault("fly", [])
+        if fly or (rc_ is not None and rc_.ready()):   # s8t442 SECONDCORE: OWNPATH_FLY paths at once at the route helpers, behind the vehicles' own routes (one a call would be one per 2 s)
+            for q_ in list(fl_ for fl_ in fly):
+                k, j = q_
+                if vn.step(j, 1): cache[k] = list(j["path"]) if j["path"] else None; fly.remove(q_)
+                elif j.get("loc") and st["job"] is None: st["job"], st["jk"] = j, k; fly.remove(q_)   # the helper is gone: on with it here
+            while st["todo"] and st["job"] is None and len(fly) < OWNPATH_FLY and rc_ is not None and rc_.ready():
+                k = st["todo"].pop()
+                if k in cache: continue
+                j = vn.start(*k)
+                if j is None: cache[k] = None; continue
+                j["low"] = True; vn.step(j, 1); fly.append((k, j))
+            if fly and st["job"] is None: return None
         while budget > 0 and (st["job"] is not None or st["todo"]) and spent_ + (time.perf_counter() - t0_) * 1000.0 < OWNPATH_TICK_MS:
             if st["job"] is None:
                 k = st["todo"].pop()
@@ -339,11 +358,12 @@ class Engineer:
                 st["job"] = vn.start(*k); st["jk"] = k
                 if st["job"] is None: cache[k] = None; continue
             j = st["job"]; n0 = j["n"]; done = vn.step(j, min(budget, 300)); budget -= max(1, j["n"] - n0)   # v59z138: 300-step chunks (time cap)
+            if not done and j.get("rid") is not None: break   # s8t442: the route helper has it
             if done:
                 cache[st["jk"]] = list(j["path"]) if j["path"] else None
                 st["job"] = None
         if now is not None: self._optick = (now, spent_ + (time.perf_counter() - t0_) * 1000.0)
-        if st["job"] is not None or st["todo"]: return None
+        if st["job"] is not None or st["todo"] or fly: return None
         if "paths" not in st: st["paths"] = [cache[k] for k in st["keys"] if cache.get(k)]
         if not st.get("logged"): st["logged"] = True; self.ctx.log(f"MINEPATHS team {t}: {len(st['paths'])} own planner paths")
         return st["paths"]
@@ -408,7 +428,7 @@ class Engineer:
             if not p: return "nopath"
             pl["goal"] = goal; pl["path"] = p
         pth = pl["path"]
-        while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < WALK_WP_M: pth.pop(0)
+        legsight.follow(self.nav, i, b, pl, pth, WALK_WP_M, now, self.ctx)   # s8t493 LEGSIGHT
         if not pth: return "arrived"
         pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; self.mover.step(i, b, pl, now); return "moving"
     def press(self, i, pl, now, kind, tgt):
@@ -632,6 +652,7 @@ class Engineer:
         # v53l: outside the front cone (EXP_FRONT_DEG) and the approach goes round the flank to the rear (step_exp)
         n = math.hypot(v["fx"], v["fz"]) or 1.0; off = math.degrees(math.acos(max(-1.0, min(1.0, ((b["x"] - v["x"]) * v["fx"] + (b["z"] - v["z"]) * v["fz"]) / (n * max(d, 0.1))))))
         if off < EXP_FRONT_DEG and not empty: self.ctx.inc("vexp_front_arc"); return False
+        if not empty and not _va.charge_ok(self.ctx, getattr(self.veh, "data", None), v, b, d, now): self.ctx.inc("vexp_gun_arc"); return False   # s8t494 SATGUN
         c = self.claim.get(v["root"])
         if c is not None and c != i and c in self.ctx.plan and self.ctx.plan[c].get("state") == "VEXP": return False
         self.claim[v["root"]] = i
@@ -767,6 +788,7 @@ class Engineer:
         n = math.hypot(v["fx"], v["fz"]) or 1.0; off = math.degrees(math.acos(max(-1.0, min(1.0, ((b["x"] - v["x"]) * v["fx"] + (b["z"] - v["z"]) * v["fz"]) / (n * max(d, 0.1))))))
         cone = self.gun_cone(v, d) if static else EXP_FRONT_DEG
         if off < cone and not empty: self.ctx.inc("vexp_front_arc"); return False
+        if not static and not empty and not _va.charge_ok(self.ctx, getattr(self.veh, "data", None), v, b, d, now): self.ctx.inc("vexp_gun_arc"); return False   # s8t494 SATGUN: the gun, not the hull
         self.claim[v["root"]] = i; rad = inf.get("radius") or 12.0; fuse = inf.get("fuse") or 9.0
         self.ctx.plan[i] = dict(state="VEXP", root=v["root"], t0=now, ph="approach", ix=ix, packs=[], thrown=0, hp0=v["hp"], vname=v["name"], timed=True,
                                 item=nm, cls=inf["cls"], fuse=fuse, rad=rad, n=n_, static=static, empty=empty, crumbs=[], dodge_own=True,
@@ -986,7 +1008,11 @@ class Engineer:
                 pl["nrot"] = pl.get("nrot", 0) + 1; pl["udir"] = (-uz_, ux_); pl["path"] = None; pl["ostand"] = None; ctx.inc("repair_objective_side"); return
             if r == "nopath" and OBJSTAND_ON and pl.get("objective") and pl.get("opush", 0) < OBJSTAND_PUSHES:   # s8t400 OBJSTAND: farther out, all sides again
                 pl["opush"] = pl.get("opush", 0) + 1; pl["nrot"] = 0; pl["udir"] = (dx / n, dz / n); pl["path"] = None; pl["ostand"] = None; ctx.inc("repair_objective_push"); return
-            if r == "nopath": return self._end(i, pl, now, "nopath")
+            if r == "nopath":
+                if NOPATHNOTE_ON and not pl.get("objective"):   # s8t506: Broodseinde - 36 tries of 6 men in 2 minutes on one trench gun nobody can walk to
+                    k_ = (v["root"], self.team(i)); q_ = self.__dict__.setdefault("_npn", {}); n_, t_ = q_.get(k_, (0, -1e9)); n_ = n_ + 1 if now - t_ < REPAIR_FAIL_S else 1; q_[k_] = (n_, now)
+                    if n_ >= 2: self.norepair[k_] = now; ctx.inc("repair_nopath_note")
+                return self._end(i, pl, now, "nopath")
             if inhull_ and (r == "arrived" or n <= sm + 0.5): ctx.inc("repair_craft_outside_inhull"); return   # review: no repair from inside the hull - out first
             if r == "arrived" or n <= sm + 0.5:
                 pl["ph"] = "work"; pl["tw"] = now; pl["gain_t"] = now; pl["wpos"] = (v["x"], v["z"]); ctx.set_pose(i, "stand"); ctx.inc("repair_arrived")
@@ -1179,6 +1205,8 @@ class Engineer:
                 pl["ph"] = "throw"; pl["tt"] = now; pl["next"] = now; ctx.inc("vexp_reached"); ctx.inc("vexp_timed_reached"); ctx.send(f"ctl {i} 0 0 {CTL_MS} 0 0")
                 if pl.get("crouch_on"): ctx.set_pose(i, "stand"); pl["crouch_on"] = False
                 return
+            if not pl["static"] and not pl.get("empty") and now - pl["t0"] > 0.7 and not _va.charge_ok(ctx, getattr(self.veh, "data", None), v, b, d, now):   # s8t494 SATGUN: its gun turned on him
+                ctx.inc("vexp_gun_turned"); return self._end(i, pl, now, "gun turned on him", cool=3.0)
             n = math.hypot(v["fx"], v["fz"]) or 1.0
             if pl["static"]:   # straight in: outside the gun's cone already (want_timed), the line keeps that angle
                 ux, uz = (b["x"] - v["x"]) / max(d, 0.1), (b["z"] - v["z"]) / max(d, 0.1)

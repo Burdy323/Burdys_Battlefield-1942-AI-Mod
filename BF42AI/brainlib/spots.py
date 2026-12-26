@@ -26,6 +26,8 @@ class Spots:
         self.cell = {}
         for k in range(self.n): self.cell.setdefault((int(self.xyz[3 * k] // 4), int(self.xyz[3 * k + 2] // 4)), []).append(k)
         self.bad = set()   # spots whose live view ray failed (this run)
+        self.up = set()   # s8t510 WINPOSE: (spot, sector) where a crouching man sees nobody (this run)
+        self.shut = set()   # s8t510 WINSHOT: (spot, sector) the rifle does not shoot out of (this run)
 
     def p(self, k): return self.xyz[3 * k], self.xyz[3 * k + 1], self.xyz[3 * k + 2]
     def dist(self, k, h, b): return self.d[(k * self.nh + h) * self.nb + b % self.nb] * self.unit
@@ -36,10 +38,14 @@ class Spots:
             for cz in range(int((z - r) // 4), int((z + r) // 4) + 1): out += self.cell.get((cx, cz), ())
         return out
 
+    def sector(self, brg): return int(round((brg % 360.0) / (360.0 / self.nb))) % self.nb
+
     def window(self, k, brg):
         """-> pose 'crouch' / 'stand' whose eyes see and torso is covered toward bearing brg, else None (crouch first: smaller target)"""
-        s = int(round((brg % 360.0) / (360.0 / self.nb))) % self.nb
+        s = self.sector(brg)
+        if (k, s) in self.shut: return None   # s8t510 WINSHOT
         for pose, he, ht in (("crouch", 2, 3), ("stand", 0, 1)):
+            if pose == "crouch" and (k, s) in self.up: continue
             if min(self.dist(k, he, s - 1), self.dist(k, he, s), self.dist(k, he, s + 1)) >= VIEW_M and self.dist(k, ht, s) <= COVER_M: return pose
         return None
 
@@ -78,6 +84,8 @@ def attach_doors(sp, G, nav, ctx=None):
     DOOR_R cells (1: t97j bot20 left through an 'entry' node 2.25 m from its open cell, beyond the wall, at r 2). Spots whose piece has no street door (offline: 1826 of 21368) go into sp.bad for the whole run (never picked). Sets
     sp.lab (node -> piece, -1 on bridges), sp.doors (piece -> [(node, x, y, z)]) for bwalk's doorway-first approach. ~0.5 s at start."""
     import array as _a
+    from . import doorcells
+    dc = getattr(G, "doorcells", None)   # s8t441 DOORCHECK: way-in points behind a wall are no street doors
     F, BR = G.flags, G.bridge; lab = _a.array('i', [-1]) * G.n; doors = []
     for s in range(G.n):
         if lab[s] >= 0 or BR[s]: continue
@@ -86,7 +94,7 @@ def attach_doors(sp, G, nav, ctx=None):
             u = st.pop()
             if F[u] & 2:
                 x, y, z = G.p(u)
-                if nav.open_k(x, z, DOOR_R) is not None: d.append((u, x, y, z))
+                if doorcells.cell(dc, nav, u, x, z, DOOR_R) is not None: d.append((u, x, y, z))
             for w in G.nbrs(u):
                 if lab[w] < 0 and not BR[w]: lab[w] = c; st.append(w)
         doors.append(d)

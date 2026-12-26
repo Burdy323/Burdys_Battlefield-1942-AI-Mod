@@ -127,11 +127,12 @@ def template_types(odir, names):
     (objects/.../<Name>/objects.con), then every file (TYPE_SCAN_S at most)"""
     import re
     want = {n for n in names if n}; out = {}
-    if not odir or not os.path.isdir(odir) or not want: return out
+    import objfiles   # s8t441: a folder or <folder>.pack
+    if not odir or not objfiles.isdir(odir) or not want: return out
     rx = re.compile(rb"(?im)^\s*ObjectTemplate\.create\s+(\w+)\s+(\S+)")
 
     def scan(p):
-        try: b = open(p, "rb").read()
+        try: b = objfiles.data(p)
         except OSError: return
         bl = b.lower()
         if not any(w.encode("latin1") in bl for w in want - set(out)): return
@@ -139,7 +140,7 @@ def template_types(odir, names):
             n = m.group(2).decode("latin1").lower()
             if n in want and n not in out: out[n] = (m.group(1).decode("latin1"), os.path.relpath(p, odir))
     files = []
-    for dp, _, fs in os.walk(odir):
+    for dp, _, fs in objfiles.walk(odir):
         for f in fs:
             if f.lower().endswith(".con"): files.append(os.path.join(dp, f))
     for p in files:
@@ -340,6 +341,7 @@ def main():
                 lo, hi = float(yw.get("min", -70.0) if yw.get("min") is not None else -70.0), float(yw.get("max", 70.0) if yw.get("max") is not None else 70.0)
                 full = yw.get("min") is not None and yw.get("max") is not None and (abs(hi - lo) < 0.5 or hi - lo >= 359.0)
                 if full: lo, hi = -185.0, 185.0
+                if p.get("arc"): direct, ind = False, True   # s8t502 HOWITZER (brainlib/howitzer.py): a barrel that cannot be laid level fires over the ground
                 rmin, rmax = range_for(p)
                 w0 = max(st["weapons"], key=lambda w: float(w.get("velocity") or 0.0)); gm = w0.get("gravity_mod")
                 t_ = int(ts) if ts in ("1", "2") else 0

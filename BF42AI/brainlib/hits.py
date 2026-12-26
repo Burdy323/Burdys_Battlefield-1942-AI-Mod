@@ -22,6 +22,12 @@ try:
     from . import switches as _sw45; HUMANPID_ON = _sw45.flag("humanpid", True)
 except Exception: HUMANPID_ON = True
 
+# s8t506 HITVEH. FACT [V 14 server rounds]: 'hits by inf / veh / ?' had 0 by vehicles in 4360 hits, while the vehicle gunners counted 516 of their own: a man in a seat is kind 2 too. So the classes air / armor / ship never came
+# up: the rule below never held for planes with a bot at the stick, a tank's kill counted as infantry in the learned approaches. RULE [D] (switch hitveh): a shooter in a seat = his vehicle's class. 0 = as before
+try:
+    from . import switches as _sw506t
+    HITVEH_ON = _sw506t.flag("hitveh", True)
+except Exception: HITVEH_ON = True
 INF_IGNORE_AIR = True   # v59z117 (USER 2026-11-17): soldiers on foot do not react to planes - see Hits.foot_hit; bf42brain sets it from switch inf_air
 class Hits:
     def __init__(self, ctx, items):
@@ -86,6 +92,8 @@ class Hits:
             raw = bytes.fromhex(p[3])
             if struct.unpack_from("<I", raw, 0)[0] != PLAYER_VT: return
             pid, team = struct.unpack_from("<I", raw, 0x70)[0], struct.unpack_from("<I", raw, 0xAC)[0]
+            ro_ = self.ctx.__dict__.get("rowown")   # s8t509 ROWOWN: a dead man's old body belongs to somebody else by now
+            if ro_ is not None and ro_.foreign(i, pid): self.ctx.inc("rowown_peek"); return
             for k in [k for k, b in self.pid.items() if b == i]: self.pid.pop(k)
             old = self.team.get(i)
             if old is not None and old != team:                  # v40g: a bot index changing team (index reuse after respawn? UNVERIFIED)
@@ -163,7 +171,7 @@ class Hits:
             if vi0 is None: return   # s8t347: a person row goes on (last_hit / splash threat / kill credit like any soldier row)
         if st in (1, 2): self.ctx.inc(f"hits_team{st}")
         owner = int(hx[8 * 0x48:8 * 0x48 + 8], 16); i = self.pid.get(owner)
-        kind = "?" if i is None or i not in self.ctx.bots else ("inf" if self.ctx.bots[i]["kind"] == 2 else "veh")   # v32c (user 19:20: vehicles kill most)
+        kind = "?" if i is None or i not in self.ctx.bots else ("inf" if self.ctx.bots[i]["kind"] == 2 and not (HITVEH_ON and self.ctx.bots[i].get("veh") not in (None, "0x00000000", "0")) else "veh")   # v32c (user 19:20: vehicles kill most)
         if kind == "veh":   # v59z55 (USER s8t107: do planes / tanks change fights?): the shooter's vehicle class -> air / armour / ship / veh
             vt_ = getattr(self, "vtype_of", None)
             vc_ = vt_(self.ctx.bots[i].get("veh")) if vt_ is not None else None

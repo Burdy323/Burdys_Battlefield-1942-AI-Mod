@@ -9,6 +9,7 @@ usage: python3 buildnav3.py <level dir> <out nav_<level>.bin> [margin_m]"""
 import sys, os, json, struct, array
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from conpos import pos3   # v59z137
 import numpy as np
+import navio   # s8t501: walking maps, packed or not
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pathmap import load
@@ -117,7 +118,7 @@ meta = {'x0': X0, 'z0': Z0, 'w': w, 'h': hh, 'box_ver': 2, 'cps': {k: [v[0], v[1
         'cp_modes': {k: _CPM['modes'][k] for k in order},   # s8t347
         'src': 'tools/buildnav3.py (v53) Infantry1Level0Map.raw, ControlPoints of every mode (s8t347 cp_modes); fields = walking COST with wall penalty, dist_order = metric'}
 hdr = json.dumps(meta).encode()
-with open(outp, 'wb') as f:
+with navio.create(outp) as f:
     f.write(struct.pack('<I', len(hdr))); f.write(hdr); f.write(grid.tobytes())
     for name in order: f.write(fc[name].tobytes())
     for name in order: f.write(fm[name].tobytes())

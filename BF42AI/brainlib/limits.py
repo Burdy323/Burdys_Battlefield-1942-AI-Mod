@@ -21,10 +21,13 @@ KEEP_N = 400                               # [D] samples kept per list
 
 class Limits:
     def __init__(self, ctx, here, mod, log=None):
-        self.ctx = ctx; self.log = log or ctx.log; self.mod = mod or "bf1942"; self.path = os.path.join(here, "learned_limits.json")
+        self.ctx = ctx; self.log = log or ctx.log; self.mod = (mod or "bf1942").lower(); self.path = os.path.join(here, "learned_limits.json")
         try: d = json.load(open(self.path))
         except (OSError, ValueError): d = {}
         if not isinstance(d, dict): d = {}
+        for m in [m for m in d if m != m.lower() and isinstance(d[m], dict)]:   # s8t509: 'BF1942' / 'bf1942', 'EoD' / 'EOD' were kept apart - one mod, one entry
+            o, e = d.pop(m), d.setdefault(m.lower(), {}); e["kit"] = ((o.get("kit") or []) + (e.get("kit") or []))[-KEEP_N:]; g = e.setdefault("gun", {})
+            for k, v in (o.get("gun") or {}).items(): g[k] = (v + (g.get(k) or []))[-KEEP_N:]
         self.all = d; self.d = d.setdefault(self.mod, {}); self.d.setdefault("kit", []); self.d.setdefault("gun", {})
         self._kr = None; self.dirty = False
         kr = self.kit_reach(None)

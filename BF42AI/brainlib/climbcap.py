@@ -15,6 +15,12 @@ try:
     ON = _sw.flag("climbcap", True)
 except Exception: ON = True
 BINS = (19.0, 23.0, 26.0, 29.0, 33.0); CLIMB_M, LEAD_M, SLIDE_S, SLIDE_N, KEEP_S = 8.0, 4.0, 2.5, 2, 7.0
+# s8t509 CLIMBPROOF. FACT [V climb_learned.json / hill_learned.json]: two failures closed every slope from there on for a type on all maps - M19 (318 m driven uphill at 20 deg and more, 3.3 m/s), T34-85 (115 m), Hanomag (104 m) and four more;
+# the failures of one round came from one jammed place. RULE [D] (switch climbproof): failures within PLACE_M of one another count once a round; a type that has driven HILL_M metres uphill at 20 deg or more at HILL_V m/s or more (hillspeed.py) has no
+# limit below 26 deg; a failure counts FADE less at every start, so an old limit is tried again some day.
+PLACE_M, HILL_M, HILL_V, FADE = 30.0, 50.0, 1.5, 0.97
+try: PROOF_ON = _sw.flag("climbproof", True)
+except Exception: PROOF_ON = True
 SEED = {"v-100": [[4, 2], [3, 1], [0, 2], [0, 2], [0, 0]]}   # [V the replays, see above]
 
 
@@ -24,19 +30,25 @@ class Steep(set):
 
 class ClimbCap:
     def __init__(self, crew, here):
-        self.c = crew; self.path = os.path.join(here, "climb_learned.json"); self.n = {k: [list(q) for q in v] for k, v in SEED.items()}; self.tr = {}; self.g = {}; self.vn = None; self.dirty = False; self.t_save = time.time(); self.said = set()
+        self.c = crew; self.path = os.path.join(here, "climb_learned.json"); self.n = {k: [list(q) for q in v] for k, v in SEED.items()}; self.tr = {}; self.g = {}; self.vn = None; self.dirty = False; self.t_save = time.time(); self.said = set(); self.pl = []
         try:
             for k, v in (json.load(open(self.path, encoding="utf-8")).get("types") or {}).items():
-                if len(v) == len(BINS): self.n[str(k)] = [[float(a), float(b)] for a, b in v]
+                if len(v) == len(BINS): self.n[str(k)] = [[float(a), float(b) * (FADE if PROOF_ON else 1.0)] for a, b in v]
         except (OSError, ValueError, TypeError, AttributeError): pass
     def cap(self, name):
         """-> the slope (deg) template name cannot climb, or None"""
         r = self.n.get((name or "").lower())
         if not ON or r is None: return None
+        up_ = PROOF_ON and self.proven(name)
         for i, b in enumerate(BINS):
+            if up_ and b < 26.0: continue   # s8t509 CLIMBPROOF
             s = sum(q[1] for q in r[i:]); u = sum(q[0] for q in r[i:])
-            if r[i][1] >= 1 and s >= SLIDE_N and s > u and r[i][1] > r[i][0]: return b
+            if r[i][1] >= (0.7 if PROOF_ON else 1) and s >= SLIDE_N * (0.7 if PROOF_ON else 1.0) and s > u and r[i][1] > r[i][0]: return b
         return None
+    def proven(self, name):
+        """s8t509 CLIMBPROOF: this type has driven up ground of 20 deg and more at a fair speed (hill_learned.json, measured every round)"""
+        r = (getattr(getattr(self.c, "hill", None), "n", None) or {}).get((name or "").lower())
+        return bool(r) and r[-1][1] >= HILL_M and r[-1][1] >= HILL_V * r[-1][0]
     def grade(self, k):
         """the slope (deg) of vehicle map cell k over +-1 cell"""
         g = self.g.get(k)
@@ -56,6 +68,7 @@ class ClimbCap:
         def f(k):
             if k not in br and gr(k) >= cap: S.add(k); return None
             return ex(k) if ex else 0.0
+        if ex is None or getattr(ex, "d", None) is not None: f.d = ("steep", cap, getattr(ex, "d", None))   # s8t442 SECONDCORE
         self.c.ctx.inc("climbcap_plans")
         return f, S
     def sample(self, r_, v, x, z, thr, now):
@@ -98,6 +111,10 @@ class ClimbCap:
             if g >= b: r = i
         return r
     def _add(self, v, i, what):
+        if what and PROOF_ON:   # s8t509: one place counts once a round
+            nm = (v.get("name") or "").lower()
+            if any(q[0] == nm and math.hypot(q[1] - v["x"], q[2] - v["z"]) < PLACE_M for q in self.pl): self.c.ctx.inc("climbcap_same"); return
+            self.pl.append((nm, v["x"], v["z"]))
         n = (v.get("name") or "").lower(); old = self.cap(n); self.n.setdefault(n, [[0.0, 0.0] for _ in BINS])[i][what] += 1.0; self.dirty = True; self.c.ctx.inc("climbcap_slide" if what else "climbcap_climb"); new = self.cap(n)
         if what and self.c.ctx.rn("climbcap_log") < 60: self.c.ctx.inc("climbcap_log"); self.c.ctx.log(f"CLIMBCAP {v.get('name')} at ({v['x']:.0f},{v['z']:.0f}) does not get up a {BINS[i]:.0f}+ deg slope ({self.n[n][i][0]:.0f} climbs, {self.n[n][i][1]:.0f} failures so far)")
         if new != old: self.c.ctx.log(f"CLIMBCAP {v.get('name')}: " + (f"ground of {new:.0f} deg and steeper is closed to its routes now" if new else "no slope is closed to it any more"))

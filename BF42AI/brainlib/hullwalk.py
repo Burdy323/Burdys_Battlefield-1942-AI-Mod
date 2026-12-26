@@ -10,6 +10,7 @@ for planes from the physics parts (main wing panels -> wing box, tail parts -> t
 default box. A boarding walk near the vehicle goes from corner to corner of the boxes (inflated by a soldier's radius) when the straight line
 crosses one, and an approach point inside a box moves out to the nearest edge."""
 import math
+from . import switches as _sw
 
 SOLDIER_R = 0.6            # [D] body radius + margin (m)
 DEF_HALF_W, DEF_HALF_L = 1.3, 3.0   # [D] a vehicle without footprint data
@@ -18,6 +19,16 @@ WING_TIP_EXTRA, WING_CHORD_BACK, WING_CHORD_FWD = 0.8, 1.4, 1.2   # [D] tip beyo
 TAIL_EXTRA_W, TAIL_BACK, TAIL_FWD = 1.0, 1.0, 1.0   # [D] tailplane beyond its control surfaces
 PLANE_VTS = ("VTFighter", "VTDiveBomber", "VTBomber", "VTLevelBomber", "VTTorpedoBomber")
 _cache = {}
+# s8t488 BOATHULL (USER 2026-12-21): the mod's data now holds every boat's own hull ('hull_box', tools/vehsize.py); the walk / swim round a landing-craft-type boat used
+# the Lcvp's 3.4 x 11 m or the default 2.6 x 6 m for all of them - a raft is 1.4 x 3, an Elco PT boat 5.7 x 18, a Daihatsu 3.6 x 14. Not for a boat over BOAT_MAX_L (an
+# LCT: men walk its deck, its own rules) nor one of the Lcvp's size (its hold lines are measured). Switch boathull
+BOATHULL_ON = _sw.flag("boathull", True)
+BOAT_MAX_L, BOAT_SAME_M = 24.0, 0.6
+def boat_box(d, lcvp=(-1.7, 1.7, -5.5, 5.5)):
+    """(x0, x1, z0, z1) of a small boat's own hull, None = keep the old box"""
+    hb = (d or {}).get("hull_box")
+    if not BOATHULL_ON or not hb or d.get("vtype") != "VTLcvp" or hb[3] - hb[2] > BOAT_MAX_L or all(abs(a - b) <= BOAT_SAME_M for a, b in zip(hb, lcvp)): return None
+    return tuple(float(q) for q in hb[:4])
 
 def boxes(d, vtype):
     """-> list of (xmin, xmax, zmin, zmax) in the vehicle frame, NOT inflated"""
@@ -46,6 +57,7 @@ def boxes(d, vtype):
             out.append((-tx, tx, tail_z - TAIL_BACK, tail_z + TAIL_FWD))
     elif fp and len(fp) == 4:
         out.append((float(fp[0]), float(fp[1]), float(fp[2]), float(fp[3])))
+    elif boat_box(d): out.append(boat_box(d))
     else:
         out.append((-DEF_HALF_W, DEF_HALF_W, -DEF_HALF_L, DEF_HALF_L))
     _cache[k] = out

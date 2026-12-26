@@ -21,6 +21,8 @@ vdrive); the stuck rule counts turning as moving (crew.stuck_check)."""
 import heapq, json, math, os
 from .core import occupied   # s8t347 (DLL v105s pcrew)
 from .core import wrap
+from . import slowmove as _slow500   # s8t500 SLOWMOVE
+from . import switches as _sw506v
 
 ON = True
 # response per kind [V fit309 / env309]: yf = full-lock yaw rate deg/s at low speed, ex = its exponent in |steer|, grip m/s2 used for arcs, sus = turn
@@ -54,6 +56,7 @@ BUMP_S = 15.0
 OBJ_KEEP_S, OBJ_R = 6.0, 0.9     # an object a feeler ray hit is avoided this long
 END_V = 1.5
 WAIT_VEH_S, WAIT_QUEUE_S = 1.5, 10.0
+SLOWLOOP_ON = _sw506v.flag("slowloop", True)   # s8t506: rule in loop
 LOOP_M, LOOP_S = 12.0, 18.0      # a vehicle that drives but stays within this far for this long gains no way
 G_LO, G_HI, G_MIN_N = 0.45, 1.6, 40   # turn gain per vehicle type: limits, ticks before it is used
 REF_EVERY_S = 0.03
@@ -71,9 +74,27 @@ REF_M, REF_WIN_M, REF_N, REF_CALLS = 45.0, 12.0, 1500, 40   # route legs this fa
 # the third loop of an APC / jeep held by vehicles is no VABANDON (switch roadclear).
 from . import switches as _sw
 SQUEEZE_ON = _sw.flag("vsqueeze", True)
+# s8t472 WRECKWALL (USER 2026-12-19 20:14 FH Alpenfestung pic 2: 'Can you make bots recognize vehicle wrecks and have them find a way around them or
+# otherwise, wait until they respawn if no way around them is possible? ... they can't see them and drive straight into said wrecks'). FACTS [V replay
+# 20261219-201410 + code]: an FH wreck stays a solid object 30 s (M4A1Sherman / Sherman105mm / M19), 35 s (M10), 20 s (GMC), 15 s (WillyMG) after its hp
+# reached 0 and the DLL keeps listing it (VEHS '... hp 0.0/100.0'); obstacles() skipped every vehicle that is not alive, so the arcs and the jam rules
+# never saw it. RULE [D]: a wreck is a standing empty hull (its real footprint, as SQUEEZE); held by the same wreck after one back-off / new route
+# round it, the vehicle waits where it is until the wreck is gone. Switch wreckwall.
+# s8t490 JAMTHERE (soak round 12-21 02:49 FH Goodwood [V]: supply truck bot42 backed off and drove up again 11 x in 70 s, 11 m from its goal, the flag Escoville: a Pak40 stands on it): held for the second time by
+# something that stands, next to the end of its way = it is there; it stays, and the rule 'parked at our point' lets the driver out
+JAMTHERE_ON = _sw.flag("jamthere", True); JAM_THERE_M = 14.0
+WRECKWALL_ON = _sw.flag("wreckwall", True)
 SQ_W_PAD, SQ_L_PAD = 0.15, 0.5
 try: JAMMUTUAL_ON = _sw.flag("jammutual", True)   # s8t425 (rule in jam())
 except Exception: JAMMUTUAL_ON = True
+# s8t462 QUEUEAHEAD (USER 2026-12-18 'Fix the jam'. FACT [V sim s462 2, 13:58:17-14:00:50 to the sim's end]: Shermans bot3 (1331.7,903.3) hd 54 and bot53
+# (1325,904) hd 90-100, 6.6 m apart at a beach edge (sea 0.17-0.41 m): bot3 stood 'vavoid' 2.5 min - the queue rule (vdrive_queue 16 -> 1354) took bot53 for the
+# one in front of it because both faced east (heading dot 0.75 > 0.3) though bot53 stood BEHIND it (-5 m along bot3's hull); bot53, which had bot3 in front,
+# waited WAIT_QUEUE_S, backed off and planned again into bot3 (VJAM x4)): the queue wait needs the other vehicle AHEAD along the way v drives (its centre in
+# front of v's centre along the hull, astern when v reverses); one behind or beside is a jam as any other (the higher root waits 4-6 s, the other backs off
+# and plans round it). 0 = as before
+try: QUEUEAHEAD_ON = _sw.flag("queueahead", True)
+except Exception: QUEUEAHEAD_ON = True
 RCLEAR_HOOK = _sw.flag("roadclear", True)
 RCLEAR_JAM_N = 2
 # s8t427 SMOOTHDRIVE (USER 2026-12-11: 'driving awkwardly' + 'Let's do all of them'. FACTS [V replays 20261210/11 + 41 logs, scratchpad t427 lane.py, lanehum.py,
@@ -85,6 +106,25 @@ RCLEAR_JAM_N = 2
 # speed falls no faster than the vehicle can brake unless something is ahead; the throttle has a dead band (HOLD_BAND) instead of switching at one value; on open
 # straights a tracked hull starts a turn later (PULSE_OPEN); arcs look further ahead at speed. Switch smoothdrive
 SMOOTH_ON = _sw.flag("smoothdrive", True)
+# s8t476 MANCIRCLE (USER 2026-12-19 21:56 FH Alpenfestung pic 1: a jeep 'took a really dumb route in multiple circles that accomplished nothing'). FACTS [V
+# bf42brain.log 21:57:14-21:57:35, replay pid 208, vnav fine map (fm.py)]: bot19's WillyMG ran two full loops (heading -82 -> 178 -> 60 -> -62 -> 172 -> -129
+# -> -21) round a fir tree at (1234-1238,408-414), 'why man F' / 'man R' for 20 s, while a truck cut in 7 m ahead; the look-ahead point on the bend round
+# the tree falls back to 2-4 m ahead when the far ones are not clear (vdrive_noline 1984 this round), at a big angle that is INSIDE the jeep's full-lock
+# circle (R = 1 / MAN_K = 5 m) - no forward turn ever reaches a point there: the hull orbits it. RULE: a target inside the full-lock circle on its side
+# makes the turn a reverse one ('R', the nose swings toward it and the circle moves off it); a running forward turn switches the same way [D]
+MANCIRCLE_ON = _sw.flag("mancircle", True)
+MANCIRCLE_F = 0.9   # [D] inside = nearer the circle's centre than 0.9 x its radius
+# s8t476 LANETURN (same round pics 3-4: a half-track 'stopped halfway across the bridge and blocked it'). FACTS [V log 22:00:34-22:01:28]: bot18's M3A1 on
+# the first bridge (1190,445) hd 20 went 'support -> return' and turned on the 5 m deck ('man R'), stood crosswise (hd -51 .. -85) and the water rule held
+# it 4 s at a time ('VWATERHOLD ... 9 cells ahead learned as blocked') until VLOOP #3 'the crew gets out'; a TRACKED hull with no room to turn already
+# drove straight out first ('S'), wheels and half-tracks did not. RULE: every hull with no room to turn where it stands drives straight out first [D]
+LANETURN_ON = _sw.flag("laneturn", True)
+# s8t486 TRKWIDE. FACTS [V sim tank_mouth, same code]: the M4A1's half width went from 1.71 to its real 1.37 m (s8t487), under FREE_HW, so it drove on the map without the
+# 1 m growth round objects: it cut the hairpin before the bridge (1187,432), its steer target jumped > 70 deg aside ('man P'), it hit the wall: 2 VSTUCK, 40-48 s;
+# on the wide map 0 VSTUCK, 22 s. 26 FH types went under FREE_HW. RULE [D] (switch trkwide): a tracked hull up to FREE_HW keeps the wide map while its route is open there
+# for TRKWIDE_M ahead; where it is not (a tight gap) it takes the tight one for TRKTIGHT_S. 0 = as before
+# s8t486 23:28: OFF by default - mouth_rep (repeated goes with traffic): on 6 of 10 across, off 14 of 14; on a fresh, clear approach on 19-22 s, off 25-48 s
+TRKWIDE_ON = _sw.flag("trkwide", False); TRKWIDE_M, TRKTIGHT_S = 9.0, 2.0
 LANE_VF = {"car": (8.5, 16.0), "track": (7.0, 14.0), "half": (7.0, 12.0)}
 LANE_E_DEG, LANE_OFF_M, LANE_K = 20.0, 3.0, 0.08
 BRAKE_S = {"car": 2.8, "track": 2.5, "half": 2.5}     # m/s2 planned before bends and the end: mostly rolling out, as the player does (offline: 4.0 = 11 hard slowings / km, 2.5 - 3.0 = 0.5 - 1.0, the same mean speed)
@@ -101,9 +141,24 @@ ARC_FAR_V, ARC_FAR_M = 11.0, 26.0
 TRAFFIC_ON = _sw.flag("traffic", True)
 FOLLOW_M, FOLLOW_S, FOLLOW_K, FOLLOW_LOOK_M = 4.0, 0.9, 0.4, 50.0   # want = FOLLOW_M + FOLLOW_S x our speed; target = its speed + FOLLOW_K x (gap - want)
 FOLLOW_WAIT_S = 5.0   # [D] a vehicle we followed stopped: this long we wait behind it before we pass
+# s8t447 OVERTAKE (USER 2026-12-15: "I noticed the vehicles repeatedly stopping and going as they attempted to keep formation. Quicker vehicles should go
+# around slower vehicles on the roads" + Dak Pek: "the traffic jams really bad on this map, despite quicker vehicles being able to drive past the traffic
+# jam"). FACTS [V code]: lead() held every vehicle FOLLOW_S behind the one ahead that drove its way, at its speed, for good; passing() went round
+# standing ones only (2 m/s or less); [V replay 20261215-032600, jam.py]: 190 stretches of 8 s+ with crewed vehicles stopped close together away
+# from their spawns (3049 s), e.g. a PT76 108 s and a BMP-1 52 s at (825,495). RULE [D] (switch overtake): a vehicle we follow that drives
+# OVT_DV slower than our own free speed (and under OVT_FRAC of it) on ground OVT_LW_M wide, with nobody coming toward us, is passed like a
+# standing one (passing(): the side strip must be open), kept on our list while beside / behind us until we are clear ahead; lead() does not
+# hold us behind it meanwhile (the obstacle brake still does)
+OVERTAKE_ON = TRAFFIC_ON and _sw.flag("overtake", True)
+OVT_DV, OVT_FRAC, OVT_LW_M, OVT_KEEP_S = 3.0, 0.8, 8.0, 0.6
 KEEP_RW_M, MEET_LATW_M = 2.5, 4.5
 if SMOOTH_ON:
     for k_ in KINDS: KINDS[k_]["brake"] = BRAKE_S[k_]
+# s8t488 TURNPRIOR (USER 2026-12-21: data made right at a mod's first load, without Claude): a car type nobody has driven yet started from the same turn as every other (gain 1 = 0.2 1/m);
+# the mod's data now holds each one's own circle from its wheels ('turn', tools/vehphys.py). FACT [V drive_learned.json, 23 car types with 300+ samples]: start gain
+# 0.5 + 0.5 x k / 0.2 is off by 20 % on average, 1.0 by 27 % (worst 39 % against 60 %). The measured gain takes over after G_MIN_N samples as before. Switch turnprior
+TURNPRIOR_ON = _sw.flag("turnprior", True)
+TPR_K, TPR_LO, TPR_HI = 0.2, 0.6, 1.5
 PLANE_VT = ("VTFighter", "VTDiveBomber", "VTBomber", "VTLevelBomber", "VTTorpedoBomber")
 
 
@@ -124,14 +179,18 @@ class VDrive:
         if self.path and self.dirty:
             json.dump({"ver": 2, "note": "v59z215 brainlib/vdrive.py: measured turn (yaw rate per steer) over the fitted model, samples", "gain": {k: [round(q[0], 3), q[1]] for k, q in sorted(self.g.items())}}, open(self.path, "w"), indent=0)
     def gain(self, v):
-        q = self.g.get((v.get("name") or "").lower()); return q[0] if q is not None and q[1] >= G_MIN_N else 1.0
+        q = self.g.get((v.get("name") or "").lower()); return q[0] if q is not None and q[1] >= G_MIN_N else self.prior(v)
+    def prior(self, v):
+        """s8t488 TURNPRIOR: the turn gain a car type starts with, from its wheels"""
+        d = (self.c.vdata.get((v.get("name") or "").lower()) or {}) if TURNPRIOR_ON else {}; k = (d.get("turn") or {}).get("k")
+        return max(TPR_LO, min(TPR_HI, 0.5 + 0.5 * float(k) / TPR_K)) if k and (d.get("drive") or {}).get("type") == "c_ETCar" else 1.0
     def learn(self, v, d, kd, P, vs, yr, now):
         """the hull's answer to a steer held 0.5 s at speed, over what the model says -> the type's turn gain"""
         s, t0 = d.get("cs", 0.0), d.get("cs_t", now); a = abs(s)
         if a < 0.3 or now - t0 < 0.5 or vs < 2.5 or d.get("man_t") in ("P", "R", "B", "S"): return
         m = math.degrees(vs * a ** CAR_EX * 0.2 / (1.0 + (vs / 6.0) ** 2)) if kd == "car" else KINDS[kd]["yf"] * a ** P["ex"] * max(0.5, 1.0 - 0.06 * max(0.0, vs - 3.0))
         if m < 3.0: return
-        r = max(0.2, min(2.5, yr * (1.0 if d.get("cs_h", 0.0) > 0 else -1.0) / m)); n = (v.get("name") or "").lower(); q = self.g.setdefault(n, [1.0, 0])
+        r = max(0.2, min(2.5, yr * (1.0 if d.get("cs_h", 0.0) > 0 else -1.0) / m)); n = (v.get("name") or "").lower(); q = self.g.setdefault(n, [self.prior(v), 0])
         k = max(0.004, 1.0 / (q[1] + 20.0)); q[0] = max(G_LO, min(G_HI, q[0] + k * (r - q[0]))); q[1] += 1; self.dirty = True
 
     def kind(self, v):
@@ -177,6 +236,17 @@ class VDrive:
         vn = self.c.vn; fx, fz = int(x - vn.x0), int(z - vn.z0)
         if not (0 <= fx < vn.fw and 0 <= fz < vn.fh): return False
         q = fz * vn.fw + fx; return not ((self.fine[q >> 3] >> (q & 7)) & 1)
+    def clear_hw(self, d, pth, kd, hw, x, z, now):
+        """s8t486 TRKWIDE: the half width whose map this hull drives on now"""
+        if not TRKWIDE_ON or kd != "track" or hw > FREE_HW or not pth or now < d.get("tight_t", 0.0): return hw
+        self.map_(9.0); a, left = None, TRKWIDE_M; px, pz = x, z
+        for p in pth[:6]:
+            L = math.hypot(p[0] - px, p[1] - pz); f = min(1.0, left / L) if L > 1e-6 else 1.0; q = (px + (p[0] - px) * f, pz + (p[1] - pz) * f)
+            if a is None: a = (x + (q[0] - x) * 0.5, z + (q[1] - z) * 0.5)   # not the hull's own cells: beside a wall they read closed
+            if not self.line_fine(a, q): d["tight_t"] = now + TRKTIGHT_S; self.c.ctx.inc("vdrive_trk_tight"); return hw
+            a = q; px, pz = p[0], p[1]; left -= L
+            if left <= 0.0: break
+        self.c.ctx.inc("vdrive_trk_wide"); return 9.0
     def line_fine(self, a, b):
         n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]))); vn = self.c.vn; fine, fw, fh = self.fine, vn.fw, vn.fh
         x, z = a[0] - vn.x0, a[1] - vn.z0; sx, sz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
@@ -185,6 +255,20 @@ class VDrive:
             if not (0 <= fx < fw and 0 <= fz < fh): return False
             q = fz * fw + fx
             if (fine[q >> 3] >> (q & 7)) & 1: return False
+            x += sx; z += sz
+        return True
+    def line_hard(self, a, b):
+        """s8t462 SHOREFIRST (4): no object's metal (vnav.hard, the 1 m layer) on the line a-b - for a hull wading in the sea, where the 1 m map marks every
+        water cell; True when the map has no such layer"""
+        vn = self.c.vn; hard = getattr(vn, "hard", None)
+        if hard is None: return True
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]))); fw, fh = vn.fw, vn.fh
+        x, z = a[0] - vn.x0, a[1] - vn.z0; sx, sz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+        for _ in range(n + 1):
+            fx, fz = int(x), int(z)
+            if not (0 <= fx < fw and 0 <= fz < fh): return False
+            q = fz * fw + fx
+            if (hard[q >> 3] >> (q & 7)) & 1: return False
             x += sx; z += sz
         return True
     def line_wide(self, a, b, half):
@@ -281,7 +365,8 @@ class VDrive:
         """x, z, heading unit vector of a vehicle: its brain driver's row (every tick) before the vehicle row (every 0.5 s)"""
         dr = self.c.driver_of(ov); b = self.c.ctx.bots.get(dr) if dr is not None else None
         if b is not None and b.get("ox") is not None and b.get("hd") is not None and math.hypot(b["ox"] - ov["x"], b["oz"] - ov["z"]) < 12.0:
-            h = math.radians(b["hd"]); return b["ox"], b["oz"], math.sin(h), math.cos(h)
+            from . import vehicles as _vh477; import time as _t477
+            h = math.radians(_vh477.hull_hd(b, ov, _t477.time())); return b["ox"], b["oz"], math.sin(h), math.cos(h)   # s8t477 HULLHD
         fx, fz = ov.get("fx") or 0.0, ov.get("fz"); fz = 1.0 if fz is None or (fz == 0.0 and fx == 0.0) else fz; n_ = math.hypot(fx, fz) or 1.0   # s8t333: a heading of exactly +-90 (fz 0.0) was read as 45
         return ov["x"], ov["z"], fx / n_, fz / n_
     def off_level(self, ov, x, z, y, lim=4.0):
@@ -296,8 +381,8 @@ class VDrive:
         """other vehicles (grown by half our width) and objects the feeler found, within 35 m: (x, z, sin hd, cos hd, half width, half length, vx, vz, root)"""
         out = []; c = self.c
         for r_, ov in c.veh.v.items():
-            if r_ == v["root"] or not c.veh.alive(ov): continue
-            if abs(ov["x"] - x) > 45.0 or abs(ov["z"] - z) > 45.0 or self.off_level(ov, x, z, y): continue
+            wk_ = not c.veh.alive(ov)   # s8t472 WRECKWALL: a wreck stays solid while it is listed
+            if abs(ov["x"] - x) > 45.0 or abs(ov["z"] - z) > 45.0 or r_ == v["root"] or (wk_ and not WRECKWALL_ON) or self.off_level(ov, x, z, y): continue
             if hasattr(c, "other_level") and c.other_level(v, ov): continue   # s8t424 DECKLEVEL: the M113 under the deck was 4-5 m below, 6 m aside
             ox, oz, fx, fz = self.pos(ov); dx, dz = ox - x, oz - z
             if (abs(dx) > 35.0 or abs(dz) > 35.0) and ov.get("vtype") not in PLANE_VT: continue
@@ -313,7 +398,7 @@ class VDrive:
             elif fp: ow, ol = max(abs(fp[0]), abs(fp[1])), max(abs(fp[2]), abs(fp[3]))
             else: ow, ol = 1.5, 3.2
             sp = ov.get("speed") or 0.0; vx, vz = (ov.get("vx") or 0.0, ov.get("vz") or 0.0) if sp > 1.0 else (0.0, 0.0)
-            if SQUEEZE_ON and fp and sp < 0.5 and not occupied(ov) and ov.get("vtype") not in PLANE_VT:   # s8t333: an empty standing vehicle = its real hull
+            if fp and ov.get("vtype") not in PLANE_VT and ((SQUEEZE_ON and sp < 0.5 and not occupied(ov)) or wk_):   # s8t333: an empty standing vehicle = its real hull; s8t472: a wreck too
                 cl, cw = (fp[3] + fp[2]) * 0.5, (fp[1] + fp[0]) * 0.5
                 out.append((ox + fx * cl + fz * cw, oz + fz * cl - fx * cw, fx, fz, (fp[1] - fp[0]) * 0.5 + hw + SQ_W_PAD, (fp[3] - fp[2]) * 0.5 + hw + SQ_L_PAD, 0.0, 0.0, r_)); continue
             out.append((ox, oz, fx, fz, ow + hw + 0.4, ol + hw + 0.8, vx, vz, r_))
@@ -335,14 +420,14 @@ class VDrive:
             while len(pth) > 1 and math.hypot(pth[0][0] - x, pth[0][1] - z) < 12.0 and abs(wrap(math.degrees(math.atan2(pth[0][0] - x, pth[0][1] - z)) - hull)) > 100.0 \
                     and abs(wrap(math.degrees(math.atan2(pth[1][0] - x, pth[1][1] - z)) - hull)) < abs(wrap(math.degrees(math.atan2(pth[0][0] - x, pth[0][1] - z)) - hull)):
                 d["p0"] = pth.pop(0)
-        ra = min(6.0, 2.5 + 0.3 * spd)
+        ra = min(6.0, 2.5 + 0.3 * spd); wade_ = bool(st.get("wade"))   # s8t462 SHOREFIRST (4): crew sets st['wade'] for a land vehicle wading in the sea
         for _ in range(8):
             if len(pth) < 2: break
             q, n = pth[0], pth[1]; ux, uz = n[0] - q[0], n[1] - q[1]; L = math.hypot(ux, uz)
             if L < 1e-3: d["p0"] = pth.pop(0); continue
             ux /= L; uz /= L; dx, dz = x - q[0], z - q[1]; t = dx * ux + dz * uz; lat = abs(dx * uz - dz * ux)
             tf = min(L, max(0.0, t) + 4.0)
-            if math.hypot(dx, dz) < ra or (t > 0.0 and lat < 7.0 and self.line_fine((x, z), (q[0] + ux * tf, q[1] + uz * tf))): d["p0"] = pth.pop(0)
+            if math.hypot(dx, dz) < ra or (t > 0.0 and lat < 7.0 and (self.line_fine((x, z), (q[0] + ux * tf, q[1] + uz * tf)) or (wade_ and self.line_hard((x, z), (q[0] + ux * tf, q[1] + uz * tf))))): d["p0"] = pth.pop(0)
             else: break
         # v59z216 (FACT [V drive310.py #38, the Anzio gap]: the 1 m search left a 1 m sideways step (1158,1302) -> (1159,1302) in the line; a car that drove by 4 m
         # beside it was never 'past' that step - it turned round inside the gap to reach it): also on a later leg within SKIP_M along the line -> there
@@ -354,7 +439,7 @@ class VDrive:
                 ux /= L; uz /= L; t = (x - a[0]) * ux + (z - a[1]) * uz; lat = abs((x - a[0]) * uz - (z - a[1]) * ux)
                 if t > 0.0 and t < L + 2.0 and lat < 5.0 and fx * ux + fz * uz > 0.3:
                     tf = min(L, t + 4.0)
-                    if self.line_fine((x, z), (a[0] + ux * tf, a[1] + uz * tf)): hit = j
+                    if self.line_fine((x, z), (a[0] + ux * tf, a[1] + uz * tf)) or (st.get("wade") and self.line_hard((x, z), (a[0] + ux * tf, a[1] + uz * tf))): hit = j
                 acc += L
                 if acc > SKIP_M: break
             if hit is not None and hit > 0:
@@ -503,7 +588,17 @@ class VDrive:
             if d.get("meetw", 0.0) > now:
                 rm_ = min((self.span(qx, qz, -uz, ux, 6.0)[1] for qx, qz, ux, uz in (self.along(ln, s_) for s_ in (4.0, 12.0, 20.0))), default=0.0); shift = max(0.0, min(KEEP_RW_M, rm_ - 0.8))
         if d.get("gw") and lw > 9.0: shift = GATE_SIDE_M   # v59z216: it waits before a gate, beside the way out of it
+        d.pop("ovt_c", None)
+        if OVERTAKE_ON and not shift and not d.get("gw") and lw >= OVT_LW_M:   # s8t447 OVERTAKE (rule at OVERTAKE_ON)
+            f_ = d.get("fol"); ot_ = d.get("ovt")
+            if ot_ is not None and now - ot_[1] < OVT_KEEP_S: d["ovt_c"] = ot_[0]
+            elif f_ is not None and now - f_[1] < 1.0 and d.get("vfree", 0.0) - d.get("vlead", 99.0) >= OVT_DV and d.get("vlead", 99.0) <= OVT_FRAC * d.get("vfree", 0.0): d["ovt_c"] = f_[0]
         zone = None if shift else self.passing(d, ln, obs, hw, now)   # a standing vehicle on the line: the line is shifted past it
+        if d.get("ovt_c") is not None:
+            if zone is not None and d.get("pass_r") == d["ovt_c"]:
+                if d.get("ovt") is None or d["ovt"][0] != d["ovt_c"]: c.ctx.inc("vdrive_overtake")
+                d["ovt"] = (d["ovt_c"], now); c.ctx.inc("vdrive_overtake_ticks")
+            else: d.pop("ovt", None)
         La = max(LA_MIN, min(LA_MAX, LA_MIN + (LA_T if kd == "car" else LA_T_TRK) * spd)); half = 1.0 if lw < LANE_OK_M + 1.0 else 1.5; tgt = None
         for f, hl in ((1.0, half + 0.8), (0.75, half + 0.8), (0.55, half + 0.4), (0.75, half), (0.5, half), (0.5, 0.0), (0.35, 0.0)):
             qx, qz, ux, uz = self.along(ln, La * f)
@@ -582,6 +677,7 @@ class VDrive:
         abh = (BRAKE_H[kd] if what != "veh" else 3.0) if SMOOTH_ON else ab
         if what is not None: vt = min(vt, max(1.2 if what != "veh" and fr > 0.8 else 0.0, math.sqrt(2.0 * abh * max(0.0, fr - STOP_M))))
         if vt < v0: lim, v0 = "ahead_" + what, vt
+        d["vfree"] = vt   # s8t447 OVERTAKE: our speed with nobody ahead
         ld = self.lead(v, ln, x, z, y, h, hw, front, spd, now, d) if TRAFFIC_ON else None
         if ld is not None and ld < vt: vt = ld; lim, v0 = "lead", vt; c.ctx.inc("vdrive_lead")
         if self.lb is not None:   # s8t435 LANEBOOK (rules at brainlib/lanebook.py): one record per one-lane stretch, the place in the queue kept
@@ -608,6 +704,7 @@ class VDrive:
         for r_, ov in c.veh.v.items():
             sl_ = (ov.get("speed") or 0.0) < 1.0
             if r_ == v["root"] or ov.get("x") is None or (sl_ and (f_ is None or f_[0] != r_ or now - f_[1] > FOLLOW_WAIT_S)) or ov.get("vtype") in PLANE_VT or "eli" in str(ov.get("vtype")) or not c.veh.alive(ov): continue
+            if OVERTAKE_ON and d.get("ovt") is not None and d["ovt"][0] == r_ and now - d["ovt"][1] < OVT_KEEP_S: continue   # s8t447 OVERTAKE: being passed
             if abs(ov["x"] - x) > FOLLOW_LOOK_M or abs(ov["z"] - z) > FOLLOW_LOOK_M or self.off_level(ov, x, z, y) or (hasattr(c, "other_level") and c.other_level(v, ov)): continue
             ox, oz, _fx, _fz = self.pos(ov); dx, dz = ox - x, oz - z; t = dx * sn + dz * cs
             if t <= 1.0: continue
@@ -617,8 +714,8 @@ class VDrive:
             if sl_: vl = 0.0
             elif vl < 0.7 * math.hypot(vx, vz): continue   # not our way
             gap = math.hypot(dx, dz) - front - max(0.5, -fp[2]); w = max(0.8 * vl if gap > 3.0 else 0.0, vl + FOLLOW_K * (gap - FOLLOW_M - FOLLOW_S * spd))
-            if best is None or w < best: best = w; br_ = None if sl_ else r_
-        if br_ is not None: d["fol"] = (br_, now)
+            if best is None or w < best: best = w; br_ = None if sl_ else r_; bv_ = vl
+        if br_ is not None: d["fol"] = (br_, now); d["vlead"] = bv_
         return best
 
     def passing(self, d, ln, obs, hw, now):
@@ -630,17 +727,18 @@ class VDrive:
             if L < 1e-3: continue
             ux, uz = (bx - ax) / L, (bz - az) / L
             for (ox, oz, ohs, ohc, ow, ol, ovx, ovz, r_) in obs:
-                if math.hypot(ovx, ovz) > 2.0: continue
+                oc_ = r_ is not None and r_ == d.get("ovt_c")   # s8t447 OVERTAKE: the slower one we pass counts as standing, also while beside us
+                if math.hypot(ovx, ovz) > 2.0 and not oc_: continue
                 dx, dz = ox - ax, oz - az; t = dx * ux + dz * uz; lo = dx * uz - dz * ux   # + = right of the line
                 if not (-2.0 <= t <= L + 2.0): continue
                 cs = abs(ohs * ux + ohc * uz); sn = abs(ohs * uz - ohc * ux); ce = ow * cs + ol * sn; le = ow * sn + ol * cs   # its half extent across / along the line (our half width is in it)
                 if abs(lo) >= ce: continue
                 s = acc + t
-                if s < 1.0 or s > PASS_M: continue
+                if (s < 1.0 and not (oc_ and s > -(le + 6.0))) or s > PASS_M: continue
                 if best is None or s < best[0]: best = (s, lo, ce, le, ux, uz, ax + ux * t, az + uz * t, r_)
             acc += L
             if acc > PASS_M: break
-        if best is None: d.pop("pass", None); return None
+        if best is None: d.pop("pass", None); d.pop("pass_r", None); return None
         s, lo, ce, le, ux, uz, px, pz, rt_ = best; opt = []
         if rt_ is not None:   # s8t425 PLANEHULL: a plane is several boxes - the shift must clear all of them (tail, wing, nose)
             a0 = a1 = lo; a0, a1 = lo - ce, lo + ce; s0, s1 = -le, le; n_ = 0
@@ -655,7 +753,7 @@ class VDrive:
             if abs(sh) > PASS_SHIFT_M: continue
             if all(self.fo(px + ux * a + uz * sh, pz + uz * a - ux * sh) for a in (-le - 2.0, -le * 0.5, 0.0, le * 0.5, le + 1.0)): opt.append((abs(sh) + (0.0 if d.get("pass") in (None, sg) else 1.5), sh, sg))
         if not opt: self.c.ctx.inc("vdrive_pass_none"); return None
-        _c, sh, sg = min(opt); d["pass"] = sg; self.c.ctx.inc("vdrive_pass")
+        _c, sh, sg = min(opt); d["pass"] = sg; d["pass_r"] = rt_; self.c.ctx.inc("vdrive_pass")
         return (max(0.0, s - le - 9.0), s + le + 2.0, sh)
 
     def gate(self, d, ln, now, x, z):
@@ -741,7 +839,16 @@ class VDrive:
         if j is None or j[0] != r_ or now - j[2] > 1.0: d["jam"] = [r_, now, now]; return False
         j[2] = now
         if now - j[1] < WAIT_VEH_S: return False
+        if WRECKWALL_ON and ov is not None and not c.veh.alive(ov):   # s8t472 WRECKWALL: round it once (the jam's back-off + new route below), then wait until it is gone
+            if d.get("wreck_try") == r_:
+                c.ctx.inc("vdrive_wreck_wait"); d["jam"] = [r_, now, now]
+                if now - d.get("wreck_log", -1e9) > 10.0: d["wreck_log"] = now; c.ctx.log(f"VWRECK {v.get('name')} at ({x:.0f},{z:.0f}): the {ov.get('name')} wreck at ({ov['x']:.0f},{ov['z']:.0f}) still blocks the way after a new route - waits until it is gone")
+                return False
+            d["wreck_try"] = r_; c.ctx.inc("vdrive_wreck_round"); c.ctx.log(f"VWRECK {v.get('name')} at ({x:.0f},{z:.0f}): the {ov.get('name')} wreck at ({ov['x']:.0f},{ov['z']:.0f}) blocks the way - backs off, new route round it")
         od = c.driver_of(ov) if ov is not None else None; ours = od is not None and c.ctx.bots.get(od) is not None; n = d.get("jam_n", 0)
+        if JAMTHERE_ON and ov is not None and n >= 1 and now - d.get("jam_t", -1e9) < 60.0 and (ov.get("speed") or 0.0) < 0.3 and st.get("path"):   # s8t490 JAMTHERE
+            g_ = st["path"][-1]; dg_ = math.hypot(g_[0] - x, g_[1] - z)
+            if dg_ < JAM_THERE_M and math.hypot(g_[0] - ov["x"], g_[1] - ov["z"]) < dg_ + 2.0: d["jam"] = [r_, now, now]; c.ctx.inc("vdrive_jam_there"); return False
         if ov is not None and od is None and (ov.get("speed") or 0.0) < 1.0 and occupied(ov) and hasattr(c, "wheel_call") and c.wheel_call(ov, v, i, now): c.ctx.inc("wheelcall_wait"); return False   # s8t435 WHEELCALL (rule at crew.WHEELCALL_ON): our men sit in it, nobody at the wheel
         gw_ = getattr(c, "gvw", None)
         if gw_ is not None and ours and (ov.get("speed") or 0.0) < 1.0:   # s8t429 PULLOFF (rules at brainlib/giveway.py)
@@ -756,10 +863,13 @@ class VDrive:
         if mut_: c.ctx.inc("vdrive_jam_mutual")
         if ours and not mut_ and now - j[1] < WAIT_QUEUE_S:   # the same way: a queue waits (it drives on when the one in front does)
             _x, _z, fx, fz = self.pos(ov); hr = math.radians(hull)
-            if fx * math.sin(hr) + fz * math.cos(hr) > 0.3: c.ctx.inc("vdrive_queue"); return False
+            ah_ = not QUEUEAHEAD_ON or ((_x - x) * math.sin(hr) + (_z - z) * math.cos(hr)) * (-1.0 if st.get("cmd_thr", 0.0) < 0.0 else 1.0) > 0.0   # s8t462 QUEUEAHEAD
+            if fx * math.sin(hr) + fz * math.cos(hr) > 0.3:
+                if ah_: c.ctx.inc("vdrive_queue"); return False
+                c.ctx.inc("vdrive_queue_behind")
         if ov is not None and ours and (ov.get("speed") or 0.0) > 1.0 and now - j[1] < 6.0: return False
         if ours and str(v["root"]) > str(ov["root"]) and now - j[1] < 4.0 + 2.0 * (n % 2): c.ctx.inc("vdrive_jam_wait"); return False
-        kd, P, hw, front, rear, _g = self.kind(v); obs_ = self.obstacles(v, d, x, z, v.get("y") or 0.0, hw, now); sr = self.arc(x, z, math.radians(hull), 0.0, 8.0, -1, obs_, 2.0, rear)[0]
+        kd, P, hw, front, rear, _g = self.kind(v); obs_ = self.obstacles(v, d, x, z, v.get("y") or 0.0, hw, now); sr = self.arc(x, z, math.radians(hull), 0.0, 8.0 if n < 1 else 12.0, -1, obs_, 2.0, rear)[0]
         out_ = None; st2 = c.vs.get(r_) if hasattr(c, "vs") else None
         if ours and 0.0 < d.get("lw", 99.0) < 10.0 and (st2 is None or st2.get("path") or st2.get("job")):   # v59z216: nose to nose in a lane: the one with the shorter (and free) way back out of it backs all the way out
             mine, his = self.way_out(v, x, z, hull, obs_, rear), None
@@ -783,10 +893,30 @@ class VDrive:
             c.ctx.inc("vdrive_jam_out"); d["gate_t0"] = now - 4.0; d["ga"] = now; d["ga_t"] = now; st["back_until"] = now + min(7.0, 0.8 + out_ / 3.0); e_ = (d["lbl"]["q"].get(v["root"]) if d.get("lbl") is not None else None) or {}; e_["t"] = now; st["back_dir"] = -1.0; st["back_steer"] = 0.0; st["back_force"] = True
             if c.ctx.stats["vdrive_jam"] <= 60: c.ctx.log(f"VJAM bot{i} {v.get('name')} at ({x:.0f},{z:.0f}) hd {hull:.0f}: {(ov or {}).get('name')} comes the other way in a lane - backs out of it ({out_:.0f} m)")
             return True
-        if sr >= 2.0: st["back_until"] = now + (1.6 if sr > 4.0 else 1.0); st["back_dir"] = -1.0; st["back_steer"] = 0.0; st["back_force"] = True   # (the way back was checked here)
+        ph_ = c.plane_held(v, ov, now) if ov is not None and hasattr(c, "plane_held") else 0   # s8t437 PLANERING (rules at crew.PLANERING_ON)
+        if self.wedged(i, v, st, d, x, z, hull, now, ov, ours, ph_, n, sr): return False
+        if ph_ >= 2 and sr > 4.0: st["back_until"] = now + min(0.8 + sr / 3.0, 1.6 + 0.9 * (ph_ - 1), 4.0); st["back_dir"] = -1.0; st["back_steer"] = 0.0; st["back_force"] = True
+        elif sr >= 2.0: st["back_until"] = now + (1.6 if sr > 4.0 else 1.0); st["back_dir"] = -1.0; st["back_steer"] = 0.0; st["back_force"] = True   # (the way back was checked here)
         st["path"] = None; st["job"] = None; st["goal"] = None
         if c.ctx.stats["vdrive_jam"] <= 60: c.ctx.log(f"VJAM bot{i} {v.get('name')} at ({x:.0f},{z:.0f}) hd {hull:.0f}: {(ov or {}).get('name', 'object')} in the way {now - (j[1]):.0f} s - {'backs off, ' if sr >= 2.0 else ''}new route")
         return sr >= 2.0
+
+    def wedged(self, i, v, st, d, x, z, hull, now, ov, ours, ph, n, sr):
+        """s8t437 PLANERING (4): held for the second time by something that stands (nobody of ours drives it) with no room straight back, or for the third time
+        by the same plane -> the search for a chain of clear moves (brainlib/escape.py) takes over -> True. FACT [V bench srbench.py]: a tank between the
+        wing and the fuselage of the parked SR71 asked for 'a new route' every 2 s for 60 s: 0 m ahead, < 2 m behind, no other rule ever moved it"""
+        c = self.c; esc = getattr(c, "esc", None)
+        if ph <= 0 and not getattr(c, "planering_on", False): return False
+        if esc is None or st.get("wayout") is not None or ov is None or ours or (ov.get("speed") or 0.0) > 0.5 or n < 1 or not (sr < 2.0 or ph >= 3): return False
+        try: ok = esc.begin(i, v, st, x, z, hull, 1.0, now, n + 1)
+        except Exception as e_:
+            st.pop("wayout", None); c.ctx.inc("esc_exc")
+            if c.ctx.stats["esc_exc"] <= 3: c.ctx.log(f"ESCAPE exception {e_!r}")
+            return False
+        if ok:
+            c.ctx.inc("vdrive_wedged")
+            if c.ctx.stats["vdrive_wedged"] <= 40: c.ctx.log(f"VJAM bot{i} {v.get('name')} at ({x:.0f},{z:.0f}) hd {hull:.0f}: {ov.get('name')} in the way again, {sr:.0f} m free behind - looks for a chain of clear moves")
+        return ok
 
     def way_out(self, v, x, z, hull, obs, rear):
         """metres straight back to where the lane round the vehicle opens (+ 5), None = not free that far (30 m at most)"""
@@ -804,12 +934,15 @@ class VDrive:
         if math.hypot(pth[-1][0] - x, pth[-1][1] - z) < 15.0: a[0] += now - a[3]   # at its goal (an escort's spot that moves about): no loop
         elif self.held(st) and not (d.get("jam_n", 0) >= 3 and now - d.get("jam_t", -1e9) < 60.0): a[0] += now - a[3]   # waiting on purpose does not count (the third jam in a minute does)
         a[3] = now
-        if now - a[0] < LOOP_S: return False
+        # s8t506 SLOWLOOP. FACT [V audit, four Amiens rounds]: 12 m in 18 s is 0.67 m/s; the Ger77er drives 0.69 m/s on the flat: 49 false alarms, each one a new route (west, east, west, east) and a 'blocked' cell: 1594 vehicle-seconds for
+        # 193 m. RULE [D] (switch slowloop): a slow vehicle gets the time it needs (slowmove.slow_k, as in escape.py)
+        h_ = getattr(c, "hill", None); ls_ = LOOP_S * (_slow500.slow_k(h_.flat(v.get("name"))) if SLOWLOOP_ON and h_ is not None else 1.0)
+        if now - a[0] < ls_: return False
         d["anc"] = [now, x, z, now]; ls = d.get("loop"); n = ls[2] + 1 if ls is not None and math.hypot(x - ls[0], z - ls[1]) < 20.0 else 1; d["loop"] = (x, z, n)
         ln = self.line_from(d, pth, x, z); qx, qz, _u, _w = self.along(ln, 6.0); k = c.vn.k(qx, qz)
         if k is not None and d.get("what") != "veh" and now - d.get("jam_t", -1e9) > 30.0: c.vn.note_stuck(k)   # (traffic is no wall)
         c.ctx.inc("vdrive_loop")
-        if c.ctx.stats["vdrive_loop"] <= 120: c.ctx.log(f"VLOOP bot{i} {v.get('name')} at ({x:.0f},{z:.0f}) hd {hull:.0f}: no way gained in {LOOP_S:.0f} s (#{n} here, why {st.get('why')}, next point ({pth[0][0]:.0f},{pth[0][1]:.0f}), {len(pth)} points) - "
+        if c.ctx.stats["vdrive_loop"] <= 120: c.ctx.log(f"VLOOP bot{i} {v.get('name')} at ({x:.0f},{z:.0f}) hd {hull:.0f}: no way gained in {ls_:.0f} s (#{n} here, why {st.get('why')}, next point ({pth[0][0]:.0f},{pth[0][1]:.0f}), {len(pth)} points) - "
                                                + ("new route" if n == 1 else "backs off, new route" if n == 2 or role not in ("jeep", "apc") else "the crew gets out"))
         vj_ = RCLEAR_HOOK and d.get("jam_n", 0) >= 2 and now - d.get("jam_t", -1e9) < 60.0   # s8t333: held by vehicles (traffic / an empty one a man is sent to move) - no VABANDON
         vj_ = vj_ and (n < 4 or (hasattr(c, "rclear_by") and c.rclear_by(v)))   # review [4]: from the 4th loop only while a road-clear job runs for it
@@ -838,8 +971,20 @@ class VDrive:
         return best
 
     # ---- manoeuvres: turns too tight for an arc ----
+    def in_circle(self, d, x, z, h, sg, R):
+        """s8t476 MANCIRCLE: the steer target lies inside the full-lock circle (radius R) on side sg (+ = right; heading grows clockwise: right = (cos, -sin))"""
+        tg = d.get("tgt")
+        if tg is None: return False
+        cx, cz = x + math.cos(h) * R * sg, z - math.sin(h) * R * sg
+        return math.hypot(tg[0] - cx, tg[1] - cz) < R * MANCIRCLE_F
     def begin(self, d, kd, P, x, z, h, e, obs, spd, front, rear, now, force_rev=False):
         sg = 1.0 if e > 0 else -1.0
+        if kd != "track" and LANETURN_ON and not force_rev:   # s8t476 LANETURN: no room to turn here (a bridge deck, a gap) - straight out first, as a tracked hull
+            r_ = max(1.0, max(front, rear) - 1.0)
+            if not self.room(x, z, r_):
+                o_ = self.out(x, z, h, obs, front, rear, r_)
+                if o_ is not None:
+                    d["man"] = m = dict(t="S", sg=sg, t0=now, tb=now, x0=x, z0=z, n=0, g=float(o_[0]), dist=o_[1] + 1.0); self.c.ctx.inc("vdrive_man_S"); self.c.ctx.inc("vdrive_laneturn"); return m
         if kd != "track":
             mk = MAN_K[kd] * min(1.15, P["g"]); R = 1.0 / mk; need = min(14.0, R * math.radians(min(180.0, abs(e) - MAN_END_DEG * 0.5)))
             sf = self.arc(x, z, h, sg * mk, max(3.0, need), 1, obs, 3.0, front)[0]
@@ -851,6 +996,7 @@ class VDrive:
             if not force_rev and (sf >= need - 1.3 or (sf > 3.5 and sf >= sr)): t_ = "F"
             elif sr > 1.5 or (force_rev and sr >= 1.0): t_ = "R"
             else: t_ = "F" if not force_rev else "R"
+            if MANCIRCLE_ON and t_ == "F" and sr > 1.5 and self.in_circle(d, x, z, h, sg, R): t_ = "R"; self.c.ctx.inc("vdrive_mancircle")   # s8t476
             d["man"] = m = dict(t=t_, sg=sg, t0=now, tb=now, x0=x, z0=z, n=0)
         else:
             if not force_rev:
@@ -896,7 +1042,8 @@ class VDrive:
         mk = m.get("mk")   # no way on and no turn for MAN_STILL_S: the metal is against something the map does not show -> the other way
         if mk is None or now - mk[0] > 3.0: m["mk"] = (now, x, z, h)
         elif now - mk[0] >= MAN_STILL_S:
-            still = math.hypot(x - mk[1], z - mk[2]) < 0.5 and abs(wrap(math.degrees(h - mk[3]))) < 5.0; m["mk"] = (now, x, z, h)
+            d_, a_ = math.hypot(x - mk[1], z - mk[2]), abs(wrap(math.degrees(h - mk[3]))); still = d_ < 0.5 and a_ < 5.0; m["mk"] = (now, x, z, h)
+            if still and T > 2.0 and _slow500.goes(now - mk[0], d_, a_): still = False; self.c.ctx.inc("vdrive_man_slow")   # s8t500 SLOWMOVE: it moves, only slowly
             if still:
                 self.c.ctx.inc("vdrive_man_still"); m["n"] += 1
                 if t_ == "F": m.update(t="R", t0=now, x0=x, z0=z); return m
@@ -916,6 +1063,9 @@ class VDrive:
             if sf < 1.3 and T > 0.4 and m["n"] < 8:
                 sr = self.arc(x, z, h, m["sg"] * mk_ * 0.9, 8.0, -1, obs, 2.0, rear)[0]
                 if sr > 1.5: m.update(t="R", t0=now, x0=x, z0=z, n=m["n"] + 1)
+            elif MANCIRCLE_ON and T > 0.4 and m["n"] < 8 and self.in_circle(d, x, z, h, m["sg"], 1.0 / mk_):   # s8t476 MANCIRCLE: it would orbit the point - back and swing
+                sr = self.arc(x, z, h, m["sg"] * mk_ * 0.9, 8.0, -1, obs, 2.0, rear)[0]
+                if sr > 1.5: m.update(t="R", t0=now, x0=x, z0=z, n=m["n"] + 1); self.c.ctx.inc("vdrive_mancircle")
         elif t_ == "R":
             mk_ = MAN_K.get(kd, 0.15) * min(1.15, P["g"]); sr = self.arc(x, z, h, m["sg"] * mk_ * 0.9, 3.0, -1, obs, 2.0, rear)[0]; bk = math.hypot(x - m["x0"], z - m["z0"])
             need = min(10.0, math.radians(max(0.0, a - 20.0)) / mk_)
@@ -925,7 +1075,8 @@ class VDrive:
                 m.update(t="F", t0=now, x0=x, z0=z, n=m["n"] + 1)
         elif t_ == "P":
             if T > 1.6:
-                if m["e0"] - a < 10.0: m["g"] = -m["g"]; m["n"] += 1; self.c.ctx.inc("vdrive_pivot_gear")
+                if m["e0"] - a < 10.0 and not (m.get("slow", 0) < 3 and _slow500.goes(T, 0.0, m["e0"] - a)): m["g"] = -m["g"]; m["n"] += 1; m["slow"] = 0; self.c.ctx.inc("vdrive_pivot_gear")
+                elif m["e0"] - a < 10.0: m["slow"] = m.get("slow", 0) + 1; self.c.ctx.inc("vdrive_man_slow")   # s8t500 SLOWMOVE: three looks in this gear
                 m["t0"] = now; m["e0"] = a
         elif t_ == "S":
             if a <= MAN_END_DEG and m["g"] > 0: return None
@@ -938,7 +1089,7 @@ class VDrive:
     # ---- each tick ----
     def drive(self, i, b, v, st, x, z, hull, role, now):
         """-> (steer, throttle) along st['path'] (crew.follow)"""
-        c = self.c; pth = st.get("path"); d = st.setdefault("vd", {}); kd, P, hw, front, rear, _g = self.kind(v); self.map_(hw)
+        c = self.c; pth = st.get("path"); d = st.setdefault("vd", {}); kd, P, hw, front, rear, _g = self.kind(v); self.map_(self.clear_hw(d, pth, kd, hw, x, z, now))
         tr = d.setdefault("tr", []); tr.append((now, x, z)); del tr[:-8]
         spd = st.get("spd", 0.0); vs = spd; dt_ = now - tr[0][0]
         if dt_ > 0.03:
@@ -1065,7 +1216,7 @@ class VDrive:
                             break
                     else: cd.append((ox, oz, x, z, now)); del cd[:-30]
                     if not ok_ and not any(math.hypot(w[0] - ox, w[1] - oz) < 1.0 for w in ob): continue
-                    if any(c.veh.alive(o) and r_ != v["root"] and math.hypot(o["x"] - ox, o["z"] - oz) < 4.5 for r_, o in c.veh.v.items()): continue   # a vehicle: obstacles() has it
+                    if any((WRECKWALL_ON or c.veh.alive(o)) and r_ != v["root"] and math.hypot(o["x"] - ox, o["z"] - oz) < 4.5 for r_, o in c.veh.v.items()): continue   # a vehicle: obstacles() has it (s8t472: wrecks too)
                     for w in ob:
                         if math.hypot(w[0] - ox, w[1] - oz) < 1.0: w[2] = now + OBJ_KEEP_S; break
                     else:

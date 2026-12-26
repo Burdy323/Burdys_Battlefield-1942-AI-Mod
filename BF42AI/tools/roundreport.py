@@ -15,7 +15,7 @@ FLAG_PLANE_SHORT_FRAC = 0.5   # flag when at least this share of sorties end tha
 FLAG_GUN_IDLE_TGT_N = 5       # a manned gun with this many target picks and 0 fire samples
 FLAG_GUN_HIT_PCT = 1.0        # gunner weapon with >= FLAG_GUN_MIN_ROUNDS rounds and fewer hits than this percent (AI victims only)
 FLAG_GUN_MIN_ROUNDS = 150
-FLAG_GUN_FLICK_FRAC = 0.3     # v59z125: share of gunner target changes within 2 s of the previous
+FLAG_GUN_FLICK_FRAC, FLAG_GUN_LOSE_FRAC = 0.75, 0.2     # v59z125: share of gunner target changes within 2 s of the previous; s8t509 [V 50 reports: median 0.44, 95 % under 0.72, from SEEN to known 0.08 / 0.16]: the old limit 0.3 flagged 391 of 437 rounds
 FLAG_DUEL_DROP_S = 3.0        # a tank that left an enemy armour target for a soldier while that armour was within DUEL_M, within this long
 DUEL_M, DUEL_KEEP_S = 150.0, 20.0
 FLAG_ELEV_SKIP_RATIO = 3.0    # crew_tgt_elev_skip per (front + side + rear) target check
@@ -89,6 +89,7 @@ def analyse(path, here=None):
     air = dict(start=0, ok=0, fail=0, short=0, ev=[], runway=collections.Counter(), runway_ev={}, launch=0, learned=[])
     gun = collections.defaultdict(lambda: dict(w="?", tgt=0, seen=0, fire=0, last="", rounds=0.0, hits=0)); gun_cur = {}
     gacc = collections.defaultdict(lambda: [0.0, 0]); gflick = [0, 0, 0, 0, 0]   # s8t361: [3] = the same target picked again (no change), [4] = fast changes between two known-only targets
+    gvrd = collections.defaultdict(float)   # s8t490: weapon -> rounds fired at vehicles / aircraft (GUNACC '... N at vehicles')
     wveh = collections.defaultdict(lambda: [0, 0])   # s8t361: weapon -> [vehicle target picks, all target picks]
     crew_t = {}; duel_drop = []; elevskip_ev = []; crew_why = {}; duel_unseen = 0
     imp = collections.defaultdict(list); imp_ev = collections.defaultdict(list)
@@ -96,6 +97,7 @@ def analyse(path, here=None):
     vplace = []   # s8t361: [[x, z, n, Counter(vehicle), first line]] - VSTUCK grouped by place (one vehicle type's stucks are often far apart)
     swim = {}; still = collections.Counter(); stuck = collections.Counter(); still_ev = {}
     roundsum = None; grenveh = collections.Counter(); census_veh = []
+    wd_sum = []; wd_top = []; wd_ep = collections.Counter(); assume_ev = []; stale = []   # s8t479: watchdog / assumption / stale-data lines
     for line in read(path):
         if "Traceback" in line: tb += 1; exc_ev.append(line)
         if " exception " in line: exc += 1; exc_ev.append(line)
@@ -111,6 +113,13 @@ def analyse(path, here=None):
         elif kind == "TIMING":
             m_ = re.search(r"pump (\d+)", rest)
             if m_ and "loops 1 " not in rest + " ": loop_ms.append(int(m_.group(1)))
+        elif kind == "WDOGSUM":   # s8t479 (brainlib/watchdog.py): the round's patterns, then the top places
+            if rest.split(" ", 1)[0].endswith(":"): wd_sum.append(rest)
+            else: wd_top.append(rest)
+        elif kind == "WDOG":
+            wd_ep[rest.split(" ", 2)[0] + " " + (rest.split(" ")[2] if len(rest.split(" ")) > 2 else "?")] += 1
+        elif kind in ("ASSUME", "ASSUMESUM"): assume_ev.append(f"{kind} {rest}")
+        elif kind == "DATASTALE": stale.append(rest)
         elif kind == "AIRTEST":
             if " START " in rest: air["start"] += 1
             elif "TAKEOFF ok" in rest: air["ok"] += 1
@@ -149,6 +158,7 @@ def analyse(path, here=None):
             m_ = re.match(r"bot(\d+) (\S+): (\d+) rounds, (\d+) hits", rest)
             if m_:
                 gacc[m_.group(2)][0] += float(m_.group(3)); gacc[m_.group(2)][1] += int(m_.group(4))
+                mv_ = re.search(r", (\d+) at vehicles", rest); gvrd[m_.group(2)] += float(mv_.group(1)) if mv_ else 0.0
                 if m_.group(1) in gun_cur: gun[gun_cur[m_.group(1)]]["rounds"] += float(m_.group(3)); gun[gun_cur[m_.group(1)]]["hits"] += int(m_.group(4))
         elif kind == "CREWTGT":
             m_ = re.match(r"bot(\d+) (\S+) -> (.+?) (armour|soldier) (\d+) m .*?weapon (\S+)", rest)
@@ -164,6 +174,9 @@ def analyse(path, here=None):
             m_ = re.match(r"bot(\d+) .*?armour cand .*? seen (True|False) sight4s (True|False)", rest)
             if m_: crew_why[m_.group(1)] = (t, m_.group(2) == "True", m_.group(3) == "True")
         elif kind == "ELEVSKIP" and len(elevskip_ev) < EVID_N: elevskip_ev.append(line)
+        elif kind == "ROCKETLAUNCH":   # s8t509: seen firing [V w552 bot53 Hotchkiss: one burst, 'modelled rounds fired 0', flagged as a gun that never fired]
+            m_ = re.match(r"bot(\d+) gun ", rest)
+            if m_ and m_.group(1) in gun_cur: gun[gun_cur[m_.group(1)]]["fire"] += 1
         elif kind == "COAXIMPACT":
             m_ = re.match(r"bot\d+ (.+?) target (\d+) m: impact \d+ m, ([-+\d.]+) m \w+ of the aim line, ([-+\d.]+) m high", rest)
             if m_:
@@ -221,19 +234,22 @@ def analyse(path, here=None):
     r.put("gunners", "mounts", len(gun)); r.put("gunners", "rounds / hits (AI victims) by weapon", {w: f"{v[0]:.0f} / {v[1]}" for w, v in sorted(gacc.items())})
     if idle: r.flag("gunners", f"{len(idle)} manned gun(s) picked SEEN targets but never fired: " + ", ".join(f"bot{k[0]} {g['w']}" for k, g in idle[:6]), [g["last"] for k, g in idle])
     wd_ = wdata_for(here, (roundsum or {}).get("level")) if here else {}
-    shell_ = []
+    shell_ = []; jr_ = jh_ = 0.0   # s8t509: rounds / hits of the weapons that are judged
     for w, (rd, ht) in gacc.items():
         vf_ = wveh[w][0] / wveh[w][1] if wveh[w][1] else 0.0
         if shell_weapon(w, wd_) or vf_ >= GUN_VEH_FRAC:   # s8t361: shell / splash guns and guns firing mostly at vehicles - their hits are not in the soldier hit rows
             shell_.append(f"{w} {rd:.0f} rounds / {ht} hits ({'shell or splash' if shell_weapon(w, wd_) else 'vehicle targets %.0f %%' % (100.0 * vf_)})"); continue
+        rd = max(0.0, rd - gvrd[w])   # s8t490 [V round 12-21 03:19: three MG42 nests fired 2100 rounds at a circling P-47 - 'MG42_unlimited 0.3 %']: only the rounds at men are judged
+        jr_ += rd; jh_ += ht
         if rd >= FLAG_GUN_MIN_ROUNDS and 100.0 * ht / rd < FLAG_GUN_HIT_PCT:
-            r.flag("gunners", f"{w}: {rd:.0f} rounds, {ht} hits on AI soldiers ({100.0 * ht / rd:.1f} % < {FLAG_GUN_HIT_PCT} %) - check range and impact lines")
+            r.flag("gunners", f"{w}: {rd:.0f} rounds at men, {ht} hits on AI soldiers ({100.0 * ht / rd:.1f} % < {FLAG_GUN_HIT_PCT} %) - check range and impact lines")
     if shell_: r.put("gunners", "hit % not judged (splash / vehicle damage is not in the hit rows - judge by craft health and deaths)", "; ".join(shell_))
     if gflick[1]:   # v59z125 reactivity: a gun whose target flips every second never settles to fire
         r.put("gunners", "target changes within 2 s of the previous / all (SEEN -> known) / not counted: same target picked again, known -> known within 2 s", f"{gflick[0]} / {gflick[1]} ({gflick[2]}) / {gflick[3]}, {gflick[4]}"); r.m("gun_flicker_frac", gflick[0] / gflick[1])
-        if gflick[1] >= 30 and gflick[0] > FLAG_GUN_FLICK_FRAC * gflick[1]: r.flag("gunners", f"gun targets flicker: {gflick[0]} of {gflick[1]} changes within 2 s of the previous ({gflick[2]} from a SEEN target to a known one)")
-    tot_r = sum(v[0] for v in gacc.values()); tot_h = sum(v[1] for v in gacc.values())
-    if tot_r: r.m("gunner_hit_pct", 100.0 * tot_h / tot_r, "down")
+        if gflick[1] >= 30 and (gflick[0] > FLAG_GUN_FLICK_FRAC * gflick[1] or gflick[2] > FLAG_GUN_LOSE_FRAC * gflick[1]): r.flag("gunners", f"gun targets flicker: {gflick[0]} of {gflick[1]} changes within 2 s of the previous ({gflick[2]} from a SEEN target to a known one)")
+    # s8t509 FACT [V w563 Broodseinde]: '[regression] gunner_hit_pct 1.81 vs median 6.22' in the round in which the howitzers killed 34 men instead of 14: the figure counted 135 shells, which never have a
+    # hit row, as misses. Only judged weapons count, from FLAG_GUN_MIN_ROUNDS rounds on (new name: the old history is another measure)
+    if jr_ >= FLAG_GUN_MIN_ROUNDS: r.m("gunner_mg_hit_pct", 100.0 * jh_ / jr_, "down")
     if C("gun_pitch_none"): r.flag("gunners", f"gun_pitch_none {C('gun_pitch_none'):.0f}: gun seat with no pitch range anywhere (data)")
 
     # ---- tank crews
@@ -279,6 +295,17 @@ def analyse(path, here=None):
     if sk_: r.flag("infantry", "stuck on foot: " + ", ".join(f"{b} {n_}x" for b, n_ in sk_))
     r.m("swim_long_pm", len(long_swim) / mins); r.m("stuck_pm", n_stuck / mins)   # s8t361: per minute, stucks from the counter
 
+    # ---- s8t479 watchdog / assumptions / stale data
+    if stale: r.flag("data", "the round ran on OLD map data (built since this brain loaded it) - map fixes were not live: " + stale[-1][:160], stale)
+    if wd_sum: r.put("watchdog", "patterns", wd_sum[-1])
+    for k_, v_ in wd_ep.most_common(8): r.put("watchdog", f"episodes {k_}", v_)
+    for l_ in wd_top[:10]: r.put("watchdog", f"top {wd_top.index(l_) + 1}", l_[:200])
+    big = [l_ for l_ in wd_top if re.search(r"(\d+) bot-s", l_) and int(re.search(r"(\d+) bot-s", l_).group(1)) >= 120 and not l_.startswith("IDLE foot")]
+    if big: r.flag("watchdog", f"{len(big)} places where bots made no progress for 120+ bot-seconds (WDOGSUM; trace each from its WDOG lines)", big[:6])
+    if any(" ASSUME " in " " + l_ + " " or l_.startswith("ASSUME ") for l_ in assume_ev):
+        r.flag("assumptions", f"{sum(1 for l_ in assume_ev if l_.startswith('ASSUME '))} broken assumptions (brainlib/assume.py) - each is a fact some module relies on", [l_ for l_ in assume_ev if l_.startswith("ASSUME ")][:6])
+    r.m("wdog_episodes", sum(wd_ep.values()))
+
     # ---- round
     if roundsum:
         r.put("round", "level / minutes / winner", f"{roundsum.get('level')} / {roundsum.get('minutes')} / {roundsum.get('winner')}")
@@ -315,14 +342,39 @@ def render(r, path):
         for k, v in kv.items(): out.append(f"   {k}: {v}")
     return "\n".join(out)
 
-def report(path, here, quiet=True, out_dir=None):
+# s8t509 ONE ROUND, ONE ENTRY. FACT [V reports/history.jsonl: 502 entries]: every run of the report over a log added its round again (w551-w562 two to four times; a server round also as 'bf42brain.log'), so 'the
+# median of the last 5 rounds' could be one round five times. RULE [D]: rounds are told apart by 'sig' (checksum of the log's first lines); older entries without one are the same round when level and
+# minutes agree and SAME_FRAC of the metrics that are not 0 do (at least SAME_N of them)
+SAME_FRAC, SAME_N = 0.8, 4
+def log_sig(path):
+    import gzip, zlib
+    try:
+        with (gzip.open if str(path).endswith(".gz") else open)(path, "rb") as f: return zlib.crc32(f.read(65536).replace(b"\r\n", b"\n")[:16000])
+    except (OSError, EOFError): return None
+def same_round(a, b):
+    if a.get("sig") and b.get("sig"): return a["sig"] == b["sig"]
+    if a.get("level") != b.get("level") or a.get("minutes") != b.get("minutes"): return False
+    v = lambda e, k: e["metrics"][k][0] if isinstance(e["metrics"][k], list) else e["metrics"][k]; A, B = a.get("metrics") or {}, b.get("metrics") or {}; K = [k for k in A if k in B and (v(a, k) or v(b, k))]
+    return len(K) >= SAME_N and sum(v(a, k) == v(b, k) for k in K) >= SAME_FRAC * len(K)
+def distinct(hist):
+    """the history with every round once: the newest entry of it, at the place of the first"""
+    out = []
+    for e in hist:
+        i = next((i for i in range(len(out) - 1, -1, -1) if same_round(out[i], e)), None)
+        if i is None: out.append(e)
+        else: out[i] = e
+    return out
+
+def report(path, here, quiet=True, out_dir=None, name=None):
     """-> (text, report dict); writes reports/<log name>.txt + .json and appends reports/history.jsonl"""
     r = analyse(path, here)
     od = out_dir or os.path.join(here, "reports"); os.makedirs(od, exist_ok=True)
     hp = os.path.join(od, "history.jsonl"); hist = []
     try: hist = [json.loads(l) for l in open(hp) if l.strip()]
     except (OSError, ValueError): pass
-    regressions(r, hist)
+    n0_ = len(hist); hist = distinct(hist); me_ = dict(log=os.path.basename(path), level=getattr(r, "level", None), mode=getattr(r, "mode", None), minutes=(r.sec.get("health") or {}).get("minutes"), sig=log_sig(path), metrics={k: list(v) for k, v in r.metrics.items()})
+    at_ = next((i for i, e in enumerate(hist) if same_round(e, me_)), None)
+    if (r.sec.get("health") or {}).get("minutes", 0) >= 2.0: regressions(r, hist if at_ is None else hist[:at_])   # s8t498: a 6 s stub was 'stuck_pm 1670 vs 11.6'
     try:   # v59z124: the five largest human-gap measures for this round's mod, when replays of human play were learned for it
         import humangap as _hg
         lv_ = getattr(r, "level", None) or ""; mod_ = lv_.split("_", 1)[0] if "_" in lv_ and os.path.exists(os.path.join(here, f"vehicles_{lv_.split('_', 1)[0]}.json")) else "bf1942"
@@ -331,12 +383,19 @@ def report(path, here, quiet=True, out_dir=None):
             B_, src_ = _hg.bot_profile_log(path)
             for g_, k_, txt_, d_ in _hg.gaps(H_, B_)[:5]: r.put("human gap", k_, f"human | bot = {txt_}")
     except Exception as e_: r.put("human gap", "failed", repr(e_))
-    txt = render(r, path); base = os.path.basename(path).replace(".gz", "").replace(".log", "")
+    txt = render(r, path); base = name or os.path.basename(path).replace(".gz", "").replace(".log", "")
     d = dict(log=os.path.basename(path), level=getattr(r, "level", None), flags=r.flags, sections=r.sec, metrics={k: list(v) for k, v in r.metrics.items()})
     open(os.path.join(od, base + "_report.txt"), "w").write(txt + "\n")
     json.dump(d, open(os.path.join(od, base + "_report.json"), "w"), indent=1)
     if (r.sec.get("health") or {}).get("minutes", 0) >= 2.0:   # a stub log (brain stopped right after a rotation) is no round for the history
-        with open(hp, "a") as f: f.write(json.dumps(dict(log=d["log"], level=d["level"], mode=getattr(r, "mode", None), minutes=(r.sec.get("health") or {}).get("minutes"), nflags=len(r.flags), metrics=d["metrics"])) + "\n")
+        me_["nflags"] = len(r.flags); add_ = json.dumps(me_) + "\n"
+        if at_ is None and n0_ == len(hist):
+            with open(hp, "a") as f: f.write(add_)
+        else:   # (the round is in it already, or old doubles were found: the file is written anew)
+            if at_ is None: hist.append(me_)
+            else: hist[at_] = me_
+            with open(hp + ".new", "w") as f: f.write("".join(json.dumps(e) + "\n" for e in hist))
+            os.replace(hp + ".new", hp)
     if not quiet: print(txt)
     return txt, d
 

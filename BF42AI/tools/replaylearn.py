@@ -17,6 +17,7 @@ A replay already applied (its file name) is skipped. Positions in vehicles: tool
 import sys, os, json, math, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import replay_parse as rp
+import navio   # s8t501: walking maps, packed or not
 from brainlib.vnav import VNav
 from brainlib.learnstore import ANON, add_player, scrub_learned, scrub_src   # s8t347 switch anonplayers: no player names stored (learnstore note)
 SPOT_CELL, SPOT_W_MIN, SPOT_W_MAX, SPOT_DEATH_W = 4.0, 0.3, 2.0, 1.0      # = humanrec
@@ -30,7 +31,7 @@ def nav_grid(lvl):
     fs = [f for f in sorted(glob.glob(os.path.join(lvl, "nav_*.bin")))
           if os.path.basename(f).lower() != "nav_bld.bin" and not os.path.basename(f).lower().endswith(("_nolinks.bin", "_prelearn.bin"))]
     if not fs: return None
-    with open(fs[0], "rb") as fh:
+    with navio.opened(fs[0]) as fh:
         n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n)); g = fh.read(m["w"] * m["h"])
     return m["x0"], m["z0"], m["w"], m["h"], g
 def walk_and_jumps(path, vn):

@@ -4,7 +4,11 @@ FACT (Sherman/PanzerIV/Tiger/M10 hull collision meshes): faces carry different m
 shell attGroup 236: 50:10 51:5 52:4 53:2.5 54:1). +z = vehicle front (driver hatch at z +1.22 on the Sherman, entry points at z +-1.2).
 For each land vehicle: the hull = the geometry of its '<Name>Complex' bundle (else the first geometry), collision faces classified by their normal
 (|nz| > 0.6: front / rear by the face's z, |ny| > 0.6: top / bottom by its y, else side; normal signs are not used - winding varies) -> area-weighted materials per sector.
-usage: python3 armorfaces.py <Objects extract>/Objects/Vehicles/Land <dir with *.sm or standardMesh rfa list> vehicles_bf1942.json"""
+s8t488 (USER 2026-12-21: gaps found and made right when a mod is loaded, without Claude): the folder rule left 38 of FH's 186 land drivers with no armour (two
+vehicles in one folder, a mesh in the second geometry, names with a slash) and gave 10 more that of a small part - a truck's tailgate, the Sahariana's windshield, the
+WillySAS's jerry cans. fill(): a land driver with none, or with one from a part under FILL_FRAC of its largest one, takes the largest living hull part of its template
+tree (no wheel, turret, seat, wreck, far model). [V all mods]: the largest part IS the folder rule's hull on 137 of the 148 FH vehicles that had one.
+usage: python3 armorfaces.py <Objects extract>/Objects/Vehicles/Land|- <dir with *.sm or standardMesh rfa list> vehicles_bf1942.json [<Objects extract>]"""
 import sys, os, re, math, json, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import smparse, rfa, lzo, hullaim
 
@@ -36,6 +40,35 @@ def sectors(sm):
             agg[sec][mat] += ar
     return {s: {str(m): round(a, 2) for m, a in c.most_common()} for s, c in agg.items()}
 
+FILL_FRAC = 0.4
+def fill(objdir, rfap, V):
+    """-> ([(vehicle, geometry)] filled, [land drivers still without])"""
+    import vehsize, vehcrew
+    T, _ = vehcrew.parse(objdir); Z = vehsize.Sizer(T, vehsize.mesh_index(rfap), hullaim.geom_files(objdir)); C = {}; got, left = [], []
+    def sec(g):
+        if g not in C:
+            de = Z.mesh(g); C[g] = None
+            if de:
+                try: C[g] = sectors(lzo.read(*de) if de[1][1] != de[1][2] else de[0][de[1][3]:de[1][3] + de[1][2]])
+                except Exception as ex: print(g, 'parse error', ex)
+        return C[g]
+    def area(s): return sum(sum(c.values()) for c in s.values()) if s else 0.0
+    def tree(n, dep, acc):
+        for q in Z.variants(n):
+            t = T[q]; ty = t['type'].lower()
+            if dep > 5 or ty in vehsize.SKIP or ty in ('spring', 'engine', 'wing') or (dep and ty in ('playercontrolobject', 'rotationalbundle')): continue
+            g = (t['p'].get('geometry') or [None])[0]
+            if g and sec(g): acc.append((area(sec(g)), g))
+            for c, _o in vehsize.living(t): tree(c, dep + 1, acc)
+        return acc
+    for k, v in V.items():
+        if not (vehsize.on_land(v) and vehsize.drives(v)): continue
+        best = max(tree(k, 0, []), default=None); cur = v.get('armor')
+        if best and (not cur or area(cur.get('area')) < FILL_FRAC * best[0]):
+            s_ = sec(best[1]); v['armor'] = dict(hull=best[1], dominant={s: int(max(c, key=lambda m: c[m])) for s, c in s_.items()}, area=s_); got.append((k, best[1]))
+        elif not cur: left.append(k)
+    return got, left
+
 def main():
     land, arcs, vj = sys.argv[1], sys.argv[2].split(','), sys.argv[3]
     meshes = {}
@@ -44,8 +77,8 @@ def main():
         for e in rfa.entries(d):
             n = e[0].replace('\\', '/').lower()
             if n.endswith('.sm'): meshes[n.split('/')[-1][:-3]] = (d, e)
-    D = json.load(open(vj)); V = D['vehicles']; out = {}; FILES = hullaim.geom_files(land)   # s8t434: the mesh file may have another name (GeometryTemplate.file)
-    for folder in sorted(os.listdir(land)):
+    D = json.load(open(vj)); V = D['vehicles']; out = {}; FILES = hullaim.geom_files(land) if land != '-' else {}   # s8t434: the mesh file may have another name (GeometryTemplate.file)
+    for folder in sorted(os.listdir(land)) if land != '-' else []:
         key = folder.lower()
         if key not in V or not os.path.isdir(os.path.join(land, folder)): continue
         g = hull_geometry(os.path.join(land, folder))
@@ -58,7 +91,10 @@ def main():
         dom = {s: int(max(c, key=lambda m: c[m])) for s, c in sec.items()}
         V[key]['armor'] = dict(hull=g, dominant=dom, area=sec); out[key] = dom
         print(f'{folder:12s} {g:22s} ' + ' '.join(f'{s}:{dom.get(s)}' for s in ('front', 'side', 'rear', 'top')))
-    D['_source_armor'] = 'tools/armorfaces.py (v53k): hull collision faces by normal -> materials per sector (front/side/rear/top/bottom)'
+    if len(sys.argv) > 4:
+        got, left = fill(sys.argv[4], os.pathsep.join(arcs), V); D['_no_armor'] = left
+        print('filled', len(got), ' '.join(f'{k}:{g}' for k, g in got), '| still none', len(left), ' '.join(left))
+    D['_source_armor'] = 'tools/armorfaces.py (v53k; s8t488 largest hull part where the folder rule finds none / a small part): hull collision faces by normal -> materials per sector (front/side/rear/top/bottom)'
     json.dump(D, open(vj, 'w'), indent=1)
 
 if __name__ == '__main__': main()

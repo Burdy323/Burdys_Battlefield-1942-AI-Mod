@@ -48,6 +48,9 @@ STATES = ("HOLD", "OBJ", "OBJHOLD", "WINHOLD")
 ROLE_KEEP = ("medic", "engineer", "at")
 
 
+# s8t506 PISTOLRANK. FACTS [V weapons_*.json; 20 server rounds]: every pistol has a velocity of 330-500 (P38, Colt 400, C96 430, EoD's flare pistol 500), every repeating rifle 600 or more; 'below 400 = a pistol' missed them, so a
+# pistol (2.0, 'fires fast') stood above a bolt-action rifle (1.0) and a sniper rifle (1.5): BF1918 riflemen gave their M98 / K88 for a C96 14 times. RULE [D] (switch pistolrank): below 600 with 4 or more shots a second = a pistol, 0.3
+PISTOLRANK_ON = _sw38.flag("pistolrank", True) if "_sw38" in globals() else True
 def gun_tier(w):
     """weapon stats (weapons_<mod>.json entry) -> firearm score [D], None for a non-firearm"""
     if not isinstance(w, dict) or not w.get("roundOfFire") or not w.get("velocity") or not w.get("soldierCells"): return None
@@ -56,7 +59,8 @@ def gun_tier(w):
     if auto and v >= 600.0 and mag >= 50.0: return 4.0
     if auto and v >= 600.0: return 3.0
     if auto: return 2.5
-    if v < 400.0: return 0.3
+    if PISTOLRANK_ON and w.get("pellets"): return 1.0   # a shotgun (BF1918 Auto5: 358 m/s) is no pistol
+    if v < 400.0 or (PISTOLRANK_ON and v < 600.0 and rof >= 4.0): return 0.3   # s8t506 PISTOLRANK
     if (w.get("zoomFov") or 1.0) <= 0.2: return 1.5
     if rof >= 4.0: return 2.0
     return 1.0

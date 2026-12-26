@@ -20,9 +20,25 @@ RULE [D]: evidence = learned_blocks.json (bot stuck events), human_walk.json, hu
     sandbags, crates, barrels, hedgehogs, tent walls...) is BLOCKED next.
 The map as first built = <nav>_prelearn.bin (kept by the first bake) or, on a map never baked, the file as it is."""
 import json, math, os, struct
+try: from . import navfile   # s8t501 NAVPACK
+except ImportError: import navfile
 LEARN_MIN, HUMAN_WALK_MIN = 2, 1
 SURVEY_OPEN_ALL = False
+# s8t509 WALLPROOF. FACT [V learned_blocks / human_walk / strip_survey of 55 maps]: of 2,974 cells closed by stuck bots 363 were walked by a player; the rays had looked at 58 of these: 46 clear, 12 a low obstacle. RULE [D] (switch wallproof): a cell that is
+# open on the map as built, walked by a player and clear by the game's rays is no wall, however many bots got stuck there (comrades, vehicles) - open, soft (a stuck bot closes it for the round)
+try:
+    from . import switches as _sw509; WALLPROOF_ON = _sw509.flag("wallproof", True)
+except Exception: WALLPROOF_ON = True
 WALL_RUN_MIN, WALL_RUN_LEARNED = 3, 2   # [D] v59z146 wall lines (see plan)
+# s8t490 SPAWNWALL. FACT [V Alpenfestung learned_blocks.json + 5 server rounds 2026-12-21]: men stuck 14 times at (1172.8,784.8) beside the Lumbermill flag, a static wall 0.42 m ahead each time; the cell (1172,785) had 39 stuck
+# events and was held back at every start (a vehicle spawner within VSPAWN_R) - the one hole in the bunker1_m1 wall row 1170..1178. RULE [D]: a learned cell at a spawner with SPAWN_WALL_N events that touches a wall cell of the
+# geometry (geo / obst) is that wall. Over all maps: 10 cells (Alpenfestung 2, FH Omaha 8), none of the parked-plane cells of Market Garden / Fall Weiss / Midway (no wall beside them). Switch spawnwall
+try:
+    try: from .switches import flag as _fl_sw
+    except ImportError: from switches import flag as _fl_sw
+    SPAWNWALL_ON = _fl_sw("spawnwall", True)
+except Exception: SPAWNWALL_ON = True
+SPAWN_WALL_N = 8
 VSPAWN_R = 6.0   # [D] v59z95: a learned (stuck) cell this near a vehicle spawner is not applied - see plan()
 
 # v59z100 FENCE OBJECTS AND FAILED JUMP LINKS (USER Market Garden test 6, pic: Allied soldiers 'going back and forth at this corner seemingly
@@ -68,15 +84,21 @@ def fence_cells(lvl):
 # 'barb', + WIRE_PAD_M) is BLOCKED (after the deck rim and a room's doorway, before everything else); a coil the brain saw blown opens at run
 # time (brainlib/breach.py) - the walking fields stay as baked (the bunker route stays first).
 WIRE_PAD_M = 0.25
+# s8t500 SPIKENAV. FACT [V Broodseinde bs506, bot7 15:50:03-15:50:18]: BF1918's own wire (o_nvabwire01x2_m1) is a 'stake' of hazards.json (s8t444): the guard stops men in front of it, but the walking map did not hold it, so routes led through it
+# and men stood before it, turned and jumped (27 of the round's 'goal inside barbed wire' lines at one route point, 17 stuck reports). RULE [D]: the cells under stakes are shut like those under barbed wire. Switch spikenav
+try:
+    from . import switches as _sw500; SPIKENAV_ON = _sw500.flag("spikenav", True)
+except Exception: SPIKENAV_ON = True
 def wire_cells(lvl):
     """{'x,z': template} of every 1 m cell under a barbed-wire footprint (+ WIRE_PAD_M) - hazards.json 'wires'"""
-    try: ws = json.load(open(os.path.join(lvl, "hazards.json"))).get("wires") or []
+    try: hz = json.load(open(os.path.join(lvl, "hazards.json"))); ws = list(hz.get("wires") or [])
     except (OSError, ValueError): return {}
+    if SPIKENAV_ON and (hz.get("_ver") or 0) >= 8: ws += hz.get("spikes") or []   # s8t500 (older files call planks stakes)
     out = {}
     for f in ws:
         try: ox, oz, c, s_, fp, name = float(f[0]), float(f[1]), float(f[2]), float(f[3]), [float(q) for q in f[4]], str(f[5])
         except (TypeError, ValueError, IndexError): continue
-        if "barb" not in name: continue
+        if "barb" not in name and not name.endswith("|spike"): continue
         x0_, x1_, z0_, z1_ = fp[0] - WIRE_PAD_M, fp[1] + WIRE_PAD_M, fp[2] - WIRE_PAD_M, fp[3] + WIRE_PAD_M
         nx = int((x1_ - x0_) / 0.25) + 1; nz = int((z1_ - z0_) / 0.25) + 1
         for a in range(nx + 1):
@@ -123,6 +145,20 @@ def _failed_cells(lvl):
     for k in jump_failed(lvl):
         if str(k).startswith("s"): out.update(f"{x},{z}" for x, z in strip_cells(k))   # s8t341: the geometry links' 'g' keys name no strip
     return out
+def geo_fences(lvl):
+    """s8t498 FENCES (tools/fences.py, rules at nav.FENCE_DY): the map build's borders between open cells nobody can cross on foot -> ([[x, z, dir, step]], [[x, z, height of the ground]]); empty without
+    the file / with switch fences 0"""
+    try:
+        from . import switches as _sw98
+        if not _sw98.flag("fences", True): return [], []
+        whole = _sw98.flag("fencewhole", True) and _sw98.flag("deadexit", True)
+    except Exception: whole = False
+    try: d = json.load(open(os.path.join(lvl, "geo_walls.json")))
+    except (OSError, ValueError): return [], []
+    if not isinstance(d, dict) or (d.get("_ver") or 0) < 5: return [], []
+    ok = lambda L: [e for e in L or [] if isinstance(e, (list, tuple)) and len(e) >= 3 and all(isinstance(v, (int, float)) for v in e)]
+    H = ok(d.get("fence_holes")) if whole else []   # s8t500 FENCEWHOLE: the walls without the holes left for cut-off pieces - deadexit.py leads men out of those
+    return ok(d.get("fences")) + H, ok(d.get("fence_ground"))
 def geo_links(lvl):
     """s8t341 (tools/geowalls.py ver 3, rules at CLIFF_DY there): the map build's jump links up low steps -> [(take-off x, z, direction x, z, key)] for
     Mover.add_links; links that failed for good (jump_failed.json, 'g' keys, brainlib/move.py save_jump_failed) are left out; [] without the file / switch geojump 0"""
@@ -165,6 +201,21 @@ def geo_open(lvl):
     o = d.get("open") or {}
     if not isinstance(o, dict): return {}
     return o if on_ else {k: "off" for k in o}
+def open_ground(nv, folder):
+    """s8t510 OPENLINK. FACT [V Broodseinde]: the map build worked out the ways into trenches and buildings (doorcheck, bldlinks, bldseal) on the walking map as first built, where the ground of geo_open is still
+    blocked: 0 of 6940 links and none of 14,676 way-in points of the British base's trenches led anywhere. RULE: those steps open that ground on their own copy first (the file itself stays as built; the brain
+    opens it at start, navrules.plan) -> number of cells opened. folder: the build's work folder; without a geo_walls.json there the level's own (Maps)"""
+    for d in (folder, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Maps", os.path.basename(os.path.abspath(folder)))):
+        if os.path.exists(os.path.join(d, "geo_walls.json")): break
+    else: return 0
+    if not isinstance(nv.grid, bytearray): nv.grid = bytearray(nv.grid)
+    n = 0
+    for c, v in geo_open(d).items():
+        if v == "off": continue
+        try: x, z = (int(q) - o for q, o in zip(c.split(","), (nv.x0, nv.z0)))
+        except ValueError: continue
+        if 0 <= x < nv.w and 0 <= z < nv.h and nv.grid[z * nv.w + x]: nv.grid[z * nv.w + x] = 0; n += 1
+    return n
 def evidence(lvl):
     return dict(learned=_cells(lvl, "learned_blocks.json"), walk=_cells(lvl, "human_walk.json"), jumps=_cells(lvl, "human_jumps.json"), survey=_cells(lvl, "strip_survey.json"),
                 deckrim=_cells(lvl, "deck_rim.json"),   # v59z91: cells beside an elevated deck over water (tools/deckrim.py) - always blocked
@@ -174,8 +225,28 @@ def evidence(lvl):
                 geo=_cells(lvl, "geo_walls.json"),    # v59z213: static objects by the collision geometry (tools/geowalls.py, map build) - blocked unless walked
                 obst_open=_obst_open(lvl),            # v59z199: doorway + inside of a static room (a tent) - open
                 wire=wire_cells(lvl),                 # v59z200: under barbed wire - blocked
+                shore=shore_cells(lvl),               # s8t440: open cells beside deep water no swimmer can climb up to (tools/shoregen.py, map build) - blocked unless walked
                 trap=trap_cells(lvl),                 # s8t337: a soldier body's way out of / into a spawn / gun / kit pocket (tools/trapaudit.py) - open, soft
                 geo_open=geo_open(lvl))               # s8t342: ground the game's map left blocked that the geometry opens (tools/geowalls.py ver 4) - open
+SWIM_GOOD_N, SWIM_GOOD_R = 3, 2   # [D] s8t440: real swim exits at a spot that open the shore walls within SWIM_GOOD_R cells of it (more than twice the stalls there)
+def shore_cells(lvl):
+    """s8t440 {'x,z': rise} of shore_walls.json 'cells' (rule at tools/shoregen.py) without those beside a proven swim exit; {} with the switch swimshore 0"""
+    try:
+        from . import switches as sw_
+        if not sw_.flag("swimshore", True): return {}
+    except ImportError: pass   # (tools run with brainlib itself on the path)
+    c = _cells(lvl, "shore_walls.json")
+    if not c: return {}
+    try: sx = json.load(open(os.path.join(lvl, "swim_exits.json")))
+    except (OSError, ValueError): return c
+    b_ = sx.get("bad") or {}
+    for key, n in (sx.get("good") or {}).items():
+        if n < SWIM_GOOD_N or n <= 2 * b_.get(key, 0): continue
+        try: x, z = (int(v) for v in key.split(","))
+        except ValueError: continue
+        for dx in range(-SWIM_GOOD_R, SWIM_GOOD_R + 1):
+            for dz in range(-SWIM_GOOD_R, SWIM_GOOD_R + 1): c.pop(f"{x + dx},{z + dz}", None)
+    return c
 def _obst_open(lvl):
     try: return json.load(open(os.path.join(lvl, "obstacles.json"))).get("open", {}) or {}
     except (OSError, ValueError): return {}
@@ -211,10 +282,28 @@ def deck_purge(lvl, log=print):
     except OSError as e: log(f"NAVRULES deck purge not saved: {e!r}"); return 0
     log(f"NAVRULES deck purge: {len(gone)} learned cells on {len(deck)} deck / {len(rim)} rim cells removed from learned_blocks.json (counted before the levels were told apart)")
     return len(gone)
+def fence_purge(lvl, log=print):
+    """s8t498 FENCES: the cells men learned shut beside a border the map did not know (Broodseinde: 121 of 639 lie at a fence) go back to 'never stuck here' ONCE per list of fences (marker 'fence_purge' = their number): the fence explains
+    those jams, the learned cells would keep the trench shut. Count 0, not removed: plan() then gives the cell back as it was built, also where a bake wrote it shut"""
+    fences, _ = geo_fences(lvl)
+    if not fences: return 0
+    fp = os.path.join(lvl, "learned_blocks.json")
+    try: d = json.load(open(fp))
+    except (OSError, ValueError): return 0
+    if not isinstance(d, dict) or d.get("fence_purge") == len(fences): return 0
+    at = {f"{int(x) + i},{int(z) + j}" for x, z, s, *_ in fences for i, j in ((0, 0), (1, 0) if int(s) == 0 else (0, 1))}
+    c = d.get("cells") or {}; gone = [k for k in c if k in at and c[k]]
+    for k in gone: c[k] = 0
+    d["cells"] = c; d["fence_purge"] = len(fences)
+    try:
+        json.dump(d, open(fp + ".new", "w"), indent=0); os.replace(fp + ".new", fp)
+    except OSError as e: log(f"NAVRULES fence purge not saved: {e!r}"); return 0
+    log(f"NAVRULES fence purge: {len(gone)} learned cells beside {len(fences)} fences start again at 0 (learned before the map knew the fences)")
+    return len(gone)
 def base_grid(nav_path, sig, cur):
     """the walking grid as first built: <nav>_prelearn.bin with the same origin / size, else cur"""
     try:
-        with open(nav_path[:-4] + "_prelearn.bin", "rb") as fh:
+        with navfile.opened(nav_path[:-4] + "_prelearn.bin") as fh:
             n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n))
             if [m["x0"], m["z0"], m["w"], m["h"]] == list(sig):
                 g = fh.read(sig[2] * sig[3])
@@ -247,7 +336,8 @@ def plan(base, x0, z0, w, h, ev, learn_min=LEARN_MIN):
     geo = ev.get("geo") or {}     # v59z213
     trap = ev.get("trap") or {}   # s8t337
     gopen = ev.get("geo_open") or {}   # s8t342
-    for key in set(learned) | set(walk) | set(jumps) | set(survey) | set(deckrim) | set(obst) | set(obst_open) | set(wire) | set(geo) | set(trap) | set(gopen):
+    shore = ev.get("shore") or {}      # s8t440
+    for key in set(learned) | set(walk) | set(jumps) | set(survey) | set(deckrim) | set(obst) | set(obst_open) | set(wire) | set(geo) | set(trap) | set(gopen) | set(shore):
         try: x, z = (int(v) for v in key.split(","))
         except ValueError: continue
         gx, gz = x - x0, z - z0
@@ -269,8 +359,12 @@ def plan(base, x0, z0, w, h, ev, learn_min=LEARN_MIN):
         # evidence below (the player is the proof) [D]
         if key in geo and walk.get(key, 0) < HUMAN_WALK_MIN and jumps.get(key, 0) < 1:
             want[k] = 1; bump("static object by geometry (blocked as built)" if base[k] else "static object by geometry"); continue
+        if key in shore and walk.get(key, 0) < HUMAN_WALK_MIN and jumps.get(key, 0) < 1:   # s8t440 (rule at shore_cells)
+            want[k] = 1; bump("bank no swimmer can climb (blocked as built)" if base[k] else "bank no swimmer can climb"); continue
+        if WALLPROOF_ON and learned.get(key, 0) >= learn_min and base[k] == 0 and survey.get(key) == "g" and walk.get(key, 0) >= HUMAN_WALK_MIN:   # s8t509 WALLPROOF
+            want[k] = 0; soft.add((x, z)); bump("learned, but walked by a player and clear by the rays (open)"); continue
         if learned.get(key, 0) >= learn_min:
-            if vsp and at_spawn(x, z): bump("learned at a vehicle spawner (held back)")
+            if vsp and at_spawn(x, z) and not (SPAWNWALL_ON and learned[key] >= SPAWN_WALL_N and any(q in geo or q in obst for q in (f"{x + i},{z + j}" for i in (-1, 0, 1) for j in (-1, 0, 1)))): bump("learned at a vehicle spawner (held back)")
             else: want[k] = 1; bump("learned"); continue
         if gopen.get(key, "off") != "off" and base[k]: want[k] = 0; bump("open ground by geometry (blocked as built)"); continue   # s8t342 GEO OPEN (rule at geo_open; 'off' falls through)
         if not base[k]: want[k] = 0; continue

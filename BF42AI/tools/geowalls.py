@@ -19,7 +19,8 @@ import numpy as np
 HERE_T = os.path.dirname(os.path.abspath(__file__)); BF42AI = os.path.dirname(HERE_T)
 sys.path.insert(0, HERE_T); sys.path.insert(0, BF42AI)
 import tplres, worldnav
-GW_VER = 4   # s8t342: 4 = ground the game's map left blocked opened by the geometry (OPEN_MAX_DEG, out['open']); s8t341: 3 = cliff rims + jump links (CLIFF_DY)
+import navio   # s8t501: walking maps, packed or not
+GW_VER = 5   # s8t498: 5 = fences: borders between open cells nobody can cross (tools/fences.py); s8t342: 4 = ground the game's map left blocked opened by the geometry (OPEN_MAX_DEG, out['open']); s8t341: 3 = cliff rims + jump links (CLIFF_DY)
 OB_BAND = (0.5, 1.8)                 # [D] over the terrain: what a walking body can neither step onto nor pass under
 REACH_OPEN, GROUND_FULL = 0.5, 0.99  # [D] as gatelanes.py
 FLAT_NY, FLOOR_MIN_H = 0.95, 0.3     # [D] a floor / deck: up-facing within 18 deg of level, this far over the terrain (not a ground slab)
@@ -89,8 +90,15 @@ ANCHOR_R, STRAND_R, ANCHOR_WALK_N = 6.0, 8.0, 3
 # (navslope failed in the build) -> the Maps copy's, else GEO OPEN is left out (no combat-area guard known)
 try:
     from brainlib import switches as _sw41
-    CLIFF_ON = _sw41.flag("geocliff", True); GEOJUMP_ON = _sw41.flag("geojump", True); OPEN_ON = _sw41.flag("geoopen", True); ANCHOR_ON = _sw41.flag("geoopenanchor", True)
-except Exception: CLIFF_ON = GEOJUMP_ON = OPEN_ON = ANCHOR_ON = True
+    CLIFF_ON = _sw41.flag("geocliff", True); GEOJUMP_ON = _sw41.flag("geojump", True); OPEN_ON = _sw41.flag("geoopen", True); FENCES_ON = _sw41.flag("geofences", True); ANCHOR_ON = _sw41.flag("geoopenanchor", True)
+except Exception: CLIFF_ON = GEOJUMP_ON = OPEN_ON = FENCES_ON = ANCHOR_ON = True
+def _fence_holes():
+    """s8t500: borders left open only because a piece would be cut off (tools/fences.py HOLES)"""
+    if not LAST_FENCES: return []
+    import fences
+    return sorted([*k_, v_] for k_, v_ in fences.HOLES.items())
+LAST_FENCES = {}   # s8t498: the fences of the last walls() run -> {(x, z, dir): rise}
+LAST_FGROUND = {}  # ... and the height of the ground beside them
 LAST_JUMPS = []   # s8t341: the jump links of the last walls() run -> [x0, z0, ux, uz, key, rise]
 LAST_OPEN = {}    # s8t342: the cells the last walls() run opened -> {(x, z): 'a' | 'b'}
 def _tyv(T, x, z):   # the terrain height (bilinear, as obstructed()) at numpy arrays of points
@@ -177,26 +185,90 @@ def all_tris(objs, colstore):
         R = worldnav.rotm(*o["rot"]) @ np.diag(o["scale"]); P = np.array(o["pos"])
         for f, off, rot, coll in tplres.meshes(o["t"]):
             if coll != "1" or f not in colstore or not colstore[f] or isinstance(off[0], str): continue
-            V, F, _ = colstore[f][-1]; L = np.array([v[:3] for v in V]); Rk = worldnav.rotm(*rot) if rot != (0, 0, 0) else np.eye(3)
+            V, F, _ = colstore[f][-1]
+            if len(V) == 0 or len(F) == 0: continue   # s8t450 (Tarawa build 2026-12-15: 'matmul: Input operand 1 has a mismatch in its core dimension 0' killed worldnav / vclear / wayout / shoregen -> no deck rim for the pier): a collision mesh without vertices or faces adds nothing
+            L = np.array([v[:3] for v in V]); Rk = worldnav.rotm(*rot) if rot != (0, 0, 0) else np.eye(3)
             W = (R @ (Rk @ L.T + np.array(off)[:, None])).T + P; t = W[np.array([f_[:3] for f_ in F])]; out.append(t); own += [oi] * len(t)
     return (np.concatenate(out), np.array(own)) if out else (np.zeros((0, 3, 3)), np.zeros(0, int))
+_OB = None
+def _obinit(tris, T): global _OB; _OB = (tris, T)
+def _ob(use):
+    """obstructed() for these triangles -> [(triangle, point, cell x, cell z)]"""
+    import fastgeo
+    tris, T = _OB; R = []
+    for idx, P in fastgeo.samples(tris[use], 0.125, 300):
+        h = P[:, :, 1] - _tyv(T, P[:, :, 0], P[:, :, 2]); r, c = np.nonzero((h >= OB_BAND[0]) & (h <= OB_BAND[1]))
+        if not len(r): continue
+        x, z = np.floor(P[r, c, 0]).astype(np.int64), np.floor(P[r, c, 2]).astype(np.int64); t = use[idx[r]]; m = np.r_[True, (t[1:] != t[:-1]) | (x[1:] != x[:-1]) | (z[1:] != z[:-1])]; t, c, x, z = t[m], c[m], x[m], z[m]
+        o = np.lexsort((c, z, x, t)); t, c, x, z = t[o], c[o], x[o], z[o]; m = np.r_[True, (t[1:] != t[:-1]) | (x[1:] != x[:-1]) | (z[1:] != z[:-1])]; R.append(np.stack([t[m], c[m], x[m], z[m]]))
+    return R
 def obstructed(tris, own, T):
-    """{1 m cell: owner object} where a triangle point lies OB_BAND over the terrain under it (0.125 m sampling)"""
-    H, cell, n = T.h, T.cell, T.n; out = {}
-    def ty(x, z):
-        u, v = np.clip(x / cell, 0, n - 1.001), np.clip(z / cell, 0, n - 1.001); i0, j0 = u.astype(int), v.astype(int); fu, fv = u - i0, v - j0
-        return H[j0, i0] * (1 - fu) * (1 - fv) + H[j0, i0 + 1] * fu * (1 - fv) + H[j0 + 1, i0] * (1 - fu) * fv + H[j0 + 1, i0 + 1] * fu * fv
-    lo, hi = tris[:, :, 1].min(1), tris[:, :, 1].max(1)
-    for i in range(len(tris)):
-        a, b, c = tris[i]; cx, cz = (a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3; t0 = T.y(cx, cz)
-        if hi[i] < t0 + OB_BAND[0] - 3 or lo[i] > t0 + OB_BAND[1] + 3: continue   # far above / below the ground here (roofs, foundations)
-        L = max(np.linalg.norm(b - a), np.linalg.norm(c - b), np.linalg.norm(a - c)); k = max(1, min(300, int(math.ceil(L / 0.125))))
-        uu, ww = np.meshgrid(np.arange(k + 1), np.arange(k + 1)); m_ = uu + ww <= k; t1 = uu[m_] / k; t2 = ww[m_] / k
-        P = (1 - t1 - t2)[:, None] * a + t1[:, None] * b + t2[:, None] * c; h = P[:, 1] - ty(P[:, 0], P[:, 2]); s = (h >= OB_BAND[0]) & (h <= OB_BAND[1])
-        if s.any():
-            for key in set(zip(np.floor(P[s, 0]).astype(int).tolist(), np.floor(P[s, 2]).astype(int).tolist())): out.setdefault(key, int(own[i]))
+    """{1 m cell: owner object} where a triangle point lies OB_BAND over the terrain under it (0.125 m sampling). s8t441: many triangles at once, the cells in the same order as one by one"""
+    import fastgeo
+    out = {}
+    if not len(tris): return out
+    lo, hi = tris[:, :, 1].min(1), tris[:, :, 1].max(1); g = fastgeo.ground(T, (tris[:, 0, 0] + tris[:, 1, 0] + tris[:, 2, 0]) / 3, (tris[:, 0, 2] + tris[:, 1, 2] + tris[:, 2, 2]) / 3)
+    use = ~((hi < g + OB_BAND[0] - 3) | (lo > g + OB_BAND[1] + 3)); R = []   # the rest: far above / below the ground here (roofs, foundations)
+    n = T.n; b = max(1, int(round(8.0 / T.cell))); nb = (n + b - 1) // b; e = np.pad(T.h, ((0, nb * b + 1 - n),) * 2, mode="edge"); f = lambda fn: fn.reduce([fn.reduce(e[dj:dj + nb * b, di:di + nb * b].reshape(nb, b, nb, b), axis=(1, 3)) for di in (0, 1) for dj in (0, 1)])
+    g0, g1 = f(np.minimum), f(np.maximum); w = lambda v: np.clip(np.floor(v / (T.cell * b)), 0, nb - 1).astype(int); i0, i1, j0, j1 = w(tris[:, :, 0].min(1)), w(tris[:, :, 0].max(1)), w(tris[:, :, 2].min(1)), w(tris[:, :, 2].max(1)); near = (i1 - i0 <= 1) & (j1 - j0 <= 1)   # the ground's lowest / highest point in the 8 m blocks under a triangle
+    mn, mx = np.minimum.reduce([g0[j, i] for j in (j0, j1) for i in (i0, i1)]), np.maximum.reduce([g1[j, i] for j in (j0, j1) for i in (i0, i1)]); use = np.flatnonzero(use & ~(near & ((hi < mn + OB_BAND[0] - 0.01) | (lo > mx + OB_BAND[1] + 0.01))))
+    import workers
+    J = [use[i] for i in fastgeo.shares(tris[use], 0.125, 300, 1_500_000)]; R = [r for L in workers.run(_ob, J, workers.count(len(J)), _obinit, (tris, T)) for r in L]
+    if not R: return out
+    t, c, x, z = np.concatenate(R, 1); o = np.lexsort((c, t)); t = t[o]; K = list(zip(x[o].tolist(), z[o].tolist())); cut = np.flatnonzero(np.r_[True, t[1:] != t[:-1], True]).tolist(); w = own[t[cut[:-1]]].tolist()
+    for i, v in enumerate(w):
+        for key in set(K[cut[i]:cut[i + 1]]): out.setdefault(key, v)
     return out
-def walls(tris, own, objs, T, entries=(), log=print, grid2=None, wl=None, ocand=None, osrc=None, oanch=None):
+class Pieces:
+    """s8t441: the nodes of every 1 m cell in the pieces their links INSIDE the cell join, and which pieces are linked across the cells' borders: what hangs together in a few cells is put together
+    from these few pieces, not node by node. use = which nodes take part"""
+    def __init__(self, a, b, cell, nc, use=None):
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        import fastgeo
+        n = len(cell); ok = np.ones(n, bool) if use is None else use; m = ok[a] & ok[b]; a, b = a[m], b[m]; i = cell[a] == cell[b]; _, lab = connected_components(coo_matrix((np.ones(int(i.sum()), np.int8), (a[i], b[i])), shape=(n, n)), directed=False)
+        k = np.flatnonzero(ok); _, first, inv = np.unique(lab[k], return_index=True, return_inverse=True); rank = np.empty(len(first), np.int64); o = np.argsort(first, kind="stable"); rank[o] = np.arange(len(o)); pid = np.full(n, -1, np.int64); pid[k] = rank[inv.ravel()]   # numbered by their first node: a cell's pieces follow each other
+        N = len(first); self.c0 = np.searchsorted(cell[k[first[o]]], np.arange(nc + 1)).tolist(); self.nodes = k[np.argsort(pid[k], kind="stable")].tolist(); self.n0 = np.concatenate([[0], np.cumsum(np.bincount(pid[k], minlength=N))]).tolist()
+        u, v = pid[a[~i]], pid[b[~i]]; e = fastgeo.uniq(np.concatenate([u * max(N, 1) + v, v * max(N, 1) + u])); self.nb = (e % max(N, 1)).tolist(); self.nb0 = np.searchsorted(e // max(N, 1), np.arange(N + 1)).tolist()
+class Near:
+    """the links of every node: get(node) -> the nodes it is linked with, in the order the links were found"""
+    def __init__(self, a, b, n):
+        import array
+        from scipy.sparse import _sparsetools as st
+        r, c = np.stack([a, b], 1).ravel().astype(np.int32), np.stack([b, a], 1).ravel().astype(np.int32); p = np.empty(n + 1, np.int32); d = np.empty(len(r), np.int32); one = np.ones(len(r), np.int8); st.coo_tocsr(n, n, len(r), r, c, one, p, d, np.empty(len(r), np.int8))
+        self.p = p.tolist(); self.d = array.array("i"); self.d.frombytes(d.tobytes())
+    def get(self, u, _=()): return self.d[self.p[u]:self.p[u + 1]]
+def stand_graph(cells, isring, tris, own, T, q):
+    """s8t441: the standable 0.25 m samples of the 1 m cells (Zone.graph's rule) and the links between neighbouring ones - tests in batches, the nodes and links in the order of the cells ->
+    (node arrays x, y, z, ground, owner, floor, sample), links a -> b, first node of every sample [len + 1]"""
+    import fastgeo, workers
+    G = worldnav.GRID; C = np.array(cells, np.int64).reshape(-1, 2); nc = len(C); ns = q * q; li, lj = np.repeat(np.arange(q), q), np.tile(np.arange(q), q)
+    X = (C[:, 0][:, None] + li * G).ravel(); Z = (C[:, 1][:, None] + lj * G).ravel(); TY = fastgeo.ground(T, X, Z); F = fastgeo.Tris(tris)
+    nv = np.cross(F.B - F.A, F.C - F.A); ln = np.linalg.norm(nv, axis=1) + 1e-12; up = np.abs(nv[:, 1] / ln) >= worldnav.UPNY; flat = np.abs(nv[:, 1]) / ln >= FLAT_NY; hs, hy, hk = fastgeo.lattice(F, C, G, q)
+    S, Y, g, K, R = fastgeo.standing(hs, hy, hk, up, TY, worldnav.HEAD); O = np.where(K >= 0, own[K], -1); L = (K >= 0) & flat[K] & (R >= TY[S] + FLOOR_MIN_H) if len(tris) else np.zeros(len(S), bool); cn = np.bincount(S, minlength=nc * ns); st = np.concatenate([[0], np.cumsum(cn)])
+    x0, z0 = int(C[:, 0].min()) - 1, int(C[:, 1].min()) - 1; W = np.full((int(C[:, 0].max()) - x0 + 2, int(C[:, 1].max()) - z0 + 2), -1, np.int64); W[C[:, 0] - x0, C[:, 1] - z0] = np.arange(nc); D = ((1, 0), (0, 1), (1, 1), (1, -1))
+    ii, jj = np.array([[a + d[0] for d in D] for a in li]).ravel(), np.array([[a + d[1] for d in D] for a in lj]).ravel(); far = np.tile([worldnav.STEP0 + math.hypot(d[0] * G, d[1] * G) * worldnav.SLOPE for d in D], ns); A, B = [], []
+    for c0 in range(0, nc, 20000):
+        c = np.arange(c0, min(nc, c0 + 20000)); w = W[C[c, 0][:, None] - x0 + ii // q, C[c, 1][:, None] - z0 + jj // q]; b = w * ns + (ii % q) * q + jj % q; a = c[:, None] * ns + np.repeat(np.arange(ns), 4); ok = (w >= 0) & ~(isring[c][:, None] & isring[w])
+        r, j = np.nonzero(ok); a, b = a[r, j], b[r, j]; m = (cn[a] > 0) & (cn[b] > 0); a, b, j = a[m], b[m], j[m]; r, n = fastgeo.spread(np.zeros(len(a), np.int64), cn[a] * cn[b]); k, m = st[a[r]] + n % cn[a[r]], st[b[r]] + n // cn[a[r]]
+        ok = np.abs(Y[m] - Y[k]) <= far[j[r]]; A.append(k[ok]); B.append(m[ok])
+    A, B = np.concatenate(A), np.concatenate(B); N = np.stack([X[S], Y, Z[S]], 1); J = [(N[A[a:a + 200000]], N[B[a:a + 200000]]) for a in range(0, len(A), 200000)]
+    bad = np.concatenate(list(workers.run(_bl, J, workers.count(len(J)), _binit, (tris,)))) if J else np.zeros(0, bool); return (N[:, 0], Y, N[:, 2], g, O, L, S), A[~bad], B[~bad], st
+_TR = None
+def _binit(t):
+    global _TR; import fastgeo; _TR = fastgeo.Tris(t)
+def _bl(j): return _TR.blocked(j[0], j[1], worldnav.CLEAR)
+# s8t454 DECKWALL (USER 2026-12-17 FH Tarawa pic 4). FACTS [V geo_walls.json + nav_bld.bin + the pier's mesh]: a 2D cell on a pier / bridge means the DECK (deck_rim.json), but the thin-
+# wall rule judged every level of it: the braced pile row under the Betio pier at z 1096 split the sand below into two pieces -> cells (1402..1404,1096) and (1406,1096) walled on a
+# deck that is free there for 3.5 m beside the crate. That one row closed the pier for all 130 m: every route of the men landed at its head went under it. RULE [D]: in a deck cell only
+# the nodes from DECK_LEVEL_M under the deck's surface up count, and the surface itself is reached ground. Build switch deckwall (0 = as before)
+DECK_LEVEL_M = 1.0   # [D]
+def deck_only(cells, N, A, B, st, deck, ns):
+    """the stand_graph() parts without the nodes that lie under a deck -> (node arrays, links a, b, first node per sample, node is a deck's surface)"""
+    h = np.array([deck.get(c, np.nan) for c in cells], float)[N[6] // ns]; on = ~np.isnan(h); keep = ~(on & (N[1] < np.where(on, h, 0.0) - DECK_LEVEL_M)); surf = on & (np.abs(N[1] - np.where(on, h, 0.0)) < 0.5)
+    if keep.all(): return N, A, B, st, surf
+    new = np.cumsum(keep) - 1; m = keep[A] & keep[B]; N = tuple(v[keep] for v in N); return N, new[A[m]], new[B[m]], np.concatenate([[0], np.cumsum(np.bincount(N[6], minlength=len(cells) * ns))]), surf[keep]
+def walls(tris, own, objs, T, entries=(), log=print, grid2=None, wl=None, ocand=None, osrc=None, oanch=None, deck=None, whole=None):
     """s8t342: ocand = the cells open_cand() picked (GEO OPEN), osrc(c) = the open cell c has a walking field (the opening flood starts there), oanch =
     anchor_points() (None = no anchor test); the cells opened -> LAST_OPEN"""
     LAST_OPEN.clear()
@@ -207,78 +279,59 @@ def walls(tris, own, objs, T, entries=(), log=print, grid2=None, wl=None, ocand=
     ent = set((x + dx, z + dz) for x, z in entries for dx in (-1, 0, 1) for dz in (-1, 0, 1))   # link-end cells + 1 round
     xs = [c[0] for c in cand | ring]; zs = [c[1] for c in cand | ring]
     if not xs: return {}, {}, {}
-    zb = [min(xs) - 1, min(zs) - 1, max(xs) + 2, max(zs) + 2]; Z = worldnav.Zone(tris, zb, T)
+    zb = [min(xs) - 1, min(zs) - 1, max(xs) + 2, max(zs) + 2]; q = int(round(1 / worldnav.GRID))
     tb0, tb1 = tris.min(1), tris.max(1); sel = (tb1[:, 0] >= zb[0]) & (tb0[:, 0] <= zb[2]) & (tb1[:, 2] >= zb[1]) & (tb0[:, 2] <= zb[3])   # = Zone's own selection
-    own_z = own[sel]; nz_ = np.cross(Z.B - Z.A, Z.C - Z.A); flat_z = np.abs(nz_[:, 1]) / (np.linalg.norm(nz_, axis=1) + 1e-12) >= FLAT_NY
-    q = int(round(1 / worldnav.GRID)); nodes = []; at = collections.defaultdict(list)
-    for (cx, cz) in cand | ring:   # standable samples (Zone.graph's rule) on the candidate and ring cells only
-        for i in range(q):
-            for j in range(q):
-                x, z = cx + i * worldnav.GRID, cz + j * worldnav.GRID; ks = Z.cand(x, z, x, z)
-                hs, hk = Z.vhits(x, z, ks) if len(ks) else (np.zeros(0), ks); ty = T.y(x, z)
-                surf = {(round(ty, 3), 1): (-1, False)}
-                for y, k in zip(hs, hk):
-                    if Z.up[k] and y > ty + 0.05: surf.setdefault((round(float(y), 3), 0), (int(own_z[k]), bool(flat_z[k]) and y >= ty + FLOOR_MIN_H))
-                for (y, g), (o_, fl_) in sorted(surf.items()):
-                    if np.any((hs > y + 0.05) & (hs < y + worldnav.HEAD)) or (g == 0 and y < ty - 0.05): continue
-                    at[(cx * q + i, cz * q + j)].append(len(nodes)); nodes.append((x, y, z, g, o_, fl_))
-    log(f"candidate cells {len(cand)}, ring {len(ring)}, nodes {len(nodes)} ({time.time() - t0:.0f} s)")
-    adj = collections.defaultdict(list); NP = np.array([(n_[0], n_[1], n_[2]) for n_ in nodes]) if nodes else np.zeros((0, 3))
-    bycell = collections.defaultdict(list)
-    for p in at: bycell[(p[0] // q, p[1] // q)].append(p)
-    CL = np.array(worldnav.CLEAR)
-    for c0, ps in bycell.items():   # per 1 m cell: every link leaving its samples, tested against the cell's triangles in one batch
-        r0 = c0 in ring; E = []
-        for (pi, pj) in ps:
-            for di, dj in ((1, 0), (0, 1), (1, 1), (1, -1)):
-                p2 = (pi + di, pj + dj); ms = at.get(p2)
-                if not ms or (r0 and (p2[0] // q, p2[1] // q) in ring): continue   # ring-to-ring: both seeds-to-be
-                for m in ms:
-                    for k in at[(pi, pj)]:
-                        if abs(NP[m, 1] - NP[k, 1]) <= worldnav.STEP0 + math.hypot(NP[m, 0] - NP[k, 0], NP[m, 2] - NP[k, 2]) * worldnav.SLOPE: E.append((k, m))
-        if not E: continue
-        ks = Z.cand(c0[0] - 0.5, c0[1] - 0.5, c0[0] + 1.5, c0[1] + 1.5)
-        if len(ks):
-            Ea = np.array(E); P0 = np.repeat(NP[Ea[:, 0]], len(CL), 0); P1 = np.repeat(NP[Ea[:, 1]], len(CL), 0); hh = np.tile(CL, len(Ea))
-            P0[:, 1] += hh; P1[:, 1] += hh; d = (P1 - P0)[:, None, :]; A, B, C = Z.A[ks][None], Z.B[ks][None], Z.C[ks][None]
-            e1 = B - A; e2 = C - A; h_ = np.cross(d, e2); a_ = (e1 * h_).sum(2); ok = np.abs(a_) > 1e-9; f = np.where(ok, 1 / np.where(ok, a_, 1), 0)
-            s = P0[:, None, :] - A; u = f * (s * h_).sum(2); qq = np.cross(s, e1); v = f * (qq * d).sum(2); t = f * (e2 * qq).sum(2)
-            hit = (ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-4) & (t < 1 - 1e-4)).any(1).reshape(len(Ea), len(CL)).any(1)
-        else: hit = np.zeros(len(E), bool)
-        for (k, m), hb in zip(E, hit):
-            if not hb: adj[k].append(m); adj[m].append(k)
-    seeds = [k for (pi, pj), ks in at.items() if (pi // q, pj // q) in ring for k in ks if nodes[k][3] == 1]
-    seen = set(seeds); st = list(seeds)
-    while st:
-        u = st.pop()
-        for v in adj.get(u, ()):
-            if v not in seen: seen.add(v); st.append(v)
-    log(f"links {sum(len(v) for v in adj.values()) // 2}, seeds {len(seeds)}, reached {len(seen)} ({time.time() - t0:.0f} s)")
-    floor = collections.Counter()   # per object: m2 of its flat surfaces >= FLOOR_MIN_H over the terrain the flood REACHED (a deck / floor people walk on)
-    for k in seen:
-        if nodes[k][5]: floor[nodes[k][4]] += worldnav.GRID * worldnav.GRID
+    cells = list(cand | ring); cix = {c: i for i, c in enumerate(cells)}; isr = np.array([c in ring for c in cells])
+    N_, LA, LB, st_ = stand_graph(cells, isr, tris[sel], own[sel], T, q); surf_ = None
+    if deck: n0_ = len(N_[1]); N_, LA, LB, st_, surf_ = deck_only(cells, N_, LA, LB, st_, deck, q * q); log(f"deck cells {sum(1 for c in cells if c in deck)}: {n0_ - len(N_[1])} nodes under a deck left out")   # s8t454 DECKWALL
+    (NX, NY, NZ, NGR, NO, NF, NS) = N_; nn = len(NY); nodes = list(zip(NX.tolist(), NY.tolist(), NZ.tolist(), NGR.tolist(), NO.tolist(), NF.tolist())); ns = q * q; sst = st_.tolist()
+    log(f"candidate cells {len(cand)}, ring {len(ring)}, nodes {nn} ({time.time() - t0:.0f} s)")
+    adj = Near(LA, LB, nn)
+    class at:   # the nodes of a 0.25 m sample
+        @staticmethod
+        def get(p, _=()):
+            i = cix.get((p[0] // q, p[1] // q))
+            if i is None: return _
+            i = i * ns + (p[0] % q) * q + p[1] % q; return range(sst[i], sst[i + 1])
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    nc_, lab = connected_components(coo_matrix((np.ones(len(LA), np.int8), (LA, LB)), shape=(nn, nn)), directed=False); seed = isr[NS // ns] & (NGR == 1); seed = seed if surf_ is None else seed | surf_; has = np.zeros(nc_, bool); has[lab[seed]] = True; SEEN = has[lab]; seen = bytearray(SEEN.tobytes())
+    log(f"links {len(LA)}, seeds {int(seed.sum())}, reached {int(SEEN.sum())} ({time.time() - t0:.0f} s)")
+    m_ = SEEN & NF; floor = {int(o): float(v) for o, v in enumerate(np.bincount(NO[m_], minlength=1) * (worldnav.GRID * worldnav.GRID)) if v} if m_.any() else {}   # per object: m2 of its flat surfaces >= FLOOR_MIN_H over the terrain the flood REACHED (a deck / floor people walk on)
+    hits = lambda m: (np.bincount(NS[m], minlength=len(cells) * ns) > 0).reshape(-1, ns); RE, GN, FL = hits(SEEN), hits(NGR == 1), hits(SEEN & NF)   # per cell: its samples reached / on bare terrain / reached on a floor
+    h_ = q // 2; CORE = RE[:, [h_ * q + h_, (h_ - 1) * q + h_, (h_ + 1) * q + h_, h_ * q + h_ - 1, h_ * q + h_ + 1]].all(1).tolist(); RN, GNN, FLN = RE.sum(1).tolist(), GN.sum(1).tolist(), FL.sum(1).tolist()
     out = {}; why = collections.Counter(); objout = {}
-    cn_ = {}   # cell -> its reached nodes
+    cn_ = {}; PC_ = {}   # cell -> its reached nodes
     def cnodes(c):
         v = cn_.get(c)
-        if v is None: v = cn_[c] = [k for p in bycell.get(c, ()) for k in at[p]]   # (a room the flood did not reach counts too: its wall stands between it and the reached ground - the Omaha MG42 house (891,1279))
+        if v is None: i = cix.get(c); v = cn_[c] = [] if i is None else list(range(sst[i * ns], sst[i * ns + ns]))   # (a room the flood did not reach counts too: its wall stands between it and the reached ground - the Omaha MG42 house (891,1279))
         return v
     def comps(cs, ok=None):
         """the pieces the reached nodes of the cells cs form among themselves -> [{cell: [nodes]}] (s8t341: ok = which nodes take part, default all)"""
-        left = {k: c for c in cs for k in cnodes(c) if ok is None or ok(k)}; win = dict(left); parts = []
-        while left:
-            s0 = next(iter(left)); comp = [s0]; left.pop(s0)
+        key = "dry" if ok is not None else "all"; Q = PC_.get(key)   # s8t441: from the cells' ready-made pieces (ok = cliffs()' dry nodes)
+        if Q is None: Q = PC_[key] = Pieces(LA, LB, NS // ns, len(cells), None if ok is None or wl is None else NY >= wl - WET_DY)
+        win = {}; parts = []; c0, nb, nb0, n0, nd = Q.c0, Q.nb, Q.nb0, Q.n0, Q.nodes
+        for c in cs:
+            i = cix.get(c)
+            if i is not None:
+                for p in range(c0[i], c0[i + 1]): win[p] = c
+        left = dict(win)
+        for s0 in win:
+            if s0 not in left: continue
+            comp = [s0]; del left[s0]; d_ = {}
             for u in comp:
-                for v in adj.get(u, ()):
-                    if v in left: left.pop(v); comp.append(v)
-            d_ = {}
-            for k in comp: d_.setdefault(win[k], []).append(k)
+                c = win[u]
+                if c in d_: d_[c] += nd[n0[u]:n0[u + 1]]
+                else: d_[c] = nd[n0[u]:n0[u + 1]]
+                if left:
+                    for v in nb[nb0[u]:nb0[u + 1]]:
+                        if v in left: del left[v]; comp.append(v)
             parts.append(d_)
         return parts
-    def rch(ks): return any(k in seen for k in ks)   # (a roof nobody reaches joins nothing: the camouflage net's own top over the base's MG42)
+    def rch(ks): return any(seen[k] for k in ks)   # (a roof nobody reaches joins nothing: the camouflage net's own top over the base's MG42)
     def lev(ks): return sorted(nodes[k][1] for k in ks)[len(ks) // 2]
     def quay(y, cs):   # the foot of a quay / sea wall at the water whose top is walked: men drop off it to the boats (Anzio harbour 97, Mimoyecques (901,1536) 209 real passes [V replays]) - left as it is
-        return wl is not None and y < wl + QUAY_DY and any(k in seen and nodes[k][1] > y + SPLIT_DY for c in cs for k in cnodes(c))
+        return wl is not None and y < wl + QUAY_DY and any(seen[k] and nodes[k][1] > y + SPLIT_DY for c in cs for k in cnodes(c))
     def split(cx, cz):
         """not to be crossed straight (a 1 m strip of three cells): the piece that joins one neighbour to this cell and the piece that joins the opposite one are two, on one level"""
         for dx, dz in ((1, 0), (0, 1)):
@@ -287,29 +340,28 @@ def walls(tris, own, objs, T, entries=(), log=print, grid2=None, wl=None, ocand=
             A = []; B = []
             for q_, d_ in enumerate(comps((a, c, b))):
                 if len(d_.get(c, ())) < 2: continue
-                if len(d_.get(a, ())) >= SPLIT_MIN: A.append((q_, lev(d_[c]), rch(d_[c])))
-                if len(d_.get(b, ())) >= SPLIT_MIN: B.append((q_, lev(d_[c]), rch(d_[c])))
-            if A and B and not {v[0] for v in A if v[2]} & {v[0] for v in B} and any(abs(v[1] - u[1]) < SPLIT_DY and (v[2] or u[2]) and not quay(v[1], (a, c, b)) for v in A for u in B): return True
+                if len(d_.get(a, ())) >= SPLIT_MIN: A.append((q_, d_[c], rch(d_[c])))
+                if len(d_.get(b, ())) >= SPLIT_MIN: B.append((q_, d_[c], rch(d_[c])))
+            if not (A and B) or {v[0] for v in A if v[2]} & {v[0] for v in B}: continue
+            A, B = ([(v[0], lev(v[1]), v[2]) for v in L_] for L_ in (A, B))   # (s8t441: the heights only where they are asked)
+            if any(abs(v[1] - u[1]) < SPLIT_DY and (v[2] or u[2]) and not quay(v[1], (a, c, b)) for v in A for u in B): return True
         return False
     okc = set()   # s8t342: candidate cells the flood reached as open cells (GEO OPEN takes only these of the object cells)
     for (cx, cz) in cand:
-        pts = [(cx * q + i, cz * q + j) for i in range(q) for j in range(q)]
-        reach = {p for p in pts if any(k in seen for k in at.get(p, ()))}; gnd = {p for p in pts if any(nodes[k][3] == 1 for k in at.get(p, ()))}
-        mx, mz = cx * q + q // 2, cz * q + q // 2
-        core = all(p in reach for p in ((mx, mz), (mx - 1, mz), (mx + 1, mz), (mx, mz - 1), (mx, mz + 1)))
-        if (cx, cz) in ob and (cx, cz) not in ent0 and len(reach) / len(pts) >= 0.25 and split(cx, cz):   # v59z222
-            o = ob[(cx, cz)]; out[f"{cx},{cz}"] = [objs[o]["t"].lower(), int(o), round(len(reach) / len(pts), 2), round(len(gnd) / len(pts), 2), 0.0, 2]; why["split by a thin wall"] += 1
+        i_ = cix[(cx, cz)]; reach, gnd, core = RN[i_], GNN[i_], CORE[i_]   # (how many of its samples)
+        if (cx, cz) in ob and (cx, cz) not in ent0 and reach / ns >= 0.25 and split(cx, cz):   # v59z222
+            o = ob[(cx, cz)]; out[f"{cx},{cz}"] = [objs[o]["t"].lower(), int(o), round(reach / ns, 2), round(gnd / ns, 2), 0.0, 2]; why["split by a thin wall"] += 1
             if str(o) not in objout: objout[str(o)] = [objs[o]["t"].lower(), round(floor.get(o, 0.0), 2)]
             continue
-        if len(reach) / len(pts) >= REACH_OPEN and core: okc.add((cx, cz)); continue
-        if len(gnd) / len(pts) >= GROUND_FULL: why["bare terrain (slope)"] += 1; continue
-        if len(reach) / len(pts) >= REACH_WALL: why["mostly reached (rail / pillar on a walked floor)"] += 1; continue
+        if reach / ns >= REACH_OPEN and core: okc.add((cx, cz)); continue
+        if gnd / ns >= GROUND_FULL: why["bare terrain (slope)"] += 1; continue
+        if reach / ns >= REACH_WALL: why["mostly reached (rail / pillar on a walked floor)"] += 1; continue
         if (cx, cz) in ent: why["link end kept"] += 1; continue
         o = ob.get((cx, cz))
         if o is None:   # the nearest obstructing object of the 3 x 3
             o = next((ob[(cx + dx, cz + dz)] for dx in (0, 1, -1) for dz in (0, 1, -1) if (cx + dx, cz + dz) in ob), -1)
-        flr = sum(1 for p in reach if any(k in seen and nodes[k][5] for k in at.get(p, ()))) / len(pts)   # reached floor / deck share
-        out[f"{cx},{cz}"] = [objs[o]["t"].lower() if o >= 0 else "?", int(o), round(len(reach) / len(pts), 2), round(len(gnd) / len(pts), 2), round(flr, 2), int(core)]; why["wall"] += 1
+        flr = FLN[i_] / ns   # reached floor / deck share
+        out[f"{cx},{cz}"] = [objs[o]["t"].lower() if o >= 0 else "?", int(o), round(reach / ns, 2), round(gnd / ns, 2), round(flr, 2), int(core)]; why["wall"] += 1
         if o >= 0 and str(o) not in objout: objout[str(o)] = [objs[o]["t"].lower(), round(floor.get(o, 0.0), 2)]
     # v59z222: a wall on the border of two open cells (neither is split): one of them is closed - the one with more such borders, then the obstructed one, then the less reached one
     bad = collections.defaultdict(set); ring1 = {(x + dx, z + dz) for x, z in ob for dx in (-1, 0, 1) for dz in (-1, 0, 1)} & cand
@@ -400,7 +452,7 @@ def walls(tris, own, objs, T, entries=(), log=print, grid2=None, wl=None, ocand=
     reop = set(); thin = {tuple(int(v) for v in k_.split(",")) for k_, v_ in out.items() if v_[5] in (2, 3)}
     for a in sorted({(c[0] + dx, c[1] + dz) for c in thin for dx, dz in N8[:4]} - thin):
         if blk(a): continue
-        src = [k for k in cnodes(a) if k in seen]
+        src = [k for k in cnodes(a) if seen[k]]
         if len(src) < SPLIT_MIN: continue
         cell = lambda k: (int(math.floor(nodes[k][0])), int(math.floor(nodes[k][2])))
         par = {k: None for k in src}; dq = collections.deque(src); hit = collections.defaultdict(list)
@@ -431,6 +483,14 @@ def walls(tris, own, objs, T, entries=(), log=print, grid2=None, wl=None, ocand=
         n0_ = len(opened); keep_ = anchored(open_flood({c for c in opened if f"{c[0]},{c[1]}" not in out})); LAST_OPEN.update(keep_)
         why["opened - ground the game's map left blocked (geometry agrees)"] = len(keep_)
         if n0_ - len(keep_): why["opened then walled / cut off"] = n0_ - len(keep_)
+    LAST_FENCES.clear()
+    if FENCES_ON and whole is not None:   # s8t498 (last: on the map as it is written - an opened cell taken back above is closed)
+        try:
+            import fences
+            op_, ox_, oz_, ow_, oh_ = whole[:5]   # closed = a wall found here, or closed on the map without the cells men learned shut
+            shut_ = lambda c: f"{c[0]},{c[1]}" in out or not (0 <= c[0] - ox_ < ow_ and 0 <= c[1] - oz_ < oh_) or (not op_[(c[1] - oz_) * ow_ + c[0] - ox_] and c not in opened) or (c in opened and c not in LAST_OPEN)
+            f_, w_, gy_ = fences.make(cand, ring, nodes, cnodes, comps, seen, shut_, ent0, wl, WET_DY, CLIFF_DY, q, log=log, grid=whole, opened=opened); LAST_FENCES.update(f_); LAST_FGROUND.clear(); LAST_FGROUND.update(gy_); why.update({k_: v_ for k_, v_ in w_.items() if v_})
+        except Exception as e_: log(f"FENCES failed, none made: {e_!r}")
     return out, dict(why), objout
 def cliffs(cand, ring, ob, objs, nodes, cnodes, comps, lev, blk, ent0, out, why, q, wl, seen, cuts, at):
     """s8t341 CLIFF RIMS (rules at CLIFF_DY): walls the high cell of every uncrossable step of CLIFF_DY+ between two walking-map-open cells (T1: on the cell
@@ -445,7 +505,7 @@ def cliffs(cand, ring, ob, objs, nodes, cnodes, comps, lev, blk, ent0, out, why,
         return v
     def rn(c):   # ... the flood reached (ground people walk on)
         v = R_.get(c)
-        if v is None: v = R_[c] = [k for k in an(c) if k in seen]
+        if v is None: v = R_[c] = [k for k in an(c) if seen[k]]
         return v
     def top(ks):   # a cell's top level: its CLIFF_MIN_N-th highest node (one stray node is no level)
         return sorted((nodes[k][1] for k in ks), reverse=True)[CLIFF_MIN_N - 1] if len(ks) >= CLIFF_MIN_N else None
@@ -498,7 +558,7 @@ def cliffs(cand, ring, ob, objs, nodes, cnodes, comps, lev, blk, ent0, out, why,
         P = []
         for p_ in comps([M] + nb, ok):
             km = p_.get(M, ())
-            if len(km) >= CLIFF_MIN_N: P.append((lev(km), xz(km), {e for e in nb if len(p_.get(e, ())) >= (1 if e in ring else CLIFF_MIN_N)}, any(k in seen for k in km), km))
+            if len(km) >= CLIFF_MIN_N: P.append((lev(km), xz(km), {e for e in nb if len(p_.get(e, ())) >= (1 if e in ring else CLIFF_MIN_N)}, any(seen[k] for k in km), km))
         if len(P) < 2: continue
         for lh, sh, jh, rh, kh in P:
             if not rh or not jh: continue
@@ -533,12 +593,13 @@ def cliffs(cand, ring, ob, objs, nodes, cnodes, comps, lev, blk, ent0, out, why,
             d8 = int(((math.degrees(math.atan2(ux, uz)) + 22.5) % 360.0) // 45.0); kj = (int(tx // 2.0), int(tz // 2.0), d8)   # (one link per 2 m take-off cell and direction, as brainlib/move.py)
             if kj in seenj: continue
             seenj.add(kj); LAST_JUMPS.append([round(tx, 2), round(tz, 2), round(float(ux), 4), round(float(uz), 4), f"g{d[0]},{d[1]},{d8}", r_]); why["low step - jump link"] += 1
-def with_evidence(navf, grid, m):
+def with_evidence(navf, grid, m, learned=True):
     # the walking map the bots get, without the geometry walls: the file as built + the map's evidence (obstacles, wire, learned, walked cells - navrules); 'only way' is judged on it
     # (FACT [Omaha base (1006,1779)]: on the bare file a way round the net's lane led through cells the evidence closes: 240 of 23 replays' real passes cut off)
     try:
         from brainlib import navrules
         lvl = os.path.join(BF42AI, "Maps", os.path.basename(os.path.dirname(os.path.abspath(navf)))); ev = navrules.evidence(lvl); ev["geo"] = {}; ev["geo_open"] = {}; g = bytearray(grid)   # (s8t342: nor the last run's openings)
+        if not learned: ev["learned"] = {k: 0 for k in ev["learned"]}   # s8t498 FENCES: as built - a cell men learned shut may be the border the fences show (brain: navrules.fence_purge)
         for k, v in navrules.plan(bytes(grid), int(m["x0"]), int(m["z0"]), int(m["w"]), int(m["h"]), ev)[0].items(): g[k] = v
         return g
     except Exception as e: print("evidence not read, the bare walking map is used:", repr(e)); return grid
@@ -573,7 +634,7 @@ def _slope_info_maps(navf):
     try:
         import struct
         lk = os.path.basename(navf); lvl = os.path.join(BF42AI, "Maps", os.path.basename(os.path.dirname(os.path.abspath(navf))))
-        with open(os.path.join(lvl, lk), "rb") as fh: n_ = struct.unpack("<I", fh.read(4))[0]; return json.loads(fh.read(n_)).get("slope_info") or None
+        with navio.opened(os.path.join(lvl, lk)) as fh: n_ = struct.unpack("<I", fh.read(4))[0]; return json.loads(fh.read(n_)).get("slope_info") or None
     except (OSError, ValueError, KeyError): return None
 if __name__ == "__main__":
     so, store, hm, navf, outp = sys.argv[1:6]; t0 = time.time()
@@ -582,10 +643,10 @@ if __name__ == "__main__":
     entries = []; grid2 = wl = None; ocand = osrc = oanch = None; oinfo = {}; m_ = raw_ = fld_ = None; oprev = _prev_open(navf)
     try:   # the 2D cells the through-building links start from (tools/bldlinks.py meta['links'] = [cellA, cellB, cost10, nodeA, nodeB, up])
         import struct
-        with open(navf, "rb") as fh:
+        with navio.opened(navf) as fh:
             n_ = struct.unpack("<I", fh.read(4))[0]; m_ = json.loads(fh.read(n_)); rest_ = fh.read(int(m_["w"]) * int(m_["h"])); wl = (m_.get("water_info") or {}).get("level"); fld_ = fh.read()
         raw_ = bytes(rest_)   # s8t342: the grid as built (GEO OPEN picks from it)
-        rest_ = with_evidence(navf, rest_, m_); gx0_, gz0_, gw_, gh_ = int(m_["x0"]), int(m_["z0"]), int(m_["w"]), int(m_["h"]); grid2 = lambda c: not (0 <= c[0] - gx0_ < gw_ and 0 <= c[1] - gz0_ < gh_) or bool(rest_[(c[1] - gz0_) * gw_ + c[0] - gx0_])
+        free_ = with_evidence(navf, rest_, m_, learned=False); rest_ = with_evidence(navf, rest_, m_); gx0_, gz0_, gw_, gh_ = int(m_["x0"]), int(m_["z0"]), int(m_["w"]), int(m_["h"]); grid2 = lambda c: not (0 <= c[0] - gx0_ < gw_ and 0 <= c[1] - gz0_ < gh_) or bool(rest_[(c[1] - gz0_) * gw_ + c[0] - gx0_])
         for l_ in m_.get("links") or []:
             for c_ in l_[:2]: entries.append((int(m_["x0"]) + c_ % m_["w"], int(m_["z0"]) + c_ // m_["w"]))
     except Exception as e: print("no through-building links read:", repr(e))
@@ -604,7 +665,12 @@ if __name__ == "__main__":
             print(f"GEO OPEN picked {len(ocand)} cells: {oinfo}", flush=True)
         except Exception as e: ocand = osrc = oanch = None; print("GEO OPEN left out:", repr(e))
     print(f"objects {len(objs)} triangles {len(tris)} link-end cells {len(set(entries))}", flush=True)
-    cells, why, objout = walls(tris, own, objs, T, entries, log=lambda s: print(s, flush=True), grid2=grid2, wl=wl, ocand=ocand, osrc=osrc, oanch=oanch)
+    deck_ = {}
+    if __import__("bsw").switch("deckwall", True):   # s8t454 DECKWALL (deck_rim.json is made before this step)
+        try: deck_ = {tuple(int(v) for v in k.split(",")): float(h) for k, h in (json.load(open(os.path.join(os.path.dirname(os.path.abspath(navf)), "deck_rim.json"))).get("deck") or {}).items()}
+        except (OSError, ValueError, TypeError): deck_ = {}
+    cells, why, objout = walls(tris, own, objs, T, entries, log=lambda s: print(s, flush=True), grid2=grid2, wl=wl, ocand=ocand, osrc=osrc, oanch=oanch, deck=deck_,
+                               whole=(bytes(free_).translate(bytes([1]) + bytes(255)), gx0_, gz0_, gw_, gh_, [(l_[0], l_[1]) for l_ in m_.get("links") or []]) if grid2 is not None else None)
     oinfo["opened"] = len(LAST_OPEN)
     oopen_ = {f"{c[0]},{c[1]}": v for c, v in sorted(LAST_OPEN.items())}
     # review s8t342 (3): what the last file opened (or had 'off') and this run does not -> 'off', the switch geoopen 0 included (the brain also turns every key
@@ -613,6 +679,7 @@ if __name__ == "__main__":
     json.dump({"_ver": GW_VER, "_source": "tools/geowalls.py (v59z213): StaticObjects collision meshes, full rotation, 0.25 m standable flood",
                "cells": cells, "objects": objout, "why": why,
                "jumps": list(LAST_JUMPS), "jumps_note": "s8t341: jump links up low steps (take-off x, z, direction x, z, key, rise m) -> brainlib/navrules.geo_links -> the Mover",
+               "fences": sorted([*k_, v_] for k_, v_ in LAST_FENCES.items()), "fence_ground": sorted([*k_, v_] for k_, v_ in LAST_FGROUND.items()) if LAST_FENCES else [], "fence_holes": _fence_holes(), "fences_note": "s8t498: borders nobody can cross on foot, [x, z, dir, step m]: dir 0 = between (x, z) and (x + 1, z), 1 = between (x, z) and (x, z + 1); tools/fences.py -> brainlib/navrules.geo_fences -> brainlib/nav.py",
                "open": oopen_, "open_info": oinfo,
                "open_note": "s8t342: cells the game's map left blocked that the geometry opens (a = terrain, no object near; b = object cell the standable flood reached as open; off = opened by an earlier run, not now - back to the other rules) -> brainlib/navrules.py 'geo_open'"},
               open(outp, "w"))

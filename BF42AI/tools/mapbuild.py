@@ -12,12 +12,17 @@ Tobruk rule). Every step runs as a child process with BF42AI/pylib (numpy / scip
 Writes Maps/<key>/build.json (stages, per-step result / seconds, source archive signature) and Maps/<key>/build.log; files are written to the
 work folder first and copied into Maps/<key>/ only when the step succeeded.
 usage: python mapbuild.py <game root> <mod> <level> <key> [fast|slow|all]"""
-import sys, os, json, time, shutil, subprocess, traceback
+import sys, os, json, time, shutil, struct, subprocess, threading, traceback, zlib
 TOOLS = os.path.dirname(os.path.abspath(__file__)); HERE = os.path.dirname(TOOLS); sys.path.insert(0, TOOLS)
-import gamefs
+import gamefs, objfiles, workers
+import navio   # s8t501: walking maps, packed or not (brainlib/navfile.py)
+LOCK = threading.RLock()   # s8t441: steps may run side by side (beside())
 SKIP_EXT = (".dds", ".tga", ".wav", ".ogg", ".bik", ".rs")
 WN_PROBE_S, WN_IDLE_S, WN_WAIT_S = 120, 900, 8 * 3600   # [D] s8t340 switch wnkeep: an earlier worldnav still running - probe / dead after / longest wait
-MAPGEN_VER = 37               # s8t430: 37 = vehmap on levels with a point nobody can take in a round (cpmodes SLOWCP); s8t426: 36 = roadgen; s8t424: 35 = vburn; v57: a newer generator redoes the steps in GEN_REDO once (map data kept usable meanwhile); v59z175: 13 = stripprior
+# s8t510 LADDERLINK / HOPLINK: 62 = laddergen again (ladders by their surface material, tools/laddergen.py) and bldseal (the jumps that lead to guns, spawns and kits: tools/hops.py); bldlinks too when the ladders a
+# man can climb are others than the ones its links were made with (st 'climbs')
+MAPGEN_VER = 62               # s8t500 FENCEWHOLE: 60 = geowalls again (tools/fences.py: walls of flooded trenches, at link ends, 'fence_holes'; switch fences is on now); s8t500 DECKUSE: 59 = vdeck again on maps with a deck kept for what stands on it (trench parapets were 'bridges' for their machine guns); s8t500 HILLSPEED: 58 = + the step climb (tools/climbgen.py: true terrain heights, the climb of every planner step; 1 s) and vledge again (things standing on bridges), buildings again (LOWPOSTS: thin posts of 2.5-4 m); s8t499 VLEDGE: 57 = + the step vledge (tools/vledge.py: the drop beside a bridge's road, 5-10 s and the survey); s8t498 FENCES (OFF, switch 'fences': 55 and 56 ask for nothing any more - before they are switched on geowalls needs a new number): 56 = geowalls again (the fences are made on the map without the cells men learned shut); 55 = geowalls again (tools/fences.py: borders between open cells nobody can cross -> geo_walls.json 'fences'); COLLWORD: 54 = everything again on maps with objects whose templates write 'HasCollisionPhysics' without 'set' (tools/tplres.py read only 'setHasCollisionPhysics': no collision mesh for EoD's temple, houses,
+# bunkers, sandbags, palm trees, the houses 'r_ruswh_m1' of Goodwood / Kharkov, hangar1_m1, ammunition boxes, medicine lockers, repair depots) - _coll_plain; 53 = deckrim again on maps with a dry bridge (OWNROAD: a bridge's own road painted on the floor is no street under it; UNDERSIDE: passages through the open sides); s8t474: 52 = deckrim 'under' (UNDERWAY: walking passages on the floor under decks, the brain's second walking level); s8t472: 51 = vdeck 'spans' + deckrim dry bridges (DRYDECK: walking decks over dry drops, walled sides); s8t469: 50 = vdeck again (BRIDGEDECK: bridges the tank map cannot cross); s8t459 part 2: 49 = doors.json from bldseal with door-shaped breakables found by shape (BREAKFIND); s8t459: 48 = bldseal.json (tools/bldseal.py: building-map way out of every spawn / gun / kit with the doors shut; the narrow passages to open); s8t458: 47 = no building links that run under a deck from side to side (bldlinks UNDERPASS); s8t457 part 2: 46 = naval.json 'ramp' (travel / speed of the bundle the driver's pitch turns) + deck flag 32 for nodes an object touches; s8t457: 45 = ship deck nodes a man's body does not pass get flag 32 (tools/decktight.py); s8t455: 44 = naval.json with the spawn group of every ship / craft spawn point and damageFromWater per vehicle; s8t454: 43 = deck cells judged at deck level (geowalls), deck tails, links from under a deck dropped, vdeck.json (piers for vehicles); s8t453: 42 = navalgen ship walk check (naval.json walk_check, deck flag 8) on every ship map; s8t441: 41 = doorcheck (doors.json: way-in points behind a wall; bldlinks again when paths use one); 40 = wayout (wayout.bin: the ways out of closed ground) on every map; s8t440: 39 = shoregen (shore_walls.json: banks no swimmer can climb) on maps with water; s8t437: 38 = SHORELAND on maps with a played point on closed ground (navslope + vnavgen shore parts); s8t430: 37 = vehmap on levels with a point nobody can take in a round (cpmodes SLOWCP); s8t426: 36 = roadgen; s8t424: 35 = vburn; v57: a newer generator redoes the steps in GEN_REDO once (map data kept usable meanwhile); v59z175: 13 = stripprior
 # s8t366: 28 = wading cost (tools/navwater.py WADE COST, WATER_VER 3; USER 2026-12-07 'Yes, fix it here' - the Wake lagoon route waded at 1.0-1.28 m beside
 # 1.44 m swim water): navwater on the work walking map (re-patch keeps its grid), navslope (its fields carry the cost) and bldlinks (the file with building
 # links, stage SLOW, seconds); buildnav3 too only when the work walking map is gone. Not worldnav / survey / geowalls / trapaudit (no cell changes)
@@ -70,6 +75,27 @@ MAPGEN_VER = 37               # s8t430: 37 = vehmap on levels with a point nobod
 # files and bf1942 Karden_Khaos / Reichsbahn write 'Object.Rotation' - the others, e.g. FH Fall_Weiss-1939, 'Object.rotation'; worldnav / vehmap /
 # supplymap compared 'Object.rotation' -> every object yaw 0 on the former:
 # FH Omaha Charlie's door bunkers (yaw -180) had their insides built mirrored, no repair depot was read) - redone only on such levels (GEN_IF)
+def _coll_plain(objs, lv):
+    """s8t498 COLLWORD: how many static objects of the level hold a template with 'HasCollisionPhysics' written without 'set' (their collision was not read before GEN 54)"""
+    try:
+        plain, kids, cur = set(), {}, None
+        for n_, (o_, b_) in gamefs.read_entries(objs + lv, lambda n: n.lower().endswith(".con")).items():
+            if b"asCollisionPhysics" not in b_ and b"ddTemplate" not in b_ and b"addtemplate" not in b_: continue
+            for l_ in b_.decode("latin1").splitlines():
+                p_ = l_.split(None, 3)
+                if len(p_) < 2: continue
+                c_ = p_[0].lower()
+                if c_ == "objecttemplate.create" and len(p_) >= 3: cur = p_[2].lower(); plain.discard(cur); kids[cur] = []
+                elif c_ == "objecttemplate.activesafe" and len(p_) >= 3: cur = p_[2].lower()
+                elif c_ == "objecttemplate.hascollisionphysics" and cur: plain.add(cur)
+                elif c_ == "objecttemplate.addtemplate" and cur: kids.setdefault(cur, []).append(p_[1].lower())
+        memo = {}
+        def has(t, d=0):
+            if t not in memo: memo[t] = False; memo[t] = t in plain or (d < 5 and any(has(k, d + 1) for k in kids.get(t, ())))
+            return memo[t]
+        return sum(1 for n_, (o_, b_) in gamefs.read_entries(lv, lambda n: n.lower().endswith("staticobjects.con")).items() for l_ in b_.decode("latin1").splitlines()
+                   if l_.lower().lstrip().startswith("object.create") and len(l_.split()) > 1 and has(l_.split()[1].lower()))
+    except Exception: return 1   # unreadable: redo (safe, only slower)
 GEN_REDO_14 = ("vehmap", "survey", "worldnav", "navpack", "navclear", "navbridge", "navstep", "spotgen", "bldlinks", "deckrim")
 def _cap_rotation(lv):
     try:
@@ -98,6 +124,24 @@ def _cp_modes_differ(lv):
         sp_ = P["singleplayer"]; r2_ = cpmodes.MERGE_M ** 2
         return any(not all(any((x - u) ** 2 + (z - w) ** 2 <= r2_ for u, w in sp_) for x, z in q_) for m_, q_ in P.items() if m_ != "singleplayer")
     except Exception: return True
+def _dry_spans(*dirs):
+    """s8t492: True when vdeck.json of one of the folders lists a dry bridge, or none can be read"""
+    seen = False
+    for d in dirs:
+        try: v = json.load(open(os.path.join(d, "vdeck.json")))
+        except (OSError, ValueError): continue
+        seen = True
+        if v.get("spans"): return True
+    return not seen
+def _use_decks(*dirs):
+    """s8t500: True when vdeck.json of one of the folders has a deck that is no bridge (kept for a point / spawn on it), or none can be read"""
+    seen = False
+    for d in dirs:
+        try: v = json.load(open(os.path.join(d, "vdeck.json")))
+        except (OSError, ValueError): continue
+        seen = True
+        if any(not q.get("bridge") for q in v.get("decks") or []): return True
+    return not seen
 def _slow_cps(lv):
     """s8t430 (GEN 37): True when a ControlPointTemplates.con of the level has a point that only its control times keep from changing hands
     (cpmodes SLOWCP) - vehicles.json then marked it capturable; unreadable -> True (redo: safe, seconds)"""
@@ -107,7 +151,72 @@ def _slow_cps(lv):
             if any(c_.get("slow") for c_ in cpmodes.templates(_io.StringIO(b_.decode("latin1"))).values()): return True
         return False
     except Exception: return True
-GEN_REDO = {37: ("vehmap", "taximap"),   # s8t430: vehmap only on levels with a SLOWCP point (_slow_cps); taximap (RWYEDGE, SAME_STAND_M, NOTAXI) on all
+GEN_REDO_38 = ("navslope", "vnavgen", "taximap", "roadgen", "vclear", "vburn", "gatelanes", "deckrim", "bldlinks", "geowalls", "trapaudit")
+def _closed_points(out, lk, work):
+    """s8t437 (GEN 38): the points / vehicle spawns whose surroundings (CP_OPEN_M) are closed on the walking map as built (Essen: the Allied main base
+    across the river, every Allied bot idle) -> their names; [] = nothing to redo. No walking map / unreadable -> []"""
+    try:
+        import struct, ghostobj
+        if not ghostobj.shore_on(): return []   # switch shoreland
+        with navio.opened(os.path.join(out, f"nav_{lk}_nolinks.bin")) as fh: n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n)); g = fh.read(m["w"] * m["h"])
+        w, h, R = m["w"], m["h"], 8; pts = [(k, v[0], v[1]) for k, v in m["cps"].items()]
+        try: pts += [(str(s.get("spawner")), s["pos"][0], s["pos"][2]) for s in json.load(open(os.path.join(out, "vehicles.json"))).get("vehicle_spawns") or () if s.get("cp")]
+        except (OSError, ValueError, KeyError, TypeError): pass
+        bad = []
+        for k, x, z in pts:
+            a, b = int(x - m["x0"]), int(z - m["z0"])
+            if not (R <= a < w - R and R <= b < h - R): continue
+            if all(g[j * w + a - R:j * w + a + R + 1].count(0) == 0 for j in range(b - R, b + R + 1)): bad.append(k)
+        return bad if os.path.exists(os.path.join(work, f"nav_{lk}_nolinks.bin")) else []
+    except (OSError, ValueError, KeyError, struct.error): return []
+def _water_map(out, lk, work):
+    """s8t440 -> True when the walking map of the level has a water level (tools/navwater.py water_info)"""
+    import struct
+    for d_, n_ in ((work, f"nav_{lk}_nolinks.bin"), (out, f"nav_{lk}_nolinks.bin")):
+        try:
+            with navio.opened(os.path.join(d_, n_)) as fh: n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n))
+            return (m.get("water_info") or {}).get("level") is not None
+        except (OSError, ValueError, struct.error): continue
+    return False
+# s8t459 DOORCELLS (FACT [V FH Tarawa bf42brain.log 21:44:35 'DOORCHECK doors.json belongs to another building map (None / 376727 nodes) - not used'; build.log: doorcheck made
+# again in every build since s8t441 'store.pkl is gone and doorcheck read it'): tools/doorcheck.py's way-in points and brainlib/breach.py's breakable-door cache were
+# BOTH Maps/<key>/doors.json - the brain's first start wrote its doors over the build's file (DOORCHECK never used after it), and the next build saw a file of
+# another building map and made the survey + doorcheck again. The build's file is doorcells.json now.
+DOORCELLS = "doorcells.json"
+OPEN_REDO = 200   # [D] cells (navauto.START_REGRID_MIN)
+def _open_n(*dirs):
+    """s8t510 OPENLINK (facts: brainlib/navrules.open_ground): cells of the first geo_walls.json the geometry opened"""
+    for d in dirs:
+        try: return sum(1 for v in (json.load(open(os.path.join(d, "geo_walls.json"))).get("open") or {}).values() if v != "off")
+        except (OSError, ValueError, AttributeError): pass
+    return 0
+def _climbs(out):
+    """s8t510: the ladders of ladders.json that can become links (navgraph.LAD_RISE_MIN / LAD_RISE_M) -> [[foot x, foot z, head y], ...]"""
+    try: return sorted([c["foot"][0], c["foot"][2], c["head"][1]] for c in json.load(open(os.path.join(out, "ladders.json"))).get("climbs") or () if 0.8 <= c["head"][1] - c["foot"][1] <= 5.0)
+    except (OSError, ValueError, KeyError, TypeError, IndexError): return []
+GEN_REDO = {62: ("laddergen", "bldseal"),   # s8t510 (seconds a map; bldlinks up to 20 s where ladders were found)
+            61: ("padtypes",),   # s8t506 (tools/padtypes.py: which vehicles each repair point serves, 1-3 s a map)
+            60: ("geowalls",),   # s8t500 (12-67 s a map, once)
+            59: ("vdeck",),   # s8t500 DECKUSE (tools/vdeck.py), only maps with such a deck (_use_decks)
+            58: ("buildings", "vledge", "climb"),   # s8t500 LOWPOSTS (buildings.json "posts": street lamps; vburn follows by its sig), HILLSPEED, VLEDGE 3
+            57: ("vledge",),   # s8t499 VLEDGE (55 / 56 were geowalls again for the fences of s8t498, which are off)
+            53: ("deckrim", "bldlinks", "geowalls", "trapaudit", "doorcheck", "wayout"),   # s8t492 OWNROAD / UNDERSIDE (tools/deckrim.py), only maps with a dry bridge (vdeck.json 'spans'); the steps after deckrim read its cells, as for GEN 51
+            52: ("deckrim",),   # s8t474 UNDERWAY (tools/deckrim.py 'under': passages under decks; nothing else reads them)
+            51: ("vdeck", "deckrim", "bldlinks", "geowalls", "trapaudit", "doorcheck", "wayout"),   # s8t472 DRYDECK (tools/vdeck.py 'spans' -> tools/deckrim.py: bridges over dry drops are walking decks with walled sides; the steps after deckrim read its cells, as for GEN 43)
+            50: ("vdeck",),   # s8t469 BRIDGEDECK (tools/vdeck.py: bridges the tank map cannot cross are vehicle decks)
+            49: ("bldseal",),   # s8t459 BREAKFIND
+            48: ("bldseal", "doorcheck"),   # s8t459 BLDSEAL, DOORCELLS
+            47: ("bldlinks", "doorcheck", "wayout", "trapaudit"),   # s8t458 UNDERPASS
+            46: ("navalgen", "ladderaxis"),   # s8t457 part 2: ramp data, DECKTOUCH
+            45: ("navalgen", "ladderaxis"),   # s8t457: deck flag 32 (tight for a body) in deck_<tpl>.bin
+            44: ("navalgen", "ladderaxis"),   # s8t455: spawn groups of ship / craft spawn points, water damage per vehicle template (naval.json)
+            43: ("deckrim", "bldlinks", "geowalls", "trapaudit", "doorcheck", "wayout", "vdeck"),   # s8t454 FH Tarawa pier: TAIL (deckrim), DECKLINK (bldlinks), DECKWALL (geowalls), vehicle decks (vdeck)
+            42: ("navalgen", "ladderaxis"),   # s8t453 SHIP WALK CHECK (navalgen walk_check: trapped deck nodes = flag 8, a verdict per ship spawn point)
+            41: ("doorcheck",),   # s8t441 (and bldlinks, when paths of the map start behind a wall: doors.json info 'bad_links')
+            40: ("wayout",),   # s8t441
+            39: ("shoregen",),   # s8t440 (and bldlinks, when the links of the map lead from the water to such a bank: shore_walls.json info 'bad_links')
+ 38: GEN_REDO_38,   # s8t437: only where _closed_points finds one
+            37: ("vehmap", "taximap"),   # s8t430: vehmap only on levels with a SLOWCP point (_slow_cps); taximap (RWYEDGE, SAME_STAND_M, NOTAXI) on all
             36: ("roadgen",),   # s8t426 ROADS: the level's roads from its ground textures (tools/roadgen.py -> roads.json)
             35: ("vburn",),   # s8t424 VBURN: the level's vehicle map checked against its buildings (tools/vburn.py -> vburn.json)
             34: ("taximap",),   # s8t422 RUNWAYS: runways.json (taxisim.find_runways) + runway take-off lines
@@ -120,11 +229,22 @@ GEN_REDO = {37: ("vehmap", "taximap"),   # s8t430: vehmap only on levels with a 
 #     # v59z81: 9 = spots around stationary guns + 120 m around the points (survey rebuilds the mesh store spotgen reads)
 #   # v59z41: 8 = vehmap cp_only_team (onlyTakeableByTeam)   # v59z: 7 = ladderaxis on the work copy   # v57: guns.py now lists AT guns (Pak 40 / AT25) too; v58j: vehmap routes from co-op + Conquest spawners
 
+def _keep_old(out, W, lk):
+    """s8t501: the building map and the walking map the learned building routes (bld_learned.json) belong to, kept for tools/bldcarry.py while both are made again.
+    FACT [V mapwork/*/old_nav_*.bin, 20 of 43 maps, 422 MB]: a map's first build has a walking map but no building map yet - only that half was kept, bldcarry wants both, so
+    it stayed for good, and the next rebuild put a new building map beside the first build's walking map: 'does not belong to the old map files', the learned routes were
+    lost. RULE: both or none; a whole pair left by a build that was stopped is the older one and stays"""
+    ns = ("nav_bld.bin", f"nav_{lk}.bin")
+    if all(os.path.exists(W("old_" + n)) for n in ns): return
+    both = all(os.path.exists(os.path.join(out, n)) for n in ns)
+    for n in ns:
+        if both: shutil.copy2(os.path.join(out, n), W("old_" + n))
+        elif os.path.exists(W("old_" + n)): os.remove(W("old_" + n))
 def _navbox(path):
     """v59z90: (x0, z0, w, h) of a nav_<level>.bin, None when unreadable"""
     try:
         import struct
-        with open(path, "rb") as fh: n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n))
+        with navio.opened(path) as fh: n = struct.unpack("<I", fh.read(4))[0]; m = json.loads(fh.read(n))
         return (m["x0"], m["z0"], m["w"], m["h"])
     except (OSError, ValueError, KeyError, struct.error): return None
 
@@ -139,14 +259,15 @@ def _vnavbox(path):
     except (OSError, ValueError, KeyError, struct.error, zlib.error): return None
 
 def main():
-    root, mod, level, key = sys.argv[1:5]; which = sys.argv[5] if len(sys.argv) > 5 else "all"
+    root, mod, level, key = sys.argv[1:5]; which = sys.argv[5] if len(sys.argv) > 5 else "all"; root = os.path.abspath(root)   # (s8t441: the steps run in their own folders - a relative path pointed nowhere)
     out = os.path.join(HERE, "Maps", key); work = os.path.join(HERE, "mapwork", key); os.makedirs(out, exist_ok=True); os.makedirs(work, exist_ok=True)
     logp = os.path.join(out, "build.log"); stp = os.path.join(out, "build.json")
     def log(s):
-        with open(logp, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + s + "\n")
+        with LOCK, open(logp, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + s + "\n")
     try: st = json.load(open(stp))
     except (OSError, ValueError): st = {}
     chain = gamefs.mod_chain(root, mod); lv = gamefs.level_archives(chain, level)
+    if not lv and st.get("steps"): log(f"no archive for level {level} of mod {mod} - nothing done, the record of {st.get('mod')} {st.get('level')} is kept"); return 2   # s8t500 (a call with a wrong level name wiped Crete's record: everything had to be made again)
     objs = gamefs.object_archives(chain); meshes = gamefs.mesh_archives(chain)
     sfiles = gamefs.sig_files(lv + objs + meshes)   # s8t370 SIG FILTER: archives with only bot set-up / listed in sigignore do not count
     for f_ in lv + objs + meshes:
@@ -162,12 +283,22 @@ def main():
         except (TypeError, ValueError, IndexError): return False
     rec_ = [r_ for r_ in (st.get("sources") or []) if not _rec_ign(r_)]
     if not gamefs.sig_same(srcsig, rec_, sfiles, st.get("sources_crc")): st = {"steps": {}}   # new map or changed archives -> everything again (v55b: as sets; s8t345 sigsize: gamefs.sig_same - a time-zone date shift or a recorded crc32 match is no change)
+    if st.get("steps") and int(st.get("gen") or 1) < 54:   # s8t498 COLLWORD
+        cp_ = _coll_plain(objs, lv); log(f"GEN 54: {cp_} objects whose collision was not read before" + (" - everything is made again" if cp_ else ""))
+        if cp_: st = {"steps": {}}
     for gv in range(int(st.get("gen") or 1) + 1, MAPGEN_VER + 1):
         if gv == 14 and not _cap_rotation(lv): continue   # v59z199: only levels whose StaticObjects write 'Object.Rotation'
+        if gv == 53 and int(st.get("gen") or 1) >= 51 and not _dry_spans(out, work): continue   # s8t492: no dry bridge (vdeck of GEN 51 has looked)
+        if gv == 59 and not _use_decks(out, work): continue   # s8t500 DECKUSE
         redo_ = GEN_REDO.get(gv, ())
+        if gv == 38:   # s8t437
+            cl_ = _closed_points(out, key.lower(), work)
+            if not cl_: continue
+            log(f"GEN 38: {len(cl_)} point(s) / vehicle spawn(s) on ground the walking map closes ({', '.join(cl_[:6])}) - the walking and vehicle maps are made again (shore land)"); st["shore_new"] = len(cl_)   # the corrected map is used at once (below), not only after bldlinks
         if gv == 37 and not _slow_cps(lv): redo_ = tuple(q for q in redo_ if q != "vehmap")   # s8t430
         if gv == 27 and _cp_modes_differ(lv): redo_ = redo_ + GEN_REDO_27_NAV; log(f"GEN 27: the game modes place other control points - the walking map and {', '.join(GEN_REDO_27_NAV[1:])} are made again")
         if gv == 28 and not os.path.exists(os.path.join(work, f"nav_{key.lower()}_nolinks.bin")): redo_ = ("buildnav3",) + redo_   # s8t366: no work walking map to re-patch
+        if gv == 62 and _open_n(out) >= OPEN_REDO: redo_ = redo_ + ("doorcheck", "bldlinks", "geowalls"); st["openlink"] = _open_n(out); log(f"GEN 62: {st['openlink']} cells of ground opened by the geometry - the ways into its trenches and buildings are made again")
         for n in redo_:
             if n == "worldnav" and "steps" in st: st["steps"][n] = {"ok": False, "redo": gv}   # s8t340 (wnkeep): a record without 'store_mt' - an old graph is never kept
             else: st.get("steps", {}).pop(n, None)
@@ -175,8 +306,31 @@ def main():
     # only for 'not slow_done' once the generation is current, so a build killed before its slow part would otherwise never finish
     if st.get("slow_done") and not all((st.get("steps") or {}).get(n, {}).get("ok") for n in ("navstep", "spotgen", "bldlinks")): st["slow_done"] = False
     st["gen"] = MAPGEN_VER
+    # s8t456 VDBBASE: the mod's vehicle data (tools/modgen.py) came after this map's first build - ships, landing craft and traps were worked out with the base game's vehicles: those steps again
+    # (levelveh / assets / taximap see the new file by their own signature)
+    if st.get("vdb_base") and os.path.exists(os.path.join(HERE, f"vehicles_{mod}.json")):
+        for n in ("navalgen", "ladderaxis", "trapaudit"): st.get("steps", {}).pop(n, None)
+        st["vdb_base"] = False; log(f"vehicles_{mod}.json is there now - navalgen and trapaudit are made again with it")
     st.update(ver=1, mod=mod, level=level, key=key, chain=[os.path.basename(c) for c in chain], sources=srcsig, sources_crc=gamefs.crc_map(sfiles))   # s8t345: crc32 per archive (gamefs.sig_covered)
-    def save(): json.dump(st, open(stp, "w"), indent=1)
+    def save():
+        with LOCK:
+            for k_ in range(20):
+                try: s_ = json.dumps(st, indent=1); break
+                except RuntimeError: time.sleep(0.01)   # (the other step's thread is just noting something)
+            with open(stp, "w") as f: f.write(s_)
+    def beside(fn):
+        """s8t441 (USER 2026-12-14: 'apply this to every aspect of the map generator'): fn() - steps that need nothing of what comes next here - side by side with it; call what is returned to wait for them.
+        One after the other as before while the game runs (a round must not stutter), on a PC with fewer than 4 cores, with BF_SIDE=0 and when the steps are recorded (BF_BENCH)"""
+        if os.environ.get("BF_BENCH") or os.environ.get("BF_SIDE") == "0" or (os.cpu_count() or 1) < 4 or workers.game_runs(): fn(); return lambda: None
+        err = []
+        def go():
+            try: fn()
+            except BaseException as e_: err.append(e_)
+        th = threading.Thread(target=go); th.start()
+        def wait():
+            th.join()
+            if err: raise err.pop()
+        return wait
     if not lv: st["error"] = f"no archive for level {level} in {[os.path.basename(c) for c in chain]}"; save(); log(st["error"]); return 2
     log(f"BUILD {key}: level {level} mod chain {st['chain']} archives {[os.path.basename(f) for f in lv]} stage {which}")
     # ---- extract (once per source signature)
@@ -184,9 +338,10 @@ def main():
     if not st.get("extracted"):
         t0 = time.time(); shutil.rmtree(ldir_root, ignore_errors=True); shutil.rmtree(odir, ignore_errors=True)
         nl = gamefs.extract(lv, ldir_root, want=lambda n: not n.endswith(SKIP_EXT))
-        no = gamefs.extract(objs + lv, odir, want=lambda n: n.endswith(".con"))
+        no = objfiles.write(odir, gamefs.read_entries(objs + lv, lambda n: n.endswith(".con")))   # s8t441: one file instead of thousands (tools/objfiles.py: 12 s + 40 s of reading them -> 0.5 s)
         st["extracted"] = True; save(); log(f"extracted level {nl} files, object templates {no} files in {time.time() - t0:.0f} s")
         if gamefs.BAD_ENTRIES: log(f"s8t418: skipped {len(gamefs.BAD_ENTRIES)} archive entries that would not unpack: {gamefs.BAD_ENTRIES[:5]}")
+    if not objfiles.isdir(odir): objfiles.write(odir, gamefs.read_entries(objs + lv, lambda n: n.endswith(".con")))   # (a cleaned work folder)
     init = None
     for dp, _, fs in os.walk(ldir_root):
         if any(f.lower() == "init.con" for f in fs) and any(f.lower() == "staticobjects.con" for f in fs): init = dp; break
@@ -197,9 +352,14 @@ def main():
         p = line.split()
         if len(p) >= 2 and p[0].lower() == "geometrytemplate.worldsize": ws = p[1]
         if len(p) >= 2 and p[0].lower() == "geometrytemplate.yscale": ys = p[1]
-    env = dict(os.environ)
+    env = dict(os.environ); env.setdefault("OPENBLAS_NUM_THREADS", "1"); env.setdefault("OMP_NUM_THREADS", "1")   # s8t498 ONEBLAS
     env["PYTHONPATH"] = os.pathsep.join([os.path.join(HERE, "pylib"), os.path.join(HERE, "brainlib"), TOOLS] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
-    env.update(BF_COLL_INHERIT="1", BF_OBJ_RFAS=os.pathsep.join(objs + lv), BF_MESH_RFAS=os.pathsep.join(meshes + lv))
+    shared = os.path.join(HERE, "mapwork", "_shared")   # s8t441: what all maps of a mod have in common (tools/tplres.py: the table of the mod's object templates)
+    for f_ in (os.listdir(shared) if os.path.isdir(shared) else ()):
+        try:
+            if time.time() - os.path.getmtime(os.path.join(shared, f_)) > 30 * 86400: os.remove(os.path.join(shared, f_))
+        except OSError: pass
+    env.update(BF_TPL_CACHE=shared, BF_COLL_INHERIT="1", BF_OBJ_RFAS=os.pathsep.join(objs + lv), BF_MESH_RFAS=os.pathsep.join(meshes + lv))
     if ws: env["BF_WORLD"] = ws
     if ys: env["BF_YSCALE"] = ys
     so, hm, cp = L("StaticObjects.con"), L("Heightmap.raw"), L("singleplayer/ControlPoints.con")
@@ -210,6 +370,23 @@ def main():
             if [c_ for c_ in cpl_ if c_]: cp = "|".join(c_ for c_ in cpl_ if c_)
     except Exception as e_: log(f"cpmodes: control point files not listed ({e_!r}) - co-op points only")
     lk = key.lower(); W = lambda n: os.path.join(work, n)
+    def _bench(name, args):
+        """s8t441, env BF_BENCH=1 (tools/stepbench.py): the step's command, its input files as they were and what it made, kept in <work>/bench/<step> - a quicker version of a step is compared with it byte for byte"""
+        b_ = W(os.path.join("bench", name)); shutil.rmtree(b_, ignore_errors=True); os.makedirs(os.path.join(b_, "in")); os.makedirs(os.path.join(b_, "out")); t_ = time.time()
+        fs_ = {os.path.basename(a_) for q_ in args for a_ in q_.split("|") if os.path.dirname(os.path.abspath(a_)) == os.path.abspath(work)}; was_ = {}
+        for f_ in fs_:
+            if os.path.isfile(W(f_)):
+                was_[f_] = os.path.getmtime(W(f_))
+                try: os.link(W(f_), os.path.join(b_, "in", f_)) if f_.startswith(("graph.", "store.")) else shutil.copy2(W(f_), os.path.join(b_, "in", f_))
+                except OSError: shutil.copy2(W(f_), os.path.join(b_, "in", f_))
+        json.dump({"args": args, "work": os.path.abspath(work), "env": {k_: v_ for k_, v_ in env.items() if k_.startswith("BF_") and k_ != "BF_BENCH"}}, open(os.path.join(b_, "cmd.json"), "w"))
+        def done():
+            for f_ in fs_:
+                if os.path.isfile(W(f_)) and was_.get(f_) != os.path.getmtime(W(f_)):
+                    try: os.link(W(f_), os.path.join(b_, "out", f_)) if f_.startswith(("graph.", "store.")) else shutil.copy2(W(f_), os.path.join(b_, "out", f_))
+                    except OSError: shutil.copy2(W(f_), os.path.join(b_, "out", f_))
+            json.dump({"s": round(time.time() - t_, 1)}, open(os.path.join(b_, "time.json"), "w"))
+        return done
     def run(name, args, outputs, need=()):
         """child process; outputs = [(work file, Maps file)] copied when it succeeded"""
         if st["steps"].get(name, {}).get("ok"): return True
@@ -219,16 +396,18 @@ def main():
         if name == "worldnav":   # s8t340 (wnkeep): which survey this worldnav reads, recorded BEFORE it starts - a run that is killed leaves it for the next build
             try: mk_ = {"start": round(t0), "store_mt": os.path.getmtime(W("store.pkl"))}
             except OSError: mk_ = {"start": round(t0)}
-            st["steps"][name] = dict(ok=False, **mk_); save()
+            with LOCK: st["steps"][name] = dict(ok=False, **mk_); save()
+        bn_ = _bench(name, args) if os.environ.get("BF_BENCH") else None
         with open(W(name + ".log"), "w") as lf:
             r = subprocess.call([sys.executable, os.path.join(TOOLS, args[0])] + args[1:], cwd=work, env=env, stdout=lf, stderr=subprocess.STDOUT, creationflags=fl)
+        if bn_: bn_()
         ok = r == 0 and all(os.path.exists(w) and os.path.getsize(w) > 0 for w, _ in outputs)
         if ok:
             for w, m in outputs:
                 if m: shutil.copy2(w, os.path.join(out, m))
         try: tail = open(W(name + ".log"), errors="replace").read()[-300:].strip().replace("\n", " | ")
         except OSError: tail = ""
-        st["steps"][name] = dict({"ok": ok, "s": round(time.time() - t0), "rc": r}, **mk_); save()
+        with LOCK: st["steps"][name] = dict({"ok": ok, "s": round(time.time() - t0), "rc": r}, **mk_); save()
         log(f"{name}: {'ok' if ok else 'FAILED rc %s' % r} in {time.time() - t0:.0f} s - {tail[-200:]}")
         return ok
     def road_step():
@@ -249,8 +428,10 @@ def main():
         which did not hold navalgen: naval.json stayed the one from before the change for three rounds). The naval steps are now run by
         BOTH stages (a finished step is skipped), and brainlib/mapauto starts stage SLOW when build.json has no navalgen result."""
         vj = os.path.join(HERE, f"vehicles_{mod}.json")
+        base_ = not os.path.exists(vj) and mod.lower() != "bf1942"; had_ = (st["steps"].get("navalgen") or {}).get("ok")   # s8t456 VDBBASE
         if not os.path.exists(vj): vj = os.path.join(HERE, "vehicles_bf1942.json")
-        nd = W("naval")
+        if not had_: st["vdb_base"] = base_
+        nd = W("naval"); w1_ = beside(lambda: run("laddergen", ["laddergen.py", init, W("ladders.json")], [(W("ladders.json"), "ladders.json")])); w2_ = beside(lambda: run("stripprior", ["tplprior.py", "--build", key, "--out", W("strip_prior.json")], [(W("strip_prior.json"), "strip_prior.json")]))   # (what they are: below)
         if run("navalgen", ["navalgen.py", init, nd, vj], [(os.path.join(nd, "naval.json"), None), (os.path.join(nd, "sea.bin"), None)]):
             # v59z: ladder face normals on the WORK copy, before the copy (s8t30 FACT: this loop re-copied the old work naval.json over the patched
             # Maps copy at every build, 00:50:34, ladderaxis re-patched it at 00:50:35 - the brain read it in between: 0 'front point' climbs)
@@ -261,10 +442,16 @@ def main():
                 if not (os.path.exists(dst_) and filecmp.cmp(src_, dst_, shallow=False)): shutil.copy2(src_, dst_)
         # v59r (USER 2026-11-05: ladder usage on every map): land ladders = 'ladder*' / '*_lad_*' meshes in every static object's template tree
         # (tools/laddergen.py) -> ladders.json; optional (not part of fast_done)
-        run("laddergen", ["laddergen.py", init, W("ladders.json")], [(W("ladders.json"), "ladders.json")])
+        w1_()
+        cl_ = _climbs(out)   # s8t510 LADDERLINK
+        if cl_ != (st.get("climbs") or []):
+            st["climbs"] = cl_
+            if st["steps"].get("bldlinks"): st["steps"].pop("bldlinks", None); st["slow_done"] = False; log(f"laddergen: {len(cl_)} ladders a man can climb - the links through buildings are made again with them")
+            save()
         # v59z175 (USER 2026-11-22: 'Build the new-map strip prior from the shared object data'): gap / jump strip cells the other maps' surveys learned
         # near the same object templates (tools/tplprior.py --build) -> strip_prior.json; brainlib/survey.py probes those strips first. Optional.
-        run("stripprior", ["tplprior.py", "--build", key, "--out", W("strip_prior.json")], [(W("strip_prior.json"), "strip_prior.json")])
+        w2_()
+    roads_ = lambda: None
     if which in ("fast", "all"):
         if not os.path.exists(os.path.join(out, "map.json")): open(W("map.json"), "w").write("{}")
         else: shutil.copy2(os.path.join(out, "map.json"), W("map.json"))
@@ -275,12 +462,16 @@ def main():
             run("navslope", ["navslope.py", W(f"nav_{lk}_nolinks.bin")] + lv, [(W(f"nav_{lk}_nolinks.bin"), f"nav_{lk}_nolinks.bin")], need=("navwater",))
         if ok_n and not os.path.exists(os.path.join(out, f"nav_{lk}.bin")):
             shutil.copy2(W(f"nav_{lk}_nolinks.bin"), os.path.join(out, f"nav_{lk}.bin"))   # without building links until stage SLOW adds them
-        elif ok_n and _navbox(os.path.join(out, f"nav_{lk}.bin")) != _navbox(W(f"nav_{lk}_nolinks.bin")):
+        elif ok_n and ((st.get("shore_new") and len(_closed_points(out, lk, work)) < st["shore_new"]) or _navbox(os.path.join(out, f"nav_{lk}.bin")) != _navbox(W(f"nav_{lk}_nolinks.bin"))):
             # v59z90: the walking map was rebuilt with another box (GEN 10: spawn points inside) - the file with building links still has the
             # old box; both files must cover the same cells, so the new one stands in until bldlinks (stage SLOW) has rebuilt the links
-            shutil.copy2(W(f"nav_{lk}_nolinks.bin"), os.path.join(out, f"nav_{lk}.bin")); st["steps"].pop("bldlinks", None); st["slow_done"] = False; save()   # second review s8t340: + slow_done
-            log(f"walking-map box changed to {_navbox(W(f'nav_{lk}_nolinks.bin'))}: nav_{lk}.bin replaced by the new map without building links until bldlinks has run")
+            shutil.copy2(W(f"nav_{lk}_nolinks.bin"), os.path.join(out, f"nav_{lk}.bin")); st["steps"].pop("bldlinks", None); st["slow_done"] = False; sh_ = st.pop("shore_new", None); save()   # second review s8t340: + slow_done
+            for q_ in (f"nav_{lk}_prelearn.bin", f"nav_{lk}_nolinks_prelearn.bin"):   # s8t437: the kept originals of the old map (navrules, survey, the simulator read them)
+                try: os.remove(os.path.join(out, q_))
+                except OSError: pass
+            log(f"walking map {'opened at a played point' if sh_ else 'box changed'}, box {_navbox(W(f'nav_{lk}_nolinks.bin'))}: nav_{lk}.bin replaced by the new map without building links until bldlinks has run")
         run("vehmap", ["vehmap.py", init, W("vehicles.json"), odir], [(W("vehicles.json"), "vehicles.json")])
+        run("padtypes", ["padtypes.py", os.path.join(out, "vehicles.json"), odir, W("padtypes.json")], [(W("padtypes.json"), "padtypes.json")])   # s8t506 PADTYPES
         run("guns", ["guns.py", odir, init, W("guns_game.json"), W("guns.json")], [(W("guns.json"), "guns.json"), (W("guns_game.json"), "gun_templates.json")])
         # s8t340 (GEN 23): after vehmap / guns - the box holds their spawns, points and guns (the map folder's copies; a missing file is skipped)
         vb0_ = _vnavbox(os.path.join(out, "vnav.bin")) if not st["steps"].get("vnavgen", {}).get("ok") else None
@@ -313,11 +504,11 @@ def main():
             gdb_ = os.path.join(HERE, f"guns_{mod}.json")
             if not os.path.exists(gdb_): gdb_ = os.path.join(HERE, "guns_bf1942.json")   # the brain's gun templates (brainlib/gunner.py)
             ins_ = [os.path.join(out, n_) for n_ in ("vehicles.json", "guns.json", "gun_templates.json")] + [vdb_, gdb_] + kdb_ + \
-                   [os.path.join(TOOLS, n_) for n_ in ("assetaudit.py", "levelveh.py", "vehphys.py")] + [os.path.join(HERE, "brainlib", "vehlearn.py"), os.path.join(HERE, "switches.txt")]   # s8t344 verify: vgunarmed / levelveh change the output
+                   [os.path.join(TOOLS, n_) for n_ in ("assetaudit.py", "levelveh.py", "vehphys.py", "vehsize.py")] + [os.path.join(HERE, "brainlib", "vehlearn.py"), os.path.join(HERE, "switches.txt")]   # s8t344 verify: vgunarmed / levelveh change the output
             sig_ = [[os.path.basename(p_), round(os.path.getmtime(p_)), os.path.getsize(p_)] for p_ in ins_ if os.path.exists(p_)]
             for n_ in ("levelveh", "assets"):
                 if (st["steps"].get(n_) or {}).get("sig") != sig_: st["steps"].pop(n_, None)
-            if _lv_on and run("levelveh", ["levelveh.py", odir, os.path.join(HERE, "modwork", mod, "game"), os.path.join(out, "vehicles.json"), vdb_, W("vehicles_level.json"), "--kits"] + kdb_,
+            if _lv_on and run("levelveh", ["levelveh.py", odir, os.path.join(HERE, "modwork", mod, "game"), os.path.join(out, "vehicles.json"), vdb_, W("vehicles_level.json"), "--kits"] + kdb_ + ["--meshes", os.pathsep.join(os.path.abspath(p_) for p_ in list(meshes) + list(lv))],   # s8t487: hull sizes
                               [(W("vehicles_level.json"), "vehicles_level.json")]) and "sig" not in st["steps"]["levelveh"]:
                 st["steps"]["levelveh"]["sig"] = sig_; save()
             vl_ = os.path.join(out, "vehicles_level.json")
@@ -341,43 +532,52 @@ def main():
             afp_ = os.path.join(HERE, f"airframes_{mod}.json")
             if not os.path.exists(afp_) and mod.lower() != "bf1942": st["steps"].pop("airframes", None); run("airframes", ["airframe.py", mod], [(afp_, None)])
             ins_ = [os.path.join(out, "assets.json"), afp_, os.path.join(TOOLS, "taximap.py"), os.path.join(HERE, "brainlib", "taxisim.py"), os.path.join(out, f"nav_{lk}.bin"), os.path.join(out, "vnav.bin")]
-            sig_ = [[os.path.basename(p_), round(os.path.getmtime(p_)), os.path.getsize(p_)] for p_ in ins_ if os.path.exists(p_)]
+            sig_ = [[os.path.basename(p_), round(os.path.getmtime(p_)), navio.size(p_)] for p_ in ins_ if os.path.exists(p_)]   # s8t501: the unpacked size (packing a map changes nothing)
             if (st["steps"].get("taximap") or {}).get("sig") != sig_: st["steps"].pop("taximap", None)
             if run("taximap", ["taximap.py", HERE, key, mod, W("taxi_routes.json")], [(W("taxi_routes.json"), "taxi_routes.json"), (W("runways.json"), "runways.json")]) and "sig" not in st["steps"]["taximap"]:
                 st["steps"]["taximap"]["sig"] = sig_; save()
-        road_step()   # s8t426: after vnavgen (its ground) and taximap (its runways)
+        roads_ = beside(road_step)   # s8t426: after vnavgen (its ground) and taximap (its runways)
     if which in ("slow", "all") and st.get("fast_done"):
         if which == "slow": naval_steps()   # v59z105
         if not st["steps"].get("worldnav", {}).get("ok"):   # v59z221: the building graph is made again - the files the learned building routes belong to
-            for n_ in ("nav_bld.bin", f"nav_{lk}.bin"):
-                if os.path.exists(os.path.join(out, n_)) and not os.path.exists(W("old_" + n_)): shutil.copy2(os.path.join(out, n_), W("old_" + n_))
+            _keep_old(out, W, lk)
         # review s8t340 (FACT [V FH_Battle_Of_Foy build.json / mapwork]: gen 22, slow_done, survey ok, store.pkl gone - deleted after slow_done; GEN 23 drops
         # vclear when the vehicle-map box changes and vclear.py loads store.pkl -> it would fail on every such map for good): a step that reads the mesh
         # store is to run and store.pkl is gone -> survey again first
         try:   # s8t337 switch trapaudit (read here: final review s8t340 - a step switched off never runs, so it is no reason to make the survey again)
             sys.path.insert(0, HERE); from brainlib import switches as _sw37; _ta_on = _sw37.flag("trapaudit", True)
         except Exception: _ta_on = True
-        nd_ = [n_ for n_ in ("vclear", "gatelanes", "worldnav", "navclear", "navbridge", "navstep", "spotgen", "geowalls", "trapaudit")
-               if not st["steps"].get(n_, {}).get("ok") and (n_ != "vclear" or os.path.exists(os.path.join(out, "vnav.bin"))) and (n_ != "trapaudit" or _ta_on)]
+        # s8t454 (FACT [V Tarawa build.log 2026-12-17 00:11:35]: 'doorcheck: FAILED rc 1 ... No such file ... store.pkl' - the check below dropped the step because the building map
+        # had changed, AFTER this list was made: nobody had asked for the survey's file): the same test first
+        try:
+            if json.load(open(os.path.join(out, DOORCELLS))).get("n") != struct.unpack_from("<i", zlib.decompressobj().decompress(open(next(p_ for p_ in (W("nav_bld.bin"), os.path.join(out, "nav_bld.bin")) if os.path.exists(p_)), "rb").read(4096), 64), 5)[0]: st["steps"].pop("doorcheck", None)
+        except Exception: pass
+        nd_ = [n_ for n_ in ("vclear", "vdeck", "vledge", "climb", "gatelanes", "worldnav", "navclear", "navbridge", "navstep", "spotgen", "geowalls", "trapaudit", "wayout", "doorcheck", "bldseal") + (("shoregen",) if _water_map(out, lk, work) else ())
+               if not st["steps"].get(n_, {}).get("ok") and (n_ not in ("vclear", "vdeck", "vledge", "climb") or os.path.exists(os.path.join(out, "vnav.bin"))) and (n_ != "trapaudit" or _ta_on)]
         if nd_ and st["steps"].get("survey", {}).get("ok") and not os.path.exists(W("store.pkl")):
             st["steps"].pop("survey", None); save(); log(f"survey: made again - store.pkl is gone and {', '.join(nd_)} read it")
         sv0_ = bool(st["steps"].get("survey", {}).get("ok"))   # s8t340 (wnkeep): the survey was not made again in this run
         run("survey", ["survey.py", so, W("store.pkl")], [(W("store.pkl"), None)])
         # s8t340 (FACT [V Broodseinde build.log]: 4 slow builds ended inside worldnav - the vehicles never got vclear, which needs only the survey and takes
         # 5-12 s on the other maps): vclear first, before the long building steps (it was after geowalls)
-        if os.path.exists(os.path.join(out, "vnav.bin")): run("vclear", ["vclear.py", init, so, W("store.pkl"), hm, os.path.join(out, "vnav.bin"), W("vclear.bin")], [(W("vclear.bin"), "vclear.bin")], need=("survey",))   # v59z216, optional
+        def cars_():   # s8t441: the vehicles' steps, beside the building map
+          roads_()
+          if os.path.exists(os.path.join(out, "vnav.bin")): run("vclear", ["vclear.py", init, so, W("store.pkl"), hm, os.path.join(out, "vnav.bin"), W("vclear.bin")], [(W("vclear.bin"), "vclear.bin")], need=("survey",))   # v59z216, optional
+          if os.path.exists(os.path.join(out, "vnav.bin")): run("vdeck", ["vdeck.py", init, so, W("store.pkl"), hm, os.path.join(out, "vnav.bin"), W("vdeck.json"), os.path.join(HERE, f"vehicles_{mod}.json")], [(W("vdeck.json"), "vdeck.json")], need=("survey",))   # s8t454: raised decks (piers) vehicles can drive on, optional
+          if os.path.exists(os.path.join(out, "vnav.bin")): run("vledge", ["vledge.py", init, so, W("store.pkl"), hm, os.path.join(out, "vnav.bin"), W("vledge.json")], [(W("vledge.json"), "vledge.json")], need=("survey",))   # s8t499: the drop beside a bridge's road, optional
+          if os.path.exists(os.path.join(out, "vnav.bin")): run("climb", ["climbgen.py", init, hm, os.path.join(out, "vnav.bin"), W("climb.bin")], [(W("climb.bin"), "climb.bin")])   # s8t500: true terrain heights, optional
         # s8t424 VBURN (MAPGEN 35; USER 2026-12-11: 'make sure these building errors don't happen again for future map generations'; rule and facts in
         # tools/vburn.py / brainlib/vnav.py BLDBURN): the level's own vehicle map checked against its buildings once vnav.bin, vclear.bin (just above) and
         # buildings.json (fast stage) are there -> vburn.json + a build.log line; made again when one of them or the rule changes (sig). Optional step.
-        vb_in_ = [os.path.join(out, n_) for n_ in ("vnav.bin", "vclear.bin", "buildings.json", "vehicles.json")] + [os.path.join(TOOLS, "vburn.py"), os.path.join(HERE, "brainlib", "vnav.py")]
-        if all(os.path.exists(p_) for p_ in vb_in_[:3]):
+          vb_in_ = [os.path.join(out, n_) for n_ in ("vnav.bin", "vclear.bin", "buildings.json", "vehicles.json")] + [os.path.join(TOOLS, "vburn.py"), os.path.join(HERE, "brainlib", "vnav.py")]
+          if all(os.path.exists(p_) for p_ in vb_in_[:3]):
             vbs_ = [[os.path.basename(p_), round(os.path.getmtime(p_)), os.path.getsize(p_)] for p_ in vb_in_ if os.path.exists(p_)]
             if (st["steps"].get("vburn") or {}).get("sig") != vbs_: st["steps"].pop("vburn", None)
             if run("vburn", ["vburn.py", HERE, key, W("vburn.json")], [(W("vburn.json"), "vburn.json")]) and "sig" not in st["steps"]["vburn"]:
                 st["steps"]["vburn"]["sig"] = vbs_; save()
-        road_step()   # s8t426
-        if not all(os.path.exists(p_) for p_ in vb_in_[:3]) and not st["steps"].get("vburn", {}).get("ok"): log(f"vburn: not yet - waits for {', '.join(os.path.basename(p_) for p_ in vb_in_[:3] if not os.path.exists(p_))}")
-        run("gatelanes", ["gatelanes.py", so, W("store.pkl"), hm, W("gate_lanes.json")] + (["--nav", W(f"nav_{lk}_nolinks.bin")] if os.path.exists(W(f"nav_{lk}_nolinks.bin")) else []), [(W("gate_lanes.json"), "gate_lanes.json")], need=("survey",))   # v59z212, optional
+          road_step()   # s8t426
+          if not all(os.path.exists(p_) for p_ in vb_in_[:3]) and not st["steps"].get("vburn", {}).get("ok"): log(f"vburn: not yet - waits for {', '.join(os.path.basename(p_) for p_ in vb_in_[:3] if not os.path.exists(p_))}")
+        cars_w = beside(cars_); gates_w = beside(lambda: run("gatelanes", ["gatelanes.py", so, W("store.pkl"), hm, W("gate_lanes.json")] + (["--nav", W(f"nav_{lk}_nolinks.bin")] if os.path.exists(W(f"nav_{lk}_nolinks.bin")) else []), [(W("gate_lanes.json"), "gate_lanes.json")], need=("survey",)))   # v59z212, optional
         # s8t340 KEEP AN EARLIER WORLDNAV (FACT [V mapwork/bf1918_broodseinde/worldnav.log + process list 2026-12-05 01:30]: the 23:31 build's worldnav.py
         # lived on after mapbuild.py ended rc 0xC000013A at 23:33 and ran its 519 zones alone - mean 24 s a zone on this trench map, ~3.5 h (Foy: 16 min);
         # nobody would use its graph.json, the next build would run it from the start again, and its run() would truncate the log the live one writes).
@@ -429,22 +629,62 @@ def main():
                         if a2_ is None and time.time() - tg_ > max(WN_IDLE_S, pr_): log(f"worldnav: the earlier worldnav's log stopped growing at '{ll_[:60]}' - made again"); break
             n2_, l2_, _z = _wn_tail(); rec_ = st["steps"].get("worldnav")
             try:
-                gm_, sm_ = os.path.getmtime(W("graph.json")), os.path.getmtime(W("store.pkl"))
+                gm_, sm_ = os.path.getmtime(W("graph.bin")), os.path.getmtime(W("store.pkl"))
                 same_ = (rec_.get("store_mt") is not None and abs(rec_["store_mt"] - sm_) < 1.0 and gm_ >= rec_.get("start", 0)) if isinstance(rec_, dict) else (sv0_ and gm_ >= sm_)
-                gok_ = l2_.startswith("TOTAL nodes") and os.path.getsize(W("graph.json")) > 0 and same_
+                gok_ = l2_.startswith("TOTAL nodes") and os.path.getsize(W("graph.bin")) > 0 and same_
             except OSError: gok_ = False
             if gok_: st["steps"]["worldnav"] = dict(rec_ if isinstance(rec_, dict) else {}, ok=True, kept=True); save(); log(f"worldnav: ok - kept the graph an earlier worldnav finished from this survey ({l2_[:100]})")
-        run("worldnav", ["worldnav.py", so, W("store.pkl"), hm, W("graph.json"), "1"], [(W("graph.json"), None)], need=("survey",))
-        run("navpack", ["navpack.py", W("graph.json"), W("graph.npz"), W("nav_bld.bin")], [(W("nav_bld.bin"), None)], need=("worldnav",))
+        if st["steps"].get("worldnav", {}).get("ok") and not st["steps"].get("navpack", {}).get("ok") and not os.path.exists(W("graph.bin")): st["steps"].pop("worldnav", None)   # s8t441: a build broken off before the binary form
+        run("worldnav", ["worldnav.py", so, W("store.pkl"), hm, W("graph.bin"), "1"], [(W("graph.bin"), None)], need=("survey",))
+        run("navpack", ["navpack.py", W("graph.bin"), W("nav_bld.bin")], [(W("nav_bld.bin"), None)], need=("worldnav",))
         for n in ("navclear", "navbridge", "navstep"):   # in place on the work copy (REFERENCE 7.4 order)
             run(n, [n + ".py", so, W("store.pkl"), hm, W("nav_bld.bin")], [(W("nav_bld.bin"), None)], need=("navpack",))
         if all(st["steps"].get(n, {}).get("ok") for n in ("navclear", "navbridge", "navstep")) and os.path.exists(W("nav_bld.bin")): shutil.copy2(W("nav_bld.bin"), os.path.join(out, "nav_bld.bin"))   # v59z105: a re-run with a cleaned work folder
-        run("spotgen", ["spotgen.py", so, W("store.pkl"), hm, cp, W("nav_bld.bin"), W("spots.bin")], [(W("spots.bin"), "spots.bin")], need=("navstep",))
+        cars_w(); gates_w()
         if not os.path.exists(W("nav_bld.bin")) and os.path.exists(os.path.join(out, "nav_bld.bin")): shutil.copy2(os.path.join(out, "nav_bld.bin"), W("nav_bld.bin"))   # v59z90: a cleaned work folder
+        spots_w = beside(lambda: run("spotgen", ["spotgen.py", so, W("store.pkl"), hm, cp, W("nav_bld.bin"), W("spots.bin")], [(W("spots.bin"), "spots.bin")], need=("navstep",)))   # s8t441: nothing below reads it
         # v59z91: decks over water (bridges, piers) - the cells beside them are blocked by the brain / the bake (brainlib/navrules.py 'deckrim');
         # from the map as built (work copy: no learned cells) + the building graph + the level's height map; optional (not part of slow_done)
         # s8t366 review: BEFORE bldlinks (was after geowalls) - bldlinks clears the wading cost on its deck cells (tools/navwater.deck_cells)
         run("deckrim", ["deckrim.py", W(f"nav_{lk}_nolinks.bin"), W("nav_bld.bin"), W("deck_rim.json")] + lv, [(W("deck_rim.json"), "deck_rim.json")], need=("navstep", "buildnav3"))
+        # s8t440: banks beside deep water that no swimmer can climb (tools/shoregen.py) - before bldlinks (no links from the water to them); optional, maps with water
+        # s8t441: the ways out of closed ground and the doorway check (what they are: below) run beside it - neither reads the shore file
+        wn_ = [p_ for p_ in (W(f"nav_{lk}_nolinks.bin"), os.path.join(out, f"nav_{lk}_nolinks_prelearn.bin"), os.path.join(out, f"nav_{lk}_nolinks.bin")) if os.path.exists(p_)]
+        way_w = beside(lambda: run("wayout", ["wayout.py", so, W("store.pkl"), hm, wn_[0], W("wayout.bin"), out], [(W("wayout.bin"), "wayout.bin")], need=("survey",))) if wn_ else (lambda: None)
+        bp_ = next((p_ for p_ in (W("nav_bld.bin"), os.path.join(out, "nav_bld.bin")) if os.path.exists(p_)), None); door_w = lambda: None
+        if bp_ and wn_:
+            try: dn_ = json.load(open(os.path.join(out, DOORCELLS))).get("n"); bn_ = struct.unpack_from("<i", zlib.decompressobj().decompress(open(bp_, "rb").read(4096), 64), 5)[0]
+            except Exception: dn_ = bn_ = None
+            if dn_ != bn_: st["steps"].pop("doorcheck", None)
+            dwas_ = bool(st["steps"].get("doorcheck", {}).get("ok")); lp_ = [p_ for p_ in (os.path.join(out, f"nav_{lk}.bin"),) if os.path.exists(p_) and st["steps"].get("bldlinks", {}).get("ok")]
+            door_w = beside(lambda: run("doorcheck", ["doorcheck.py", so, W("store.pkl"), hm, wn_[0], bp_, W(DOORCELLS)] + lp_, [(W(DOORCELLS), DOORCELLS)], need=("survey", "navstep")))
+        if _water_map(out, lk, work):
+            pn_ = [p_ for p_ in (W(f"nav_{lk}_nolinks.bin"), os.path.join(out, f"nav_{lk}_nolinks_prelearn.bin"), os.path.join(out, f"nav_{lk}_nolinks.bin")) if os.path.exists(p_)]
+            for n_ in ("deck_rim.json",):
+                if not os.path.exists(W(n_)) and os.path.exists(os.path.join(out, n_)): shutil.copy2(os.path.join(out, n_), W(n_))
+            ln_ = [p_ for p_ in (W(f"nav_{lk}.bin"), os.path.join(out, f"nav_{lk}.bin")) if os.path.exists(p_)]
+            was_ = bool(st["steps"].get("shoregen", {}).get("ok"))
+            if pn_: run("shoregen", ["shoregen.py", so, W("store.pkl"), hm, pn_[0], W("shore_walls.json")] + ln_[:1], [(W("shore_walls.json"), "shore_walls.json")], need=("survey",))
+            if pn_ and not was_ and st["steps"].get("shoregen", {}).get("ok") and st["steps"].get("bldlinks", {}).get("ok"):
+                try: in_ = json.load(open(W("shore_walls.json"))).get("info") or {}; bl_ = int(in_.get("bad_links") or 0) + int(in_.get("high_links") or 0)
+                except (OSError, ValueError): bl_ = 0
+                if bl_:
+                    log(f"shoregen: {bl_} building links lead from the water to a bank nobody can climb or start on a floor high over it - bldlinks is made again"); st["steps"].pop("bldlinks", None)
+                    _keep_old(out, W, lk)   # s8t441: what was learned about the old links is carried over (bldcarry below)
+                    if not os.path.exists(W(f"nav_{lk}_nolinks.bin")): shutil.copy2(pn_[0], W(f"nav_{lk}_nolinks.bin"))
+        # s8t441 WAYOUT (USER 2026-12-13 'make sure the fixes apply to all future map generations'): the walk out of every closed cell (tools/wayout.py); optional
+        way_w()
+        # s8t441 DOORCHECK: way-in points of buildings whose open ground lies behind a wall (tools/doorcheck.py); again when the building map was made again
+        if bp_ and wn_:
+            door_w()
+            if not dwas_ and lp_ and st["steps"].get("doorcheck", {}).get("ok"):
+                try: bl_ = int((json.load(open(W(DOORCELLS))).get("info") or {}).get("bad_links") or 0)
+                except (OSError, ValueError): bl_ = 0
+                if bl_:
+                    log(f"doorcheck: {bl_} building links start or end behind a wall - bldlinks is made again"); st["steps"].pop("bldlinks", None)
+                    _keep_old(out, W, lk)
+                    if not os.path.exists(W(f"nav_{lk}_nolinks.bin")): shutil.copy2(wn_[0], W(f"nav_{lk}_nolinks.bin"))
+                    if not os.path.exists(W("nav_bld.bin")): shutil.copy2(bp_, W("nav_bld.bin"))
         run("bldlinks", ["bldlinks.py", W(f"nav_{lk}_nolinks.bin"), W("nav_bld.bin"), W(f"nav_{lk}.bin")], [(W(f"nav_{lk}.bin"), f"nav_{lk}.bin")], need=("navstep", "buildnav3"))
         if all(os.path.exists(W("old_" + n_)) for n_ in ("nav_bld.bin", f"nav_{lk}.bin")) and st["steps"].get("bldlinks", {}).get("ok"):   # v59z221
             lf_ = os.path.join(out, "bld_learned.json"); st["steps"].pop("bldcarry", None)
@@ -452,8 +692,20 @@ def main():
             for n_ in ("nav_bld.bin", f"nav_{lk}.bin"):
                 try: os.remove(W("old_" + n_))
                 except OSError: pass
+        elif st["steps"].get("bldlinks", {}).get("ok"):   # s8t501: half a pair from an older version is of no use (_keep_old)
+            for n_ in ("nav_bld.bin", f"nav_{lk}.bin"):
+                if os.path.exists(W("old_" + n_)): os.remove(W("old_" + n_))
         if not os.path.exists(W(f"nav_{lk}.bin")) and os.path.exists(os.path.join(out, f"nav_{lk}.bin")): shutil.copy2(os.path.join(out, f"nav_{lk}.bin"), W(f"nav_{lk}.bin"))   # v59z213: link ends for geowalls
         run("geowalls", ["geowalls.py", so, W("store.pkl"), hm, W(f"nav_{lk}.bin"), W("geo_walls.json")], [(W("geo_walls.json"), "geo_walls.json")], need=("survey", "bldlinks"))   # v59z213, optional
+        on_ = _open_n(work, out)   # s8t510 OPENLINK: ground the geometry has just opened - the ways in were worked out while it was blocked: once more
+        if st["steps"].get("geowalls", {}).get("ok") and abs(on_ - int(st.get("openlink") or 0)) >= OPEN_REDO and bp_ and wn_ and os.path.exists(W("store.pkl")):
+            st["openlink"] = on_; log(f"geowalls: {on_} cells of ground opened by the geometry - the ways into its trenches and buildings are made again")
+            for n_ in ("doorcheck", "bldlinks", "geowalls"): st["steps"].pop(n_, None)
+            save(); run("doorcheck", ["doorcheck.py", so, W("store.pkl"), hm, wn_[0], bp_, W(DOORCELLS)], [(W(DOORCELLS), DOORCELLS)], need=("survey", "navstep"))
+            if not os.path.exists(W(f"nav_{lk}_nolinks.bin")): shutil.copy2(wn_[0], W(f"nav_{lk}_nolinks.bin"))
+            if not os.path.exists(W("nav_bld.bin")): shutil.copy2(bp_, W("nav_bld.bin"))
+            run("bldlinks", ["bldlinks.py", W(f"nav_{lk}_nolinks.bin"), W("nav_bld.bin"), W(f"nav_{lk}.bin")], [(W(f"nav_{lk}.bin"), f"nav_{lk}.bin")], need=("navstep", "buildnav3"))
+            run("geowalls", ["geowalls.py", so, W("store.pkl"), hm, W(f"nav_{lk}.bin"), W("geo_walls.json")], [(W("geo_walls.json"), "geo_walls.json")], need=("survey", "bldlinks"))
         # s8t337: the trap audit (see MAPGEN_VER 22) - the walking map as built + the static evidence, the building map, the mesh store; optional
         # (switch trapaudit: _ta_on, read before the survey above)
         if _ta_on:
@@ -461,12 +713,18 @@ def main():
             if not os.path.exists(vj_): vj_ = os.path.join(HERE, "vehicles_bf1942.json")
             run("trapaudit", ["trapaudit.py", so, W("store.pkl"), hm, W(f"nav_{lk}_nolinks.bin"), W("nav_bld.bin"), init, W("traps.json"), "--key", key, "--root", root,
                               "--mod", mod, "--level", level, "--vdb", vj_], [(W("traps.json"), "traps.json")], need=("survey", "navstep", "buildnav3"))
-        st["slow_done"] = all(st["steps"].get(n, {}).get("ok") for n in ("navstep", "spotgen", "bldlinks")); save()
+        # s8t459 BLDSEAL (USER 2026-12-17 FH Tarawa command bunker): can every spawn / gun / kit on the building map leave it with the doors shut? (tools/bldseal.py, ~1 s)
+        vjs_ = os.path.join(HERE, f"vehicles_{mod}.json")
+        run("bldseal", ["bldseal.py", W("nav_bld.bin") if os.path.exists(W("nav_bld.bin")) else os.path.join(out, "nav_bld.bin"), init, "-", W("bldseal.json"), "--key", key, "--root", root,
+                        "--mod", mod, "--level", level, "--vdb", vjs_ if os.path.exists(vjs_) else os.path.join(HERE, "vehicles_bf1942.json")], [(W("bldseal.json"), "bldseal.json")], need=("buildnav3", "bldlinks"))
+        spots_w(); st["slow_done"] = all(st["steps"].get(n, {}).get("ok") for n in ("navstep", "spotgen", "bldlinks")); save()
         if st["slow_done"]:   # the big intermediates (graph.json can be hundreds of MB) - logs stay
-            for n in ("graph.json", "graph.npz", "store.pkl"):
+            for n in ("graph.bin", "graph.json", "graph.npz", "store.pkl"):
                 try: os.remove(W(n))
                 except OSError: pass
-    log(f"BUILD {key} stage {which} done: fast {st.get('fast_done')} slow {st.get('slow_done')}")
+    if which in ("slow", "all") and not any(os.path.exists(os.path.join(out, n_)) and time.time() - os.path.getmtime(os.path.join(out, n_)) < 1800 for n_ in ("navlearn_auto.lock", "navwater_auto.lock", "navslope_auto.lock")):
+        for d_ in (out, work): navio.pack_folder(d_, log)   # s8t501 NAVPACK: files an older version left unpacked
+    roads_(); log(f"BUILD {key} stage {which} done: fast {st.get('fast_done')} slow {st.get('slow_done')}")
     return 0
 
 if __name__ == "__main__":

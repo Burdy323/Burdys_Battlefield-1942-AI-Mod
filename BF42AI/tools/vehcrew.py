@@ -24,12 +24,13 @@ def fl(v):
     m = re.match(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?', v); return float(m.group(0)) if m else 0.0
 def vec(s): v = [fl(x) for x in s.split('/')]; return (v + [0.0, 0.0, 0.0])[:3]
 def parse(root):
+    import objfiles   # s8t441: a folder or <folder>.pack
     T = {}; AI = {}
-    for dp, _, fs in os.walk(root):
+    for dp, _, fs in objfiles.walk(root):
         for f in sorted(fs):
             if not f.lower().endswith(('.con', '.inc')): continue
-            cur = None; ai = None
-            for line in open(os.path.join(dp, f), encoding='latin1'):
+            cur = None; ai = None; tp = None
+            for line in objfiles.open_(os.path.join(dp, f)):
                 p = line.split()
                 if not p or p[0].lower() in ('rem', 'beginrem', 'endrem'): continue
                 k = p[0].lower()
@@ -37,6 +38,8 @@ def parse(root):
                 if k == 'objecttemplate.activesafe' and len(p) >= 3: cur = T.get(p[2].lower()); continue
                 if k == 'aitemplateplugin.create' and len(p) >= 3: ai = AI.setdefault(p[2].lower(), {'kind': p[1], 'p': {}}); continue
                 if k.startswith('aitemplateplugin.') and ai is not None and len(p) >= 2: ai['p'].setdefault(k[17:], p[1]); continue
+                if k == 'aitemplate.create': tp = AI.setdefault('template:' + p[1].lower(), {'kind': 'template', 'p': {}, 'plugs': []}) if len(p) >= 2 else None; continue
+                if k == 'aitemplate.addplugin' and tp is not None and len(p) >= 2: tp['plugs'].append(p[1].lower()); continue
                 if cur is None: continue
                 if k == 'objecttemplate.setrotation' and len(p) >= 2 and cur['kids']: cur['krot'][-1] = tuple(([fl(v) for v in p[1].split('/')[:3]] + [0.0, 0.0, 0.0])[:3])   # v59z221: the part's own turn (supply / repair depots: supplymap_core.kid_frames)
                 if k == 'objecttemplate.addtemplate' and len(p) >= 2: cur['kids'].append([p[1].lower(), [0.0, 0.0, 0.0]]); cur.setdefault('krot', []).append((0.0, 0.0, 0.0))
@@ -108,7 +111,65 @@ def seat_info(T, name):
             # the walk with a real pitch range replaces a 0/0 one [D]
             if ip == 5 and (pitch is None or (abs(pitch['max'] - pitch['min']) < 0.5 and abs(mx[1] - mn[1]) >= 0.5)): pitch = {'bundle': t['name'], 'min': mn[1], 'max': mx[1], 'max_speed': sp[1]}
         elif ty == 'entrypoint': entries.append({'pos': [round(v, 3) for v in pos], 'radius': fl((p.get('setentryradius') or ['0'])[0])})
+    if pitch is not None and weapons:   # s8t468 GUNMOUNT (rule at fire_mount)
+        m_ = fire_mount(T, pitch['bundle'].lower())
+        if m_ is not None: pitch['mount'] = m_
+        b_ = base_pitch(T, name, pitch['bundle'].lower())   # s8t502 HOWITZER (rule at base_pitch)
+        if b_ is not None: pitch['base'] = b_
     return weapons, yaw, pitch, entries, nested
+MOUNT_MIN_DEG, MOUNT_SKEW_DEG = 0.5, 5.0
+def fire_mount(T, bundle, acc=(0.0, 0.0, 0.0), d=0):
+    """s8t468 GUNMOUNT (USER FH Crete 2026-12-19: 'jeep MG gunners constantly point their guns straight in the air and fire as opposed to engaging
+    the infantry right in front of them'). FACTS [V FH objects/Vehicles/Land/WillyMG/Objects.con]: RotationalBundle willyBrowningPoint (pitch
+    0..100, c_PIMouseLookY) carries 'addTemplate Browning' + 'setRotation 0/-70/0' - the barrel sits 70 deg UP on its mount; [V replay
+    20261219-101712 + bf42brain.log]: bot29's mount read +3.4 deg (joint quaternion 3.4 deg) while every bot round left 50-79 deg up (the human's
+    10-20 deg); GUNLOFF measured +66..+76 deg and dropped it (cap 60). Survey [V modwork/*/objects]: FordGPA / SAS Willy Browning -70, Sahariana
+    Breda -40, Wurfgerat 40 -38.6, EoD ZPU2 -34.1 (the s8t443 BIGLOFF +34.2), EoD mortars -30 (s8t447 +30.8), bf1918 Stokes -90 / Werfer -37.
+    RULE [D]: -> the pitch (BF convention, + = down) of the first FireArms below the pitch bundle, summed over the setRotation of each part on
+    the way; None when it is under MOUNT_MIN_DEG or the parts turn it in yaw / roll by more than MOUNT_SKEW_DEG (tank MGs reversed by yaw 180 =
+    the brain's gsign rule). The brain adds it to the mount reading and the limits (gunner.py, switch gunmount)."""
+    t = T.get(bundle)
+    if not t or d > 8: return None
+    kr = t.get('krot') or []
+    for k, (c, _off) in enumerate(t['kids']):
+        r = kr[k] if k < len(kr) else (0.0, 0.0, 0.0); a = tuple(acc[j] + r[j] for j in range(3))
+        if c not in T and c + '1' in T: c = c + '1'
+        ct = T.get(c)
+        if not ct: continue
+        ty = ct['type'].lower()
+        if ty == 'playercontrolobject': continue
+        if ty == 'firearms':
+            yw = (a[0] + 180.0) % 360.0 - 180.0
+            if abs(yw) > MOUNT_SKEW_DEG or abs(a[2]) > MOUNT_SKEW_DEG or abs(a[1]) < MOUNT_MIN_DEG: return None
+            return round(a[1], 2)
+        m = fire_mount(T, c, a, d + 1)
+        if m is not None: return m
+    return None
+def base_pitch(T, name, bundle):
+    """s8t502 HOWITZER (USER BF1918 Amiens 2026-12-22: 'The french bots were not using their artillery. They'd get in, wait about 15 seconds, and then
+    get out without firing a shot'). FACTS [V modwork/bf1918/objects Frz155er/Objects.con]: Frz155erGunBase carries 'addTemplate Frz155erCannonBase' +
+    'setRotation 0/-10/0' and Frz155erCannonBase pitches -6..+6 - the barrel moves between 4 and 16 deg UP, never level; [V bf42brain.log 21:19:32]
+    'yaw 0.0 pitch 0.0 ... gunY +0.17' = 10 deg up at bundle pitch 0; the brain took -6..+6 for the barrel: 'level fire, soldiers 15..248 m', no enemy
+    there from the airfield, the crews left after 20 s. All heavy guns of BF1918 are built like this (6in26cwt, Bel120er, Frz155er, Ger150er and their
+    batteries 10 deg, 21cmMrs 6, 18pdr 5; survey scratchpad tilt.py). RULE [D]: -> the pitch (BF convention, + = down) the pitch bundle itself is set at,
+    summed over the setRotation of each part from the seat's object 'name' down to it; None when it is under MOUNT_MIN_DEG or a part turns it in yaw /
+    roll by more than MOUNT_SKEW_DEG. True barrel limits = bundle limits + base + mount."""
+    def go(n, acc, d):
+        t = T.get(n)
+        if not t or d > 10: return None
+        kr = t.get('krot') or []
+        for k, (c, _off) in enumerate(t['kids']):
+            r = kr[k] if k < len(kr) else (0.0, 0.0, 0.0); a = tuple(acc[j] + r[j] for j in range(3))
+            if c not in T and c + '1' in T: c = c + '1'
+            if c == bundle: return a
+            ct = T.get(c)
+            if not ct or ct['type'].lower() == 'playercontrolobject': continue
+            q = go(c, a, d + 1)
+            if q is not None: return q
+        return None
+    a = go(name.lower(), (0.0, 0.0, 0.0), 0)
+    if a is None or abs((a[0] + 180.0) % 360.0 - 180.0) > MOUNT_SKEW_DEG or abs(a[2]) > MOUNT_SKEW_DEG or not MOUNT_MIN_DEG <= abs(a[1]) < 89.0: return None   # 89: FH a26 180 / EoD sr71 90 = a bundle turned round, no tilt
+    return round(a[1], 2)
 def nested_pcos(T, name, base):
     """s8t353 SEAT POSITION (USER FH Stalingrad 2026-12-06 'bots ... can't board'. FACT [V modwork/FH Riverboat/Objects.con]: RiverboatTransport adds
     Riverboat_Passenger_PCO1-4 at 1.0/2.15/2.0, -1.0/2.15/2.0, 1.0/2.15/-2.0, -1.0/2.15/-2.0 and each PCO's RiverboatEntry (radius 6) sits at the PCO's own
@@ -154,6 +215,12 @@ def main(objdir, jpath):
             for st, (_, sp) in zip(seats, so_): st['pco_pos'] = sp
         mk = next((k for k in mob if k == key + 'mobile' or k == (v.get('name') or '').lower() + 'mobile' or k == key + '_mobile'), None)
         mp = mob.get(mk, {}) if mk else {}
+        # s8t488 (FACT [V game files]: a vehicle names its AI template (ObjectTemplate.aiTemplate) and that one its plug-ins (aiTemplate.addPlugIn); the name guess above found
+        # nothing for vehicles that share another's template - FH 147, bf1918 96, EoD 23, e.g. u47, fletcher2, lcvp_omaha; where both find one they agree but for 1 of 542):
+        # the real link first. ai_template = its name, None = the game's own AI does not know the vehicle and queues no input for its driver (the DLL does: inqfill / flyfeed)
+        at_ = (T[key]['p'].get('aitemplate') or [None])[0]; v['ai_template'] = at_
+        for q_ in (AI.get('template:' + (at_ or '').lower()) or {}).get('plugs') or []:
+            if q_ in mob and 'turnradius' in mob[q_]: mp = mob[q_]
         v['drive'] = dr; v['seats'] = seats; v['entry_pts'] = e0
         # v59z125 (USER 2026-11-17: 'The kubelwagon and LVT's can drive on water'. FACT [V XPack2 Objects.rfa]: LVT4 and Schwimmwagen are the only
         # land vehicles whose template tree holds FloatingBundle objects (WaterBuffalo_Floater ...); a floating bundle is what keeps a body up in water): amphibious

@@ -23,6 +23,9 @@ import json, math, os
 
 VER = 3   # s8t419: 2 = + trees (row field 10: kind 0 building / 1 tree, their .tm box); s8t421: 3 = + trees placed outside StaticObjects.con (VEGCON)
 BLD_MIN_H, BLD_MAX_HALF, CELL, LINE_STEP_M = 4.0, 400.0, 32.0, 4.0
+# s8t500 LOWPOSTS: thin posts of 2.5-4 m (street lamps 3.6, timber posts 3.3) go into a list of their own, 'posts' (same fields; for vehicles only: vnav.set_posts). FACTS [V Amiens]: 20 of 28 lamps stand on
+# cells the tank map calls open, buildings.json left them out ('4 m or higher'); 5.5 % of 308 jams were within 4 m of such a post, 2.3 % of the driving samples
+LOWPOST_H_M, LOWPOST_HALF_M, LOWPOST_THIN_M = 2.5, 1.5, 0.6
 SKIP_WORDS = ("ammo", "medic", "supply", "weaponbox", "repair", "flag", "barb", "spawn")   # tools/geowalls.SKIP_WORDS without 'door'
 
 
@@ -138,7 +141,7 @@ def compute(here, level, log=print):
         except Exception as e_: log(f"BLDHEIGHTS {level}: vegetation files not read ({e_!r})")
     try: terr = H._level_terrain(files)
     except Exception as e_: terr = None; log(f"BLDHEIGHTS {level}: no terrain ({e_!r}) - heights over the object's own origin")
-    rows = []; low = big = 0
+    rows = []; low = big = 0; compute.posts = []
     for t, pos, rot in objs:
         bx = tbox.get(t); kind = 0
         if bx is None: bx = trb.get(t); kind = 1
@@ -156,7 +159,12 @@ def compute(here, level, log=print):
         if terr is not None:
             try: g = terr(cx, cz)
             except Exception: g = None
-        if top - (g if g is not None else pos[1]) < BLD_MIN_H: low += 1; continue   # kept by its top over the terrain (a bridge deck over a valley counts)
+        if top - (g if g is not None else pos[1]) < BLD_MIN_H:
+            low += 1; b_ = g if g is not None else pos[1]
+            if not kind and top - b_ >= LOWPOST_H_M and max(hx, hz) <= LOWPOST_HALF_M and min(hx, hz) <= LOWPOST_THIN_M and pos[1] + y0 <= b_ + 1.0:   # s8t500 LOWPOSTS
+                an = math.hypot(ax[0], ax[2]) or 1.0
+                compute.posts.append([round(cx, 1), round(cz, 1), round(hx, 1), round(hz, 1), round(ax[0] / an, 4), round(ax[2] / an, 4), round(top, 1), round(top - max(b_, pos[1] + y0), 1), t, 0])
+            continue   # kept by its top over the terrain (a bridge deck over a valley counts)
         h = top - max(g if g is not None else pos[1], pos[1] + y0)   # its height: over its own base when that is higher (sandbags on a cliff top over a heightmap cell of the beach below; a deck = its thickness)
         an = math.hypot(ax[0], ax[2]) or 1.0
         rows.append([round(cx, 1), round(cz, 1), round(hx, 1), round(hz, 1), round(ax[0] / an, 4), round(ax[2] / an, 4), round(top, 1), round(h, 1), t, kind])
@@ -166,15 +174,28 @@ def compute(here, level, log=print):
     return rows, info
 
 
-def write(fp, rows, info, level):
+def write(fp, rows, info, level, posts=()):
     json.dump({"_ver": VER, "_source": "brainlib/bldheights.py: StaticObjects.con objects' collision meshes (box in the object's yaw frame), height over the terrain",
-               "level": level, "info": info, "rows": rows}, open(fp, "w"))
+               "level": level, "info": info, "rows": rows, "posts": list(posts)}, open(fp, "w"))
 
+
+# s8t508 SKYOBJ (switch skyobj). FACTS [V buildings.json of all maps; rounds v536-w543]: map makers left objects far up in the sky (Amiens: 2 trees 670 and 800 m over the ground, Battleaxe: a bush at 5688 km).
+# They counted as standing on the ground: every bomb run at the French howitzer beside such a tree was told to release at 640-820 m, 'AIRPASS 1 m from it, 113 m above it', no bomb fell (2 runs a round).
+# RULE [D]: an object whose base hangs more than SKY_M over the base of nearly all others of the map (98 %) is no obstacle for planes: they fly under it.
+SKY_M = 300.0
+def _sky_on():
+    try:
+        from . import switches as _sw
+        return bool(_sw.flag("skyobj", True))
+    except Exception: return True
 
 class Bld:
     """the level's buildings for planes: a point's highest roof, the first building on a line, a blocked line"""
     def __init__(self, rows, trees=True):
         self.rows = [tuple(r) + ((0,) if len(r) < 10 else ()) for r in rows or [] if trees or len(r) < 10 or not r[9]]; self.h = {}   # s8t419: trees=False drops kind-1 rows
+        self.nsky = 0; B = sorted(r[6] - r[7] for r in self.rows)   # s8t508 SKYOBJ
+        if len(B) >= 5 and _sky_on():
+            lim = B[int(0.98 * (len(B) - 1))] + SKY_M; n_ = len(self.rows); self.rows = [r for r in self.rows if r[6] - r[7] <= lim]; self.nsky = n_ - len(self.rows)
         self.ntrees = sum(1 for r in self.rows if r[9] == 1)
         for k, r in enumerate(self.rows):
             rr = math.hypot(r[2], r[3])
@@ -237,7 +258,7 @@ def load(here, level, log=print, trees=True):
     import time as _t
     t0 = _t.time(); rows, info = compute(here, level, log)
     if rows is None: log(f"BLDHEIGHTS {level}: {info} - planes know no buildings"); return Bld([])
-    try: write(fp, rows, info, level)
+    try: write(fp, rows, info, level, compute.posts)
     except OSError as e_: log(f"BLDHEIGHTS {level}: buildings.json not written ({e_!r})")
     log(f"BLDHEIGHTS {level}: {info} - read from the level in {_t.time() - t0:.1f} s -> buildings.json")
     return Bld(rows, trees)

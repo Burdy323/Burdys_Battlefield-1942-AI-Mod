@@ -32,10 +32,15 @@ History: v7 Python cover, v8 native plan paused for ctl bots (nplan), v11 engage
 Run while the game runs: python bf42brain.py
 """
 import json, math, os, random, sys, time, traceback
+# s8t498 ONEBLAS [V 2026-12-22, 16 threads: 'import numpy' reserves 499 MB, 17 MB with one math thread; 14 map build helpers = 7 GB of page file on C:, the guard
+# ended a build at 3.8 GB free]: numpy's math library keeps ~30 MB per processor thread that nothing here uses. Set before numpy loads; map / mod builds inherit it
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"): os.environ.setdefault(_k, "1")
+_T_PROC442 = time.time()   # s8t442 STARTTIME line
 import brainlib.switches as _sw   # v59z44: one annotated switch file (switches.txt)
+from brainlib import logthread   # s8t498 LOGTHREAD: logthread.sync(ctx.logf) before the log is read, moved or the brain ends
 import brainlib.taxisim as taxisim   # s8t422 TAXI2: the human's taxi demos (human_taxi_save)
 from brainlib.core import Ctx, HERE, wrap, aim_hd   # v49h: aim_hd for the reaction metric
-from brainlib.weapons import Weapons
+from brainlib.weapons import Weapons, dev_defaults as _dev_defaults
 from brainlib.cover import plan_cover, CoverJobs, PENDING as COVER_PENDING
 import brainlib.cover as cover_mod   # v59z93: ASYNC switch for the under-fire cover search
 from brainlib.move import Mover
@@ -124,6 +129,7 @@ def _native_all(on, why):
     try:
         if not _sw.flag("stepaside", True): return False
         ctx.send(f"native {1 if on else 0}"); ctx.pump(time.time() + 0.3)
+        if globals().get("STARTWAIT") is not None: STARTWAIT.sent = bool(on)   # s8t456: said already - an objective round found later takes the bots back (recheck)
         ctx.log(f"STEPASIDE native {1 if on else 0}: {why}"); return True
     except Exception as e_:
         try: ctx.log(f"STEPASIDE native {1 if on else 0} not sent: {e_!r}")
@@ -135,19 +141,20 @@ def _aside_idle(why, data_key=None):
     round's control points change (another map / mode; a failed first read - LIVE_N 0 by a timeout - heals the same way) or, with data_key, until
     that map's data is ready; then a fresh brain is started (reload.respawn, as slowreload) and this one stops. brainquit / no game for 60 s stop
     it. Only for an auto-launched brain (argv '0'); switch asideidle 0 = stop at once as before. Never returns."""
+    if globals().get("STARTWAIT") is not None: STARTWAIT.done()   # s8t456
     if not _objmap(): _native_all(True, why)   # s8t379 OBJNONATIVE: never the game AI on an objective map
     try:
         if not _sw.flag("asideidle", True) or sys.argv[1:] != ["0"]: raise RuntimeError("no idle")
         from brainlib import level as _lva, reload as _rla, mapauto as _maa
-    except Exception: ctx.logf.flush(); sys.exit(0)
+    except Exception: logthread.sync(ctx.logf); sys.exit(0)
     def _sig():
         try: return sorted((round(x), round(z)) for x, z in _lva.live_cps(ctx, timeout=5.0))
         except Exception: return None
-    s0 = _sig() or None; ctx.log(f"ASIDE {why}: waiting with the bots on the game's own AI for another round (live points {s0})"); ctx.logf.flush()
+    s0 = _sig() or None; ctx.log(f"ASIDE {why}: waiting with the bots on the game's own AI for another round (live points {s0})"); logthread.sync(ctx.logf)
     while True:
         ctx.pump(time.time() + 10.0)
-        if ctx.__dict__.get("quit_req"): ctx.log(f"ASIDE brainquit ({ctx.quit_req}) - stopping"); ctx.logf.flush(); sys.exit(0)
-        if time.time() - (getattr(ctx, "t_state", None) or time.time()) > 60.0: ctx.log("ASIDE no game state for 60 s - stopping"); ctx.logf.flush(); sys.exit(0)
+        if ctx.__dict__.get("quit_req"): ctx.log(f"ASIDE brainquit ({ctx.quit_req}) - stopping"); logthread.sync(ctx.logf); sys.exit(0)
+        if time.time() - (getattr(ctx, "t_state", None) or time.time()) > 60.0: ctx.log("ASIDE no game state for 60 s - stopping"); logthread.sync(ctx.logf); sys.exit(0)
         new_ = None
         if data_key:
             try:
@@ -157,10 +164,10 @@ def _aside_idle(why, data_key=None):
         if new_ is None and s and s != s0:   # an empty / failed read never counts (between rounds, a flapping read); the same map again stays aside
             new_ = f"the round's control points changed ({len(s0 or [])} -> {len(s)})"
         if new_ is None: continue
-        ctx.log(f"ASIDE {new_} - a fresh brain takes over"); ctx.logf.flush()
+        ctx.log(f"ASIDE {new_} - a fresh brain takes over"); logthread.sync(ctx.logf)
         try: _rla.respawn(__file__, sys.argv[1:], HERE, log=ctx.log)
         except Exception as e_: ctx.log(f"ASIDE fresh brain not started {e_!r}")
-        ctx.logf.flush(); sys.exit(0)
+        logthread.sync(ctx.logf); sys.exit(0)
 _status("starting - the bots stand still until the brain takes them (normally ~10 s)")   # (no chat yet: the socket is bound below)
 # v59s TAKEOVER (USER 2026-11-05 s8t23: 'Cassino - the bots did not move after spawning'). FACT [V autobrain.log / bf42brain.log]: the Midway
 # brain (23:16:52, 600 s life) was still running when the user changed map; the DLL's launch for Cassino (23:19:06) exited 'port 42421 in use';
@@ -182,32 +189,65 @@ while ctx is None:
         except OSError: pass
         time.sleep(0.5)
 _autobrain_note("started")
+# v59z343 PYBUNDLE GUARD (s8t452, USER 2026-12-16 'make sure my game runs with the bundled version of Python'). FACTS [V autobrain.log]: the
+# games of 12-15 22:51 and 12-16 01:26 already ran BF42AI\python\python.exe (3.14.11), but the DLL v106r starts the switch's python.exe FIRST
+# and the bundle only when the switch is empty or names none that runs, and the brain below filled an empty switch with whatever Python ran it
+# - so an old switches.txt, or one brain started by 'py', would have put the installed Python back for good. NOW [D]: while BF42AI\python is
+# there and runs numpy / scipy from pylib, the switch always names it ('off' kept; pybundle = 0 lets the switch choose another Python again).
+_PYB = os.path.join(HERE, "python", "python.exe")
+def _same_exe(a, b):
+    try: return bool(a) and bool(b) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+    except (TypeError, ValueError): return False
+def _pyb_runs():
+    if _same_exe(sys.executable, _PYB): return True
+    import subprocess as _spb
+    try: return _spb.run([_PYB, "-c", "import sys; sys.path.append(sys.argv[1]); import numpy, scipy", os.path.join(HERE, "pylib")],
+                         capture_output=True, timeout=60, creationflags=0x08000000).returncode == 0   # CREATE_NO_WINDOW
+    except (OSError, ValueError, _spb.SubprocessError): return False
 if _sw.has("autobrain_python"):   # v59z44: switches.txt 'autobrain_python' (the python.exe the DLL launches) <- this interpreter when empty
-    if not _sw.values()["autobrain_python"] and _sw.set_value("autobrain_python", sys.executable): _autobrain_note("switches.txt autobrain_python <- " + sys.executable)
+    _abp = _sw.values()["autobrain_python"]
+    if os.path.isfile(_PYB) and _sw.flag("pybundle", True) and _abp.lower() != "off" and not _same_exe(_abp, _PYB):
+        if not _pyb_runs(): _autobrain_note(f"PYBUNDLE {_PYB} does not run numpy / scipy - switches.txt autobrain_python left at '{_abp}'")
+        elif _sw.set_value("autobrain_python", _PYB): _autobrain_note(f"PYBUNDLE switches.txt autobrain_python <- {_PYB} (was '{_abp}')")
+    elif not _abp and _sw.set_value("autobrain_python", sys.executable): _autobrain_note("switches.txt autobrain_python <- " + sys.executable)
 else:
-  try:   # v53m: fill line 1 of autobrain.txt (python.exe the DLL launches) with this interpreter when it is empty
+  try:   # v53m: fill line 1 of autobrain.txt (python.exe the DLL launches) with this interpreter when it is empty (s8t452: the bundle when it runs)
     _abf = os.path.join(HERE, "autobrain.txt"); _abl = open(_abf).read().splitlines()
-    if _abl and not _abl[0].strip() or not _abl: _abl = ([sys.executable] + _abl[1:]) if _abl else [sys.executable, "0"]; open(_abf, "w").write("\n".join(_abl) + "\n"); _autobrain_note("autobrain.txt line 1 <- " + sys.executable)
+    if _abl and not _abl[0].strip() or not _abl:
+        _abx = _PYB if os.path.isfile(_PYB) and _pyb_runs() else sys.executable
+        _abl = ([_abx] + _abl[1:]) if _abl else [_abx, "0"]; open(_abf, "w").write("\n".join(_abl) + "\n"); _autobrain_note("autobrain.txt line 1 <- " + _abx)
   except OSError: pass
+if os.path.isfile(_PYB) and not _same_exe(sys.executable, _PYB):
+    _autobrain_note(f"PYBUNDLE this brain runs on {sys.executable}, not the bundled {_PYB}")
+    ctx.log(f"PYBUNDLE this brain runs on {sys.executable} (Python {sys.version.split()[0]}), not the bundled {_PYB}")
 weapons = Weapons(ctx); mover = Mover(ctx); fighter = Fighter(ctx, weapons)
 ctx.mover = mover   # v41v: audit B3 detail reads mover.lastdrv
 items = Items(ctx); weapons.items = items   # v23: item lists + switching
 fighter.mover = mover                       # v25b: knife rush wakes physics like a move
 hits = Hits(ctx, items)                     # v26: per-shooter hits (DLL v65 dmgp)
 from brainlib.rounds import Rounds; rounds = Rounds(ctx, hits); rounds.items = items; fighter.rounds = rounds   # v39 (DLL v79): launch direction + impact point per round
-health = Health(ctx, items); ctx.health = health   # v27: soldier hit points
+health = Health(ctx, items); ctx.health = health; ctx.hits = hits   # v27: soldier hit points
 if _sw.flag("housekeep", True):   # review s8t339 (brainlib/housekeep.py GUARD): the BF42AI learned files are checked before the first is read (blast_learned.json
     try:                           # just below); the map's own learned files once the level is known (housekeep.run further down)
         from brainlib import housekeep as _hk39r; _hk39r.guard(HERE, None, log=ctx.log)
     except Exception as e_: ctx.log(f"HOUSEKEEP failed {e_!r}")
 from brainlib.blast import Blast; blast = Blast(ctx, hits, health, HERE); rounds.blast = blast   # v59z98: measured blast of main-gun rounds
 medic = Medic(ctx, items, health, hits)            # v29: medics heal self + allies (MedPack)
+ctx.medic = medic   # s8t498 MEDWALKKEEP: fight.at_hold asks it
+from brainlib import drywalk, movekeep, planspin as _pspin, slotstuck, swimnet, wpwatch   # s8t498 DRYWALK, MOVEKEEP, SLOTSTUCK, SWIMNET, LEFTONCE, WPWATCH: who loses his walk order between two cycles
+_wpw = wpwatch.Watch(ctx)
 ab = AB(ctx, items, hits, health, HERE)              # v31: A/B test brain team vs native team (brainteam.txt)
 perc = Perception(ctx, items, hits, ab)          # v34: hearing (shots, footsteps) + team-shared enemy memory
 perc.use_native = USE_NATIVE_THREAT                  # v36k: teammates' native threats are no 'sight' reports either when off
 human = Human(ctx); hits.human = human; perc.hum = human; perc.health = health; fighter.perc = perc; fighter.hits = hits; fighter.health = health
+ctx.__dict__["perc"] = perc   # s8t446 GUNSHIP: heli.h_gunner reads the player's last shot
 def _flag(name, default):   # v37e: A/B feature switches ('1'/'0' in BF42AI\<name>.txt)
     return _sw.flag(name, default)   # v59z44: switches.txt first, then the old <name>.txt
+lease = None   # s8t479 (rules at brainlib/cmdlease.py, switch lease): which modules steer the same bot in the same loop - log only
+if _flag("lease", True):
+    try:
+        from brainlib.cmdlease import Lease as _LS79; lease = _LS79(ctx)
+    except Exception as e_: lease = None; ctx.log(f"LEASE start failed {e_!r}")
 if os.name == "nt" and _flag("brainprio", True):
     # v59z100 [D, same USER request; no measurement says the brain takes processor time from the game - this only makes sure it cannot]: the
     # brain runs BELOW NORMAL priority, like its background map builds - where both want the same core, the game goes first
@@ -216,6 +256,10 @@ if os.name == "nt" and _flag("brainprio", True):
         _k32 = _ct.windll.kernel32; _k32.GetCurrentProcess.restype = _ct.c_void_p; _k32.SetPriorityClass.argtypes = [_ct.c_void_p, _ct.c_uint]
         ctx.log("PRIORITY brain process below normal: " + ("set" if _k32.SetPriorityClass(_k32.GetCurrentProcess(), 0x00004000) else "refused by Windows"))
     except Exception as e: ctx.log(f"PRIORITY not set {e!r}")
+if _flag("fastcore", True):   # s8t502 (facts in brainlib/fastcore.py): below normal priority without a window = Windows 11 runs it on the slow cores, 3 times slower
+    try:
+        from brainlib import fastcore as _fc; ctx.log(f"FASTCORE power throttling off: mask {_fc.full_speed()} (0 = this Windows has no such call), now {_fc.state()}")
+    except Exception as e: ctx.log(f"FASTCORE not set {e!r}")
 MAPAUTO_WAIT_S = 900.0   # [D] v55: wait this long for a new map's walking data (first time: numpy / scipy install + build) before leaving the round to the native AI
 # s8t379 OBJNONATIVE (USER 2026-12-08: 'make sure the game AI is not running at all on Battle of Britain and Coral Sea despite earlier dialogue (no need
 # to run it now that we made AI brain rules for objective maps)'). RULES [D]: on these maps (level key battle_of_britain / coral_sea, or any round
@@ -225,11 +269,29 @@ MAPAUTO_WAIT_S = 900.0   # [D] v55: wait this long for a new map's walking data 
 OBJ_NONATIVE_KEYS = ("battle_of_britain", "coral_sea", "fh_bombing_the_reich-1943")   # s8t430 USER 2026-12-12: + Bombing the Reich ('like Battle of Britain')
 def _objmap():
     return _flag("objnonative", True) and (str((globals().get("LEVEL_INFO") or {}).get("key") or "").lower() in OBJ_NONATIVE_KEYS or bool(globals().get("OBJ_ROUND")))
+SECOND = None; _ra442 = []   # s8t442 SECONDCORE (switch secondcore): vehicle route searches and walking / danger maps on other processor cores (brainlib/secondcore.py)
+try:
+    from brainlib import secondcore as _secmod, readahead as _ramod
+    if _flag("faststart", True): _ra442.append(_ramod.program(HERE))   # s8t442 READAHEAD: the files of the start read in while the brain waits for the game's first packets
+    if not _flag("secondcore", True): pass
+    elif (os.cpu_count() or 1) >= _secmod.CORES_MIN: SECOND = _secmod.SecondCore(ctx, HERE)
+    else: ctx.log(f"SECONDCORE off: {os.cpu_count()} processors (from {_secmod.CORES_MIN} on)")
+except Exception as e_: SECOND = None; ctx.log(f"SECONDCORE start failed {e_!r}")
+STARTWAIT = None   # s8t456 (rules + facts at brainlib/startwait.py; switch startnative): the game's own AI plays while this brain's start takes long
+try:
+    from brainlib import startwait as _swt56
+    from brainlib.core import DLL as _DLL56
+    if _flag("startnative", True) and _flag("stepaside", True):
+        STARTWAIT = _swt56.StartWait(ctx, HERE, _T_START, lambda: not _objmap(), lambda: (globals().get("LEVEL_INFO") or {}).get("key"), _DLL56, log=ctx.log)
+except Exception as e_: STARTWAIT = None; ctx.log(f"STARTWAIT off: {e_!r}")
 LEVEL_INFO = {}   # v55 (USER 2026-11-02: seamless on every map / mod): level + mod from the game itself (brainlib/level.py), data built if missing
 if _flag("leveldetect", True):
     try:
         from brainlib import level as _lvmod, mapauto as _mapauto
-        _status("finding the level from the game"); LEVEL_INFO = _lvmod.detect(ctx, HERE, log=ctx.log)
+        if STARTWAIT is not None: _lvmod.ON_SLOW = STARTWAIT.slow
+        _status("finding the level from the game (the first start with a mod reads all its levels)"); LEVEL_INFO = _lvmod.detect(ctx, HERE, log=ctx.log)
+        if STARTWAIT is not None: STARTWAIT.recheck()
+        if LEVEL_INFO: _lvmod.mod_start(HERE, log=ctx.log)   # s8t456 MODGENBG: the mod's data beside the map data, not after it
         if LEVEL_INFO and _flag("mapauto", True) and not _mapauto.ensure(HERE, LEVEL_INFO, log=ctx.log):
             # no walking map yet: the bots keep the game's own AI while tools/mapbuild.py builds the FAST data (seconds to minutes; the first time
             # also numpy / scipy); as soon as it is there this brain carries on in the same round, else it leaves the round to the native AI
@@ -237,7 +299,7 @@ if _flag("leveldetect", True):
             if _objmap(): ctx.log(f"OBJNONATIVE {LEVEL_INFO.get('key')}: no game AI while its map data is built - the bots wait")   # s8t379
             else: _native_all(True, f"no map data for {LEVEL_INFO.get('key')} yet - the game's own AI plays while it is built")   # s8t370 (the log line above was not true before: v103x zeroed them)
             _status(f"building the map data for {LEVEL_INFO.get('key')} (first launch of this map: seconds to minutes) - see Maps/{LEVEL_INFO.get('key')}/build.log",
-                    chat=f"AI brain: building map data for {LEVEL_INFO.get('key')} (first launch) - bots wait")
+                    chat=f"AI brain: building map data for {LEVEL_INFO.get('key')} (first launch) - " + ("bots wait" if _objmap() or not _flag("stepaside", True) else "the game's own AI plays meanwhile"))   # s8t456: what the bots really do
             while time.time() - _t_w < MAPAUTO_WAIT_S:
                 ctx.pump(time.time() + 1.0)
                 if ctx.__dict__.get("quit_req") and _flag("mapwaitquit", True):
@@ -246,14 +308,14 @@ if _flag("leveldetect", True):
                     # the game's own AI. The build itself is a separate process and goes on.
                     ctx.log(f"BRAINQUIT: {ctx.quit_req} while waiting for the map data - stopping (the map build goes on in the background)")
                     _autobrain_note(f"stopped for a new brain ({ctx.quit_req}) while waiting for map {LEVEL_INFO['key']}"); _status("handed over to a new brain")
-                    ctx.logf.flush(); sys.exit(0)
+                    logthread.sync(ctx.logf); sys.exit(0)
                 if _mapauto.status(HERE, LEVEL_INFO["key"], LEVEL_INFO)["fast"]: break
                 if not _mapauto.running(HERE, LEVEL_INFO["key"]) and time.time() - _t_w > 20.0: break
             if not _mapauto.status(HERE, LEVEL_INFO["key"], LEVEL_INFO)["fast"]:
                 ctx.log(f"MAPAUTO map data not ready after {time.time() - _t_w:.0f} s - this round stays with the native AI (see Maps/{LEVEL_INFO['key']}/build.log)")
                 if _objmap(): ctx.log(f"OBJNONATIVE {LEVEL_INFO['key']}: no map data this round and no game AI on this map - the bots stand")   # s8t379
                 else: _native_all(True, "no map data this round - the game's own AI plays it")
-                _autobrain_note(f"map {LEVEL_INFO['key']} has no data yet - " + ("bots stand (objnonative)" if _objmap() else "native AI this round")); ctx.logf.flush(); _aside_idle("no map data this round", data_key=LEVEL_INFO["key"])
+                _autobrain_note(f"map {LEVEL_INFO['key']} has no data yet - " + ("bots stand (objnonative)" if _objmap() else "native AI this round")); logthread.sync(ctx.logf); _aside_idle("no map data this round", data_key=LEVEL_INFO["key"])
             ctx.log(f"MAPAUTO map data ready after {time.time() - _t_w:.0f} s - the brain takes the bots")   # (no 'native 0' here - review s8t370: it would
             # zero every bot for the rest of the start-up, planes in the air included; the brain's first driving command ends native mode in the DLL)
         if not LEVEL_INFO and getattr(_lvmod, "LIVE_N", 0) > 0:
@@ -263,7 +325,7 @@ if _flag("leveldetect", True):
             ctx.log(f"LEVEL not recognised: the game reports {_lvmod.LIVE_N} control points that no level of the game folder has - the brain does not run on another map's data and stops (the fallback level of switches.txt is only for a game that reports no points)")
             _status("level not recognised - the brain is not running (see bf42brain.log, LEVEL lines)", chat="AI brain: level not recognised - not running this round")
             _native_all(True, "level not recognised - the game's own AI plays this round")
-            _autobrain_note(f"level not recognised ({_lvmod.LIVE_N} live control points match no level) - brain stopped"); ctx.logf.flush(); _aside_idle("level not recognised")
+            _autobrain_note(f"level not recognised ({_lvmod.LIVE_N} live control points match no level) - brain stopped"); logthread.sync(ctx.logf); _aside_idle("level not recognised")
         # s8t370 OBJECTIVE MAPS (USER 2026-12-08: 'Coral Sea & Battle of Britain ... are objective maps where the goal is to blow up the objectives and
         # not cap any points' - not supported yet; server developer, for_burd/2_DETAIL.md question 4: Coral Sea reports no control points and the brain
         # ran on the fallback level's data; Battle of Britain's two bases cannot be taken and CAPTURABLE kept Stalingrad's names -> KeyError at start).
@@ -310,19 +372,30 @@ if _flag("leveldetect", True):
             ctx.log(f"OBJMAP {_obj_why}: objective maps are not played by the brain yet - the game's own AI plays this round, the brain stops")
             _status("objective map (no capturable flags) - the brain is not running, the game's own AI plays it", chat="AI brain: objective map - game AI this round")
             _native_all(True, "objective map - the game's own AI plays this round")
-            _autobrain_note(f"objective map ({_obj_why}) - brain stopped, native AI this round"); ctx.logf.flush(); _aside_idle("objective map")
+            _autobrain_note(f"objective map ({_obj_why}) - brain stopped, native AI this round"); logthread.sync(ctx.logf); _aside_idle("objective map")
     except SystemExit: raise
     except Exception as e_: ctx.log(f"LEVEL detection failed {e_!r} - falling back to n3dpre.txt")
+if STARTWAIT is not None: STARTWAIT.recheck()   # s8t456: an objective round found by its points
+MOD_BUSY = None   # s8t456 MODGENBG (rules at brainlib/level.py): (mod, time this brain loaded its data) when that data was still being made
 if LEVEL_INFO:
+    if _flag("faststart", True): _ra442.append(_ramod.level(HERE, LEVEL_INFO["key"]))   # s8t442
     import brainlib.nav3d as _n3pre; _n3pre.PRE = LEVEL_INFO["key"]   # the building map / spots / view distance follow the detected level
     try:   # v56 (USER stage 2: game data of every mod automatically): vehicles / weapons / guns of the running mod (tools/modgen.py)
         _status(f"checking the game data of mod {LEVEL_INFO.get('mod')} (a one-time rebuild after an update takes ~20-30 s) - the bots wait",
                 chat=f"AI brain loading {LEVEL_INFO.get('key')} - bots wait (a data rebuild after an update can take 30 s)")
-        _t_md = time.time(); _lvmod.ensure_mod_data(HERE, log=ctx.log)
+        def _tick56(s): ctx.pump(time.time() + s); return bool(ctx.__dict__.get("quit_req"))
+        def _slow56():
+            _status(f"making the game data of mod {LEVEL_INFO.get('mod')} (once, some minutes on a slow PC) - see modwork/{LEVEL_INFO.get('mod')}/modgen.log", chat=f"AI brain: making the data of {LEVEL_INFO.get('mod')} (once, can take minutes)")
+            if STARTWAIT is not None: STARTWAIT.slow("the mod's game data is being made")
+        _t_md = time.time(); _md56 = _lvmod.ensure_mod_data(HERE, log=ctx.log, tick=_tick56, on_slow=_slow56)
+        if _md56 == "quit":
+            ctx.log(f"BRAINQUIT: {ctx.quit_req} while waiting for the mod's data - stopping (modgen goes on in the background)")
+            _autobrain_note(f"stopped for a new brain ({ctx.quit_req}) while waiting for the data of {LEVEL_INFO.get('mod')}"); _status("handed over to a new brain"); logthread.sync(ctx.logf); sys.exit(0)
+        if _md56 == "busy": MOD_BUSY = (LEVEL_INFO.get("mod"), _t_md)
         if time.time() - _t_md > 3.0: _status(f"mod data {LEVEL_INFO.get('mod')} rebuilt in {time.time() - _t_md:.0f} s - loading the map", chat=f"AI brain: mod data rebuilt in {time.time() - _t_md:.0f} s, loading the map")
         else: _status(f"loading the map {LEVEL_INFO.get('key')}")
         _wp = _lvmod.data_path(HERE, "weapons")
-        if os.path.basename(_wp) != os.path.basename(weapons.path): weapons.path = _wp; weapons.db = json.load(open(_wp)); weapons.log_modes(); ctx.log(f"WEAPONS data {os.path.basename(_wp)} ({len(weapons.db)} entries)")
+        if os.path.basename(_wp) != os.path.basename(weapons.path): weapons.path = _wp; weapons.db = _dev_defaults(json.load(open(_wp))); weapons.log_modes(); ctx.log(f"WEAPONS data {os.path.basename(_wp)} ({len(weapons.db)} entries)")
         weapons.human_fire()   # v59z119: the HUMANFIRE line (how humans fire this mod's weapons, tools/replayfire.py) at the start, not at the first fight
         try:   # v59z124: static data audit of the running mod (tools/dataaudit.py) - DATAAUDIT line, E findings listed
             if os.path.join(HERE, "tools") not in sys.path: sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -376,6 +449,10 @@ EARLY_WIN = _flag("earlywin", True)   # switch earlywin.txt (needs spots.txt '1'
 EW_MIN_M, EW_MAX_M, EW_MEM_S, EW_R, EW_COOL_S, EW_CHK_S, EW_TEAM_MAX = 20.0, 70.0, 4.0, 35.0, 30.0, 1.0, 8   # [D] known enemy at / younger than /
 ew_cool, ew_chk = {}, {}   # window within (3D) / once per (also counted from any window end) / check rate / early-window bots per team at once
 bld_recent = {}   # v49m: (botIdx, link) -> recent entry times
+# s8t490 LINKOUT (soak round 12-21 03:03 FH Foy [V]: bot58 24 x through the same building passage in 14 s, bots 30 and 16 the same, three men circling 1 m from their goal): the passage ends at its door node, a cell the street
+# map calls wall; from a wall cell the route starts at the man's LAST OPEN cell (v43c) - still the one in front of the entrance - and leads through the passage again; each 'done' then counted as 'somebody got through', so
+# the loop guard kept the link. NOW: through = his last open cell is the one on the far side
+LINKOUT_ON = _flag("linkout", True)
 BLD_DOOR_M, BLD_DOOR_S, BLD_LOOP_S, BLD_LOOP_N = 0.8, 6.0, 30.0, 3
 BLD_FIGHT_M = 15.0   # [D] v49n: a building walk breaks off for a fight only for an enemy SEEN this close   # [D] v49m: doorway reached within / give the approach up after / loop window / entries
 bld_active = {}   # v49l: botIdx -> (link, start time, the plan dict walking it, x, z at the start)
@@ -412,6 +489,31 @@ def link_failed(li, i, why, now):
         if ctx.rn("link_kept") <= 40: ctx.log(f"BLD link {li} kept: bot{i} {why} ({len(r['bad'])} of {LINK_BAD_BOTS} men in {LINK_BAD_S:.0f} s" + (f", somebody got through {now - r['ok']:.0f} s ago" if r["ok"] > 0 else "") + ")")
         return False
     NAV.link_bad.add(li); r["off"] = now; return True
+# s8t441 SWIMLINK (USER 2026-12-13: false ways out of the water 'are learned from so the same mistakes aren't made again'). FACT [V Essen 21:45-21:47]: bots 38 and 62
+# swam against a bridge pillar for a building link that starts on its top; only men on foot taught the brain anything about a link. RULE [D]: a swimmer who made no
+# headway for 2 x SWIM_STALL_S within SWIMLINK_M of the water end of the link his route takes counts against it; SWIMLINK_N such stalls and nobody through it this
+# round -> out of use at once, on this map from the next round's start on too (navauto.save_bld 'link_sure'), and carried over when the map is built again
+SWIMLINK_ON, SWIMLINK_M, SWIMLINK_N = _flag("swimlink", True), 6.0, 2   # switch swimlink
+ostep_t = {}   # s8t441: bot -> last OBJSTEP line
+swim_lk = {}   # link -> number of stalls at its water end this round
+def swim_link(i, b, pl, now):
+    if not SWIMLINK_ON or NAV is None or getattr(ctx, "frozen", False): return
+    cp_ = pl.get("cp"); wat_ = getattr(NAV, "water", None)
+    if wat_ is None or cp_ not in NAV.field: return
+    try:
+        w0_ = NAV.wlink; NAV.waypoint(cp_, b["x"], b["z"]); wl_ = NAV.wlink; NAV.wlink = w0_
+        if wl_ is None or not wat_[wl_[1]]: return
+        li = wl_[0]; x_, z_ = NAV.x0 + wl_[1] % NAV.w + 0.5, NAV.z0 + wl_[1] // NAV.w + 0.5
+        if math.hypot(x_ - b["x"], z_ - b["z"]) > SWIMLINK_M or li in (getattr(NAV, "keep_links", None) or ()): return
+        r = link_rec.setdefault(li, {"ok": -1e9, "bad": [], "off": None})
+        if r["ok"] > 0: return
+        n_ = swim_lk[li] = swim_lk.get(li, 0) + 1; ctx.inc("swim_link_stall")
+        if n_ >= SWIMLINK_N and li not in NAV.link_bad:
+            NAV.link_bad.add(li); r["off"] = now; NAV.__dict__.setdefault("link_sure", set()).add(li); ctx.inc("swim_link_off")
+            ctx.log(f"SWIMLINK building link {li} at ({x_:.0f},{z_:.0f}) cannot be reached from the water ({n_} swimmers stood still at it, bot{i} last) - out of use, learned for this map")
+    except Exception as e_:
+        ctx.inc("swim_link_exc")
+        if ctx.stats["swim_link_exc"] <= 3: ctx.log(f"SWIMLINK failed {e_!r}")
 def link_tick(now):
     """v59z220: links that went bad this round and are known to work come back after LINK_RETRY_S"""
     for li, r in link_rec.items():
@@ -466,7 +568,10 @@ if MAPVIEW_ON:                          # view_distance (Init.con Game.setViewDi
         _vi = _vd
         if isinstance(_fog, list) and len(_fog) == 2 and None not in _fog and _fog[1] > _fog[0]: _vi = min(_vd, _fog[0] + INF_FOG_FRAC * (_fog[1] - _fog[0]))
         _percmod.VIS_M = _vi; _percmod.VIS_VEH_M = _vd; weapons.view = _vi; _percmod.VIEW_M = _vd   # s8t364 FOGCAP: perception.view_cap
-        ctx.log(f"MAPVIEW view distance {_vd:.0f} m, fog {_fog} -> soldier sight / infantry weapon range {_vi:.0f} m, vehicle sight {_vd:.0f} m")
+        if isinstance(_fog, list) and len(_fog) == 2 and None not in _fog and _fog[1] > _fog[0]:   # s8t447 FOGGUN: crews see men this far
+            _percmod.CREW_SOLDIER_M = _percmod.CREW_REPORT_M = min(_vd, max(_vi, _fog[0] + _percmod.GUN_FOG_FRAC * (_fog[1] - _fog[0])))
+            if _percmod.FOGCREW_ON: _percmod.CREW_SOLDIER_M = _percmod.VEH_FOG_M = _vi   # s8t486 FOGCREW: crews take men and land vehicles as far as a soldier sees
+        ctx.log(f"MAPVIEW view distance {_vd:.0f} m, fog {_fog} -> soldier sight / infantry weapon range {_vi:.0f} m, vehicle sight {_vd:.0f} m, crews' targets on the ground to {_percmod.VEH_FOG_M or _vd:.0f} m")
     except (OSError, ValueError, KeyError) as _e: ctx.log(f"MAPVIEW off - no view_distance ({_e!r})")
 GUNNER_ON = _flag("gunner", True)   # v50a: brain gunners in stationary guns (brainlib/gunner.py); gunner.txt '0' = off
 from brainlib.grenade import Grenades; import brainlib.fight as _fm; gren = Grenades(ctx, items, hits, human, _fm)   # v37
@@ -564,8 +669,18 @@ if NAV is not None and LEVEL_INFO:   # s8t347 (rule ROUND POINTS at brainlib/lev
         ctx.log(f"CPMODE {LEVEL_INFO.get('mode')}: points of this round {sorted(NAV.cps)}" + (f", dropped (other modes' points) {sorted(_dr47)}" if _dr47 else "")
                 + ("" if _cm47 else " - map data built before s8t347 (co-op points only; MAPGEN 27 rebuilds it)"))
     except Exception as e_: ctx.log(f"CPMODE point filter failed {e_!r} - every point of the map data kept")
+if NAV is not None and hasattr(NAV, "real_costs"):   # s8t506 BRIDGECOST (rules in nav.py): before every table and field
+    _rc506 = NAV.real_costs()
+    if _rc506 or NAV.swim_old: ctx.log(f"BRIDGECOST a swimming step costs {NAV.swim}; {_rc506} of {len(NAV.bridge_li)} bridges that are links at their own length; for the flank lanes: " + (", ".join(f"({NAV.x0 + q_[1] % NAV.w},{NAV.z0 + q_[1] // NAV.w})-({NAV.x0 + q_[2] % NAV.w},{NAV.z0 + q_[2] // NAV.w}) {q_[3] / 10:.0f} m" for q_ in NAV.bridges()) or "none"))
 if NAV is not None: NAV._build_pen()   # v48w: wall-penalty table once at start (0.35 s) - hunt A* and point fields need it
 ctx.nav = NAV   # v41s: move.py STUCKPOS reads the grid
+try:   # s8t441 WAYOUT (switch wayout): the ways out of closed ground made by the map build
+    from brainlib import wayout as _womod
+    WAYOUT = _womod.load(os.path.dirname(NAV.path), ctx.log) if NAV is not None else None
+    if NAV is not None: NAV.wayout = WAYOUT
+    if WAYOUT is not None: WAYOUT.nav = NAV   # s8t510 WAYOPEN
+except Exception as _e: WAYOUT = None; ctx.log(f"WAYOUT not used: {_e!r}")
+ctx.wayout = WAYOUT
 if NAV is not None:   # v59z67: learned jump links (replay players' obstacle jumps, tools/replaylearn.py)
     try:
         _nj = mover.load_jumps(os.path.join(os.path.dirname(NAV.path), "human_jumps.json"))
@@ -624,7 +739,13 @@ if NAV is not None and _flag("navlearn_auto", True):   # v54d (USER: every learn
             _sm = _zl.decompress(_b64.b64decode(NAV.meta["slope"])) if NAV.meta.get("slope") else None
             SLOPE_MASK = _sm if _sm is not None and len(_sm) == NAV.w * NAV.h else None
         except Exception: SLOPE_MASK = None
+        from brainlib import climbout as _co510; mover.add_links(_co510.links(NAV))   # s8t510 CLIMBOUT
     except Exception as e_: ctx.log(f"NAVLEARN start failed {e_!r}")
+from brainlib import legsight   # s8t493: men beside a bridge's end
+from brainlib import bankout   # s8t498: men at the foot of a bank
+from brainlib import wayin as _wi509, otherway as _ow509   # s8t509 WAYIN / FRESHDECK, OTHERWAY
+from brainlib import switches as _sw498; PLANKEEP_ON = _sw498.flag("plankeep", True)   # s8t498 (rule at heard_far_skip)
+from brainlib import vehalert as _va   # s8t494: soldiers and enemy armour
 from brainlib.cps import CPs
 cps = CPs(ctx, NAV)   # v43a
 from brainlib.tickets import Tickets
@@ -708,6 +829,8 @@ ctx.log(f"S8T335:close seen in place within {_fm34.CLOSE_SEEN_M} m, press count 
 if LETHAL_LONG: ctx.log(f"LETHAL s8t334: ray priority {_core34.RAY_PRIO}, far fights in place beyond {_fm34.FAR_INPLACE_M} m / hunts within {_fm34.HUNT_MAX_M} m, far danger ignored in a close fight within {_fm34.CLOSE_DANGER_M} m, ufreach {UF_REACH}")
 import brainlib.weapons as weapons_mod   # v48z11: ttk model for flank_decide
 flank_meta = {}   # v48z11: botIdx -> (cp, main bearing, via angle, initial via path length) of its current flank
+def _cmdround(i, b, cp):   # s8t490 CMDFRONT: on his way to a point behind another enemy point (then the way round it, not the leader's or the usual lanes)
+    f = getattr(ctx, "cmd_front", None); return f is not None and f.lane(b, cp, hits.team.get(i), NAV) is not None
 def _plen(b, path, via):   # v48z9: walking length of a via path (straight distance when there is none)
     if not path: return math.hypot(via[0] - b["x"], via[1] - b["z"])
     pts = [(b["x"], b["z"])] + list(path); return sum(math.dist(pts[n], pts[n + 1]) for n in range(len(pts) - 1))
@@ -720,8 +843,21 @@ if NAV is not None and _flag("navlearn_auto", True):   # v54d: building / throug
 import brainlib.spots as spots_mod
 if _flag("spots", False) and nav3d_mod.PRE:   # v48n: holders may take WINDOW spots (Maps/<level>/spots.bin, tools/spotgen.py); spots.txt '1' = on
     holds.spots = spots_mod.load(HERE, nav3d_mod.PRE); ctx.log(f"SPOTS {nav3d_mod.PRE}: " + (f"{holds.spots.n} spots loaded" if holds.spots else "spots.bin missing"))
+def _dcload():
+    """s8t441 DOORCHECK (switch doorcheck): Maps/<level>/doors.json -> nav3d.pg.doorcells"""
+    try: from brainlib import doorcells as _dcm; nav3d.pg.doorcells = _dcm.load(os.path.dirname(NAV.path), nav3d.pg.n, ctx.log)
+    except Exception as _e: ctx.log(f"DOORCHECK failed: {_e!r}")
+def _door_k(dr_):
+    """s8t441: the open cell of a street door (node, x, y, z)"""
+    dc_ = getattr(nav3d.pg, "doorcells", None)
+    if dc_ and dr_[0] in dc_:
+        from brainlib import doorcells as _dcm
+        return _dcm.cell(dc_, NAV, dr_[0], dr_[1], dr_[3], 2)
+    return NAV.open_k(dr_[1], dr_[3], 2)
+nav3d.dead_exits()   # s8t500 DEADEXIT
+NAV.swim_graph = lambda: nav3d.pg   # s8t510 SWIMFENCE: floor heights beside the water
 if holds.spots is not None and nav3d.pg is not None:   # v49r: unreachable spots never picked; buildings are left through street doors
-    spots_mod.attach_doors(holds.spots, nav3d.pg, NAV, ctx); nav3d.exits = {d[0] for dl in holds.spots.doors for d in dl}
+    _dcload(); spots_mod.attach_doors(holds.spots, nav3d.pg, NAV, ctx); nav3d.exits = {d[0] for dl in holds.spots.doors for d in dl}
 fighter.spots = holds.spots   # v49b: window spots for fights from upper floors (None when spots.txt is '0')
 HOLD_BWALK_S = 45.0   # [D] v48n: give up walking to a building spot after this long (2D walk + stairs)
 nav3d.team_of = hits.team.get   # v47n: teammates for stair yielding / failure logging
@@ -736,7 +872,25 @@ BLD_HOT_S = 10.0
 def _nav_mt():
     try: return os.path.getmtime(os.path.join(HERE, "Maps", str(LEVEL), f"nav_{str(LEVEL).lower()}{'' if _flag('bldroutes', True) else '_nolinks'}.bin"))
     except OSError: return None
-_bld_hot = {"t": 0.0, "mt": _nav_mt(), "start_pg": nav3d.pg is not None}   # walking map file as loaded at start; the building map was there at start
+# s8t444 HOTRULES (USER 2026-12-14 Charlie Don't Surf test, pics 1-2: 'noticed bots getting stuck on the buildings. Maybe this is just because the building
+# generation wasn't done yet?'). FACTS [V round 20:54 log + replay_20261214-205457]: first launch of the map - the build finished at 20:56:33; the start
+# applied the map rules at 20:55:27 with no geo_walls.json yet (written 20:56:27); BLDHOT swapped in the walking-map file at 20:56:43 (baked 20:55:58,
+# before the geometry walls) and never applied the rules again: the 8 stilt huts (vhouse02: floor 4 m up on rows of posts; geo_walls.json walls ~96 cells
+# under each) stayed OPEN on the walking map all round - routes ran under them and men pressed against the hut sides (replay: still samples along the hut
+# edges, none inside; 1209 of 11981 on-foot bot-s stuck, the top spots at the huts). RULE [D] (switch hotrules): when a map rule file (geometry walls,
+# obstacles, traps, deck rim) is newer than at the start, or the walking map was swapped in mid-round, the rules are applied again to the live
+# walking map (navauto.apply_and_bake: the start's own rule, a background bake for the next round) and every point field is rebuilt from the live grid
+# in slices (nav.regrid). 0 = as before.
+HOTRULES_ON = _flag("hotrules", True)
+_HR_FILES = ("geo_walls.json", "obstacles.json", "traps.json", "deck_rim.json")   # navrules evidence written by the map build (doors.json: breach's own cache)
+def _rules_mt():
+    if NAV is None or not getattr(NAV, "path", None): return 0.0
+    d_ = os.path.dirname(NAV.path); m_ = 0.0
+    for f_ in _HR_FILES:
+        try: m_ = max(m_, os.path.getmtime(os.path.join(d_, f_)))
+        except OSError: pass
+    return m_
+_bld_hot = {"t": 0.0, "mt": _nav_mt(), "start_pg": nav3d.pg is not None, "rmt": _rules_mt()}   # walking map file as loaded at start; the building map was there at start
 # (the walking map is re-read only when the brain started WITHOUT the building map - a background navlearn bake also rewrites it on built maps)
 def bld_hotload(now):
     if now - _bld_hot["t"] < BLD_HOT_S or not LEVEL_INFO: return
@@ -746,7 +900,8 @@ def bld_hotload(now):
     need_pg = nav3d.pg is None and bldf is not None and os.path.exists(bldf)
     need_sp = bool(want_sp) and holds.spots is None and os.path.exists(os.path.join(HERE, "Maps", str(nav3d_mod.PRE), "spots.bin"))
     mt_ = _nav_mt(); need_nav = not _bld_hot["start_pg"] and NAV is not None and mt_ is not None and _bld_hot["mt"] is not None and mt_ > _bld_hot["mt"] + 1.0
-    if not (need_pg or need_sp or need_nav): return
+    need_rules = HOTRULES_ON and NAV is not None and _rules_mt() > _bld_hot["rmt"] + 1.0   # s8t444 HOTRULES
+    if not (need_pg or need_sp or need_nav or need_rules): return
     try:
         from brainlib import mapauto as _ma
         if not _ma.status(HERE, LEVEL_INFO["key"], LEVEL_INFO)["slow"]: return
@@ -756,22 +911,32 @@ def bld_hotload(now):
         if need_nav:
             _bld_hot["mt"] = mt_
             n2 = navmod.load(HERE, level=LEVEL, links=_flag("bldroutes", True))
+            if n2 is not None and hasattr(n2, "real_costs"): n2.real_costs()   # s8t506 BRIDGECOST
             if n2 is not None and n2.w == NAV.w and n2.h == NAV.h and n2.x0 == NAV.x0 and n2.z0 == NAV.z0:
                 learned_ = NAV.learned; NAV.__dict__.update(n2.__dict__); NAV.learned = learned_; NAV._build_pen(); done.append("walking map with building links")
                 try:   # s8t366 review (c): the kept table gets the wading cost of the rebuilt file (MAPGEN 28 bldlinks writes this file mid-round)
                     if hasattr(NAV, "wade_sync") and NAV.wade_sync(): done.append("wading cost")
                 except Exception: ctx.inc("nav_wade_sync_exc")
+        if HOTRULES_ON and NAV is not None and (need_rules or need_nav):   # s8t444 HOTRULES: the map rules again on the live walking map, every field rebuilt
+            _bld_hot["rmt"] = _rules_mt()
+            try:
+                from brainlib.navauto import apply_and_bake as _hr_ab
+                n_hr = _hr_ab(NAV, HERE, log=ctx.log); NAV._build_pen(); ctx.inc("bld_hot_rules")
+                if hasattr(NAV, "regrid"): NAV.regrid(why="map rules of a build that finished mid-round", log=ctx.log)
+                done.append(f"map rules applied again ({n_hr[0]} cells newly blocked), every point field rebuilt in slices")
+            except Exception as e_: ctx.inc("bld_hot_rules_exc"); ctx.log(f"BLDHOT map rules failed {e_!r}")
         if need_pg:
             from brainlib.navgraph import NavGraph
-            nav3d.pg = NavGraph(os.path.join(HERE, "Maps", nav3d_mod.PRE, "nav_bld.bin")); done.append(f"building map {nav3d.pg.n} nodes")
+            nav3d.pg = NavGraph(os.path.join(HERE, "Maps", nav3d_mod.PRE, "nav_bld.bin")); nav3d_mod.extra_links(nav3d.pg, os.path.join(HERE, "Maps", nav3d_mod.PRE)); nav3d.pg.live(); done.append(f"building map {nav3d.pg.n} nodes")
             try:
                 from brainlib.navauto import load_bld as _bld_load; _bld_load(nav3d, NAV, log=ctx.log)
             except Exception as e_: ctx.log(f"NAVLEARN building load failed {e_!r}")
+            nav3d.dead_exits()   # s8t500 DEADEXIT
         if need_sp:
             holds.spots = spots_mod.load(HERE, nav3d_mod.PRE)
             if holds.spots is not None:
-                if nav3d.pg is not None: spots_mod.attach_doors(holds.spots, nav3d.pg, NAV, ctx); nav3d.exits = {d[0] for dl in holds.spots.doors for d in dl}
-                fighter.spots = holds.spots; done.append(f"{holds.spots.n} cover spots")
+                if nav3d.pg is not None: _dcload(); spots_mod.attach_doors(holds.spots, nav3d.pg, NAV, ctx); nav3d.exits = {d[0] for dl in holds.spots.doors for d in dl}
+                fighter.spots = holds.spots; done.append(f"{holds.spots.n} cover spots"); _udspot_mark(holds.spots)   # s8t459 UDSPOT
     except Exception as e_:
         ctx.inc("bld_hot_exc"); ctx.log(f"BLDHOT failed {e_!r} - next try in 5 min"); _bld_hot["t"] = now + 300.0; return
     if done: ctx.inc("bld_hot"); ctx.log(f"BLDHOT loaded mid-round: {', '.join(done)} in {time.time() - t0:.1f} s"); _status(f"building data loaded mid-round ({', '.join(done)})")
@@ -780,6 +945,7 @@ def bld_hotload(now):
 # their own way to the point with nav3d. Logs GOTO3D lines; a bot that reaches the point holds there.
 from brainlib.gunner import Gunner; gunner = Gunner(ctx, perc, hits, HERE, nav3d_mod.PRE or "Stalingrad")   # v50a
 rounds.on_impact = gunner.on_impact   # v59z184: plane gunners learn the directions in which their rounds stop at their own plane
+rounds.__dict__.setdefault("round_hooks", []).append(gunner.on_round)   # s8t446 GUNMUZZLE: guns learn where their rounds start
 import brainlib.gunner as _gunmod; _gunmod.TANKMG_INF = _flag("tankmg_inf", True)   # v59z48 switch tankmg_inf: tank MGs soldiers first, low / near planes only
 hits.gunners = gunner.st   # v50c: count hits scored from guns (gun_hits)
 from brainlib.gunuse import GunUse, BOT_COOL_S as GUN_BOT_COOL_S
@@ -834,9 +1000,11 @@ def _gun_reason(team, inf, i, now):
     d = math.hypot(T[0] - gx, T[1] - gz); rel = (math.degrees(math.atan2(T[0] - gx, T[1] - gz)) - inf["yaw"] + 180.0) % 360.0 - 180.0
     m = 5.0 if inf["hi"] - inf["lo"] >= 40.0 else -GUN_ARC_SLACK
     if d < _gumod.EXPECT_MIN_M or not (inf["lo"] + m <= rel <= inf["hi"] - m): return None
+    arc_ = bool(inf.get("arc"))   # s8t502 HOWITZER (brainlib/howitzer.py): within what its elevations reach
+    if arc_ and not inf["rmin"] <= d <= inf["rmax"]: return None
     if not gunuse.pitch_ok(inf, T[0], T[1], _gun_hfn()): return None   # s8t369 GUNPITCH (rules at gunuse.GUNPITCH_ON): the threat inside the gun's pitch range
-    if why.startswith("enemy ") and d <= GUN_ARMOUR_M: return f"support fire - {why} {d:.0f} m off in its arc"
-    if "known enemies" in why and d <= GUN_SUPPORT_M: return f"support fire - {why} {d:.0f} m off in its arc"
+    if why.startswith("enemy ") and (arc_ or d <= GUN_ARMOUR_M): return f"support fire - {why} {d:.0f} m off in its arc"
+    if "known enemies" in why and (arc_ or d <= GUN_SUPPORT_M): return f"support fire - {why} {d:.0f} m off in its arc"
     if i is not None: s_ = cm.squad_of(i); dfd = bool(s_ and s_.get("task") and s_["task"][0] != "attack" and s_["task"][1] == cp)
     else: dfd = any(q.get("task") and q["task"][0] != "attack" and q["task"][1] == cp for q in (cm.sq.get(team) or {}).values())
     if dfd: return f"defence of {cp} - the expected approach ({why or 'unknown'}) is in its arc"
@@ -867,10 +1035,21 @@ def _gun_support(team, inf, now):
         if ASSETS is not None:
             try: los_ = ASSETS.los(team, inf["pos"], c)
             except Exception: los_ = None
-        if los_ is False: ctx.inc("gun_sup_nolos"); continue
+        if los_ is False and not inf.get("arc"): ctx.inc("gun_sup_nolos"); continue
         if best is None or d < best[0]: best = (d, c, los_, p[0], p[1])
     if best is None: return None
     return (f"support fire at {best[1]} {best[0]:.0f} m (the team attacks it{'; line of fire in the map build' if best[2] else ''})", best[1], best[3], best[4])
+_how_fl = {}
+def _how_flags(team, now):
+    """s8t502 HOWITZER: the flags the team attacks and does not hold -> [(name, x, y, z)] (an arc gun with no known enemy in reach shells them)"""
+    c_ = _how_fl.get(team)
+    if c_ is not None and now - c_[0] < 2.0: return c_[1]
+    out = []; cm = globals().get("commander"); own = getattr(cps, "owner", {}) or {}; h_ = _gun_hfn()
+    if cm is not None and cm.active.get(team) and NAV is not None:
+        for c in {q["task"][1] for q in (cm.sq.get(team) or {}).values() if q.get("task") and q["task"][0] == "attack"}:
+            p = (NAV.cps or {}).get(c)
+            if p and own.get(c) == 3 - team: out.append((c, p[0], (h_(p[0], p[1]) if h_ is not None else None), p[1]))
+    _how_fl[team] = (now, out); return out
 def _gun_watch(i, now):   # v59z80: the mounted bot's gun still has a reason to be manned -> it stays on watch (gunner idle rule); v59z115: _gun_reason
     s_ = gunner.st.get(i); sp_ = s_.get("sp") if s_ else None
     # s8t332 (FH Foy: the 88 / Flak38 vehicle guns had no stay reason - see gunuse FULLARC_ON): a level-firing coast / aa vehicle gun (its row is re-made
@@ -888,6 +1067,7 @@ def _gun_watch(i, now):   # v59z80: the mounted bot's gun still has a reason to 
     t_ = hits.team.get(i); inf_ = gunuse.info(gi_, t_)
     if not inf_: return False
     if _gumod.OBJAA_ON and gunuse.objaa(t_, inf_): return True   # s8t372 OBJAA: an AA gun by an own objective target stays manned
+    if _gumod.MGNEST_ON and gunuse.nest_craft(inf_, t_, now): ctx.inc("gun_watch_nest_craft"); return True   # s8t461 MGNEST (rules at gunuse.MGNEST_ON): a loaded craft heading for its beach
     land_ = gunuse.land_gun(inf_); sup_ok_ = _gumod.SUPPORT_ON and gunuse.support_gun(inf_)   # s8t344: + vehicle mortars for support
     if not land_ and not sup_ok_: return False
     r_ = _gun_reason(t_, inf_, i, now) if land_ else None
@@ -903,6 +1083,19 @@ def _gun_watch(i, now):   # v59z80: the mounted bot's gun still has a reason to 
         s_["why_log"] = r_[:16]; ctx.inc("gun_watch_reason")
         if ctx.rn("gun_watch_reason") <= 60: ctx.log(f"GUNWATCH bot{i} stays on its gun: {r_}")
     return bool(r_)
+def _gun_atk_idle(i, now):
+    """s8t450 ATKGUN (rules at gunuse.ATKGUN_ON): a man of a team that bleeds tickets sits in a map / vehicle gun that has seen no target for
+    ATK_IDLE_S since he mounted / last saw one -> he leaves, that gun rests ATK_REST_S for his team. -> leave reason / None"""
+    s_ = gunner.st.get(i)
+    if not s_ or now - max(float(s_.get("seen_t") or 0.0), float(s_.get("t0") or now)) <= _gumod.ATK_IDLE_S: return None
+    if now - float(s_.get("atk_chk") or -1e9) < 2.0: return None
+    s_["atk_chk"] = now; t_ = hits.team.get(i)
+    if t_ not in (1, 2) or not gunuse.atk_team(t_, now): return None
+    gi_ = gunuse.gun_index(i)
+    if gi_ is None: return None   # a ship / own vehicle seat - not a map gun
+    gunuse.atk_rest[(t_, gi_)] = now + _gumod.ATK_REST_S; ctx.inc("gun_atk_idle_leave")
+    if ctx.rn("gun_atk_idle_leave") <= 40: ctx.log(f"GUNWATCH bot{i} leaves gun {gi_}: team {t_} bleeds tickets and the gun saw no target for {_gumod.ATK_IDLE_S:.0f} s - it rests {_gumod.ATK_REST_S:.0f} s for team {t_}")
+    return f"bleeding team: no target seen for {_gumod.ATK_IDLE_S:.0f} s"
 def _gun_sup_idle(i, now):
     """s8t344 verify (FACT [V session scratchpad t344\\rv2\\rv_supidle.py, the real Gunner.step]: the gunner calls the watch only when its 'active' is older
     than IDLE_S, and a coast-kind cannon (the Stalingrad howitzer, Defguns, BF1918 field guns) refreshes 'active' on any KNOWN enemy within 300 m - with a
@@ -922,6 +1115,7 @@ def _gun_sup_idle(i, now):
     return f"support: no target seen for {_gumod.SUP_IDLE_S:.0f} s"
 import brainlib.gunuse as _gumod; _gumod.EXPECT_ON = _flag("gunexpect", True); gunuse.expect = _gun_expect; gunuse.reason_fn = _gun_reason; gunner.watch_fn = _gun_watch
 gunuse.owner_fn = lambda: getattr(cps, "owner", {}) or {}   # s8t336 (gunuse.ENEMY_CP): who holds which point
+gunner.arc_flags = _how_flags; gunner.arc_h = lambda x, z: (_gun_hfn() or (lambda a, b: None))(x, z)   # s8t502 HOWITZER
 gunuse.support_fn = _gun_support   # s8t344 (gunuse SUPPORT_ON)
 if _LVL39 and _flag("assetaudit", True):   # s8t344: the map build's asset audit (brainlib/assets.py; switch assetaudit)
     try:
@@ -937,6 +1131,13 @@ if _LVL39 and _flag("assetaudit", True):   # s8t344: the map build's asset audit
 try:   # s8t337 (trapuse): guns the trap audit found no soldier-body way to - no gun walk / spawn job
     from brainlib.trapuse import shut_guns as _sg37; gunuse.shut_pts = _sg37(TRAPS) if TRAPS and _flag("trapshut", False) else []   # review: report only by default (switch trapshut)
 except Exception: gunuse.shut_pts = []
+try:   # s8t509 OWNFLOOR (rules in brainlib/ownfloor.py)
+    from brainlib import ownfloor as _of09; own_floor = _of09.OwnFloor(ctx) if _of09.OWNFLOOR_ON else None
+except Exception as e_: own_floor = None; ctx.log(f"OWNFLOOR not loaded {e_!r}")
+try:   # s8t498 GUNTRAP (rules in brainlib/guntrap.py): guns whose way out is a wall
+    from brainlib.guntrap import GunTrap as _GT98; guntrap = gunner.trap = _GT98(ctx, os.path.dirname(NAV.path) if NAV is not None else None, gunuse)
+    if guntrap.g: ctx.log(f"GUNTRAP {len(guntrap.g)} guns known on this map, {sum(1 for e_ in guntrap.g if guntrap._bad(e_))} of them let nobody out")
+except Exception as e_: guntrap = None; ctx.log(f"GUNTRAP not loaded {e_!r}")
 # v52 (step 6, USER 2026-11-01): vehicles for infantry (brainlib/vehicles.py), engineer kit (brainlib/engineer.py), medic seek, grenades v52
 VEH_ON, ENG_ON, MEDSEEK_ON = _flag("vehicles", True), _flag("engineer", True), _flag("medicseek", True)   # vehicles.txt / engineer.txt / medicseek.txt
 HEALGO_DY_M = 4.0   # [D] v59z219: a patient this much higher / lower is sought only over plain ground (_same_ground)
@@ -946,6 +1147,7 @@ try:   # v53x (USER 2026-11-01: supply data built automatically for any map that
     from brainlib.supplyauto import build as _supply_build; _supply_build(HERE, nav3d_mod.PRE or LEVEL, log=ctx.log)
 except Exception as e_: ctx.log(f"SUPPLYAUTO failed {e_!r}")
 veh = Vehicles(ctx, hits, human, perc, HERE, nav3d_mod.PRE or "Stalingrad")
+from brainlib.vehfire import VehFire; perc.vfire = VehFire(ctx, hits, perc, veh); rounds.__dict__.setdefault("round_hooks", []).append(perc.vfire.on_round)   # s8t495 VEHFIRE: rounds of vehicles' guns count as being shot at
 ctx.vehmod = veh   # v59z95: move.py stuck learning asks where the vehicles stand
 ctx.gunuse = gunuse   # v59z84: naval.shore_guns (ships keep out of the coastal guns' arcs)
 gunner.veh = veh; gunuse.veh = veh   # v57: AT guns (Pak 40 / AT25) aim at / are manned for the enemy vehicles their side sees
@@ -955,13 +1157,14 @@ if HAZ_ON:
     try:
         from brainlib.hazards import Hazards, load_wires
         ctx.hazards = Hazards(ctx, veh, NAV, load_wires(HERE, nav3d_mod.PRE or LEVEL, log=ctx.log), (veh.data or {}).get("vehicles"))
+        ctx.hazards.hfn = lambda x_, z_: crew.vn.height(x_, z_) if crew.vn is not None else 1e9   # s8t506 UNDERWIRE (no terrain: never 'over him')
         ctx.mv_filter = ctx.hazards.mv_filter
     except Exception as e_: ctx.log(f"HAZARDS failed {e_!r}")
 from brainlib.engineer import Engineer
 engineer = Engineer(ctx, veh, items, weapons, NAV, mover, perc, hits, cps, _fm)
 CREW_ON = _flag("crew", True)   # v53 (step 7, USER 2026-11-01): brain-driven vehicles - boarding, driving, guns, doctrine (brainlib/crew.py); crew.txt '0' = off
 try:   # v54d (USER: learned behaviour applies at every new round by itself): launch offsets + steer / turret calibration from earlier rounds
-    from brainlib import learnstore as _ls; _ls.load(ctx, HERE, log=ctx.log)
+    from brainlib import learnstore as _ls; _ls.load(ctx, HERE, log=ctx.log, lvl=os.path.basename(LVL_DIR).lower() if LVL_DIR else None)
 except Exception as e_: ctx.log(f"LEARNED load failed {e_!r}")
 from brainlib.crew import Crew; import brainlib.crew as crew_mod   # v59z133 crew_mod.JEEP_EJECT_V
 import brainlib.vdrive as vdrive_mod; vdrive_mod.ON = _flag("vdrive", True)   # v59z215 the vehicle driver (switch vdrive)
@@ -971,6 +1174,7 @@ _vnav422.CLUTTER_ON = _flag("clutter", True)   # s8t423 CLUTTER (rule at vnav.CL
 if not _vnav422.CLUTTER_ON: _vnav422.WIDE_HALF_M = 1.5
 _vnav422.BRIDGEWET_ON = _flag("bridgewet", True)   # s8t423 BRIDGEWET (rule at vnav.BRIDGEWET_ON)
 crew = Crew(ctx, veh, perc, hits, NAV, cps, items, mover, HERE, nav3d_mod.PRE or LEVEL)
+dodge.crew = crew   # s8t509 SHELLDODGE: the shells' data
 crew.blast = blast   # v59z98: the shot at a hidden soldier's cover uses the gun's blast radius
 gunner.crew = crew
 crew.gunner = gunner   # v59z230: crew.pax_gunseat matches a seat's gun limits (gunner.seat_of); crew.passenger lets a passenger with gun fields fire
@@ -1055,6 +1259,11 @@ if BREACH_ON:
         breach = Breach(ctx, NAV, items, veh, hits, health, mover, _fm, crew, perc, HERE, nav3d_mod.PRE or LEVEL, rounds=rounds, dodge=dodge)   # v59z199: charges from rounds, dodge from them
     except Exception as e_:
         import traceback as _tb_br; ctx.log(f"BREACH failed {e_!r} " + _tb_br.format_exc().replace(chr(10), ' | ')[-600:]); breach = None
+if breach is not None and getattr(nav3d, "pg", None) is not None and hasattr(breach, "n3_sync"):   # s8t459 DOORBLD / LEARNSEAL (rules at brainlib/nav3d.py DOORBLD_ON)
+    try:
+        _n3d_ = breach.n3_sync(nav3d); _n3u_ = nav3d.unseal(log=ctx.log, why="doors at the start")
+        if _n3d_ or _n3u_: ctx.log(f"DOORBLD {len(breach.doors)} standing doors shut {_n3d_} building-map links; LEARNSEAL at the start: {_n3u_} learned blocks / narrow passages opened")
+    except Exception as e_: ctx.log(f"DOORBLD start failed {e_!r}")
 from brainlib.spawnsel import SpawnSel
 # v59z219 POCKET (USER 2026-12-01 Mimoyecques pic 1, facts at brainlib/pocket.py): men on ground that leads nowhere on foot get out by the water
 POCKET_ON = _flag("pocket", True)   # switch pocket.txt '0' = off
@@ -1085,6 +1294,7 @@ else: ctx.__dict__["pilot_groups"] = set()
 kitsel = None   # v59z43 (USER 2026-11-08): situational kit choice at the spawn (DLL v103zu 'kits' / 'kitpref'); switch kitsel.txt
 if _flag("kitsel", True):
     from brainlib.kitsel import KitSel; kitsel = KitSel(ctx, health, crew, items, hits)
+    kitsel.perc = perc   # s8t490 KITRANGE
     kitsel.weapons = weapons   # v59z111: item roles take 'anti-armour' from the mod's weapon data
     kitsel.guard = _flag("kitguard", True)   # v59z111: DLL v104n KITGUARD (a restricted kit at a spawn without a fresh brain preference is replaced)
     ctx.kitsel = kitsel   # v59z112: crew.py / air.py ask which kit a bot has (boarding weights, parachute)
@@ -1110,11 +1320,24 @@ fighter.obj_info = _obj_info
 perc.prio_fn = crew.at_near_vehicle   # v53k: infantry shoots enemy AT soldiers near friendly vehicles first
 def _shooter_reach(i_, b_, o_, sk_):
     """s8t367 hitswitch (perception.HITPICK_ON): the shooter sk_ (body o_) is on foot and within the reach of a firearm bot i_ carries"""
-    if VEH_ON and any(sk_ in (v_.get("crew") or []) or sk_ in (v_.get("pcrew") or []) for v_ in veh.v.values()): return False
+    if VEH_ON and any(sk_ in (v_.get("crew") or []) or sk_ in (v_.get("pcrew") or []) for v_ in veh.v.values() if not (NESTPRIO_ON and mg_nest(v_))): return False   # s8t498 NESTPRIO: the man behind a tripod gun stands in the open
     return fighter.can_engage(i_, dict(x=b_["x"], y=b_["y"], z=b_["z"], t=(o_["x"], o_["y"], o_["z"])))
+from brainlib.vehfire import NESTPRIO_ON; from brainlib.vehicles import mg_nest   # s8t498 NESTPRIO (rule in vehfire.py)
 perc.reach_fn = _shooter_reach
+perc.range_fn = lambda i_, b_, o_: fighter.can_engage(i_, dict(x=b_["x"], y=b_["y"], z=b_["z"], t=(o_["x"], o_["y"], o_["z"])))   # s8t506 PICKREACH (rule in perception.py)
+# s8t506 GLIMPSE. FACT [V 164 heals / heal walks / supply walks / repairs ended 'aborted: sees N', audit]: 71 had no fight within 4 s, 41 began the same heal again within 6 s (Bocage bot52: 'target 17 at 230 m is beyond the
+# reach', 'HEALGO aborted: sees 17', HEALGO again): the reaction under fire asks since s8t334 whether he can fight the enemy he sees, these did not. RULE [D] (switch glimpse): only an enemy he can fight, or danger, ends them
+GLIMPSE_ON = _flag("glimpse", True)
+def _glimpse(i, b, now, fights):
+    """True: the enemy in sight is out of his reach and no danger - what he is doing goes on"""
+    if not GLIMPSE_ON or fights or b.get("tb") is not None or perc.danger(i, b, now, hits): return False
+    ctx.inc("glimpse_kept"); return True
 ctx.terr = crew.vn   # v53h: terrain heights (Maps/<level>/vnav.bin, verified s7t4 against resting mines) for terrain cover (core.ground_dy / terrain_lip)
+if NAV is not None and crew.vn is not None: NAV.wi_hgt = crew.vn.height; NAV.wi_ctx = ctx   # s8t509 WAYIN
 ctx.log(f"TERRAIN heights for cover: {'vnav.bin %d x %d cells of %s m' % (crew.vn.w, crew.vn.h, crew.vn.c) if crew.vn is not None else 'none (old behaviour)'}")
+import brainlib.perception as _eyesmod; _eyesmod.eyes_fast(_flag("eyesfast", True))   # s8t442 switch eyesfast: bots look for enemies twice as often
+navmod.FASTSTART_ON = _flag("faststart", True)   # s8t442 switch faststart
+if SECOND is not None: SECOND.attach(crew.vn if VEH_ON else None, NAV)   # s8t442: the helpers get this map (no map: they end)
 def _crewm(d):   # v53: input mask of a crew bot at mount (bits 0 steer / 3 throttle / 4 / 5 look / 8 fire / 23 coax)
     p_ = d.split()
     try: m_ = int.from_bytes(bytes.fromhex(p_[3])[:4], "little"); ctx.log(f"CREWMASK {p_[1]} mask {m_:#010x} bit0 {m_ & 1} bit3 {(m_ >> 3) & 1} bit4 {(m_ >> 4) & 1} bit5 {(m_ >> 5) & 1} bit8 {(m_ >> 8) & 1} bit23 {(m_ >> 23) & 1}")
@@ -1128,9 +1351,17 @@ def _vprobe(d):   # v53b: VPROBE (input slots / ext / ctlx / rigid bodies + slee
 ctx.on("vprobe ", _vprobe); ctx.on("vwake ", _vprobe)
 gren.veh = veh; gren.perc = perc; gren.health = health; gren.weapons = weapons   # v59z130: grenades per life from weapons _items
 heal_seek = {}
+from brainlib import supply as supply_mod
 from brainlib.supply import Supply, SUP_WAIT_S, SUP_MAX_S, SUP_COOL_S
 SUPPLY_ON = _flag("supply", True)   # v53w (USER 2026-11-01): soldiers resupply health / ammo at the map's depots; supply.txt '0' = off
 supply = Supply(ctx, health, hits, veh, perc)
+if getattr(crew, "vn", None) is not None: supply.ground = lambda x_, z_: crew.vn.height(x_, z_)   # s8t444 SUPUP: the ground under a depot (vehicle-map terrain)
+def _sup_bnode(x_, y_, z_):
+    """s8t444 SUPUP: the building-map node at a depot on a raised floor that a man can get to from the street, or None (defined before
+    _gun_bnode / _bnode_live: looked up when called)"""
+    nd_ = _gun_bnode(x_, y_, z_)
+    return nd_ if nd_ is not None and _bnode_live(nd_) else None
+supply.bnode = _sup_bnode
 supply_check = {}
 # s8t332 (USER FH Foy 21:42: 'Bots did not seem to pick up any of the weapons pre-spawned on the map'): brainlib/kitpick.py - an idle bot takes a better kit
 # lying near it (plan KITGO); switch kitpick (0 = off)
@@ -1147,8 +1378,18 @@ if NAV is not None and _flag("stuckaudit", True):
     try:
         from brainlib.stuckaudit import Ledger as _Ledger37
         stuckaudit = _Ledger37(ctx, os.path.dirname(NAV.path), nav=NAV, traps=TRAPS, mover=mover, gunuse=gunuse, kitpick=kitpick, fix=_flag("selffix", True))
-        stuckaudit.apply(); ctx.stuckaudit = stuckaudit
+        stuckaudit.nav3d = nav3d; ctx.nav3d = nav3d; stuckaudit.apply(); ctx.stuckaudit = stuckaudit   # s8t509: avoid3d
     except Exception as e_: stuckaudit = None; ctx.log(f"SELFAUDIT start failed {e_!r}")
+watchdog = None; assume = None   # s8t479 (rules at brainlib/watchdog.py / brainlib/assume.py): the progress watchdog (switches wdog, wdogfix) and the live assumption checks (switch assume)
+if _flag("wdog", True):
+    try:
+        from brainlib.watchdog import Watchdog as _WD79
+        watchdog = _WD79(ctx, crew=crew, gunuse=gunuse, here=HERE, level_dir=os.path.dirname(NAV.path) if NAV is not None else _LVL39, fix=_flag("wdogfix", False))
+    except Exception as e_: watchdog = None; ctx.log(f"WDOG start failed {e_!r}")
+if _flag("assume", True):
+    try:
+        from brainlib.assume import Assume as _AS79; assume = _AS79(ctx, crew=crew)
+    except Exception as e_: assume = None; ctx.log(f"ASSUME start failed {e_!r}")
 # s8t339 (USER 2026-12-04 'Lets do 1,2,3,4,6,7' + the vehicle / emplacement learner): the failure ledger (brainlib/failaudit.py, switch failaudit),
 # the game's limits (brainlib/limits.py, switch learnlimits), the vehicle learner (brainlib/vehlearn.py, switches vehlearn / vrolefill / vgunmulti /
 # vtrial); their report sections go into audit_report.txt (stuckaudit _report); unresolved items -> the report bundle (brainlib/bundle.py, switch bundle)
@@ -1177,13 +1418,26 @@ if _flag("vehlearn", True) and gunuse is not None:
         gunuse.vlearn = vlearn; gunuse.listeners.append(vlearn.on_gun); crew.vlearn = vlearn; ctx.audit_sections.append(vlearn.report)
         vlearn.judge_ok = lambda: getattr(ab, "mode", "both") == "both"   # second review s8t339: A/B rounds (one brain team) are not counted
     except Exception as e_: vlearn = None; ctx.log(f"VEHLEARN start failed {e_!r}")
+deathwhy = None   # s8t509 DEATHWHY (rules at brainlib/deathwhy.py)
+try:
+    from brainlib import deathwhy as _dw509
+    if _dw509.ON: deathwhy = ctx.deathwhy = _dw509.DeathWhy(ctx, _LVL39, hits=hits, crew=crew, weapons=weapons, gunner=gunner, cps=getattr(crew, "cps", None), nav=NAV); ctx.audit_sections.append(deathwhy.report)
+except Exception as e_: deathwhy = None; ctx.log(f"DEATHWHY start failed {e_!r}")
+vaudit = None   # s8t453 VEHICLE USE REPORT (brainlib/vehaudit.py, switch vehaudit): per vehicle type and team, crewed / moving / parked / empty and why, spawns men
+if _flag("vehaudit", True):   # did not leave, ship-deck waits -> a section of audit_report.txt + Maps/<map>/vehaudit.json (observation only)
+    try:
+        from brainlib.vehaudit import VehAudit as _VA453
+        vaudit = _VA453(ctx, _LVL39 if (_LVL39 and os.path.isdir(_LVL39)) else None, crew, controlled=ab.controlled, log=ctx.log)
+        ctx.vehaudit = vaudit; ctx.audit_sections.append(vaudit.report)
+    except Exception as e_: vaudit = None; ctx.log(f"VEHAUDIT start failed {e_!r}")
 if swtrial39 is not None: ctx.audit_sections.append(swtrial39.report)
 if _LVL39 and _flag("bundle", True):
     try:
         from brainlib.bundle import Bundle as _Bd39; bundle39 = _Bd39(ctx, HERE, _LVL39, LEVEL_INFO.get("key"), log=ctx.log)
         if failaudit is not None: bundle39.add("failure ledger", failaudit.unresolved)
         if stuckaudit is not None: bundle39.add("stuck ledger", stuckaudit.unresolved)
-        if vlearn is not None: bundle39.add("vehicle learner", lambda: [f"{k}: switched OFF on this map ({r['off'].get('score')} credits/bot-min)" for k, r in vlearn.d["t"].items() if r.get("off")])
+        if vaudit is not None: bundle39.add("vehicle use", vaudit.unresolved)   # s8t453
+        if vlearn is not None: bundle39.add("vehicle learner", lambda: [f"{k}: switched OFF on this map ({r['off'].get('score')} credits/bot-min)" for k, r in vlearn.d["t"].items() if r.get("off")], info=True)
     except Exception as e_: bundle39 = None; ctx.log(f"BUNDLE start failed {e_!r}")
 breaker39 = None   # s8t339 (brainlib/breaker.py, switch breaker): created before the main loop, once every subsystem exists
 def _audit_alone39():
@@ -1199,10 +1453,21 @@ def _audit_alone39():
 def _round_close39(now, why="round"):
     """s8t339: a round's end (or the stop) closes every ledger in order - the learners first, then the stuck ledger (its report carries their sections),
     the switch trials (the stuck totals of this round), the report bundle"""
-    for nm_, ob_, fn_ in (("VEHLEARN", vlearn, lambda: vlearn.round_end(now, why)), ("FAILAUDIT", failaudit, lambda: failaudit.round_end(now, why)), ("LIMITS", limits39, lambda: limits39.save()), ("DRIVESCORE", getattr(crew, "dmem", None), lambda: crew.dmem.round_end(now, why))):
+    for nm_, ob_, fn_ in (("VEHLEARN", vlearn, lambda: vlearn.round_end(now, why)), ("VEHAUDIT", vaudit, lambda: vaudit.round_end(now, why)), ("FAILAUDIT", failaudit, lambda: failaudit.round_end(now, why)), ("LIMITS", limits39, lambda: limits39.save()), ("GUNTRAP", guntrap, lambda: guntrap.round_end()), ("DEATHWHY", deathwhy, lambda: deathwhy.round_end(now, why)), ("DRIVESCORE", getattr(crew, "dmem", None), lambda: crew.dmem.round_end(now, why))):
         if ob_ is None: continue
         try: fn_()
         except Exception as e_: ctx.inc("ledger39_exc"); ctx.log(f"{nm_} {why} end failed {e_!r} " + traceback.format_exc().replace(chr(10), " | ")[-400:])
+    try:   # s8t470 TURNLEARN: the plane turns learned this round saved; the player's turns studied from this round's replay (brainlib/turnlearn.py)
+        tl_ = getattr(getattr(getattr(crew, "naval", None), "air", None), "tlearn", None)
+        if tl_ is not None: tl_.round_end(now, why)
+    except Exception as e_: ctx.inc("ledger39_exc"); ctx.log(f"TURNLEARN {why} end failed {e_!r}")
+    for nm_, ob_ in (("WDOG", watchdog), ("ASSUME", assume), ("LEASE", lease)):   # s8t479: the watchdog's WDOGSUM / DATASTALE and the ASSUMESUM lines of this round
+        if ob_ is None: continue
+        try: ob_.round_end(now, why)
+        except Exception as e_: ctx.inc("ledger39_exc"); ctx.log(f"{nm_} {why} end failed {e_!r}")
+    try:   # s8t508 BOMBLEARN: the bombers' audit of this round
+        bl_ = ctx.__dict__.get("bomb_learner"); bl_ is None or bl_.audit(time.time(), final=True)
+    except Exception as e_: ctx.inc("bomblearn_exc"); ctx.log(f"BOMBAUDIT {why} end failed {e_!r}")
     if stuckaudit is not None:
         try: stuckaudit.round_end(now, why=why)
         except Exception as e_: ctx.inc("selfaudit_exc"); ctx.log(f"SELFAUDIT {why} end failed {e_!r}")
@@ -1234,14 +1499,29 @@ def kitgo_step(i, b, pl, now):
 def supply_step(i, b, pl, now):
     """v53w: walk to the depot, stand inside its radius until refilled (game: workOnSoldiers) or SUP_WAIT_S, trip limit SUP_MAX_S"""
     def end(why, k):
+        if pl.get("b3") is not None:   # s8t444 SUPUP: the building-map walk ends with the trip
+            pl.pop("bw", None)
+            try: nav3d.leave(i, now, "supply")
+            except Exception: pass
         ctx.inc(f"supply_end_{k}"); ctx.log(f"SUPPLY end bot{i} {pl['kind']}: {why} after {now - pl['t0']:.1f} s"); supply.cool[i] = now + SUP_COOL_S; release(i); ctx.plan.pop(i, None)
     if supply.done(i, b, pl["kind"]): return end("refilled", "ok")
     if now - pl["t0"] > SUP_MAX_S: return end("time limit", "time")
     c_ = pl.get("c") or pl["goal"]   # s8t368 SUPPLYSNAP (rule at brainlib/supply.py SUP_SNAP_ON): arrival is measured from the depot centre, the walk goes to pl['goal']
     d = math.hypot(c_[0] - b["x"], c_[1] - b["z"])
-    if d <= max(0.8, pl["r"] - 0.6):
+    b3_ = pl.get("b3")   # s8t444 SUPUP (rule at brainlib/supply.py SUP_UP_ON): a depot on a raised floor - walked to on the building map (ladders / stairs)
+    if b3_ is not None and not pl.get("b3done"):
+        r3_ = bwalk(i, b, pl, now, b3_)
+        if r3_ == "FAIL": supply.bad_note(pl, now); return end("no building-map way up to the raised floor", "upfail")
+        if r3_ != "DONE": return
+        pl["b3done"] = now; pl.pop("bw", None); ctx.inc("supply_up_reached")
+        try: nav3d.leave(i, now, "supply up")
+        except Exception: pass
+    if (b3_ is not None and pl.get("b3done")) or d <= max(0.8, pl["r"] - 0.6):   # (up there: the node nearest the depot is the spot)
         if pl["tin"] is None: pl["tin"] = now; ctx.inc("supply_reached"); ctx.set_pose(i, "crouch")
-        if now - pl["tin"] > SUP_WAIT_S: return end("not refilled inside the radius", "wait")
+        if pl["kind"] == "ammo" and supply_mod.SUP_DRY_ON:   # s8t496 SUPDRY (rule at brainlib/supply.py)
+            why_ = supply.comes(i, b, pl, now)
+            if why_: return end(why_, "wait")
+        elif now - pl["tin"] > SUP_WAIT_S: return end("not refilled inside the radius", "wait")
         ctx.send(f"ctl {i} 0 0 300 0 0"); return
     r = engineer.walk(i, b, pl, (round(pl["goal"][0], 1), round(pl["goal"][1], 1)), now)
     if r == "nopath": supply.bad_note(pl, now); end("no path", "nopath")
@@ -1304,17 +1584,37 @@ hits.human_air_fn = lambda: VEH_ON and any("H" in (v_.get("crew") or []) and v_.
 # are not soldiers for perception / target choice; a native threat (the game AI's own pick) within NATIVE_AIR_M of a plane, or more than
 # NATIVE_AIR_H above the terrain there (heightmap), is no infantry target either [D]
 NATIVE_AIR_M, NATIVE_AIR_H = 15.0, 30.0
-_air_c = {"t": -1.0, "s": frozenset(), "p": ()}
+# s8t444 HELIINF (USER 2026-12-14 Charlie Don't Surf: 'Have infantry use their weapons against helicopters. Prioritize the highest threat targeting wise
+# (i.e. infantry or vehicles in your sight or about to be would be a higher threat most of the time), but other times shooting at a helicopter may be the
+# correct move. You can see how I dropped a heli with my rifle by shooting out the pilot in the round'). FACTS [V code]: since v59z143 every man in a
+# VTFighter / VTDiveBomber / VTBomber / VTLevelBomber - EoD's helicopters are VTBomber / VTFighter - is no soldier for perception (USER 2026-11-20 FH Fall
+# Weiss: infantry should not shoot at planes). RULE [D] (switch heliinf): the PILOT of a helicopter (vehphys 'heli') HELIINF_H or less over the ground is a
+# soldier again for perception (seen, heard, a target); higher helicopters, every plane and the other men aboard stay out. His sight / fire rays end
+# HELI_RAY_SHORT_M before him (the hull would stop them), the aim goes to his seat (DLL seat point, fight.aim), and pick() ranks him HELI_PRIO_M farther than
+# he is unless the helicopter is a threat now: it shot this man, or it hovers / lands within HELI_NEAR_M (perception.pick). Counters perc_heli_*.
+HELIINF_ON = _flag("heliinf", True); HELIINF_H = 60.0
+_air_c = {"t": -1.0, "s": frozenset(), "p": (), "hp": {}}
+def _heli_v(v_):
+    try: return bool((crew.data(v_).get("phys") or {}).get("heli"))
+    except Exception: return False
 def _air_cache():
     tn_ = time.time()
     if tn_ - _air_c["t"] > 0.25:
-        s_, p_ = set(), []
+        s_, p_, hp_ = set(), [], {}
         if VEH_ON:
             for v_ in list(veh.v.values()):
                 if v_.get("vtype") in PLANE_VTS_AIR and veh.alive(v_):
-                    s_.update(v_.get("crew") or []); s_.update(v_.get("pcrew") or [])   # s8t347: + other human players flying it (DLL v105s 'pc')
+                    cr_ = list(v_.get("crew") or []) + list(v_.get("pcrew") or [])   # s8t347: + other human players flying it (DLL v105s 'pc')
+                    if HELIINF_ON and v_.get("y") is not None and _heli_v(v_):   # s8t444 HELIINF: a low helicopter's pilot is a soldier
+                        T_ = getattr(ctx, "terr", None); g_ = None
+                        try: g_ = T_.h_in(v_["x"], v_["z"]) if T_ is not None else None
+                        except Exception: g_ = None
+                        dr_ = crew.driver_of(v_)   # (a bot pilot; a human pilot's seat is not known here - he stays out)
+                        if g_ is not None and dr_ is not None and v_["y"] - g_ <= HELIINF_H:
+                            hp_[dr_] = (v_["root"], v_["y"] - g_, v_.get("speed") or 0.0, v_.get("name")); cr_ = [c_ for c_ in cr_ if c_ != dr_]; ctx.inc("perc_heli_pilots")
+                    s_.update(cr_)
                     if v_.get("y") is not None: p_.append((v_["x"], v_["y"], v_["z"]))
-        _air_c.update(t=tn_, s=frozenset(s_), p=tuple(p_))
+        _air_c.update(t=tn_, s=frozenset(s_), p=tuple(p_), hp=hp_)
     return _air_c
 def _air_at(x, y, z):
     for px_, py_, pz_ in _air_cache()["p"]:
@@ -1327,6 +1627,7 @@ def _air_at(x, y, z):
         except Exception: pass
     return False
 perc.air_fn = lambda e: e in _air_cache()["s"]; perc.air_at = _air_at
+perc.heli_fn = lambda e: _air_cache()["hp"].get(e)   # s8t444 HELIINF -> (root, height over the ground, speed, name) of a low helicopter's pilot, else None
 def air_danger(i, b, now):
     """s8t51 (USER s8t50: infantry should mostly ignore planes 'unless they're about to bomb said infantry - they should find cover ideally
     before the bomb drops'): an enemy plane (crew team known) 15-300 m above the bot, within 160 m on the ground and closing -> (reason, its
@@ -1358,6 +1659,7 @@ def _uf_threat(dg_):
             o_ = perc._obj(int(tok))
             if o_: return (o_["x"], o_["y"], o_["z"])
     return None
+UFHOLD_ON = _flag("ufhold", True)   # s8t506: rule at 'UFHOLD' below
 def underfire_step(i, b, pl, now):
     """v53x (USER 2026-11-01: bots running in the open that take fire must react even when they cannot engage - zig-zag toward the destination,
     take cover, locate the enemy, then engage or keep advancing). Seeing the enemy ends this plan through the main loop's 'enemy in sight ->
@@ -1370,9 +1672,10 @@ def underfire_step(i, b, pl, now):
     if dg_:
         pl["last_dg"] = now; th_ = _uf_threat(dg_)
         if th_: pl["threat"] = th_
+    hu_ = _td496.haste(ctx, hits.team.get(i)) if (oi_ := _obj_info(i)) and not oi_["ours"] else 0.0   # s8t496 HASTE
     def end(why):
-        ctx.log(f"UNDERFIRE end bot{i}: {why} after {now - pl['t0']:.1f} s"); uf_cool[i] = now + UF_COOL_S; release(i); ctx.plan.pop(i, None)
-    th_ = pl.get("threat"); oi_ = _obj_info(i)
+        ctx.log(f"UNDERFIRE end bot{i}: {why} after {now - pl['t0']:.1f} s"); uf_cool[i] = now + UF_COOL_S * (1.0 + 2.0 * hu_); release(i); ctx.plan.pop(i, None)
+    th_ = pl.get("threat")
     # v59z91b (USER Market Garden test s8t163: 'Infantry reactions seemed very slow, and multiple infantry sat still while I fired at them').
     # FACTS [V s8t163 log]: brain loop 45 ms (rounds before: 37-42) and the reaction metric 90 ms (22-95 in the 9 Market Garden rounds before)
     # = no tick-rate change; 31 of the player's 67 hits on soldiers met a bot in UNDERFIRE (26 standing), e.g. bot39 'UNDERFIRE ... human fires
@@ -1384,15 +1687,15 @@ def underfire_step(i, b, pl, now):
         if th_ and not pl.get("air"):
             e_ = wrap(math.degrees(math.atan2(th_[0] - b["x"], th_[2] - b["z"])) - b["hd"])
             ctx.send(f"ctl {i} 0 {max(-1.0, min(1.0, e_ / 30.0)):.3f} 300 0 0"); ctx.inc("underfire_look")
-    urgent_ = bool(oi_ and ((not oi_["ours"] and oi_["dist"] <= fight_mod.PUSH_M) or oi_["dist"] <= fight_mod.PUSH_NEAR_M) and oi_["risk"] <= fight_mod.PUSH_RISK)
+    urgent_ = bool(oi_ and ((not oi_["ours"] and oi_["dist"] <= fight_mod.PUSH_M * (1.0 + 1.5 * hu_)) or oi_["dist"] <= fight_mod.PUSH_NEAR_M) and oi_["risk"] <= fight_mod.PUSH_RISK + (1 if hu_ >= 0.5 else 0))
     pl["uf_urg"] = urgent_   # s8t335 review: read by _uf_wood_keep
     # s8t334: a bot on its way to a wood (pl['cf']) is not ended by calm until it stands there; review: only while that walk runs (not urgent_);
     # blocked within COVER_SPACING_M of the point by a man already on it -> it counts as there
     if pl.get("cf") is not None and pl.get("cg") is not None and math.hypot(pl["cg"][0] - b["x"], pl["cg"][1] - b["z"]) <= _core34.COVER_SPACING_M and ctx.crowded(i, pl["cg"][0], pl["cg"][1], _core34.TIGHT_SPACING_M, False):
         pl["cg"] = (b["x"], b["z"]); ctx.inc("uf_conceal_short")
     cf_go_ = not urgent_ and pl.get("cf") is not None and pl.get("cg") is not None and math.hypot(pl["cg"][0] - b["x"], pl["cg"][1] - b["z"]) > 1.0
-    if now - pl["last_dg"] > UF_CALM_S and not cf_go_: return end("no more incoming fire")
-    if now - pl["t0"] > (UF_CONCEAL_MAX_S if (pl.get("cf") is not None and not urgent_) else UF_MAX_S): return end("time limit")
+    if now - pl["last_dg"] > UF_CALM_S * (1.0 - 0.5 * hu_) and not cf_go_: return end("no more incoming fire")
+    if now - pl["t0"] > (UF_CONCEAL_MAX_S if (pl.get("cf") is not None and not urgent_) else UF_MAX_S) * (1.0 - 0.6 * hu_): return end("time limit")
     if th_ and not urgent_:
         if pl.get("cg") is None and not pl.get("cg_tried"):
             # v59z93 OBJECT COVER (USER 2026-11-14: 'this should include object cover and not just terrain cover'). FACT [V s8t163 Market Garden]:
@@ -1474,6 +1777,9 @@ def underfire_step(i, b, pl, now):
                 if ctx.rn("underfire_nocover_zig") <= 30: ctx.log(f"UNDERFIRE bot{i} no cover in reach -> zig-zag, looking at the threat at ({th_[0]:.0f},{th_[2]:.0f})")
     ctx.inc("underfire_advance" if urgent_ else "underfire_zigzag")   # urgent or no cover / no threat position: zig-zag toward the objective
     g0 = _obj_xz(i)
+    if g0 is None and UFHOLD_ON:   # s8t506 UFHOLD. FACT [V 25 cases]: a man who holds a place without an objective ended his reaction 'no objective after 0.0 s', one stood up from his crouch; 22 were under fire again
+        if not th_: ctx.set_pose(i, "crouch"); ctx.inc("underfire_hold_low"); return   # within 10 s. RULE [D] (switch ufhold): he sidesteps across the line of fire, or crouches when he does not know where it comes from
+        dx_, dz_ = th_[0] - b["x"], th_[2] - b["z"]; n_ = max(1.0, math.hypot(dx_, dz_)); s_ = pl.get("sd", 1); g0 = (b["x"] - s_ * dz_ / n_ * 20.0, b["z"] + s_ * dx_ / n_ * 20.0); ctx.inc("underfire_hold_side")
     if g0 is None: return end("no objective")
     sg = pl.get("sg")
     if sg is None or math.hypot(sg[0] - b["x"], sg[1] - b["z"]) < 0.8 or now >= pl.get("sw_t", 0):
@@ -1761,7 +2067,8 @@ def _use_reply(d):
     if MGTEST: ctx.log("MGTEST reply: " + d.strip()); ctx.inc("mg_use_replies")
     elif j_ in seat_exit: ctx.log("SEATEXIT reply: " + d.strip()); ctx.inc("seat_exit_reply_" + (d.split()[2] if len(d.split()) > 2 else "x")[:12])
     elif j_ in gunuse.walk or "exited" in d or "entered" in d: ctx.log("GUNUSE reply: " + d.strip())
-def _jump_reply(d): ctx.inc("jump_replies"); (ctx.log("JUMPT reply: " + d.strip()) if ctx.stats.get("jump_replies", 0) <= 12 else None)
+from brainlib import apartway, climbout, geostep, oneway, winpose   # s8t510
+def _jump_reply(d): ctx.inc("jump_replies"); climbout.sent(mover, d, time.time()) if mover is not None else None; (ctx.log("JUMPT reply: " + d.strip()) if ctx.stats.get("jump_replies", 0) <= 12 else None)
 ctx.on("use ", _use_reply); ctx.on("jump ", _jump_reply)
 ctx.on("tree ", lambda d: ctx.log("TREE " + d.strip()[:3000]))   # v53l (DLL v102j 'tree i': seat subtree depth:vt:template:firstChild[:in yaw/pitch])
 def mg_tick(now):
@@ -1866,6 +2173,8 @@ def ngun_tick(now):
             break
     perc.hum_seat = (hs_, now) if hs_ else None
     perc.hum_veh = hv_ is not None   # s8t359 review: the player crews a vehicle -> fights against him are 'steady' (fight.mob, weapons.POSTURE_ON)
+from brainlib import ammotruck as _atmod, ticketdrive as _td496
+ammotruck = None   # s8t496 (rules at brainlib/ammotruck.py)
 def gun_tick(now):
     """v50a: every brain bot sitting in a gun it entered with 'use' (B field 29) is run by the gunner; it leaves (E) when the gunner says so."""
     if crew_mod.CREWGAP_ON: crew.rowmem(now)   # s8t369 CREWGAP (rules at crew.CREWGAP_ON): seated rows remembered once per state packet
@@ -1885,6 +2194,7 @@ def gun_tick(now):
         if CREW_ON and VEH_ON:   # v53: a seat in a MOBILE vehicle (driver / artillery gun / passenger) -> crew.py; a vehicle MG seat -> gunner, staying
             try:
                 so_ = getattr(crew, "solo", None)   # v59z180: one-man crew seat switch (brainlib/soloswap.py) - a running swap, or a gunner alone going back to drive
+                if ammotruck is not None and ammotruck.seat_tick(i, b, now): vg_leave_check(i, None, now); continue   # s8t496 AMMOTRUCK: the crate seat is no gun
                 if so_ is not None and so_.check_back(i, b, now): continue
                 if crew.handles(i, b):
                     if i in gunner.st and not (b.get("gun") is not None and crew.pax_gunseat(i, b)): gunner.drop(i, "crew seat (crew.py)", now)   # v59z230: a passenger seat with gun fields keeps its gunner state (it fires riding)
@@ -1897,18 +2207,34 @@ def gun_tick(now):
                 if ctx.stats["crew_exc"] <= 5: import traceback; ctx.log(f"CREW exception bot{i}: {e!r} " + traceback.format_exc().replace(chr(10), ' | ')[-700:])
                 continue
         rel_ = gunner.release_check(i, b, now) if i not in vfight.stolen else None   # s8t361 GUNRELEASE (rule at gunner.GUNREL_ON, switch gunrelease): a ship / stationary gun's man obeys a crew exit order (SHIPRELEASE)
+        if rel_ and guntrap is not None and i in gunner.st and guntrap.stays(gunner.st[i]): rel_ = None; ctx.inc("guntrap_stay")   # s8t498
         if rel_: gunner.drop(i, rel_, now); ctx.send(f"ctl {i} 0 0 0"); ctx.send(f"use {i}"); gunuse.cool_bot[i] = now + GUN_BOT_COOL_S; gun_leaving[i] = (now, now); continue
         t_g = time.perf_counter(); r = gunner.step(i, b, now); ctx.inc("gun_us", int((time.perf_counter() - t_g) * 1e6))
+        if not r and _gumod.ATKGUN_ON and i in gunner.st and i not in vfight.stolen and not (guntrap is not None and guntrap.stays(gunner.st[i])):   # s8t450 ATKGUN (rules at gunuse.ATKGUN_ON)
+            try: r = _gun_atk_idle(i, now)
+            except Exception as e_: ctx.inc("gun_atk_idle_exc"); (ctx.rn("gun_atk_idle_exc") <= 3) and ctx.log(f"GUNWATCH bleeding-team idle exception bot{i} {e_!r}")
         if not r and i in gunuse.sup_by and i in gunner.st:   # s8t344 verify: a support gunner's idle leave runs every tick (_gun_sup_idle)
             try: r = _gun_sup_idle(i, now)
             except Exception as e_: ctx.inc("gun_sup_idle_exc"); (ctx.rn("gun_sup_idle_exc") <= 3) and ctx.log(f"GUNWATCH support idle exception bot{i} {e_!r}")
         if r and i in vfight.stolen: ctx.inc("gun_stolen_stay"); continue   # v52q: a stolen vehicle is kept (stationary-gun leave reasons do not apply)
         if b.get("gnest") == 1: vg_leave_check(i, r, now)   # s8t52 (FACT s8t51: 0 VGUNLEAVE - bots that boarded with 'use' (bseat 1) run here, not in the vehicle-seat loop; bot34 sat 3 min alone in a Ho-Ha gun)
         if r and b.get("gnest") == 1: ctx.inc("gun_veh_stay"); continue   # v53: a vehicle MG seat a crew bot boarded: stays (as v51a vehicle seats)
+        if r and guntrap is not None and guntrap.stays(gunner.st.get(i)): r = None; ctx.inc("guntrap_stay")   # s8t498
+        if r and r.startswith(("flanked by", "hit with")): gunuse.contested(i, now)   # s8t506 GUNFLANK
         if r: gunner.drop(i, r, now); ctx.send(f"ctl {i} 0 0 0"); ctx.send(f"use {i}"); gunuse.cool_bot[i] = now + GUN_BOT_COOL_S; gun_leaving[i] = (now, now)
+    if guntrap is not None:
+        if deathwhy is not None:
+            try: deathwhy.tick(now)
+            except Exception as e_: ctx.inc("deathwhy_exc"); (ctx.log(f"DEATHWHY exception {e_!r}") if ctx.rn("deathwhy_exc") <= 3 else None)
+        try: guntrap.tick(now, gunner.st)
+        except Exception as e_: ctx.inc("guntrap_exc"); (ctx.stats["guntrap_exc"] <= 3) and ctx.log(f"GUNTRAP exception {e_!r}")
     for i, b in ctx.bots.items():   # v51a (USER 2026-11-01 tank-top MGs): vehicle gun seats - gunner aims + fires, the bot STAYS in the vehicle
         if not veh_gunner(i, b) or i in gun_leaving or i in seat_exit: continue
         if wfall_step(i, b, now): continue   # v59z190
+        if ammotruck is not None:   # s8t496 AMMOTRUCK
+            try:
+                if ammotruck.seat_tick(i, b, now): vg_leave_check(i, None, now); continue
+            except Exception as e_: ctx.inc("atruck_exc"); (ctx.stats["atruck_exc"] <= 3) and ctx.log(f"AMMOTRUCK exception bot{i} {e_!r}")
         if CREW_ON and VEH_ON:   # v59z230 / s8t330: a passenger seat with personal-weapon fields (FH LVT4 seats 4-6, crew.pax_gunseat) -> crew.py's passenger
             try:                 # rules (drop point / combat / stopped at a point); it still fires from the seat (crew.passenger calls the gunner)
                 if crew.pax_gunseat(i, b): crew.step(i, b, now); ctx.inc("crew_pax_seat_ticks"); continue
@@ -2203,7 +2529,7 @@ if NAV is not None and any(c_ not in NAV.cps for c_ in CAPTURABLE) and _flag("ca
     elif not CAPTURABLE:
         _status("no capturable point on the walking map - the brain is not running, the game's own AI plays it", chat="AI brain: no capturable flag in the map data - game AI this round")
         _native_all(True, "no capturable point on the walking map")
-        _autobrain_note(f"no capturable point on the walking map ({_cap0}) - brain stopped, native AI this round"); ctx.logf.flush(); _aside_idle("no capturable point on the walking map")
+        _autobrain_note(f"no capturable point on the walking map ({_cap0}) - brain stopped, native AI this round"); logthread.sync(ctx.logf); _aside_idle("no capturable point on the walking map")
 ctx.log(f"LEVEL {LEVEL}: capturable points {CAPTURABLE}" + (f", only takeable by one team {CP_ONLY}" if CP_ONLY else ""))
 ctx.cp_only = CP_ONLY
 def can_take(cp, t): return CP_ONLY.get(cp) in (None, 0, t)   # v59z41
@@ -2236,6 +2562,11 @@ if NAV is not None and _flag("commander", True):
     if pocket is not None: pocket.spawnsel = spawnsel
     spawnsel.gunuse = gunuse; commander.engineer = engineer if ENG_ON else None   # v59z52: gun spawn jobs; player REPAIRS radio
     commander.medic = medic   # s8t368 MEDICCALL: player MEDIC radio (brainlib/cmdsupport.py)
+    if tickets is not None:   # s8t496 TICKETDRIVE (rules at brainlib/ticketdrive.py)
+        try:
+            from brainlib import level as _lv496
+            commander.td = _td496.TicketDrive(ctx, cps, tickets, _td496.read_values(_lv496.CURRENT.get("archives") or [], _lv496.CURRENT.get("mode"), HERE)); ctx.haste_team = hits.team
+        except Exception as e_: ctx.log(f"BLEEDMAP not started {e_!r}")
     commander.tk = tickets   # v59z53 live tickets -> commander.bleeding / cmdlearn match score
     if kitsel is not None: kitsel.cmd = commander
     from brainlib.radio import Radio   # v59z42: bot radio messages + the player's radio commands (DLL v103zt)
@@ -2271,6 +2602,11 @@ if LETHAL_LONG and NAV is not None and (UF_CONCEAL or _flag("concealroute", True
             ctx.log(f"CONCEAL {LEVEL}: {CONCEAL.n} trees / bushes on the walking map, {CONCEAL.nforest} wood cells of {CONCEAL.cw * CONCEAL.ch} (4 m), routes {threat is not None and threat.conceal is not None} (long-range exposure {threat.long_r if threat is not None else None} m), under fire {UF_CONCEAL}, {time.time() - _tc34:.2f} s")
         else: ctx.log(f"CONCEAL {LEVEL}: no trees known - off")
     except Exception as e_: CONCEAL = None; ctx.log(f"CONCEAL load failed {e_!r}")
+try:   # s8t447 VEGSIGHT (rules at perception.VEGSIGHT_ON): foliage of the level blocks sight - every mod (not only the lethal ones above)
+    from brainlib import vegsight as _vegmod, perception as _percv
+    perc.veg = _vegmod.load(HERE, LEVEL, ctx.log) if _percv.VEGSIGHT_ON else None; perc.veh_list = veh
+    if perc.veg is not None: ctx.log(f"VEGSIGHT {LEVEL}: {len(perc.veg.rows)} foliage objects block sight (switch vegsight)")
+except Exception as e_: perc.veg = None; ctx.log(f"VEGSIGHT load failed {e_!r}")
 # s8t335 FIGHT FROM A WOOD (USER FH Foy 2026-12-03 19:15: 'not utilizing cover whilst advancing/concealment (i.e. the forrests on both sides of the road)';
 # FACTS [V r335 analysis B]: far fights in place were the most common fight start (r6 4526 vs 2982 open, 1549 from cover); under danger an open fight knew
 # only the 26 m heightmap cover (open_tcover 3148 vs open_nocover 32688 over six rounds) and otherwise zig-zagged toward the objective; all 7 of the user's
@@ -2334,7 +2670,7 @@ if crew.naval is not None and _flag("seatswap", True):   # v59z49 (USER s8t93): 
     from brainlib.seatswap import SeatSwap; crew.naval.seatswap = SeatSwap(ctx, crew.naval, crew)
 if CREW_ON and VEH_ON and _flag("soloswap", True):   # v59z180 (USER 2026-11-24): a one-man crew switches between the driver and the gun seat (brainlib/soloswap.py)
     from brainlib.soloswap import SoloSwap; crew.solo = SoloSwap(ctx, crew, gunner)
-    gunuse.solo = crew.solo   # s8t368 SOLOSKIP (rule at gunuse SOLOSKIP_ON): a man in a seat swap job is no free man for a gun pick
+    gunuse.solo = crew.solo; ammotruck = _atmod.AmmoTruck(ctx, crew, supply if SUPPLY_ON else None) if _atmod.ON else None; crew.ammo = ammotruck   # s8t496 AMMOTRUCK; s8t368 SOLOSKIP (rule at gunuse SOLOSKIP_ON): a man in a seat swap job is no free man for a gun pick
 if threat is not None:
     threat.dead = health.dead
     # v49p (USER 2026-10-31: work on the 5 ms cost): team fields only for the points the team's OBJ bots are walking to
@@ -2363,6 +2699,8 @@ if LANES and NAV:   # v45a: wall-penalty table (~0.6 s) at start, not mid-game
     if _ok70 is not None: NAV.point_field(_ok70)
 if NAV: NAV._build_coarse()   # v53j: per-map block graph at start-up (Tobruk ~2 s, Stalingrad ~0.5 s), never mid-game
 if NAV is not None and hasattr(NAV, "clean_start"):   # v58z: point fields rebuilt without the learned bad through-building links (no basins at link starts)
+    try: oneway.at_start(NAV, os.path.dirname(NAV.path), ctx.log)   # s8t510 ONEWAY (after every change of the link list, before the tables)
+    except Exception as e_: ctx.log(f"ONEWAY start failed {e_!r}")
     try: NAV.clean_start(log=ctx.log)
     except Exception as e_: ctx.log(f"NAVCLEAN start failed {e_!r}")
     try:   # s8t342 START REGRID (rule at brainlib/navauto.py START_REGRID_MIN): cells opened at start that no point field reaches -> every field from the live grid, in slices
@@ -2372,6 +2710,13 @@ if NAV is not None and hasattr(NAV, "clean_start"):   # v58z: point fields rebui
     except Exception as e_: ctx.log(f"NAVREGRID start failed {e_!r}")
 OBJ_HOLD_S = 20.0      # DESIGN: time a bot stays on a point (capture 3-10 s per the templates) before it moves on
 OBJ_STALE_S = 0.6     # v41w DESIGN: an OBJ plan not driven for this long is driven by the end-of-tick sweep
+# s8t481 SWEEPSKIP (third soak 2026-12-20; FACTS [V bf42brain_20261220_132852_prev 13:14:29-52 LEASE]: 'bot55 _deckedge_step then
+# objective_step/step: mv 1185.5 439.5 400 | mv 1183.4 439.8 1000' (117 in the round) and 'bot6 fight:combat_move then objective_step/step:
+# mv ... | ctl 6 1.00 0.000' (324): the deck-edge / under-deck / landing-craft walks and a flanking bot's combat move send their own mv / ctl
+# and 'continue' - objective_step never ran, mover.lastdrv stayed old, so the end-of-tick stale sweep (OBJ_STALE_S) drove the same bot again
+# in the same loop and the DLL kept the sweep's walk to the objective, not the step back from the deck edge or the move while fighting):
+# those paths count as driven this tick (_driven -> obj_stepped, which both sweeps skip) [D]
+SWEEPSKIP_ON = _flag("sweepskip", True)
 OBJ_HALF_FRESH_S = 0.2   # [D] v59z179: a quiet walker driven this recently may skip every 2nd loop (HALF RATE FOR QUIET WALKERS)
 CP_AWARE = True       # v43a: objectives use live CP ownership (brainlib/cps.py); False = v41 behaviour
 SPREAD_M = 25.0       # v43a DESIGN: walking-distance penalty per teammate already going to / holding a point
@@ -2579,6 +2924,18 @@ def _wptr(d):   # 'wptr k from F next N now HEX lost L' + lines 'tick x y z hd c
     _wptf.write("".join(rows)); _wptf.flush()
 ctx.on("wptr ", _wptr)
 
+roomx = None   # s8t494 ROOMEXIT (brainlib/roomexit.py): out of a closed-off room by its door first
+def room_exit(i, b, now, start=False):
+    global roomx
+    if roomx is None:
+        if not NAV3D: return False
+        from brainlib.roomexit import RoomExit
+        def st_(j): ctx.send(f"ctl {j} 0 0 {CTL_MS}"); mv_stop(j)
+        roomx = RoomExit(ctx, NAV, nav3d, lambda j: hits.team.get(j), lambda j, b_, pl_, t_: mover.step(j, b_, pl_, t_), st_)
+    if start and not roomx.start(i, b, now): return False
+    return roomx.step(i, b, now)
+gunuse.roomx = room_exit
+
 blk_exit = {}   # v49y: botIdx -> (time entered, scratch plan) of a blocked-cell building exit run by a non-OBJ state
 SIDE_AGL = 2.2   # [D] v59z224: a man lower than this over the terrain walks on the walking map (nav.sides_tick)
 BLK_EXIT_S = 10.0   # [D] v49y: give the exit up after this long (then the state's own movement again; nav3d REENTER_S guards re-entry)
@@ -2613,6 +2970,8 @@ def blocked_exit(i, b, now):
 # node by rays - nav3d _start_node; no free node -> nothing happens), RES_MAX_S at most, not again within RES_COOL_S of it [D]
 RES_N, RES_S, RES_R, RES_MAX_S, RES_COOL_S, RES_AGL = 3, 9.0, 1.2, 12.0, 45.0, 2.4
 resc = {}; resc_cool = {}
+from brainlib import bodyrays   # s8t498 UPFLOOR
+from brainlib.roomexit import jams_needed   # s8t509 GUNOUT
 # s8t335 (FACT [V r335 analysis C]: the trench bot at the Foy Allied base stood 12 s in every rescue - nav3d answered nothing ('0 scans, 0 segments') - and
 # again 45 s later, for the whole round): a rescue whose walker gave no target for RES_IDLE_S (since its last target tick) with the man not moved ends ('idle'); two rescues that moved
 # nobody at one spot -> none there for RES_COOL_LONG_S [D]. Switch 'rescidle'.
@@ -2631,17 +2990,17 @@ def bld_rescue(i, b, pl, now):
         if not NAV3D or nav3d.pg is None or pl.get("wpnav") or pl.get("bld") or i in nav3d.st or i in blk_exit or i in deck_st: return False
         sp_ = mover.__dict__.get("spots", {}).get(i)
         if not sp_ or now - sp_[-1][2] > 2.0: return False
-        if sum(1 for q_ in sp_ if now - q_[2] < RES_S and math.hypot(q_[0] - b["x"], q_[1] - b["z"]) < RES_R) < RES_N: return False
+        if sum(1 for q_ in sp_ if now - q_[2] < RES_S and math.hypot(q_[0] - b["x"], q_[1] - b["z"]) < RES_R) < jams_needed(ctx, NAV, nav3d, i, b, now, RES_N): return False   # s8t509 GUNOUT
         c_ = resc_cool.get(i)
         if c_ is not None and now - c_[0] < RES_COOL_S and math.hypot(c_[1] - b["x"], c_[2] - b["z"]) < 3.0: return False
-        if b.get("terr") is None or b["y"] - b["terr"] > RES_AGL or hits.team.get(i) not in (1, 2) or b.get("veh") not in (None, "0x00000000", "0"): return False
+        if b.get("terr") is None or (b["y"] - b["terr"] > RES_AGL and not bodyrays.upstairs(NAV, b)) or hits.team.get(i) not in (1, 2) or b.get("veh") not in (None, "0x00000000", "0"): return False   # s8t498 UPFLOOR
         resc_cool[i] = (now, b["x"], b["z"])
         if nav3d.pg.nearest(b["x"], b["y"] - nav3d_mod.FOOT_UP, b["z"], nav3d_mod.PRE_START_M, 1.2) is None: ctx.inc("rescue_nonode"); return False
-        r = resc[i] = [now, b.get("sol"), dict(state="BLKEXIT", t0=now, target=None), now, b["x"], b["z"], now]; ctx.inc("rescue_start")   # r[6]: last tick with a walker target
+        r = resc[i] = [now, b.get("sol"), dict(state="BLKEXIT", t0=now, target=None, up=b["y"] - b["terr"] > RES_AGL), now, b["x"], b["z"], now]; ctx.inc("rescue_start"); ctx.inc("rescue_upstairs", int(r[2]["up"]))   # r[6]: last tick with a walker target
         for k_ in ("jump_run", "jump_push", "jump_try", "jump_y"): pl.pop(k_, None)   # review s8t336: a pit jump's run-up / check is not left to fire or score after the rescue walk
         if ctx.rn("rescue_start") <= 60: ctx.log(f"RESCUE bot{i} {pl.get('state')} stuck at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) agl {b['y'] - b['terr']:.1f} -> out on the building map")
     r[3] = now; kc_ = NAV._k(b["x"], b["z"]); why_ = None
-    if now - r[0] > RES_MAX_S: why_ = "timeout"
+    if now - r[0] > (bodyrays.UP_MAX_S if r[2].get("up") else RES_MAX_S): why_ = "timeout"
     elif math.hypot(b["x"] - r[4], b["z"] - r[5]) > 2.0 and b.get("terr") is not None and b["y"] - b["terr"] < nav3d_mod.GROUND_AGL and kc_ is not None and not NAV.grid[kc_] and nav3d._reach(kc_): why_ = "out"
     t3_ = nav3d.step(i, b, r[2], now, hits.team.get(i)) if why_ is None else None
     if t3_ and t3_ != "GROUND": r[6] = now
@@ -2669,7 +3028,7 @@ SPACE_M = 10.0          # [D] keep this far from the teammate ahead while travel
 SPACE_WAIT_MAX_S, SPACE_COOL_S, SPACE_NEAR_CP_M = 3.0, 6.0, 40.0   # [D] longest wait / no wait for this long after one / not near the point
 yield_log_t = {}; col_w = {}
 
-def _yield_ok(x0, z0, x1, z1):
+def _yield_ok(x0, z0, x1, z1, y=None):
     """the walk (x0,z0)->(x1,z1) stays on open walking-map cells, the end is dry land and not in barbed wire"""
     if NAV is None: return False
     d_ = math.hypot(x1 - x0, z1 - z0); n_ = max(1, int(d_ / 0.5))
@@ -2677,6 +3036,7 @@ def _yield_ok(x0, z0, x1, z1):
         k_ = NAV._k(x0 + (x1 - x0) * t_ / n_, z0 + (z1 - z0) * t_ / n_)
         if k_ is None or NAV.grid[k_]: return False
     if NAV.is_wet(x1, z1): return False
+    if legsight.under_line(NAV, x0, z0, x1, z1, y): ctx.inc("lipyield"); return False   # s8t493 LIPYIELD (rules in legsight.py)
     hz_ = getattr(ctx, "hazards", None)
     return not (hz_ and hz_._wire_at(x1, z1))
 
@@ -2695,11 +3055,13 @@ def yield_pass(now):
         pl = ctx.plan.get(j)
         if (pl or {}).get("state") not in YIELD_STATES or (pl and (pl.get("yield_") or pl.get("swim_exit"))): continue
         _, vx, vz, fx, fz, hw, lat, vname = r; out_ = hw + YIELD_CLEAR_M + 0.5
+        if deckrun.same_way(j, fx, fz, NAV): ctx.inc("deckrun_noyield"); continue   # s8t486 DECKRUN: he runs on ahead of it
+        if deckrun.past(j, b, r, NAV, _yield_ok, now): ctx.inc("deckrun_past"); continue   # ... and past one that comes at him
         sg = 1.0 if lat >= 0 else -1.0; tgt = None; how = None
         for k_, (ux, uz, d_) in enumerate(((fz * sg, -fx * sg, out_ - abs(lat)), (fx, fz, 10.0), (fx, fz, 6.0), (-fz * sg, fx * sg, out_ + abs(lat)))):
             for ex_ in (0.0, 1.5):
                 px, pz = b["x"] + ux * max(1.0, d_ + ex_), b["z"] + uz * max(1.0, d_ + ex_)
-                if _yield_ok(b["x"], b["z"], px, pz): tgt = (px, pz); how = ("side", "ahead", "ahead", "far side")[k_]; break
+                if _yield_ok(b["x"], b["z"], px, pz, b.get("y")): tgt = (px, pz); how = ("side", "ahead", "ahead", "far side")[k_]; break
             if tgt: break
         if tgt is None: ctx.inc("veh_yield_noroom"); continue
         ctx.plan[j] = dict(state="MOVE", target=tgt, t0=now, why=f"out of the way of {vname} ({how})", yield_=True); ctx.inc("veh_yield"); ctx.inc("veh_yield_" + how.replace(" ", "_"))
@@ -2731,7 +3093,24 @@ SPREAD_SIDE_HOLD_S, SPREAD_START_M = 2.0, 40.0
 # HUNT_WP_M of it, past it along that leg, the next point in a clear line (NAV._clear); a waypoint with no next point (field / route waypoints) is not shifted while the bot is closer than
 # SPREAD_MIN_M to it (he walks onto it). Counters obj_spread_near / obj_spread_leg / obj_spread_passed. 0 = as before.
 SPREADFIX_ON = _flag("spreadfix", True)
-SPREAD_MIN_M, SPREAD_PASS_M = 10.0, 1.5   # s8t369 review: SPREAD_PASS_M = a side-slot man this near his shifted point / this far before the waypoint along the leg has passed it
+SPREAD_MIN_M, SPREAD_PASS_M = 10.0, 1.5
+SPREAD_LEG_M = 4.0 if _flag("spreadleg", True) else 1.0   # s8t494 SPREADLEG [D]: a next leg shorter than this gives no side direction (1 m long at the end of a LEGSIGHT stretch: the slot lay 7 m back)
+# s8t473 SPREADPASS (USER 2026-12-19 'Please Fix' - bot16 circling at the first bridge's north end). FACTS [V bf42brain.log 20:17:14-24 + replay
+# pid 238 176-195 s]: 'SPACEPAIR bot16 ... lane right slot -1 leg vpath', then 'CIRCLE bot16 +575 deg in 12 s, walked 38 m within 4.1 m of
+# (1197.7,470.6) ... target (1199.5,474.5) 7.1 m, 3 different targets ... first [(1199.5,474.5), (1146.5,534.5), ...]' on open ground at
+# 27.7-28.3 m. [V code] the vpath waypoint is passed only with the NEXT point (1146.5,534.5) in a clear straight line - 80 m over the bank
+# top, never - and spread_wp re-picks full / half / mirror / no shift every tick by a clear line from where he stands, so the target flipped
+# round him. RULE [D]: the shifted point is kept for its waypoint (SPREAD_KEEP_S at most); 'next point in clear sight' = the first
+# SPREAD_SIGHT_M of the next leg; at his shifted point with the next leg still out of sight (the bridge landing: blocked cells both sides)
+# he walks to the waypoint itself, where the planner's leg starts (obj_spread_back). Switch spreadpass.
+SPREADPASS_ON = _flag("spreadpass", True)
+SPREAD_SIGHT_M, SPREAD_KEEP_S = 12.0, 20.0
+def _leg_clear(b, vp):
+    """s8t473 SPREADPASS: the next leg vp[0] -> vp[1] can be started from here (its first SPREAD_SIGHT_M in clear sight)"""
+    if NAV._clear(b["x"], b["z"], vp[1][0], vp[1][1]): return True
+    if not SPREADPASS_ON: return False
+    L = math.hypot(vp[1][0] - vp[0][0], vp[1][1] - vp[0][1]) or 1.0; f_ = min(1.0, SPREAD_SIGHT_M / L)
+    return NAV._clear(b["x"], b["z"], vp[0][0] + (vp[1][0] - vp[0][0]) * f_, vp[0][1] + (vp[1][1] - vp[0][1]) * f_)   # s8t369 review: SPREAD_PASS_M = a side-slot man this near his shifted point / this far before the waypoint along the leg has passed it
 SLOT_NEAR_M, SLOT_CLASH_M, SLOT_RECHECK_S = 40.0, 15.0, 5.0   # [D] v58y: slot counting radius / same-slot clash distance / re-check period
 spawn_pos = {}   # v58w: bot -> (soldier object, x, z) at its first OBJ tick after a (re)spawn
 
@@ -2774,7 +3153,7 @@ def spread_wp(i, b, pl, w, nxt=None):
         px, pz = dz / n, -dx / n
         if SPREADFIX_ON:   # s8t369 SPREADFIX: the offset from the path leg (fixed), else none near the waypoint
             nl_ = math.hypot(nxt[0] - w[0], nxt[1] - w[1]) if nxt is not None else 0.0
-            if nl_ >= 1.0: px, pz = (nxt[1] - w[1]) / nl_, -(nxt[0] - w[0]) / nl_; ctx.inc("obj_spread_leg")
+            if nl_ >= SPREAD_LEG_M: px, pz = (nxt[1] - w[1]) / nl_, -(nxt[0] - w[0]) / nl_; ctx.inc("obj_spread_leg")
             elif n < SPREAD_MIN_M: ctx.inc("obj_spread_near"); return (w[0], w[1])
         use_ = pl.get("lat_use", sl); now_ = time.time()   # v58v: the side in use first; switch only after it failed SPREAD_SIDE_HOLD_S
         order_ = ((use_, 1.0), (use_, 0.5)) if now_ - pl.get("lat_fail", now_) < SPREAD_SIDE_HOLD_S or pl.get("lat_fail") is None else ((use_, 1.0), (use_, 0.5), (-use_, 1.0), (-use_, 0.5))
@@ -2791,7 +3170,10 @@ def spread_wp(i, b, pl, w, nxt=None):
     return (w[0], w[1])
 STILL_S, STILL_M = 20.0, 1.0   # [D] v58d diagnostic: an on-foot brain bot that moved < STILL_M in STILL_S
 WD_LINK_M = 3.0   # [D] v58e watchdog: building links starting this close to a stalled traveller are disabled for the round
-still_pos = {}; space_t = [0.0]
+still_pos = {}; space_t = [0.0]; still_sat = set()
+from brainlib import gunclock   # s8t510
+from brainlib.geostep import tables as geostep_tables   # s8t510
+PACE_S, PACE_M = 45.0, 6.0; pace_pos = {}   # s8t509 OWNFLOOR: the watchdog also takes a traveller who has not left a circle of PACE_M in PACE_S
 circ_tr = {}   # v59z159: bot -> recent (t, x, z, hd, target) samples for the CIRCLE diagnostic
 CIRC_DT, CIRC_WIN_S, CIRC_TURN_DEG, CIRC_R_M, CIRC_PATH_M, CIRC_LOG_S = 0.2, 12.0, 540.0, 6.0, 8.0, 20.0   # [D] v59z159: sample step / window / total turn / max radius / min walked / per-bot log gap
 
@@ -2803,6 +3185,7 @@ def still_watchdog(i, b, pl, now, dt):
     starts within WD_LINK_M, re-pick the objective (the obj_blocked path). Holds, window spots, fights, boarding, guns are not touched."""
     st_ = pl.get("state")
     if st_ not in ("OBJ", None) or (st_ == "OBJ" and now - pl.get("t0", now) < STILL_S): return
+    if st_ is None and not gunclock.planless(i, now, STILL_S): ctx.inc("gunclock_plan"); return   # s8t510: his hold / fight has just ended
     if i in ctx.pending or i in gunuse.walk or i in mg_gun or i in ctx.__dict__.get("seated", {}) or b.get("seated") == 1 or b.get("bseat") == 1: return
     sv_ = perc.seen.get(i)
     if sv_ is not None and now - sv_[1] < 2.0:
@@ -2812,7 +3195,7 @@ def still_watchdog(i, b, pl, now, dt):
     if NAV is not None:
         for li_, L_ in enumerate(NAV.links):
             for c_ in (L_[0], L_[1]):
-                if math.hypot(NAV.x0 + c_ % NAV.w + 0.5 - b["x"], NAV.z0 + c_ // NAV.w + 0.5 - b["z"]) < WD_LINK_M and li_ not in NAV.link_bad: NAV.link_bad.add(li_); nl += 1; break
+                if math.hypot(NAV.x0 + c_ % NAV.w + 0.5 - b["x"], NAV.z0 + c_ // NAV.w + 0.5 - b["z"]) < WD_LINK_M and li_ not in NAV.link_bad: NAV.link_bad.add(li_); NAV.__dict__.setdefault("wd_links", set()).add(li_); nl += 1; break   # s8t509 wd_links: not learned (navauto.save_bld)
     try: nav3d.leave(i, now, "watchdog")
     except Exception: pass
     if pl.get("cp"): obj_held[(i, pl["cp"])] = now
@@ -2855,8 +3238,14 @@ def space_still_pass(now):
     not fired upon). SPACE every 10 s: travelling OBJ bots (> SPACE_NEAR_CP_M outside their point) with a teammate within 5 m / 10 m.
     STILL: a controlled on-foot bot that moved < STILL_M for STILL_S -> one line with everything that decides what drives it."""
     on = [(i, b) for i, b in ctx.bots.items() if b.get("kind") == 2 and b.get("x") is not None and b.get("veh") in (None, "0x00000000", "0") and ab.controlled(i) and i not in climb]
+    if mover is not None: climbout.watch(mover, now); climbout.judge(mover, now); geostep_tables(mover, now)   # s8t510 CLIMBOUT
+    gunclock.note(ctx.plan, now); n_gc = gunclock.fresh((still_pos, pace_pos), on, ctx.__dict__.get("seated", {}), still_sat)   # s8t510 GUNCLOCK
+    if n_gc: ctx.inc("gunclock", n_gc)
     for i, b in on:
         circle_watch(i, b, now)
+        r = pace_pos.get(i); pl = ctx.plan.get(i)
+        if r is None or not pl or pl.get("state") != "OBJ" or getattr(ctx, "frozen", False) or math.hypot(b["x"] - r[1], b["z"] - r[2]) > PACE_M: pace_pos[i] = [now, b["x"], b["z"]]
+        elif own_floor is not None and now - r[0] > PACE_S: pace_pos[i] = [now, b["x"], b["z"]]; ctx.inc("still_paced"); still_watchdog(i, b, pl, now, now - r[0])
         r = still_pos.get(i)
         if r is None or math.hypot(b["x"] - r[1], b["z"] - r[2]) > STILL_M: still_pos[i] = [now, b["x"], b["z"], 0.0]; continue
         if getattr(ctx, "frozen", False): r[0] = now; continue   # s8t338 (rules at brainlib/freeze.py): the world stands still (pause / quit) - nothing counted (no STILL / WATCHDOG, no links disabled)
@@ -2902,10 +3291,10 @@ def col_wait(i, b, pl, now):
         if o_ is None or math.hypot(o_["x"] - b["x"], o_["z"] - b["z"]) < SPACE_ENEMY_M: return False
     w_ = col_w.get(i)
     if w_ and w_[0] is None and now < w_[1]: return False
-    t_ = hits.team.get(i)
+    t_ = hits.team.get(i); bx_, bz_ = b["x"], b["z"]
     for j, bj in ctx.bots.items():
-        if j == i or bj.get("kind") != 2 or bj.get("x") is None or bj.get("veh") not in (None, "0x00000000", "0") or hits.team.get(j) != t_: continue
-        if abs(bj["x"] - b["x"]) > SPACE_M or abs(bj["z"] - b["z"]) > SPACE_M or math.hypot(bj["x"] - b["x"], bj["z"] - b["z"]) > SPACE_M: continue
+        x_ = bj.get("x")   # s8t442 SAMEWORK: the distance first
+        if j == i or x_ is None or abs(x_ - bx_) > SPACE_M or abs(bj["z"] - bz_) > SPACE_M or bj.get("kind") != 2 or bj.get("veh") not in (None, "0x00000000", "0") or hits.team.get(j) != t_ or math.hypot(x_ - bx_, bj["z"] - bz_) > SPACE_M: continue
         pj = ctx.plan.get(j)
         if not pj or pj.get("state") != "OBJ" or pj.get("cp") != pl.get("cp"): continue
         if pj.get("lat", 0) != pl.get("lat", 0): continue   # v58s: another lateral slot = another file, no queueing behind it
@@ -2959,6 +3348,9 @@ def _swim_pend_sweep(now):
     for i, pe_ in [q_ for q_ in swim_pend.items() if now - q_[1][0] >= SWIM_REAL_S]:
         swim_pend.pop(i, None); b = ctx.bots.get(i)
         if b is not None and b.get("kind") == 2 and b.get("sol") == pe_[3] and b.get("x") is not None and b.get("seated") != 1 and b.get("veh") in (None, "0x00000000", "0") and not NAV.swimming(b["x"], b["z"], b.get("y")) and math.hypot(b["x"] - pe_[1], b["z"] - pe_[2]) >= SWIM_REAL_M:
+            k_ = NAV._k(b["x"], b["z"])
+            if getattr(navmod, "SWIMTRAP_ON", False) and (k_ is None or NAV.grid[k_] or k_ in NAV.deck or k_ in NAV.deck_tail or NAV.deck_end_land(k_)):   # s8t473 SWIMTRAP (rule at navmod.SWIMTRAP_ON): in the dry shallows at a blocked bank / under a deck is no way out [V bot59 booked (1200,458) x2, (1192,460)]
+                ctx.inc("swim_exit_trap"); continue
             try:
                 if NAV.note_exit(pe_[1], pe_[2], True) is False: ctx.inc("swim_exit_real_refused")   # s8t336 (nav.SX_FIN): a dead end (no route from there) is no real exit
                 else: ctx.inc("swim_exit_real"); _swim_team_ok(i, pe_[1], pe_[2])
@@ -3011,7 +3403,7 @@ def _swim_climb(x, z):
             if pops_ > SWIM_CLIMB_POPS: res = None; ctx.inc("swim_climb_cap"); break
             if c_ > dist_[k_]: continue
             P_ = G.p(k_)
-            if P_[1] >= wl_ - SWIM_OUT_DY:
+            if P_[1] >= wl_ - SWIM_OUT_DY and not (PIEROUT_ON and NAV is not None and (NAV.under_deck(P_[0], P_[2], P_[1] + 1.0) or _ud_roof(P_[0], P_[2], P_[1] + 1.0))):   # s8t457 PIEROUT: never out under a deck
                 L_ = math.hypot(P_[0] - S_[0], P_[2] - S_[2])
                 if L_ > 0.1: res = ((S_[0] - (P_[0] - S_[0]) / L_ * SWIM_APPROACH_M, S_[2] - (P_[2] - S_[2]) / L_ * SWIM_APPROACH_M), (P_[0], P_[2]), round(c_, 1))
                 break
@@ -3218,23 +3610,59 @@ def _swim_team_ok(i, x, z):
     t_ = hits.team.get(i)
     for k_ in [k_ for k_ in swim_team if k_[0] == t_ and math.hypot(k_[1] - x, k_[2] - z) <= SWIM_TEAM_CLEAR_M]: swim_team.pop(k_, None); ctx.inc("swim_team_clear")
 ctx.swim_team_ex = _swim_team_ex; ctx.swim_team_land = _swim_team_land   # hazards.py (the 55 s deep-water exit)
+swim_cp = {}   # s8t440 SWIMSHORE: bot -> (point he was travelling to, t) while swimming
+SWIM_CP_S = 90.0   # [D]
+def _swim_cp(i, now):
+    c_ = swim_cp.get(i); return c_[0] if c_ is not None and now - c_[1] < SWIM_CP_S else None
 def _swim_land(i, b, now, bad=()):
     """-> the swim-exit land point for swimmer i (nav.nearest_land, learned exits, far fallback) or None (v59z192)"""
     nl_ = swim_noland.get(i)
     if nl_ is not None and now - nl_[0] < SWIM_NOLAND_S and math.hypot(b["x"] - nl_[1], b["z"] - nl_[2]) < SWIM_NOLAND_M:
         ctx.inc("swim_noland_cached"); return None
     # v59z225: not where the team stalled lately (TEAM STALL MEMORY, _swim_team_land); v59z186: learned real exits / stall spots (Nav SWIM EXITS LEARNED)
-    land = _swim_team_land(i, b["x"], b["z"], now, bad, lambda ex_: NAV.nearest_land(b["x"], b["z"], exclude=ex_, learned=True, far=True))
+    land = _swim_team_land(i, b["x"], b["z"], now, bad, lambda ex_: NAV.nearest_land(b["x"], b["z"], exclude=ex_, learned=True, far=True, toward=_swim_cp(i, now)))
     if land is None: swim_noland[i] = (now, b["x"], b["z"])
     else: swim_noland.pop(i, None)
     return land
 
+def _swim_lane(i, b, pl):
+    """s8t440 SWIMSHORE (rule at nav.SWIMSHORE_ON): a swim-exit plan whose way bends round a wall heads for the bend (pl['sx_lane']); at the bend the next one, then the land"""
+    pl["sx_laned"] = True; ld_ = pl.get("land")
+    if not ld_ or pl.get("sx_climb") or "escape" in str(pl.get("why")) or not hasattr(NAV, "swim_via"): return
+    v_ = NAV.swim_via(b["x"], b["z"], ld_[0], ld_[1])
+    if v_ is None:
+        if pl.pop("sx_lane", None): pl["target"] = _swim_target(b, ld_)
+        return
+    if not pl.get("sx_lane"):
+        ctx.inc("swim_lane")
+        if ctx.rn("swim_lane") <= 40: ctx.log(f"SWIM bot{i} at ({b['x']:.1f},{b['z']:.1f}) the bank there cannot be climbed -> out at ({ld_[0]:.1f},{ld_[1]:.1f}) by ({v_[0]:.1f},{v_[1]:.1f})")
+    pl["sx_lane"] = True; pl["target"] = v_
+SWIM_LANE_M = 2.0   # [D] s8t440: this near a bend the next leg starts
+# s8t490 SWIMAGAIN. FACTS [V soak 12-21 05:09-05:16, FH_Alpenfestung (1324,941)]: a man was sent to the same exit (1319.5,940.5) five times in 4 minutes, '0 exits excluded' each time: the bank there is too steep, but as soon as he stands on its
+# foot he is no swimmer, his plan goes back to OBJ, he slides back in - so no exit ever 'stalled' and nothing was learned. RULE [D]: back in the water within SWIM_AGAIN_M of where the same exit was given him before, SWIM_AGAIN_N times
+# within SWIM_AGAIN_S = that exit failed: excluded for him and noted for the map (as a stalled one). Switch swimagain
+SWIMAGAIN_ON = _flag("swimagain", True); SWIM_AGAIN_N, SWIM_AGAIN_S, SWIM_AGAIN_M = 2, 150.0, 10.0; swim_again = {}
+def _swim_failed(i, b, land, now):
+    """True when exit 'land' brought man i back into the water here before (SWIMAGAIN)"""
+    c_ = swim_again.get(i)
+    if c_ is None or c_["sol"] != b.get("sol") or now - c_["t"] > SWIM_AGAIN_S or math.hypot(land[0] - c_["land"][0], land[1] - c_["land"][1]) > 2.0 or math.hypot(b["x"] - c_["x"], b["z"] - c_["z"]) > SWIM_AGAIN_M:
+        swim_again[i] = dict(sol=b.get("sol"), t=now, land=(land[0], land[1]), x=b["x"], z=b["z"], n=1); return False
+    if now - c_["t"] < 5.0: return False   # the same try
+    c_["n"] += 1; c_["t"] = now
+    return c_["n"] > SWIM_AGAIN_N
 def _swim_exit(i, b, now, why, bad=(), land=None):
     if not bad: bad = (swim_mem.get(i) or {}).get("bad") or ()   # v59z95
-    if land is None: land = _swim_land(i, b, now, bad)
+    if land is None:
+        land = _swim_land(i, b, now, bad)
+        if SWIMAGAIN_ON and land is not None and "escape" not in why and _swim_failed(i, b, land, now):   # s8t490 SWIMAGAIN
+            m_ = swim_mem.setdefault(i, dict(bad=[], o=(b["x"], b["z"]), t=now)); m_["t"] = now; bad = m_["bad"] = (list(m_["bad"]) + [land])[-12:]; ctx.inc("swim_again")
+            try: NAV.note_exit(land[0], land[1], False)
+            except Exception: ctx.inc("swim_note_exc")
+            if ctx.rn("swim_again") <= 40: ctx.log(f"SWIMAGAIN bot{i} at ({b['x']:.1f},{b['z']:.1f}) back in the water {swim_again[i]['n'] - 1} times at the exit ({land[0]:.1f},{land[1]:.1f}) - that bank cannot be climbed, another one")
+            swim_again.pop(i, None); land = _swim_land(i, b, now, bad)
     if land is None: ctx.inc("swim_exit_noland"); return None
     p_ = ctx.plan[i] = dict(state="MOVE", target=_swim_target(b, land), land=land, t0=now, why=f"swim exit: {why}", swim_exit=True, bad=list(bad), prog=[now, b["x"], b["z"]])
-    ctx.inc("swim_exit_plan"); _swim_aim(i, b, p_)   # v59z225: an exit in the water climbs out where the building map shows a way up (CLIMB POINTS)
+    ctx.inc("swim_exit_plan"); _swim_aim(i, b, p_); _swim_lane(i, b, p_)   # s8t440: round a wall; v59z225: an exit in the water climbs out where the building map shows a way up (CLIMB POINTS)
     xn_ = sum(len(q_) for q_ in _swim_xmem_add(i, now, b["x"], b["z"], bad)) if SWIM_XMEM else 0   # s8t361 SWIMEXITMEM: the remembered stalls the land search left out too (review: not those already in bad)
     if ctx.stats.get("swim_log", 0) < 120: ctx.inc("swim_log"); ctx.log(f"SWIM bot{i} at ({b['x']:.1f},{b['z']:.1f}) {why} -> land ({land[0]:.1f},{land[1]:.1f}) {math.hypot(land[0] - b['x'], land[1] - b['z']):.0f} m, {len(bad)} exits excluded" + (f" (+ {xn_} remembered stalls)" if xn_ else ""))
     return p_
@@ -3253,12 +3681,30 @@ def _swim_route_on_deck(b):
     if k is not None and k in NAV.deck: ctx.inc("swim_rim_deck"); return True
     return False
 
+def _trail_step(i, b, pl, now, swims):
+    """s8t436 FOLLOWSWIM (rule at cmdsupport.FOLLOWSWIM_ON): a follower goes along the player's own footsteps while a swum stretch lies ahead -> True = driven this tick"""
+    g_ = commander.trail_goal(i, b, now, swims) if commander is not None and hasattr(commander, "trail_goal") and not (pl and (pl.get("state") == "BOARD" or pl.get("climb") or pl.get("bld"))) else None
+    if g_ is not None and swims and pl and pl.get("swim_exit") and "deep water" in str(pl.get("why")): g_ = None   # the water hurts soon (hazards.py): out first
+    if g_ is None:
+        if pl and pl.get("trail"): release(i); ctx.plan.pop(i, None)
+        return False
+    if not (pl and pl.get("trail")):
+        if pl: release(i)
+        pl = ctx.plan[i] = dict(state="MOVE", target=g_[:2], t0=now, why="follows the player through the water", trail=True); swim_prog.pop(i, None); ctx.inc("follow_swim")
+        if ctx.rn("follow_swim") <= 60: ctx.log(f"FOLLOWSWIM bot{i} at ({b['x']:.0f},{b['z']:.0f}) {'swims' if swims else 'goes'} after the player -> ({g_[0]:.0f},{g_[1]:.0f})")
+    pl["target"] = g_[:2]; pl["t0"] = now; ctx.inc("follow_swim_ticks")
+    if g_[2]: ctx.send(f"ctl {i} 0 0 {CTL_MS}")
+    else: mover.step(i, b, pl, now)
+    return True
 def swim_step(i, b, pl, now):
     ctx.inc("swim_ticks")
     m_ = swim_mem.get(i)
     if m_ is not None:
         if now - m_["t"] > SWIM_MEM_S: swim_mem.pop(i, None); ctx.inc("swim_mem_drop")
         else: m_["t"] = now
+    if _trail_step(i, b, pl, now, True): return   # s8t436 FOLLOWSWIM: in the player's footsteps
+    pl = ctx.plan.get(i)
+    if pl and pl.get("state") in ("OBJ", "OBJHOLD") and pl.get("cp"): swim_cp[i] = (pl["cp"], now)   # s8t440 SWIMSHORE
     sub_ = getattr(getattr(crew, "naval", None), "sub", None) if (CREW_ON and VEH_ON) else None
     if sub_ is not None:   # v59z60 (sim: 28 bots spawned on the subs' decks stood at water level and swam ashore - 0 boarded): a bot on / beside
         # an own empty sub boards it (its deck sits low in the water: the walking code calls such a bot a swimmer) [D]
@@ -3267,6 +3713,7 @@ def swim_step(i, b, pl, now):
     if CREW_ON and VEH_ON and pl and pl.get("state") == "BOARD" and pl.get("shore_craft"):   # v59z160 (sim Mimoyecques s8t244: 24 walks to the island
         # Lcvp went off the quay into the water and the swim rules took them - 0 boarded): a bot swimming to a landing craft it is boarding keeps that plan
         crew.board_step(i, b, pl, now); ctx.inc("swim_shore_board"); return
+    if CREW_ON and VEH_ON and pl and pl.get("state") == "BOARD" and crew.float_board(i, b, pl): crew.board_step(i, b, pl, now); ctx.inc("swim_float_board"); return   # s8t504 FLOATPLANE (rules at crew.FLOATPLANE_ON)
     # v59z27 (USER 2026-11-06: 'if the AI is getting shot, it should head for the nearest land mass instantly so it can engage as soon as
     # possible'): a swimmer in danger (perception.danger: hit, targeted or shot at) drops its plan and swims to the nearest land at once
     if not (pl and pl.get("swim_exit")) and now - swim_dchk.get(i, -1e9) >= SWIM_DANGER_S:
@@ -3281,9 +3728,15 @@ def swim_step(i, b, pl, now):
         # waits for a ride' swam past free craft: swim_board refuses a swim-exit plan): the ride is asked for on the way too
         swim_prog.pop(i, None); ctx.inc("swim_exit_ride"); crew.board_step(i, b, ctx.plan[i], now); return
     if pl and pl.get("swim_exit"):
+        nh_ = getattr(crew, "naval", None) if (CREW_ON and VEH_ON) else None   # s8t466 SWIMHULL (rules at naval.HULL_SWIM_ON): the rules below see the real target
+        if nh_ is not None: nh_.hull_restore(pl)
         if not pl.get("sx_aimed"): _swim_aim(i, b, pl)   # v59z225: plans made elsewhere (hazards.py 55 s exit, pocket.py) aim at the climb point too (CLIMB POINTS)
         if pl.get("sx_via") and math.hypot(pl["target"][0] - b["x"], pl["target"][1] - b["z"]) < SWIM_VIA_M:   # v59z225: at the approach point -> up the climb
             pl["target"] = pl["sx_climb"]; pl["sx_via"] = False; pl["prog"] = [now, b["x"], b["z"]]; ctx.inc("swim_climb_via")
+        if not pl.get("sx_laned") or (pl.get("sx_lane") and math.hypot(pl["target"][0] - b["x"], pl["target"][1] - b["z"]) < SWIM_LANE_M):   # s8t440 SWIMSHORE: plans made elsewhere too; at a bend -> the next leg
+            o_ = pl["target"]; _swim_lane(i, b, pl)
+            if pl["target"] != o_: pl["prog"] = [now, b["x"], b["z"]]
+        if nh_ is not None: nh_.hull_apply(i, b, pl, now)   # s8t466 SWIMHULL: a ship's hull in the way -> steer its next leg
         pr = pl.get("prog") or [now, b["x"], b["z"]]; pl["prog"] = pr
         slow_ = False
         if SWIM_SLOW:   # s8t348: sliding along a hull = moving, yet no nearer (rule at SWIM_SLOW)
@@ -3296,6 +3749,7 @@ def swim_step(i, b, pl, now):
                 pl["dprog"] = [now, dd_, tg_]
         if (math.hypot(b["x"] - pr[1], b["z"] - pr[2]) >= SWIM_STALL_M or getattr(ctx, "frozen", False)) and not slow_: pl["prog"] = [now, b["x"], b["z"]]   # s8t338: + frozen world (no exit marked bad)
         elif slow_ or now - pr[0] > SWIM_STALL_S or math.hypot(pl["target"][0] - b["x"], pl["target"][1] - b["z"]) < 1.0:
+            if nh_ is not None: nh_.hull_restore(pl)   # s8t466 SWIMHULL: a stall is booked on the real exit, never on a hull leg
             if SWIM_ON and not slow_ and now - pr[0] <= SWIM_STALL_S and _swim_on(i, b, pl, now): mover.step(i, b, pl, now); return   # v59z227: at a wet exit point, still swimming - on to the dry land behind it (WET EXIT PUSH-ON)
             m_ = swim_mem.get(i)
             if m_ is None: m_ = swim_mem[i] = dict(bad=[], o=(b["x"], b["z"]), t=now)
@@ -3362,10 +3816,11 @@ def swim_step(i, b, pl, now):
             pl = None
         else: ctx.inc("swim_wet_noland")
     if pl and pl.get("state") in ("OBJ", "OBJHOLD"):
-        sp = swim_prog.get(i)
+        sp = swim_prog.get(i); net_ = swimnet.stalled(ctx, i, b, now)   # s8t498 SWIMNET
+        if net_ and sp is not None: sp = [now - swimnet.NET_S, b["x"], b["z"]]
         if sp is None or math.hypot(b["x"] - sp[1], b["z"] - sp[2]) >= SWIM_STALL_M: swim_prog[i] = [now, b["x"], b["z"]]
         elif now - sp[0] > 2.0 * SWIM_STALL_S:
-            swim_prog.pop(i, None); ctx.inc("swim_obj_stall"); release(i)
+            swim_prog.pop(i, None); ctx.inc("swim_obj_stall"); swim_link(i, b, pl, now); release(i)
             if _swim_exit(i, b, now, f"no progress for {now - sp[0]:.0f} s while travelling ({pl.get('state')}{', slot' if pl.get('slot') else ''}{', ' + str(pl.get('dp_src')) if pl.get('dp_src') else ''})") is not None: return
         objective_step(i, b, ctx.plan.get(i), now); ctx.inc("swim_obj"); return
     if pl: release(i); ctx.plan.pop(i, None); ctx.inc("swim_drop_" + str(pl.get("state")).lower())
@@ -3489,6 +3944,39 @@ def _deck_target(pl):
     # 3-value goal / target is (x, y, z)
     return ((t_[0], t_[2]) if len(t_) >= 3 else (t_[0], t_[1])) if t_ else None
 
+# s8t486 DECKONWARD (USER 2026-12-20 20:31 FH Alpenfestung: men 'running backwards' on the first bridge). FACTS [V bf42brain.log]: 24 'NAV3D botN in' on its
+# deck, most at z 448-449 ('PRE EXIT 70 nodes -> 1 points 19.2 m from (1192.9,29.1,448.8) | (1188.25,29.86,431.50)' = back to the south end), 'out
+# (deckroute)' 0-2 s later at z 442. Cause [V code]: from the middle of the deck the 2D route's next waypoint is already the ground past the north end;
+# _deck_route asked for a building-map node beside that waypoint at the deck's height, found none and gave the man to nav3d, whose nearest exit was
+# behind him. RULE [D] (switch deckonward): on a deck the walking map itself knows (NAV.deck, his feet at its height) the 2D route goes on whenever its
+# next waypoint is in a clear line - the deck's sides are walls on that map, so the line leaves by the end. 0 = as before
+DECKONWARD_ON = _flag("deckonward", True)
+from brainlib import deckrun
+def _deckrun_step(i, b, pl, now, sv_h, sees_enemy):
+    """s8t486 DECKRUN (rules at brainlib/deckrun.py) -> True: this bot runs across a short bridge this tick, nothing else"""
+    if NAV is None or b.get("seated") == 1 or b.get("veh") not in (None, "0x00000000", "0") or i in mg_gun or i in gunuse.walk or i in climb or i in ctx.pending \
+            or (deckrun.at(NAV, b["x"], b["z"], b.get("y")) is None and i not in deckrun.runs):
+        if pl and pl.get("drun"): mv_stop(i); ctx.plan.pop(i, None)
+        return False
+    if NAV.under_deck(b["x"], b["z"], b["y"]) or (getattr(NAV, "water", None) is not None and NAV.swimming(b["x"], b["z"], b["y"])): return False
+    nr_ = None
+    if sees_enemy:
+        o_ = perc._obj(sv_h[0]); nr_ = math.hypot(o_["x"] - b["x"], o_["z"] - b["z"]) if o_ and o_.get("x") is not None else None
+    r = deckrun.decide(i, b, pl, now, NAV, nr_, (ctx.__dict__.get("last_obj") or {}).get(i), ordered=bool(commander is not None and commander.ordered(i, now)), in3d=NAV3D and i in nav3d.st, inc=ctx.inc)
+    if r is None:
+        if pl and pl.get("drun"): mv_stop(i); ctx.plan.pop(i, None)   # across (or an enemy close): the usual rules plan anew from here
+        return False
+    if b.get("pose") in (1, 2): ctx.set_pose(i, "stand"); ctx.inc("deckrun_stand")
+    if NAV3D and i in nav3d.st: nav3d.leave(i, now, "deckrun")
+    if _deckedge_step(i, b, now): _driven(i); return True
+    if r == "OBJ": objective_step(i, b, pl, now); return True
+    if not (pl and pl.get("drun")):
+        ctx.inc("deckrun_from_" + str((pl or {}).get("state") or "none").lower())
+        if ctx.rn("deckrun_log") < 60: ctx.inc("deckrun_log"); ctx.log(f"DECKRUN bot{i} ({(pl or {}).get('state')}) at ({b['x']:.1f},{b['z']:.1f}) on a bridge -> runs on to its end ({r[0]:.0f},{r[1]:.0f})")
+        if pl: ctx.send(f"aim {i} 0 0 0 0"); fighter.stand(i)   # no release(): its STAND_UP_S wait would stop him on the deck
+        pl = ctx.plan[i] = dict(state="MOVE", target=r, t0=now, why="across the bridge", drun=True)
+    pl["target"] = r; mover.step(i, b, pl, now); _driven(i); return True
+
 def _deck_route(i, b, pl, now):
     """v59z90 rule (a) -> True: stay on the 2D route (the deck goes on along it)"""
     if nav3d.pg is None or NAV is None or b.get("terr") is None or b.get("y") is None: return False
@@ -3507,6 +3995,11 @@ def _deck_route(i, b, pl, now):
     c_ = deck_rt.get(i)
     if c_ is not None and now - c_[0] < DECK_ROUTE_S and not in3_: return c_[1]
     ok = False; kc = NAV._k(b["x"], b["z"]); cp_ = pl.get("cp")
+    if DECKONWARD_ON and kc is not None and not NAV.grid[kc] and cp_ in NAV.cps and kc in dk_ and abs(b["y"] - nav3d_mod.FOOT_UP - dk_[kc]) < 1.5:
+        wl0_ = NAV.wlink; w_ = NAV.waypoint(cp_, b["x"], b["z"]); NAV.wlink = wl0_
+        if w_ is not None and math.hypot(w_[0] - b["x"], w_[1] - b["z"]) > 1.0 and NAV._clear(b["x"], b["z"], w_[0], w_[1], 0.0):
+            if in3_: nav3d.leave(i, now, "deckonward")
+            deck_rt[i] = (now, True); ctx.inc("deck_onward"); return True
     if kc is not None and not NAV.grid[kc] and cp_ in NAV.cps:
         G = nav3d.pg; fy = b["y"] - nav3d_mod.FOOT_UP
         if G.nearest(b["x"], fy, b["z"], 1.0, 1.2) is not None:
@@ -3546,6 +4039,7 @@ def deck_guard(i, b, now):
     if not NAV3D or nav3d.pg is None or NAV is None or b.get("terr") is None or b.get("y") is None: return False
     if b.get("seated") == 1 or b.get("veh") not in (None, "0x00000000", "0"): return False   # drivers / passengers (a tank on the bridge)
     pl = ctx.plan.get(i); st = deck_st.get(i)
+    if pl and pl.get("uw"): return False   # s8t474 UNDERWAY: walking a passage under a deck
     # v59z167 (USER 2026-11-22 17:00 test. FACTS [V log]: bot40 at base point _9_7 -> 'BOARD ... Lcvp ... passenger, 79 m' -> 'DECK bot40 BOARD on a deck
     # at (906.0,20.5,1538.9) ... -> entry (901.8,8.7,1555.5)' - the quay wall (Berlin_waterwall_M1) as a deck whose exits include the SEA FLOOR at its
     # foot (water 16.0), 22 m from the craft; then 'PRE no start node' in the water, STILL 20 s, 'decktimeout' after 60 s, 'not entered after 5 tries';
@@ -3565,6 +4059,7 @@ def deck_guard(i, b, now):
         if team not in (1, 2) or agl < DECK_AGL or now < deck_cool.get(i, 0.0): return False
         kc = NAV._k(b["x"], b["z"])
         if kc is None or NAV.grid[kc]: return False
+        if kc in (getattr(NAV, "deck_dry", None) or ()) and abs(fy - NAV.deck.get(kc, -1e9)) < 1.5: ctx.inc("deck_skip_drydeck"); return False   # s8t472 DRYDECK: a bridge the walking map knows - its 2D route is right (bot49 shuttled between this guard's entry and the gorge route)
         s0 = G.nearest(b["x"], fy, b["z"], 1.0, 1.2)
         if s0 is None: return False
         tg = _deck_target(pl)
@@ -3598,6 +4093,7 @@ def deck_guard(i, b, now):
     else: st.pop("no_t", None)
     if r_ in ("DONE", "GROUND"):
         deck_st.pop(i, None); nav3d.leave(i, now, "deck"); deck_cool[i] = now + 3.0; mv_stop(i); ctx.inc("deck_done")
+        _wi509.fresh(pl, gunuse.walk.get(i) if gunuse is not None else None); ctx.inc("deck_fresh")   # s8t509 FRESHDECK (rule in brainlib/wayin.py)
         ctx.log(f"DECK bot{i} off the deck at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) after {now - st['t0']:.1f} s"); return False
     if r_: st["pl"]["target"] = r_; mover.step(i, b, st["pl"], now)
     else: ctx.send(f"ctl {i} 0 0 {CTL_MS}"); mv_stop(i)
@@ -3636,11 +4132,15 @@ def climb_step(i, b, now):
 # stood there with no plan). The box now holds every spawn point (buildnav3 box_ver 2, MAPGEN 10). Safety net for any bot that still ends up
 # outside the box on dry ground (a vehicle left out there, a map built by hand): with no objective it walks straight to the nearest open
 # land cell inside the box [D]; not on a deck / ship (more than OFFMAP_AGL_M above the terrain) and not with its terrain under water.
+# s8t455 OFFMAPWET (FACT [V bf42brain.log 01:53:34-01:58:08]: bot24 stepped off a grounded Lcvp at (723,1296), 0.8 m of water, 54 m outside the walking map, and stood there 4.5 min
+# 'plan None'): a man in water he can stand in walks back too (switch offmapwet)
+OFFMAPWET_ON = _sw.flag("offmapwet", True); OFFMAP_WADE_M = 1.6
 OFFMAP_AGL_M = 2.5
-offmap_t = {}
+offmap_t = {}; offmap_w = {}
+from brainlib import offmap as _offmap
 def _offmap_walk(i, b, now):
     if NAV is None or b.get("terr") is None or b.get("y") is None or NAV._k(b["x"], b["z"]) is not None: return False
-    if b["y"] - b["terr"] > OFFMAP_AGL_M or (NAV.wl is not None and b["terr"] < NAV.wl): return False
+    if b["y"] - b["terr"] > OFFMAP_AGL_M or (NAV.wl is not None and b["terr"] < NAV.wl and not (OFFMAPWET_ON and NAV.wl - b["terr"] <= OFFMAP_WADE_M)): return False   # s8t455 OFFMAPWET
     c_ = offmap_t.get(i)
     if c_ is None or c_[0] != b.get("sol") or now - c_[1] > 10.0:
         land = NAV.box_entry(b["x"], b["z"]); c_ = offmap_t[i] = (b.get("sol"), now, land)
@@ -3649,8 +4149,10 @@ def _offmap_walk(i, b, now):
             ctx.log(f"OFFMAP bot{i} t{hits.team.get(i)} at ({b['x']:.1f},{b['z']:.1f}) outside the walking map -> " + (f"straight to ({land[0]:.1f},{land[1]:.1f}), {math.hypot(land[0] - b['x'], land[1] - b['z']):.0f} m" if land else "no land cell found"))
     land = c_[2]
     if not land: return False
-    err = wrap(math.degrees(math.atan2(land[0] - b["x"], land[1] - b["z"])) - b.get("hd", 0.0))
-    ctx.send(f"ctl {i} 0.00 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS}"); ctx.send(f"mv {i} {land[0]:.2f} {land[1]:.2f} 1 400"); mover._wake(i, b); ctx.inc("offmap_walk_ticks")
+    x_, z_, jp_ = _offmap.way(offmap_w.setdefault(i, {}), b.get("sol"), b["x"], b["z"], land, now)   # s8t498 OFFMAPROUND
+    if jp_: ctx.inc("offmap_round"); ctx.send(f"jump {i} 150")
+    err = wrap(math.degrees(math.atan2(x_ - b["x"], z_ - b["z"])) - b.get("hd", 0.0))
+    ctx.send(f"ctl {i} 0.00 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS}"); ctx.send(f"mv {i} {x_:.2f} {z_:.2f} 1 400"); mover._wake(i, b); ctx.inc("offmap_walk_ticks")
     return True
 
 # v59z91 UNDER A DECK (s8t162: bots on the banks under the Arnhem bridge ramps and in the river under the deck followed the 2D route - which
@@ -3664,11 +4166,170 @@ def _offmap_walk(i, b, now):
 # (UD_KEEP states and link / ladder / air travel excepted, and not while he sees an enemy); (2) an exit he was driven toward for
 # UD_STALL_S without moving UD_STALL_M is excluded and the next nearest land is taken [D]
 UD_KEEP = ("FIGHT", "UNDERFIRE", "BOARD", "STEAL", "REPAIR", "DISARM", "BREACH")   # v59z198: + BREACH
+# s8t457 part 2 PIEROUT (USER 2026-12-17 19:26 round: 'Bots are still getting stuck under the pier, unable to navigate around the structures/unable to get above the pier/onto the pier
+# once they fall below it'). FACTS [V replay_20261217-192643 (scratchpad t458/pier.py), bf42brain logs, the building map, SoldierSpawns.con]: 40 stays of 8 s+ under the Tarawa pier
+# deck in one round, 2009 s in all, up to 183 s; the pier's under-deck space is split by cross-bracing rows no body passes (building-map nodes 'tight' at z ~1015 / 1023 / 1059 / 1067
+# / 1103 / 1111); the Japanese 'pier2' spawn point lies UNDER the deck at (1404.0,60.8,1084.2) beside an HMG; 'SWIM bot61 ... exit (1402.0,1122.0) climbs out at (1403.5,1125.8) (4.7 m
+# on the building map)' - a swim exit's climb-out point under the deck (surface 63.8); 'UNDERDECK bot39 t1 at (1404.0,61.8,1084.2) ... straight out to (1409.5,1133.5), 50 m' - the
+# nearest dry land is the islet past the pier head, 50 m along under the deck through the bracing, while open water lies 5 m to the side. RULES [D] (switch pierout): a swim exit's
+# climb-out node is never one under a deck; a man under a deck whose nearest land is more than UD_SIDE_M away (and no building-map way out was found) leaves sideways - to the
+# nearest cell within UD_SIDE_M that is neither deck nor rim (water he can stand in counts). 0 = as before
+PIEROUT_ON = _sw.flag("pierout", True); UD_SIDE_M = 10.0   # [D]
 UD_STALL_S, UD_STALL_M = 8.0, 2.0
 underdeck_t = {}; underdeck_bad = {}
+# s8t454 UDWAY (USER 2026-12-17 FH Tarawa pic 4: 'bots remain getting stuck beneath the pier, halting their advance'). FACTS [V bf42brain.log + betio_pier_m1]: the straight
+# line 'out' ran into the braces of the pile rows (every 7.3 m; the only gap in the row at z 1118 is x 1403-1404.5, men stood at x 1402.8 / 1404.8 / 1405.7 up to 50 s) - the 2D
+# map knows nothing of what stands under a deck, the building map does (nav3d.pg). RULE [D] (switch udway): the way out is its cheapest path to a ground node
+# with open 2D ground that is no deck / deck tail / deck rim cell; shared by men on the same metre for UDWAY_KEEP_S; none = the straight line as before
+UDWAY_KEEP_S, UDWAY_EXP = 60.0, 9000   # [D]
+ud_ways = {}
+class _UdExits:
+    def __contains__(self, k):
+        x, _, z = nav3d.pg.p(k); c = NAV._k(x, z)
+        return c is not None and not NAV.grid[c] and c not in NAV.deck and c not in NAV.deck_tail and c not in NAV.deck_rim
+def _underdeck_way(b, now):
+    """s8t454 UDWAY -> [(x, z)] from under the deck to open ground by the building map, or None"""
+    pg = getattr(nav3d, "pg", None) if nav3d is not None else None
+    if not _sw.flag("udway", True) or pg is None: return None
+    key = (round(b["x"]), round(b["z"]), round(b["y"])); h = ud_ways.get(key)
+    if h is not None and now - h[0] < UDWAY_KEEP_S: return h[1]
+    s = pg.nearest(b["x"], b["y"] - 1.0, b["z"], rxz=1.0, ry=1.0); p = pg.to_exit(s, max_exp=UDWAY_EXP, exits=_UdExits()) if s is not None else None
+    w = [(q[0], q[2]) for q in (pg.p(k) for k in pg.simplify(p))] if p else None
+    if len(ud_ways) > 400: ud_ways.clear()
+    ud_ways[key] = (now, w); ctx.inc("udway" if w else "udway_none"); return w
+# s8t498 UDROOF. FACT [V BF1918 Broodseinde, two server rounds 12-22; scratch roofchk.py]: 'UNDERDECK bot47 at (962.1,75.3,962.0) under a deck (surface 0.0) -> straight out to (964.0,962.8)' - in a trench. The top of a trench wall
+# is 2.0-2.1 m over its floor and within 1.25 m of the man: taken for a deck's overhang. 30 of 30 logged cases had NO floor over the man (Tarawa's pier: 19 of 25 had); the rule steered 58,807 / 42,301 bot ticks of the two rounds
+# (350 / 287 walks, 191 / 140 of them stalled at the wall), at the places where most men were stuck.
+# RULE [D] (switch udroof): a man / a cover spot is under a deck's overhang only when the floor lies over him (UDROOF_R). Swim exits and the way out keep the wide search. 0 = as before
+UDROOF_ON, UDROOF_R = _sw.flag("udroof", True), 0.3
+_UDC = {}
+def _ud_near(x, z):
+    """a deck cell or a cell of its rim within 2 cells of (x, z). s8t506: 25 look-ups for every man in every loop were 3 % of the brain's work [V SAMPLEPROF Kharkov]; the answer of a cell is kept until the decks change"""
+    rim = getattr(NAV, "deck_rim", None) or set(); key = (id(NAV.deck), len(NAV.deck), len(rim))
+    if _UDC.get("key") != key: _UDC.clear(); _UDC["key"] = key
+    k0 = NAV._k(x, z); r = _UDC.get(k0) if k0 is not None else None
+    if r is None:
+        r = any((lambda k_: k_ is not None and (k_ in NAV.deck or k_ in rim))(NAV._k(x + dx, z + dz)) for dx in (-2, -1, 0, 1, 2) for dz in (-2, -1, 0, 1, 2))
+        if k0 is not None: _UDC[k0] = r
+    return r
+def _ud_roof(x, z, y, r=1.25):
+    """s8t458 PIEROUT: a building-map floor 2-8 m over a man at (x, z) (his body y; None = the water level) within 1.25 m, beside a deck - he would still be under the deck"""
+    G = getattr(nav3d, "pg", None) if nav3d is not None else None
+    if G is None or NAV is None or not getattr(NAV, "deck", None): return False
+    if not _ud_near(x, z): return False   # a deck's floor, not a building's upper floor
+    return _ud_roof_bld(G, x, z, y, r)
+def _ud_roof_bld(G, x, z, y, r=1.25):
+    y0 = (y - 1.0) if y is not None else (getattr(NAV, "wl", None) or 0.0)
+    gi, gj = round(x / G.g), round(z / G.g); rr = int(math.ceil(r / G.g)) if r > 1.0 else int(r / G.g)   # (the Tarawa pier's top has gaps over its pile frames)
+    for di in range(-rr, rr + 1):
+        for dj in range(-rr, rr + 1):
+            for q in G.cell.get((gi + di, gj + dj), ()):
+                if y0 + 2.0 <= G.xyz[3 * q + 1] < y0 + 8.0: return True
+    return False
+# s8t459 UDSPOT (switch udspot; FACT [V bf42brain.log 21:46:35]: 'bot60 WIN to window spot 32637 (1406.5,60.5,1119.5) crouch' - a fight spot of spots.bin in the water
+# UNDER the Betio pier deck, the man walked deeper under it): cover / window spots under a deck (NAV.under_deck, or a floor over them beside a deck: _ud_roof) are
+# never chosen (spots.bad) - checked once per loaded spots file, only near deck / rim / tail cells
+UDSPOT_ON = _sw.flag("udspot", True)
+def _udspot_mark(sp):
+    if not (UDSPOT_ON and PIEROUT_ON) or sp is None or NAV is None or not getattr(NAV, "deck", None): return 0
+    try:
+        blk_ = set()
+        for k_ in list(NAV.deck) + list(getattr(NAV, "deck_rim", ()) or ()) + list(getattr(NAV, "deck_tail", ()) or ()):
+            bx_, bz_ = (k_ % NAV.w) >> 2, (k_ // NAV.w) >> 2; blk_.update((bx_ + a_, bz_ + c_) for a_ in (-1, 0, 1) for c_ in (-1, 0, 1))
+        n_ = 0
+        for k in range(sp.n):
+            x, y, z = sp.p(k); k2_ = NAV._k(x, z)
+            if k2_ is None or ((k2_ % NAV.w) >> 2, (k2_ // NAV.w) >> 2) not in blk_: continue
+            if NAV.under_deck(x, z, y + 1.0) or _ud_roof(x, z, y + 1.0, UDROOF_R if UDROOF_ON else 1.25): sp.bad.add(k); n_ += 1
+        ctx.inc("udspot_bad", n_); ctx.log(f"UDSPOT {n_} cover / window spots under a deck left out")
+        return n_
+    except Exception as e_: ctx.log(f"UDSPOT failed {e_!r}"); return 0
+_udspot_mark(holds.spots if "holds" in globals() else None)
+def _udswim_mark():
+    """s8t459 UDSWIM (rule at nav.UDSWIM_ON): the cells a swim way may not cross nor end in - under a building-map floor 2-8 m over the water within 2 cells
+    of a deck / rim / tail cell (_ud_roof_bld; water, and the dry ground under a pier: offline check, a swimmer west of the Tarawa pier was sent to
+    land at (1408,1076) under its deck), and deck / tail cells UDSWIM_LOW_M or less over the water -> NAV.ud_swim"""
+    if not (getattr(navmod, "UDSWIM_ON", False) and PIEROUT_ON) or NAV is None or not getattr(NAV, "deck", None) or getattr(NAV, "water", None) is None or NAV.wl is None: return 0
+    G = getattr(nav3d, "pg", None) if nav3d is not None else None
+    try:
+        t0_ = time.time(); out = set(); seen = set(); w_, h_ = NAV.w, NAV.h
+        for k_, y_ in NAV.deck.items():
+            if y_ is not None and y_ - NAV.wl <= navmod.UDSWIM_LOW_M: out.add(k_)
+        for k_ in NAV.deck_tail:
+            y_ = NAV.deck.get(k_)
+            if y_ is None or y_ - NAV.wl <= navmod.UDSWIM_LOW_M: out.add(k_)
+        if G is not None:
+            for k_ in list(NAV.deck) + list(getattr(NAV, "deck_rim", ()) or ()) + list(NAV.deck_tail):
+                cx_, cz_ = k_ % w_, k_ // w_
+                for a_ in range(-2, 3):
+                    for c_ in range(-2, 3):
+                        if not (0 <= cx_ + a_ < w_ and 0 <= cz_ + c_ < h_): continue
+                        q_ = (cz_ + c_) * w_ + cx_ + a_
+                        if q_ in seen: continue
+                        seen.add(q_)
+                        if q_ in out or NAV.grid[q_]: continue
+                        if _ud_roof_bld(G, NAV.x0 + q_ % w_ + 0.5, NAV.z0 + q_ // w_ + 0.5, NAV.wl): out.add(q_)   # a swimmer's body y ~ the water level (as UNDERDECK passes it)
+        NAV.ud_swim = out; ctx.inc("udswim_cells", len(out))
+        ctx.log(f"UDSWIM {len(out)} cells under a deck shut for swim ways ({len(seen)} cells beside decks looked at, {time.time() - t0_:.1f} s)")
+        return len(out)
+    except Exception as e_: ctx.log(f"UDSWIM failed {e_!r}"); return 0
+_udswim_mark()
+# s8t460 PIERCAP (USER 2026-12-18: 'Study my cap of the pier with the LVT4 ... I drove up to the point, everyone got out, I hid under the pier whilst I capped
+# the pier'; facts / rules in brainlib/piercap.py; switch piercap): capture spots under a raised deck that carries a point; men below the deck within its
+# radius hold there until the point is theirs (main loop hook before the swim logic); crew.py parks the APC beside the deck and puts everyone out
+PIERCAP_ON = _sw.flag("piercap", True); piercap = None
+if PIERCAP_ON and NAV is not None and NAV3D:
+    try:
+        from brainlib.piercap import PierCap
+        _pc_y = {}
+        try:
+            _pc_vm = json.load(open(os.path.join(HERE, "Maps", LEVEL, "vehicles.json"))).get("cps") or {}
+            for n_, c_ in (NAV.cps or {}).items():
+                m_ = min(_pc_vm.items(), key=lambda q_: math.hypot(q_[1][0] - c_[0], q_[1][2] - c_[1]), default=None)
+                if m_ is not None and math.hypot(m_[1][0] - c_[0], m_[1][2] - c_[1]) <= 5.0: _pc_y[n_] = float(m_[1][1])
+        except (OSError, ValueError, KeyError, TypeError, IndexError): pass
+        piercap = PierCap(ctx, NAV, nav3d, cps, lambda i_: hits.team.get(i_), CAPTURABLE, CP_ONLY, mover, fighter, perc,
+                          lambda i_: release(i_), lambda i_: mv_stop(i_), CTL_MS, ypos=_pc_y)
+        if not piercap.pts: piercap = None   # no point on a raised deck: nothing to do on this map
+        crew.piercap = piercap
+    except Exception as e_: piercap = None; ctx.log(f"PIERCAP failed {e_!r}")
+UD_KEEP = UD_KEEP + ("CAPHOLD",)
+def _ud_side(b, bad=(), rmax=None):
+    """s8t457 PIEROUT -> (x, z) 1 m past the nearest cell within UD_SIDE_M (16 bearings) that is neither a deck nor a rim cell, with no deck floor over it (s8t458) - water a man stands
+    in first, deep water (he swims on from there - swim exits never end under a deck) when there is nothing else; or None"""
+    dk = NAV.deck; rim = getattr(NAV, "deck_rim", None) or set(); best = None; deep = None
+    sd_ = getattr(NAV, "deck_side", None) or (); tl_ = getattr(NAV, "tail_y", None) or ()   # s8t492 UNDERSIDE (rules at navmod.UNDERSIDE_ON)
+    hf_ = _gun_hfn() if tl_ else None; feet_ = b["y"] - 1.0 if b.get("y") is not None else None
+    for a in range(0, 360, 22):
+        sa, ca = math.sin(math.radians(a)), math.cos(math.radians(a)); d = 1.0; low_ = NAV._k(b["x"], b["z"]) in tl_
+        while d <= (UD_SIDE_M if rmax is None else rmax):
+            x, z = b["x"] + sa * d, b["z"] + ca * d; k = NAV._k(x, z)
+            if k is None: break
+            if getattr(navmod, "DECKEND_ON", False) and NAV.grid[k] and k not in rim and k not in sd_: break   # s8t473 DECKEND (rule at navmod.DECKEND_ON): a cell the walking map blocks (a bank) ends the ray - no exit there
+            if k in tl_: low_ = True
+            elif low_ and k not in dk and k not in rim and k not in sd_ and (hf_ is None or feet_ is None or hf_(x, z) > feet_ + navmod.UNDER_STEP_M): break   # s8t492: past the deck's low end lies the bank top, over his head - no way out for a man below [V offline: 227 of 4807 floor points under the Alpenfestung bridge]
+            if k not in dk and k not in rim and k not in sd_ and k not in tl_ and not _ud_roof(x, z, b.get("y")):   # s8t458: and no deck floor over it (the walking map's deck cells are narrower than the deck)
+                p = (round(x + sa, 1), round(z + ca, 1))
+                if p not in bad:
+                    if not NAV.in_water(x, z):
+                        if best is None or d < best[0]: best = (d, p)
+                    elif deep is None or d < deep[0]: deep = (d, p)
+                break
+            d += 1.0
+    return best[1] if best is not None else (deep[1] if deep is not None else None)
+def _ud_dry(x, z):
+    """under a bridge over a dry drop: one of its deck cells (s8t472 deck_dry), or (s8t492 UNDERSIDE) a rim / side / tail cell within 4 cells of one"""
+    k = NAV._k(x, z); dry = getattr(NAV, "deck_dry", None) or ()
+    if k is None or not dry: return False
+    if k in dry: return True
+    if not getattr(navmod, "UNDERSIDE_ON", False) or not (k in (getattr(NAV, "tail_y", None) or ()) or k in (getattr(NAV, "deck_side", None) or ()) or k in (getattr(NAV, "deck_rim", None) or ())): return False
+    return any(k + dz * NAV.w + dx in dry for dz in range(-4, 5) for dx in range(-4, 5))
 def _underdeck_walk(i, b, now):
-    if NAV is None or not getattr(NAV, "deck", None) or b.get("y") is None or not NAV.under_deck(b["x"], b["z"], b["y"]): return False
-    if getattr(NAV, "water", None) is None or NAV.swimming(b["x"], b["z"], b["y"]): return False   # in the water: the swim logic (its exits skip deck cells)
+    if NAV is None or not getattr(NAV, "deck", None) or b.get("y") is None: return False
+    if (ctx.plan.get(i) or {}).get("uw"): return False   # s8t474 UNDERWAY: on his way through a passage under the deck
+    if not NAV.under_deck(b["x"], b["z"], b["y"]) and not (PIEROUT_ON and _ud_roof(b["x"], b["z"], b["y"], UDROOF_R if UDROOF_ON else 1.25)): return False   # s8t498 UDROOF; s8t458: or under the deck's overhang (cells the walking map has as water)
+    dry_ = _ud_dry(b["x"], b["z"])   # s8t472 DRYDECK (rule at navmod.DRYDECK_ON): under a bridge over a dry drop
+    if (getattr(NAV, "water", None) is None and not dry_) or (getattr(NAV, "water", None) is not None and NAV.swimming(b["x"], b["z"], b["y"])): return False   # in the water: the swim logic (its exits skip deck cells)
     c_ = underdeck_t.get(i)
     if c_ is not None and c_[0] != b.get("sol"): c_ = None; underdeck_bad.pop(i, None)
     if c_ is None or now - c_[1] > 10.0:
@@ -3676,15 +4337,98 @@ def _underdeck_walk(i, b, now):
         if c_ is not None and c_[2] and c_[5] - c_[1] >= UD_STALL_S and now - c_[5] < 2.0 and math.hypot(b["x"] - c_[3], b["z"] - c_[4]) < UD_STALL_M:
             bad = underdeck_bad[i] = (bad + [c_[2]])[-8:]; ctx.inc("underdeck_walk_stall")
         elif c_ is None or now - c_[5] > 30.0: underdeck_bad.pop(i, None); bad = []
-        land = NAV.nearest_land(b["x"], b["z"], exclude=bad); c_ = underdeck_t[i] = [b.get("sol"), now, land, b["x"], b["z"], now]; ctx.inc("underdeck_walk_start" if land else "underdeck_walk_noland")
+        wa_ = getattr(navmod, "SWIMTRAP_ON", False) and not dry_ and NAV.near_water(b["x"], b["z"])   # s8t473 SWIMTRAP (rule at navmod.SWIMTRAP_ON): at the water's edge under a deck - the land the water leads to [V bot59: the bank top 8 m up]
+        land = None if dry_ else NAV.nearest_land(b["x"], b["z"], exclude=bad, learned=wa_, far=wa_)   # s8t472 DRYDECK: on dry ground every cell is land - out sideways
+        if PIEROUT_ON and (land is None or math.hypot(land[0] - b["x"], land[1] - b["z"]) > UD_SIDE_M):   # s8t457 PIEROUT (rule at PIEROUT_ON): out sideways
+            sd_ = _ud_side(b, bad)
+            if sd_ is None and dry_ and getattr(navmod, "UNDERSIDE_ON", False): sd_ = _ud_side(b, bad, rmax=2 * UD_SIDE_M); ctx.inc("underdeck_side_far" if sd_ is not None else "underdeck_side_none")   # s8t492: deep in a corner beside a foundation [V (1248,1120)]
+            if sd_ is not None: land = sd_; ctx.inc("underdeck_side")
+        c_ = underdeck_t[i] = [b.get("sol"), now, land, b["x"], b["z"], now]; ctx.inc("underdeck_walk_start" if land else "underdeck_walk_noland")
         if ctx.stats.get("underdeck_walk_start", 0) + ctx.stats.get("underdeck_walk_noland", 0) <= 30:
             ctx.log(f"UNDERDECK bot{i} t{hits.team.get(i)} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) under a deck (surface {NAV.deck.get(NAV._k(b['x'], b['z']), 0):.1f}) -> "
                     + (f"straight out to ({land[0]:.1f},{land[1]:.1f}), {math.hypot(land[0] - b['x'], land[1] - b['z']):.0f} m" if land else "no land cell found") + (f", {len(bad)} exits excluded" if bad else ""))
     land = c_[2]; c_[5] = now
+    if len(c_) < 7:   # s8t454 UDWAY: found once per start of the walk
+        try: w_ = _underdeck_way(b, now)
+        except Exception as e_: w_ = None; ctx.inc("udway_exc"); (ctx.stats["udway_exc"] <= 3) and ctx.log(f"UDWAY failed {e_!r}")
+        c_.append(list(w_[1:]) if w_ and len(w_) > 1 and w_[-1] not in (underdeck_bad.get(i) or []) else None)
+        if c_[6] and PIEROUT_ON:   # s8t458 PIEROUT: the building map's way out ends at its zone's edge - under the deck's rim (a cell the walking map shuts); one step on beyond it
+            o_ = _ud_side(dict(x=c_[6][-1][0], z=c_[6][-1][1]), rmax=4.0)
+            if o_ is not None: c_[6].append(o_); ctx.inc("udway_step_out")
+        if c_[6] and getattr(navmod, "SWIMTRAP_ON", False):   # s8t473 SWIMTRAP: a way out that ends at a bank the walking map shuts / on a deck's end is none [V bot59 UDWAY -> (1199.0,460.8), a blocked bank cell]
+            ke_ = NAV._k(c_[6][-1][0], c_[6][-1][1])
+            if ke_ is None or (NAV.grid[ke_] and ke_ not in (getattr(NAV, "deck_rim", None) or ()) and ke_ not in (getattr(NAV, "deck_side", None) or ())) or ke_ in NAV.deck_tail or NAV.deck_end_land(ke_): c_[6] = None; ctx.inc("udway_dead_end")
+        if legsight.LIPBACK_ON:   # s8t493 LIPBACK (rules in legsight.py): back up the bank he came down, not on down into the gorge
+            try: up_ = legsight.back_up(NAV, _gun_hfn(), b, c_[6][-1] if c_[6] else c_[2], underdeck_bad.get(i) or ())
+            except Exception as e_: up_ = None; ctx.inc("lipback_exc"); (ctx.stats["lipback_exc"] <= 3) and ctx.log(f"LIPBACK failed {e_!r}")
+            if up_ is not None:
+                c_[6] = None; c_[2] = up_; ctx.inc("lipback")
+                if ctx.rn("lipback") <= 40: ctx.log(f"LIPBACK bot{i} t{hits.team.get(i)} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}): back up the bank to ({up_[0]:.1f},{up_[1]:.1f}), {math.hypot(up_[0] - b['x'], up_[1] - b['z']):.0f} m")
+        land = c_[2]
+        if c_[6]: c_[2] = c_[6][-1]; land = c_[2]; (ctx.rn("udway") <= 25) and ctx.log(f"UDWAY bot{i} at ({b['x']:.1f},{b['z']:.1f}): out from under the deck by {[(round(q[0], 1), round(q[1], 1)) for q in c_[6]][:6]}")
+    if c_[6]:
+        while len(c_[6]) > 1 and math.hypot(c_[6][0][0] - b["x"], c_[6][0][1] - b["z"]) < 0.7: c_[6].pop(0)
+        land = c_[6][0]
     if not land: return False
     err = wrap(math.degrees(math.atan2(land[0] - b["x"], land[1] - b["z"])) - b.get("hd", 0.0))
     ctx.send(f"ctl {i} 0.00 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS}"); ctx.send(f"mv {i} {land[0]:.2f} {land[1]:.2f} 1 400"); mover._wake(i, b); ctx.inc("underdeck_walk_ticks")
     return True
+
+# s8t506 DECKGO. FACTS [V Broodseinde server round 03:28, counter deckedge_ticks (in no log line before the COUNTERS line)]: 10550 ticks of 'back onto the deck' in seven minutes, 13 men; at (960,990) four men turned on the spot for 346 s
+# together (381 s in the round before): they stood on a trench's duck boards (feet 76.2) and their way led off them onto the trench's parapet, floor 76.0-76.4 on the building map - but the terrain below the parapet is the trench's slope
+# (74-75), so the rule took them for men about to drop and fetched them back each time they reached the edge. RULES [D] (switch deckgo): (1) nobody is fetched back when the way to his next point (its first DG_LOOK_M metres) has a floor at his
+# feet's height (building map or terrain, DG_DY_M); (2) after DG_TRIES fetches within DG_WIN_S at one place he is let go for DG_FREE_S - an order that never lasts helps nobody. 0 = as before
+DECKGO_ON = _flag("deckgo", True)
+DG_LOOK_M, DG_DY_M, DG_TRIES, DG_WIN_S, DG_FREE_S, DG_R = 3.0, 0.8, 4, 30.0, 15.0, 4.0
+dg_ep = {}   # bot -> [x, z, fetches, first, last tick, free until]
+def _deck_level_way(b, t):
+    if not t or t == "GROUND" or b.get("y") is None: return False
+    try: d = math.hypot(t[0] - b["x"], t[1] - b["z"]); fy = b["y"] - 1.0
+    except (TypeError, IndexError): return False
+    if d < 0.3 or d > 40.0: return False
+    pg_ = nav3d.pg if NAV3D else None; n = max(1, int(min(d, DG_LOOK_M) / 0.5))
+    for s in range(1, n + 1):
+        x = b["x"] + (t[0] - b["x"]) * s * 0.5 / d; z = b["z"] + (t[1] - b["z"]) * s * 0.5 / d
+        h_ = crew.vn.height(x, z) if crew.vn is not None else -1e9
+        if h_ >= fy - DG_DY_M: continue   # the terrain itself
+        if pg_ is None or pg_.nearest(x, fy, z, 0.6, DG_DY_M) is None: return False
+    return True
+def _deck_again(i, b, now):
+    e = dg_ep.get(i)
+    if e is None or now - e[3] > DG_WIN_S or math.hypot(e[0] - b["x"], e[1] - b["z"]) > DG_R:
+        if e is not None and now < e[5] and math.hypot(e[0] - b["x"], e[1] - b["z"]) <= DG_R: return True
+        dg_ep[i] = [b["x"], b["z"], 1, now, now, 0.0]; return False
+    if now < e[5]: return True
+    if now - e[4] > 0.7: e[2] += 1   # a new fetch, not the next tick of this one
+    e[4] = now
+    if e[2] > DG_TRIES: e[5] = now + DG_FREE_S; e[2] = 0; e[3] = now; return True
+    return False
+DE_STATES = ("OBJ", "MOVE", "HUNT", "VHUNT")   # s8t454 DECKEDGE (rules at nav.DECKTAIL_ON): plans that walk on
+def _deckedge_step(i, b, now):
+    """s8t454: a man at a deck's height on the rim cell beside it steps back onto the deck before he walks on"""
+    q = NAV.deck_step(b["x"], b["z"], b.get("y"), b.get("terr")) if NAV is not None and getattr(NAV, "deck_rim", None) else None
+    if q is None or (ctx.plan.get(i) or {}).get("uw"): return False   # s8t474 UNDERWAY: not on a passage walk under the deck
+    if DECKGO_ON and _deck_level_way(b, (ctx.plan.get(i) or {}).get("target")): ctx.inc("deckedge_level_way"); return False   # s8t506 DECKGO
+    if DECKGO_ON and _deck_again(i, b, now): ctx.inc("deckedge_let_go"); return False
+    err = wrap(math.degrees(math.atan2(q[0] - b["x"], q[1] - b["z"])) - b.get("hd", 0.0))
+    ctx.send(f"ctl {i} 0.00 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS}"); ctx.send(f"mv {i} {q[0]:.2f} {q[1]:.2f} 1 400"); mover._wake(i, b); ctx.inc("deckedge_ticks")
+    if ctx.rn("deckedge_ticks") <= 1 or now - deckedge_t.get(i, -1e9) > 10.0: ctx.log(f"DECKEDGE bot{i} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}) beside a deck -> back onto it at ({q[0]:.1f},{q[1]:.1f})")
+    deckedge_t[i] = now; return True
+deckedge_t = {}
+try: from brainlib.ferry import LCXLCT_ON   # s8t457
+except Exception: LCXLCT_ON = False
+def _lct_off(i, b, now):
+    """s8t455 LCTWALK (rules at naval.LCTWALK_ON): a man on the deck of a landed tank landing craft with nothing to board there walks off over its bow"""
+    nv = crew.naval
+    if nv is None or not getattr(nv, "lctwalk", False): return False
+    r = nv.craft_off(i, b, now, wait=True)
+    if r is None or r[0] in ("fail", "use"): return False
+    st_ = (ctx.plan.get(i) or {}).get("state")
+    if CREW_ON and VEH_ON and (st_ in (None, "OBJ", "HOLD") or (LCXLCT_ON and st_ in DE_STATES)) and crew.want_board(i, b, ctx.plan.get(i), now, ab.controlled): ctx.inc("lctoff_board"); return True   # a tank stands there (again)
+    if r[0] == "hold": ctx.send(f"ctl {i} 0.00 0.000 {CTL_MS}"); return True
+    if r[0] == "climb": nv.climb_step(i, b, r[1]); mover._wake(i, b); return True
+    q = r[1]; err = wrap(math.degrees(math.atan2(q[0] - b["x"], q[1] - b["z"])) - b.get("hd", 0.0))
+    ctx.send(f"ctl {i} 0.00 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS}"); ctx.send(f"mv {i} {q[0]:.2f} {q[1]:.2f} 1 400"); mover._wake(i, b); return True
 
 # v59z207 BUNKER ROUTE SPREAD (USER 2026-11-29 Omaha test 13:56: 'Allied bots only seemed to go up one of the bunkers (left bunker) when attacking the
 # inland points, despite the other bunker being the safer route'). FACTS [V replay_20261129-135637 (session scratchpad rep_beachx.py, rep_stairs.py),
@@ -3870,6 +4614,76 @@ def _lr_pick(i, b, pl, now):
         ctx.inc("lr_log")
         ctx.log(f"LINKROUTE bot{i} t{team} {pl['cp']} from ({b['x']:.0f},{b['z']:.0f}): " + ", ".join(f"({c_[1][2]:.0f},{c_[1][3]:.0f}) {c_[1][0]:.0f} m load {c_[2]} lost {c_[3]}" for c_ in cand)
                 + f" -> ({q[2]:.0f},{q[3]:.0f}){' INSTEAD of its route via (%.0f,%.0f)' % (own[2], own[3]) if other else ' (its route)'}")
+
+# s8t474 UNDERWAY (rules at brainlib/nav.py UNDERWAY_ON; switch underway): a route through a passage under a deck (NAV.under_li) - he walks to its
+# start cell, then straight to its other end on foot (pl 'uw'); the under-deck walk-out, deck guard and DECKEDGE leave him alone meanwhile. Through ->
+# the passage is known good (link_rec); timeout / out of use -> link_failed as a building link. [D] values.
+UW_START_M, UW_ARRIVE_M, UW_T0_S, UW_S_PER_M = 2.0, 1.5, 6.0, 1.0
+def _uw_step(i, b, pl, now):
+    """s8t474 UNDERWAY: -> True while the passage walk drives him this tick"""
+    u = pl["uw"]; gx_, gz_ = u["g"]
+    if math.hypot(gx_ - b["x"], gz_ - b["z"]) < UW_ARRIVE_M:
+        pl.pop("uw", None); pl.pop("blocked", None); ctx.inc("uw_done"); link_rec.setdefault(u["li"], {"ok": -1e9, "bad": [], "off": None}).update(ok=now, bad=[])
+        if ctx.rn("uwlog") < 60: ctx.inc("uwlog"); ctx.log(f"UNDERWAY bot{i} through passage {u['li']} under the deck in {now - u['t0']:.1f} s at ({b['x']:.1f},{b['z']:.1f})")
+        return False
+    if now - u["t0"] > u["tmax"] or u["li"] in NAV.link_bad:
+        why_ = "out of use" if u["li"] in NAV.link_bad else "timeout"; pl.pop("uw", None); ctx.inc("uw_fail")
+        if why_ == "timeout": link_failed(u["li"], i, why_, now)
+        if ctx.rn("uwlog") < 60: ctx.inc("uwlog"); ctx.log(f"UNDERWAY bot{i} passage {u['li']} {why_} after {now - u['t0']:.1f} s at ({b['x']:.1f},{b.get('y') or 0:.1f},{b['z']:.1f}), {math.hypot(gx_ - b['x'], gz_ - b['z']):.1f} m short of ({gx_:.1f},{gz_:.1f})")
+        return False
+    pl["target"] = (gx_, gz_); pl.pop("wp2d_pts", None); pl["br"] = "underway"; mover.step(i, b, pl, now); ctx.inc("uw_ticks"); return True
+
+VBR_NEAR_M, VBR_S = 12.0, 6.0   # [D]
+def _own_floor(i, b, pl, now, li_, ca_, cb_):
+    """s8t509 OWNFLOOR (rules in brainlib/ownfloor.py): he stands at passage li_'s start cell ca_ on another floor -> True: a building walk on his own floor has begun"""
+    if math.hypot(NAV.x0 + ca_ % NAV.w + 0.5 - b["x"], NAV.z0 + ca_ // NAV.w + 0.5 - b["z"]) >= BLD_START_M or not own_floor.refused(i, ca_, now): return False
+    f = NAV.field.get(pl.get("cp")); fl_ = b["y"] - nav3d_mod.FOOT_UP; tm_ = hits.team.get(i); G = nav3d.pg
+    if f is None: return False
+    L_ = NAV.links[li_]; key_ = (tm_, pl.get("cp"))
+    try: r = own_floor.way(G, NAV, f, b["x"], fl_, b["z"], ca_, cb_, L_[4] if L_[0] == ca_ else L_[3], nav3d.blk(tm_), key_, now)
+    except Exception as e_:
+        ctx.inc("ofl_exc"); r = None
+        if ctx.stats["ofl_exc"] <= 3: ctx.log(f"OWNFLOOR failed {e_!r}")
+    if r is None:
+        n_ = 0
+        for o_, c_, l_ in NAV.ladj.get(ca_, ()):
+            q_ = NAV.links[l_]
+            if l_ not in NAV.link_bad and abs(fl_ - G.p(q_[3] if q_[0] == ca_ else q_[4])[1]) >= LINK_FLOOR_M: n_ += 1 if link_failed(l_, i, "starts on another floor", now) else 0
+        ctx.inc("ofl_none")
+        if ctx.stats["ofl_none"] <= 30: ctx.log(f"OWNFLOOR bot{i} {pl.get('cp')} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}): passage {li_} starts on another floor, no way from his - {n_} passages of this cell out of use")
+        return False
+    g_ = G.p(r["node"]); pl["bld"] = dict(li=li_, goal=(g_[0], g_[1], g_[2]), a=None, t0=now, tmax=BLD_T0_S + BLD_S_PER_M * r["L"], up=False, cb=r["cell"], own=(key_, ca_, cb_, round(fl_)))
+    pl["bw"] = {"phase": "3d"}; bld_active[i] = (li_, now, pl, b["x"], b["z"]); ctx.inc("ofl_" + r["kind"])
+    if ctx.rn("ofllog") < 60: ctx.inc("ofllog"); ctx.log(f"OWNFLOOR bot{i} {pl.get('cp')} at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}): passage {li_} starts on another floor -> {'down to its end' if r['kind'] == 'link' else 'on his floor'} ({g_[0]:.1f},{g_[1]:.1f},{g_[2]:.1f}) {r['L']:.0f} m")
+    return True
+def _link_enter(i, b, pl, now, li_, ca_, cb_):
+    """v49a: the building walker takes link li_ from cell ca_ to cell cb_ when the bot stands at ca_ (s8t506: a function, the flank lanes use it too) -> True"""
+    L_ = NAV.links[li_]
+    an0_ = nav3d.pg.p(L_[3] if L_[0] == ca_ else L_[4]); fl_ok_ = not CLIMB_KEEP or b.get("y") is None or abs(b["y"] - nav3d_mod.FOOT_UP - an0_[1]) < LINK_FLOOR_M   # v59z220: from the link's own floor only
+    if not fl_ok_:
+        ctx.inc("bld_other_floor")
+        if own_floor is not None and _own_floor(i, b, pl, now, li_, ca_, cb_): return True   # s8t509 OWNFLOOR
+    if fl_ok_ and math.hypot(NAV.x0 + ca_ % NAV.w + 0.5 - b["x"], NAV.z0 + ca_ // NAV.w + 0.5 - b["z"]) < BLD_START_M:
+        gn_ = L_[4] if L_[0] == ca_ else L_[3]; gp_ = nav3d.pg.p(gn_); an_ = an0_
+        rec_ = [t_ for t_ in bld_recent.get((i, li_), []) if now - t_ < BLD_LOOP_S] + [now]; bld_recent[(i, li_)] = rec_
+        if len(rec_) >= BLD_LOOP_N:   # v49m: the same bot entered this link BLD_LOOP_N times in BLD_LOOP_S (re-planned at the door) -> link off
+            if link_failed(li_, i, f"entered it {len(rec_)}x in {BLD_LOOP_S:.0f} s", now): ctx.inc("bld_loop_bad"); ctx.log(f"BLD link {li_} disabled: bot{i} entered it {len(rec_)}x in {BLD_LOOP_S:.0f} s") if ctx.stats["bld_loop_bad"] <= 30 else None
+            bld_recent[(i, li_)] = []
+        pl["bld"] = dict(li=li_, goal=(gp_[0], gp_[1], gp_[2]), a=(an_[0], an_[1], an_[2]), t0=now, tmax=BLD_T0_S + BLD_S_PER_M * NAV.link_slow.get(li_, L_[2]) / 10.0, up=L_[5], cb=cb_, ca=ca_, at=(b["x"], b["z"]))
+        pl["bw"] = {"phase": "3d"}; ctx.inc("bld_start"); ctx.inc("bld_start_up" if L_[5] else "bld_start_ground")   # straight to the building walker
+        bld_active[i] = (li_, now, pl, b["x"], b["z"])   # v49l
+        if ctx.rn("bldlog") < 80: ctx.inc("bldlog"); ctx.log(f"BLD bot{i} enters link {li_} ({L_[2] / 10:.0f} m{' upstairs' if L_[5] else ''}) at ({b['x']:.1f},{b['z']:.1f}) -> ({gp_[0]:.1f},{gp_[1]:.1f},{gp_[2]:.1f})")
+        return True
+    return False
+
+def _via_bridge(i, b, pl, now):
+    """s8t506 BRIDGELANE (rules in lanes.py): at the end of his flank path stands the bridge (a link) - on to it; the rest of the way is planned on the far side -> True while it drives him"""
+    li_, ca_, cb_ = pl["via_br"]; ax_, az_ = NAV.x0 + ca_ % NAV.w + 0.5, NAV.z0 + ca_ // NAV.w + 0.5; d_ = math.hypot(ax_ - b["x"], az_ - b["z"]); t_ = pl.setdefault("vbr_t", now)
+    if li_ not in NAV.link_bad and d_ >= BLD_START_M and d_ < VBR_NEAR_M and now - t_ < VBR_S: pl["target"] = (ax_, az_); pl.pop("wp2d_pts", None); pl["br"] = "vbridge"; mover.step(i, b, pl, now); return True
+    pl["via_br"] = None; pl["via_path"] = None; pl.pop("vbr_t", None); pl.pop("via_st", None)
+    if li_ not in NAV.link_bad and d_ < BLD_START_M and BLD_ROUTES and nav3d.pg is not None and _link_enter(i, b, pl, now, li_, ca_, cb_):
+        pl["via_t"] = pl["bld"]["t0"] + pl["bld"]["tmax"] + 10.0 + 0.6 * math.hypot(pl["via"][0] - b["x"], pl["via"][1] - b["z"]); ctx.inc("lane_bridge_enter"); return True
+    pl["via_nobr"] = True; ctx.inc("lane_bridge_drop"); return False
 
 def _lr_walk(i, b, pl, now):
     """v59z207: walk to the chosen passage's entry -> True while walking there this tick; at the entry the link's building walk is forced (lr_force)"""
@@ -4069,6 +4883,9 @@ def _dp_beyond(i, b, cp, dp, now):
                 cur = best
     dpb_cache[i] = (now, b["x"], b["z"], dp[0], dp[1], r_); ctx.inc("dp_beyond" if r_ else "dp_straight"); return r_
 obj_stepped = set()   # v59z180: bots objective_step ran for in this tick (the end-of-tick sweeps skip them - see tick)
+def _driven(i):
+    """s8t481 SWEEPSKIP (rule at SWEEPSKIP_ON): bot i got its move this tick from a step that bypasses objective_step - no sweep re-drive"""
+    if SWEEPSKIP_ON: obj_stepped.add(i); ctx.inc("obj_sweep_driven")
 def objective_step(i, b, pl, now):
     obj_stepped.add(i)
     posedbg(i, b, pl, now, "tick")
@@ -4078,6 +4895,8 @@ def objective_step(i, b, pl, now):
         pl["od_chk"] = now; q_ = _def_pos(i, now); hw_ = hold_wet.get(i)
         if q_ is not None and str(q_[4]).startswith("ORDER") and math.hypot(q_[0] - b["x"], q_[1] - b["z"]) < ORDER_DIRECT_M and not (hw_ and now - hw_[2] < HOLD_WET_S and math.hypot(q_[0] - hw_[0], q_[1] - hw_[1]) <= HOLD_WET_M):
             release(i); ctx.plan.pop(i, None); pl = None; ctx.inc("obj_order_turn")
+    if _trail_step(i, b, pl, now, False): return   # s8t436 FOLLOWSWIM
+    pl = ctx.plan.get(i) if pl and pl.get("trail") else pl
     if CREW_ON and VEH_ON and crew.wet_hold(i, b, pl, now): return   # v59z162 WETHOLD: no swimming a sea crossing while the team has boats / transport planes
     if i in goto_bots and hits.team.get(i) in (1, 2):   # v47b test mode: whatever the objective state
         if not pl or pl.get("state") != "OBJ":
@@ -4124,7 +4943,7 @@ def objective_step(i, b, pl, now):
                 pl["via"] = lm[2]; pl["via_t"] = now + 10.0 + 0.6 * math.hypot(lm[2][0] - b["x"], lm[2][1] - b["z"])
                 fm_ = flank_meta.get(i)   # v48z11: the kept flank's bookkeeping for flank_decide / arrival bearing
                 if fm_ and fm_[0] == pk[1]: pl["lane_brg"], pl["via_ang"], pl["via_len0"] = fm_[1], fm_[2], fm_[3]
-        elif LANES and hits.team.get(i) in (1, 2) and commander is not None and not _cmdmod.SQUAD_LOOSE and (lambda L_: L_ is not None and L_ != i and lane_mem.get(L_) and lane_mem[L_][0] == pk[1] and now - lane_mem[L_][3] < LANE_KEEP_S)(commander.leader_of(i)):
+        elif LANES and hits.team.get(i) in (1, 2) and commander is not None and not _cmdmod.SQUAD_LOOSE and not _cmdround(i, b, pk[1]) and (lambda L_: L_ is not None and L_ != i and lane_mem.get(L_) and lane_mem[L_][0] == pk[1] and now - lane_mem[L_][3] < LANE_KEEP_S)(commander.leader_of(i)):
             # v59z38: a squad member takes its leader's lane and flank point (one route per squad)
             lm_ = lane_mem[commander.leader_of(i)]; pl["lane"] = lm_[1]; ctx.inc("lane_squad")
             lane_mem[i] = [pk[1], lm_[1], lm_[2], now, False]
@@ -4134,7 +4953,7 @@ def objective_step(i, b, pl, now):
             lane_mem[i] = [pk[1], ln, via, now, False]
             if ln == "main" and "pending" in info: pl["lane_retry"] = now + LANE_RETRY_S; lane_mem.pop(i, None)   # v48z8: flank fields still being built
             if via:
-                pl["via"] = via; pl["via_path"] = lanes.paths.pop(i, None); pl["via_t"] = now + 10.0 + 0.6 * _plen(b, pl.get("via_path"), via)   # DESIGN deadline; v48z9 path length
+                pl["via"] = via; pl["via_path"] = lanes.paths.pop(i, None); pl["via_br"] = lanes.bridge.pop(i, None); pl["via_t"] = now + 10.0 + 0.6 * _plen(b, pl.get("via_path"), via)   # DESIGN deadline; v48z9 path length
                 pl["via_len0"] = _plen(b, pl.get("via_path"), via); pl["via_ang"] = lanes.meta.get(i, (0.0, 0.0))[1]; pl["lane_brg"] = lanes.meta.get(i, (None, 0))[0]; flank_meta[i] = (pl["cp"], pl["lane_brg"], pl["via_ang"], pl["via_len0"])   # v48z11
             if ctx.stats.get("lane_log", 0) < 150: ctx.inc("lane_log"); ctx.log(f"LANE bot{i} {pk[1]} {ln}" + (f" via ({via[0]:.0f},{via[1]:.0f})" if via else "") + f" | {info}")
         ctx.inc("obj_start"); ctx.log(f"bot{i} OBJ -> {pk[1]} {pk[0]:.0f} m (walking distance)") if ctx.stats["obj_start"] <= 150 else None
@@ -4164,11 +4983,22 @@ def objective_step(i, b, pl, now):
             ctx.inc("bld_" + res); pl.pop("bld", None); pl.pop("bw", None)
             try: nav3d.leave(i, now, "bld")
             except Exception: pass
-            if res == "done": link_rec.setdefault(bl["li"], {"ok": -1e9, "bad": [], "off": None}).update(ok=now, bad=[])   # v59z220
-            else: link_failed(bl["li"], i, res, now)   # (was: bad for the run at once)
+            if LINKOUT_ON and res == "done" and bl.get("cb") is not None:   # s8t490 LINKOUT
+                ctx.__dict__.setdefault("last_open", {})[i] = NAV.link_side(bl["cb"], b["x"], b["z"]); NAV.__dict__.get("_wpc", {}).pop(i, None); ctx.inc("bld_linkout")
+                if NAV.crossed(i, b["x"], b["z"], ctx.last_open[i]): ctx.inc("bld_linkside")   # s8t510 LINKSIDE (rule at nav.crossed)
+            if bl.get("own"):   # s8t509 OWNFLOOR: says nothing about the passage itself
+                ctx.inc("ofl_" + res)
+                if res != "done" and own_floor is not None: own_floor.failed(bl["own"], now)
+            elif res == "done":
+                link_rec.setdefault(bl["li"], {"ok": -1e9, "bad": [], "off": None}).update(ok=now, bad=[])   # v59z220
+                if bl.get("at") is not None: oneway.passed(NAV, bl["li"], bl["ca"], math.hypot(b["x"] - bl["at"][0], b["z"] - bl["at"][1]), now)   # s8t510 ONEWAY
+            else:
+                if bl.get("at") is not None and not getattr(ctx, "frozen", False): ctx.inc("oneway_shut", len(oneway.failed(NAV, bl["li"], bl["ca"], i, b["x"], b["z"], now, geostep.reach, ctx.log)))   # s8t510 ONEWAY
+                link_failed(bl["li"], i, res, now)   # (was: bad for the run at once)
             if ctx.rn("bldlog") < 80: ctx.inc("bldlog"); ctx.log(f"BLD bot{i} link {bl['li']} {res} after {now - bl['t0']:.1f} s at ({b['x']:.1f},{b['y']:.1f},{b['z']:.1f}){' up' if bl.get('up') else ''}")
             if pl.pop("bld_redo", None): release(i); ctx.plan.pop(i, None); ctx.inc("bld_redo")   # v59z220: re-tasked on the way - the new task now
             return
+        if pl.get("uw") and _uw_step(i, b, pl, now): return   # s8t474 UNDERWAY: walking a passage under a deck
         if _underdeck_walk(i, b, now): return   # v59z91
         if NAV3D and hits.team.get(i) in (1, 2) and not _deck_route(i, b, pl, now) and not (i in resc and now - resc[i][3] <= 1.0) and nav3d.active(i, b, now):   # v47a: upper storey -> own-ray 3D navigation down; v59z90: not on a deck the 2D route follows; review s8t336 [gates1]: not while a building rescue drives the man (rule at nav3d.BLK_WALK)
             t3 = nav3d.step(i, b, pl, now, hits.team.get(i))
@@ -4186,7 +5016,7 @@ def objective_step(i, b, pl, now):
             else:
                 ctx.inc("lane_retry_" + ln); pl["lane"] = ln; lane_mem[i] = [pl["cp"], ln, via, now, False]
                 if via:
-                    pl["via"] = via; pl["via_path"] = lanes.paths.pop(i, None); pl["via_t"] = now + 10.0 + 0.6 * _plen(b, pl.get("via_path"), via)
+                    pl["via"] = via; pl["via_path"] = lanes.paths.pop(i, None); pl["via_br"] = lanes.bridge.pop(i, None); pl["via_t"] = now + 10.0 + 0.6 * _plen(b, pl.get("via_path"), via)
                     pl["via_len0"] = _plen(b, pl.get("via_path"), via); pl["via_ang"] = lanes.meta.get(i, (0.0, 0.0))[1]; pl["lane_brg"] = lanes.meta.get(i, (None, 0))[0]; flank_meta[i] = (pl["cp"], pl["lane_brg"], pl["via_ang"], pl["via_len0"])   # v48z11
                     if ctx.stats.get("lane_log", 0) < 150: ctx.inc("lane_log"); ctx.log(f"LANE bot{i} {pl['cp']} {ln} via ({via[0]:.0f},{via[1]:.0f}) after retry | {info}")
         if commander is not None and commander.hold(i, b, pl, now):   # v59z38 loose squad cohesion: ahead of the leader / regroup before an assault
@@ -4203,17 +5033,20 @@ def objective_step(i, b, pl, now):
             if not drop and pl.get("via_path") is None and lanes_mod.WIDE:   # v48z9: kept lane / no path yet -> grid A* to the via
                 # v53l (s7t7: 194 grid A* fallbacks = 2.5 ms/loop): first the cached coarse route to the via cell (nav.path_to, field shared by every bot
                 # going there, sliced); grid A* only when that finds no route
-                vs_ = pl.setdefault("via_st", {}); pr_ = NAV.path_to(vs_, b["x"], b["z"], vk, now, HUNT_WP_M)
+                if not pl.get("via_br") and not pl.get("via_nobr"): pl["via_br"] = lanes.bridge_to(b, vk)   # s8t506 BRIDGELANE
+                if pl.get("via_br") == "wait": pl["via_br"] = None; ctx.inc("lane_via_cwait"); ctx.send(f"ctl {i} 0 0 {CTL_MS}"); return
+                gk_ = pl["via_br"][1] if pl.get("via_br") else vk
+                vs_ = pl.setdefault("via_st", {}); pr_ = NAV.path_to(vs_, b["x"], b["z"], gk_, now, HUNT_WP_M)
                 if pr_ == "wait": ctx.inc("lane_via_cwait"); ctx.send(f"ctl {i} 0 0 {CTL_MS}"); return
                 pp_ = list(vs_["pp"]) if pr_ is not None and vs_.get("pp") else None
                 if pp_: ctx.inc("lane_via_coarse")
-                else: pp_ = NAV.astar_xz(b["x"], b["z"], vx, vz); ctx.inc("lane_via_astar" if pp_ else "lane_via_noastar")
+                else: pp_ = NAV.astar_xz(b["x"], b["z"], NAV.x0 + gk_ % NAV.w + 0.5, NAV.z0 + gk_ // NAV.w + 0.5) if gk_ != vk else NAV.astar_xz(b["x"], b["z"], vx, vz); ctx.inc("lane_via_astar" if pp_ else "lane_via_noastar")
                 pl["via_path"] = pp_ if pp_ else []
                 if pp_: pl["via_t"] = max(pl["via_t"], now + 10.0 + 0.6 * _plen(b, pp_, pl["via"]))
             if not drop and LANEDRY_ON and pl.get("via_path") and lanes_mod.WIDE and _via_wet(i, b, pl, pl["via_path"], now): drop = "wet"   # s8t361 LANEDRY (rules at LANEDRY_ON)
             if not drop and pl.get("via_path") is not None and lanes_mod.WIDE:   # v48z9: follow the path to the wide via
                 vp = pl["via_path"]
-                while vp and math.hypot(vp[0][0] - b["x"], vp[0][1] - b["z"]) < HUNT_WP_M: vp.pop(0)
+                legsight.pop(NAV, b["x"], b["z"], vp, HUNT_WP_M, pl, now)   # s8t493 LEGSIGHT (rules in legsight.py): a corner is passed when the next point is in sight
                 # s8t369 review SPREADFIX PASS (USER 2026-12-08 Wake test 13:34). FACTS [V code]: the mover stops ARRIVE_M short of the shifted point, so
                 # 'past the leg' (along >= 0) never came, and a slot +-2 man (20 m out) never got inside SPREAD_LAT_M + HUNT_WP_M 12 m - vp[0] stayed until
                 # via_t. RULE [D] (switch spreadfix): window = his slot offset + HUNT_WP_M, the waypoint is passed within SPREAD_PASS_M of his shifted point
@@ -4221,16 +5054,27 @@ def objective_step(i, b, pl, now):
                 while SPREADFIX_ON and pl.get("lat") and len(vp) > 1 and math.hypot(vp[0][0] - b["x"], vp[0][1] - b["z"]) < SPREAD_LAT_M * abs(pl["lat"]) + HUNT_WP_M \
                         and ((pl.get("sp_tg") is not None and pl["sp_tg"][1] == (vp[0][0], vp[0][1]) and math.hypot(pl["sp_tg"][0][0] - b["x"], pl["sp_tg"][0][1] - b["z"]) < SPREAD_PASS_M)
                              or (b["x"] - vp[0][0]) * (vp[1][0] - vp[0][0]) + (b["z"] - vp[0][1]) * (vp[1][1] - vp[0][1]) >= -SPREAD_PASS_M * math.hypot(vp[1][0] - vp[0][0], vp[1][1] - vp[0][1])) \
-                        and NAV._clear(b["x"], b["z"], vp[1][0], vp[1][1]):   # s8t369 SPREADFIX: in a side slot, at his shifted point or past it along the leg, the next point in clear sight
+                        and _leg_clear(b, vp):   # s8t369 SPREADFIX: in a side slot, at his shifted point or past it along the leg, the next point in clear sight (s8t473 SPREADPASS: the next leg's start)
                     vp.pop(0); ctx.inc("obj_spread_passed")
+                if lanes_mod.last_done(b, pl.get("sp_tg"), vp, SPREAD_PASS_M): vp.pop(0); ctx.inc("lane_vialast")   # s8t490 VIALAST (rule in lanes.py)
                 if vp and col_wait(i, b, pl, now): return
                 if vp:   # v58t: the flank path legs get the lateral slot too (s7t42: v58s spread only the main / via-field legs, spacing unchanged)
-                    tsp_ = spread_wp(i, b, pl, vp[0], vp[1] if len(vp) > 1 else None); pl["br"] = "vpath"
+                    kp_ = pl.get("sp_keep")   # s8t473 SPREADPASS: the shift chosen for this waypoint stays
+                    if SPREADPASS_ON and kp_ is not None and kp_[1] == (vp[0][0], vp[0][1]) and now - kp_[2] < SPREAD_KEEP_S:
+                        tsp_ = kp_[0]; ctx.inc("obj_spread_kept")
+                        if tsp_ != kp_[1] and len(vp) > 1 and math.hypot(tsp_[0] - b["x"], tsp_[1] - b["z"]) < SPREAD_PASS_M + 0.5 and not _leg_clear(b, vp):   # at his shifted point, the next leg out of sight: the waypoint itself (the planner's leg starts there)
+                            tsp_ = kp_[1]; pl["sp_keep"] = (tsp_, kp_[1], kp_[2]); ctx.inc("obj_spread_back")
+                    else: tsp_ = (vp[0][0], vp[0][1]) if legsight.own(pl) else spread_wp(i, b, pl, vp[0], vp[1] if len(vp) > 1 else None); pl["sp_keep"] = (tsp_, (vp[0][0], vp[0][1]), now)
+                    if pl.get("lsx") and tsp_ != (vp[0][0], vp[0][1]): tsp_ = (vp[0][0], vp[0][1]); pl["sp_keep"] = (tsp_, tsp_, now)   # s8t494 LSGEXACT: at a corner with the next leg out of sight the corner itself
+                    ls_ = legsight.check(NAV, i, b, pl, tsp_, now, ctx.inc, _ls_log)   # s8t493 LEGSIGHT: that point still in a clear line from here?
+                    if (ls_[0], ls_[1]) != (tsp_[0], tsp_[1]): tsp_ = (ls_[0], ls_[1]); pl["sp_keep"] = (tsp_, (vp[0][0], vp[0][1]), now)
+                    pl["br"] = "vpath"
                     if tsp_ != (vp[0][0], vp[0][1]):
                         pl["target"] = tsp_; pl.pop("wp2d_pts", None)
                         if SPREADFIX_ON: pl["sp_tg"] = (tsp_, (vp[0][0], vp[0][1]))   # s8t369 review SPREADFIX PASS: his shifted point for this waypoint
                     else: pl["target"] = vp[0]; pl["wp2d_pts"] = vp[:6]
                     mover.step(i, b, pl, now); ctx.inc("lane_via_ticks"); return
+                if pl.get("via_br"): _via_bridge(i, b, pl, now); return   # s8t506 BRIDGELANE
                 drop = "reached"
             vf = lanes.via_field(pl["via"]) if not drop else None
             if not drop and vf is None: drop = "nofield"
@@ -4253,7 +5097,8 @@ def objective_step(i, b, pl, now):
             if lr_ and not lr_.get("done") and lr_.get("li") is not None and _gate_lane(i, b, pl, now): return   # v59z218: its way to a passage goes through a gate
             if lr_ and not lr_.get("done") and _lr_walk(i, b, pl, now): return
         if _gate_lane(i, b, pl, now): return   # v59z218: a lane through a blown gate
-        w = threat.waypoint(perc._team(i), pl["cp"], b["x"], b["z"], hint=lo.get(i), ck=i) if (threat is not None and not urg_) else NAV.waypoint(pl["cp"], b["x"], b["z"], hint=lo.get(i), ck=i)   # v53f ck=i: waypoint reuse
+        dry_ = drywalk.field(ctx, NAV, i, b, pl["cp"], now); w = NAV.waypoint_f(dry_, dry_, b["x"], b["z"], hint=lo.get(i), links=True, ck=i) if dry_ is not None else None   # s8t498 DRYWALK
+        if w is None: w = threat.waypoint(perc._team(i), pl["cp"], b["x"], b["z"], hint=lo.get(i), ck=i) if (threat is not None and not urg_) else NAV.waypoint(pl["cp"], b["x"], b["z"], hint=lo.get(i), ck=i)   # v53f ck=i: waypoint reuse
         if w is not None and (pl.get("stage") or pl.get("rgw")): pl.pop("rgw", None); pl.pop("stage", None) and ctx.inc("stage_route")   # v59z209: a route again (the door / gate is gone) -> on to the point
         if w is None and NAV._k(b["x"], b["z"]) is not None and STG_ON and breach is not None and hits.team.get(i) in (1, 2) and cps.owned_by(pl["cp"]) != hits.team.get(i) \
                 and commander is not None and commander.started_behind(hits.team.get(i)):   # only the map's attacker (sim: Axis men walked 214 m from commandpost to wait at the gate for the west bunker)
@@ -4264,7 +5109,7 @@ def objective_step(i, b, pl, now):
                 if ctx.stats["stage_exc"] <= 3: import traceback; ctx.log(f"STAGE exception bot{i}: {e_!r} " + traceback.format_exc().replace(chr(10), ' | ')[-500:])
         if w is None and NAV._k(b["x"], b["z"]) is not None and hasattr(NAV, "regridding") and NAV.regridding() and now - pl.get("rgw", now) < 30.0:
             pl.setdefault("rgw", now); ctx.send(f"ctl {i} 0 0 {CTL_MS}"); mv_stop(i); ctx.inc("obj_regrid_wait"); return   # v59z209: the fields are being rebuilt after a blast - wait here (by the door), not another point
-        if w is None and NOWAY_STEP_R > 0 and NAV._k(b["x"], b["z"]) is not None and pl["cp"] in NAV.field:
+        if w is None and NOWAY_STEP_R > 0 and NAV._k(b["x"], b["z"]) is not None and pl["cp"] in NAV.field and not (WAYOUT is not None and WAYOUT.way(b["x"], b["z"]) == "shut"):   # s8t441: no step through a fence
             # s8t418 STEP ONTO THE FIELD (Hastings 00:53: bot59 landed by parachute in 0.4 m of river water at (1830,1433), y 35.6 over terrain 34.56 under
             # the water level 35.0 - his cell and every cell within nav.OPEN_FAR_R 8 m had no route; the nearest cell WITH one lay 12 m north. 67 OBJNOWAY,
             # 70 s still; pocket.py skips men whose ground is under the water level): the nearest open cell within NOWAY_STEP_R m that has a route to
@@ -4273,7 +5118,7 @@ def objective_step(i, b, pl, now):
             if kk_ is not None:
                 wx_, wz_ = kk_ % NAV.w + NAV.x0 + 0.5, kk_ // NAV.w + NAV.z0 + 0.5
                 w = (wx_, wz_, math.hypot(wx_ - b["x"], wz_ - b["z"]) + NAV.field[pl["cp"]][kk_] / 10.0); ctx.inc("obj_noway_step")   # (wx, wz, remaining m) as NAV.waypoint
-                if ctx.stats["obj_noway_step"] <= 40: ctx.log(f"OBJSTEP bot{i} t{hits.team.get(i)} {pl['cp']}: no route from ({b['x']:.1f},{b['z']:.1f}) - steps {math.hypot(w[0] - b['x'], w[1] - b['z']):.0f} m to ({w[0]:.1f},{w[1]:.1f}), which has one")
+                if now - ostep_t.get(i, -1e9) > 15.0 and len(ostep_t) < 200: ostep_t[i] = now; ctx.log(f"OBJSTEP bot{i} t{hits.team.get(i)} {pl['cp']}: no route from ({b['x']:.1f},{b['z']:.1f}) - steps {math.hypot(w[0] - b['x'], w[1] - b['z']):.0f} m to ({w[0]:.1f},{w[1]:.1f}), which has one")
         if w is None and NAV._k(b["x"], b["z"]) is not None:   # v59z203: on the walking map with no way to this point -> another point for OBJ_NOWAY_S
             obj_noway[(i, pl["cp"])] = now; ctx.inc("obj_noway")
             if ctx.stats["obj_noway"] <= 60 or ctx.stats["obj_noway"] % 200 == 0:
@@ -4332,34 +5177,33 @@ def objective_step(i, b, pl, now):
             return
         lf_ = pl.pop("lr_force", None)
         if lf_ is not None and now - lf_[3] < 2.0 and BLD_ROUTES and lf_[0] not in NAV.link_bad: NAV.wlink = lf_[:3]; ctx.inc("lr_force")   # v59z207: the chosen passage's link
+        uwa_ = False
+        if NAV.wlink and NAV.wlink[0] in (getattr(NAV, "under_li", None) or ()):   # s8t474 UNDERWAY: the route goes under a deck
+            li_, ca_, cb_ = NAV.wlink; ax_, az_ = NAV.x0 + ca_ % NAV.w + 0.5, NAV.z0 + ca_ // NAV.w + 0.5
+            if math.hypot(ax_ - b["x"], az_ - b["z"]) < UW_START_M:
+                gx_, gz_ = NAV.x0 + cb_ % NAV.w + 0.5, NAV.z0 + cb_ // NAV.w + 0.5
+                pl["uw"] = dict(li=li_, a=(ax_, az_), g=(gx_, gz_), t0=now, tmax=UW_T0_S + UW_S_PER_M * NAV.links[li_][2] / 10.0); ctx.inc("uw_start")
+                if ctx.rn("uwlog") < 60: ctx.inc("uwlog"); ctx.log(f"UNDERWAY bot{i} {pl.get('cp')} takes passage {li_} under the deck ({ax_:.1f},{az_:.1f}) -> ({gx_:.1f},{gz_:.1f}) {NAV.links[li_][2] / 12.0:.0f} m")
+                if _uw_step(i, b, pl, now): return
+            else: uwa_ = True   # to its start cell itself (no side slot)
+            NAV.wlink = None
         if NAV.wlink and BLD_ROUTES and nav3d.pg is not None:   # v49a: the route continues through a building from cell ca
-            li_, ca_, cb_ = NAV.wlink; L_ = NAV.links[li_]
-            an0_ = nav3d.pg.p(L_[3] if L_[0] == ca_ else L_[4]); fl_ok_ = not CLIMB_KEEP or b.get("y") is None or abs(b["y"] - nav3d_mod.FOOT_UP - an0_[1]) < LINK_FLOOR_M   # v59z220: from the link's own floor only
-            if not fl_ok_: ctx.inc("bld_other_floor")
-            if fl_ok_ and math.hypot(NAV.x0 + ca_ % NAV.w + 0.5 - b["x"], NAV.z0 + ca_ // NAV.w + 0.5 - b["z"]) < BLD_START_M:
-                gn_ = L_[4] if L_[0] == ca_ else L_[3]; gp_ = nav3d.pg.p(gn_); an_ = an0_
-                rec_ = [t_ for t_ in bld_recent.get((i, li_), []) if now - t_ < BLD_LOOP_S] + [now]; bld_recent[(i, li_)] = rec_
-                if len(rec_) >= BLD_LOOP_N:   # v49m: the same bot entered this link BLD_LOOP_N times in BLD_LOOP_S (re-planned at the door) -> link off
-                    if link_failed(li_, i, f"entered it {len(rec_)}x in {BLD_LOOP_S:.0f} s", now): ctx.inc("bld_loop_bad"); ctx.log(f"BLD link {li_} disabled: bot{i} entered it {len(rec_)}x in {BLD_LOOP_S:.0f} s") if ctx.stats["bld_loop_bad"] <= 30 else None
-                    bld_recent[(i, li_)] = []
-                pl["bld"] = dict(li=li_, goal=(gp_[0], gp_[1], gp_[2]), a=(an_[0], an_[1], an_[2]), t0=now, tmax=BLD_T0_S + BLD_S_PER_M * L_[2] / 10.0, up=L_[5])
-                pl["bw"] = {"phase": "3d"}; ctx.inc("bld_start"); ctx.inc("bld_start_up" if L_[5] else "bld_start_ground")   # straight to the building walker
-                bld_active[i] = (li_, now, pl, b["x"], b["z"])   # v49l
-                if ctx.rn("bldlog") < 80: ctx.inc("bldlog"); ctx.log(f"BLD bot{i} enters link {li_} ({L_[2] / 10:.0f} m{' upstairs' if L_[5] else ''}) at ({b['x']:.1f},{b['z']:.1f}) -> ({gp_[0]:.1f},{gp_[1]:.1f},{gp_[2]:.1f})")
-                return
+            if _link_enter(i, b, pl, now, *NAV.wlink): return
         if col_wait(i, b, pl, now): return
-        pl["target"] = spread_wp(i, b, pl, w); pl["br"] = "main"   # v58s: lateral slot (was the route waypoint itself)
+        pl["target"] = (w[0], w[1]) if uwa_ else spread_wp(i, b, pl, w); pl["br"] = "uw_approach" if uwa_ else "main"   # v58s: lateral slot (was the route waypoint itself); s8t474 UNDERWAY: a passage's start itself
         mover.step(i, b, pl, now)
         if pl.get("blocked"):
             ctx.inc("obj_blocked"); ctx.log(f"bot{i} OBJ to {pl['cp']} blocked at ({b['x']:.1f},{b['z']:.1f}), waypoint ({w[0]:.1f},{w[1]:.1f}) - re-picked")
             obj_held[(i, pl["cp"])] = now; obj_blk[(i, pl["cp"])] = now; release(i); ctx.plan.pop(i, None)   # v59z38 obj_blk: squad pick skips it
         return
     if CP_AWARE and hits.team.get(i) in (1, 2) and not str(pl.get("dp_src") or "").startswith("ORDER") and cps.owned_by(pl["cp"]) == hits.team.get(i) and ctx.__dict__.get("obj_atk", {}).get(i, False) \
-            and any(cps.owned_by(c) not in (None, hits.team.get(i)) for c in CAPTURABLE):
+            and any(cps.owned_by(c) not in (None, hits.team.get(i)) for c in CAPTURABLE) and not _pspin.left_again(ctx, obj_held, i, pl["cp"], now):
         # v43a (user 23:11: bots idled ~8 s at a captured flag): the team owns the point now and another one is not ours -> move on
         ctx.inc("obj_left_captured"); ctx.log(f"bot{i} OBJHOLD {pl['cp']} owned by team {hits.team.get(i)} after {now - pl['t0']:.1f} s - next objective") if ctx.stats["obj_left_captured"] <= 60 else None
         obj_held[(i, pl["cp"])] = now; ctx.plan.pop(i, None); return
     if now - pl["t0"] > OBJ_HOLD_S and not pl.get("defpos"): obj_held[(i, pl["cp"])] = now; ctx.plan.pop(i, None); return   # v59z40: squad defenders stay (commander re-tasks / moves them)
+    if slotstuck.check(ctx, holds, i, b, pl, now): hold_enter(i, b, pl, now); slotstuck.stay(ctx, i, b, pl, now); return   # s8t498 SLOTSTUCK
+    if room_exit(i, b, now): return   # s8t494 ROOMEXIT
     if blocked_exit(i, b, now): return   # v49y: a holder standing in a blocked building cell leaves through a street door first
     if HOLD_SLOTS and pl.get("hold_retry") and hits.team.get(i) in (1, 2):
         pl.pop("hold_retry"); ctx.inc("hold_late_enter"); hold_enter(i, b, pl, now)
@@ -4384,18 +5228,19 @@ def idle_pose_pass(now):
         tr = idle_track.get(i)
         if tr is None or math.hypot(b["x"] - tr[0], b["z"] - tr[1]) > IDLE_MOVE_M: idle_track[i] = tr = (b["x"], b["z"], now)
         sv_ = perc.seen.get(i); threat_ = b.get("t") is not None or (sv_ is not None and now - sv_[1] < 1.5)
-        idle = (st_ is None or (st_ == "OBJHOLD" and not pl.get("at_slot"))) and not threat_ and now - tr[2] >= IDLE_S and i not in ctx.pending
+        stk_ = _mv35.pushing(pl, now, ctx, i) or _mv35.gun_walker(globals().get("gunuse"), i)   # s8t490 STUCKSTAND: he pushes at a wall, he does not rest; s8t498 GUNSTAND
+        idle = (st_ is None or (st_ == "OBJHOLD" and not pl.get("at_slot"))) and not threat_ and now - tr[2] >= IDLE_S and i not in ctx.pending and not stk_
         if i in idle_crouched:
             if (pnd.get(i) or ("crouch" if wpz.get(i, (None,))[0] == ctx.POSE_ID["crouch"] else "other")) != "crouch":   # other code asked for another pose since
                 idle_crouched.pop(i); ctx.inc("idle_crouch_taken"); continue
             elig_ = st_ is None or (st_ == "OBJHOLD" and not pl.get("at_slot"))
-            if now - tr[2] < IDLE_S or not elig_ or threat_:
+            if now - tr[2] < IDLE_S or not elig_ or threat_ or stk_:
                 idle_crouched.pop(i)
                 # v59z187 (USER 2026-11-25 00:14 test: 'Bots sometimes crouch walk to get into vehicles at the main allied spawn despite there being no
                 # enemy threat. They should be standing and running'. [V code]: a bot idle-crouched (no plan, waiting at the base) that got a BOARD plan
                 # left this branch through 'not elig_' while it had not moved yet (now - tr[2] >= IDLE_S), so it was let go still crouched and walked
                 # to the vehicle so - nothing else stands a BOARD walker up): a new plan that is not a fight stands it up too
-                if (now - tr[2] < IDLE_S or not elig_) and not threat_ and st_ not in IDLE_FIGHT_STATES and b.get("pose") == 1: ctx.set_pose(i, "stand"); ctx.inc("idle_crouch_stand")   # it walks again
+                if (now - tr[2] < IDLE_S or not elig_ or stk_) and not threat_ and st_ not in IDLE_FIGHT_STATES and b.get("pose") == 1: ctx.set_pose(i, "stand"); ctx.inc("idle_crouch_stand")   # it walks again
             continue
         if st_ in WALK_STAND_STATES and b.get("pose") in (1, 2) and not threat_ and now - walk_stand_t.get(i, -1e9) > 1.5:
             # v59z187: a boarding / repairing walker crouched or prone with no enemy in sight (a pose left over from a fight, cover or idling) stands
@@ -4579,6 +5424,9 @@ def _cp_climb(i, b, pl, now, early=False):
 def hold_enter(i, b, pl, now):
     team = hits.team.get(i)
     dp_ = _def_pos(i, now)   # v59z40: squad defence position toward the threat (commander.def_anchor)
+    if dp_ is not None and team in (1, 2) and not str(dp_[4]).startswith("ORDER") and holds.flag_call(i, b, pl["cp"], team, now):   # s8t506 FLAGFIRST (rule at brainlib/hold.py)
+        dp_ = None; pl.pop("defpos", None); ctx.inc("hold_flagfirst")
+        if ctx.rn("hold_flagfirst") <= 60: ctx.log(f"FLAGFIRST bot{i} t{team}: an enemy at own point {pl['cp']} - to the flag, not to the squad's position, {math.hypot(NAV.cps[pl['cp']][0] - b['x'], NAV.cps[pl['cp']][1] - b['z']):.0f} m")
     if dp_ is not None: pl["defpos"] = (dp_[0], dp_[1]); pl["dp_src"] = str(dp_[4]); ctx.inc("hold_defpos")
     elif commander is not None and team in (1, 2):   # v59z48: why a squad defender holds ON the point (s8t91: 7 BUNKERS holders clustered after an air raid, reason not logged)
         w_ = (getattr(commander, "dp_why", {}) or {}).get(i, "attack / no position"); ctx.inc("hold_nodefpos_" + w_.replace(" ", "_").replace("/", ""))
@@ -4620,6 +5468,7 @@ def bwalk(i, b, pl, now, goal):
     (or within 2.5 m of that cell), then nav3d PRE goal mode - the goto3d test route (v48d). -> 'DONE' / 'FAIL' / None (moving)"""
     st = pl.setdefault("bw", {"phase": "2d"})
     if nav3d.pg is None: return "FAIL"
+    if room_exit(i, b, now): return None   # s8t494 ROOMEXIT
     if st["phase"] == "2d":
         gk_, piece_ = nav3d._pre_goal(goal)
         if gk_ is None: ctx.inc("bwalk_fail_goal"); return "FAIL"
@@ -4627,7 +5476,9 @@ def bwalk(i, b, pl, now, goal):
             # v49r (t97i bot9: walked to the open cell nearest the window (516,356) - the building's back wall, its doors at (520-522,361-363) 6-7 m
             # away -> no building node within BW_NEAR_M -> FAIL 'noroute'): walk to a STREET DOOR of the window's building first
             dr_ = spots_mod.door_for(holds.spots, nav3d.pg, gk_, b["x"], b["z"]) if holds.spots is not None else None
-            if dr_ is not None: st["k"] = NAV.open_k(dr_[1], dr_[3], 2); st["door"] = (dr_[1], dr_[3]); ctx.inc("bwalk_door")
+            dk_ = _door_k(dr_) if dr_ is not None else None   # s8t489: None = no open cell at that door (TypeError below, the rest of the step lost) -> the open cell nearest the goal
+            if dr_ is not None and dk_ is None: ctx.inc("bwalk_door_none")
+            if dk_ is not None: st["k"] = dk_; st["door"] = (dr_[1], dr_[3]); ctx.inc("bwalk_door")
             else:
                 for r_ in range(0, 16):
                     k_ = NAV.open_k(goal[0], goal[2], r_)
@@ -4681,7 +5532,15 @@ def bwalk(i, b, pl, now, goal):
             pr_ = NAV.path_to(st, b["x"], b["z"], st["k"], now, HUNT_WP_M)   # v53h: coarse-field path (was a 1 m point field per door: 5.5 ms/loop in s7t4)
             if pr_ == "wait": ctx.send(f"ctl {i} 0 0 {CTL_MS}"); ctx.inc("bwalk_path_wait"); return None
             if pr_ is not None: w = pr_[0]; pl["wp2d_pts"] = pr_[1]; ctx.inc("bwalk_path")
+            elif room_exit(i, b, now, True): st.pop("pk", None); st.pop("pp", None); return None   # s8t494 ROOMEXIT: no way out of this room on the ground map
             else:
+                aw_ = apartway.apart(NAV, st["k"], b["x"], b["z"])   # s8t510 APARTWAY
+                if aw_ is None: ctx.send(f"ctl {i} 0 0 {CTL_MS}"); ctx.inc("bwalk_path_wait"); return None
+                if aw_: st["apart"] = True; ctx.inc("bwalk_apart"); ctx.send(f"ctl {i} 0 0 {CTL_MS}"); mv_stop(i); return "FAIL"
+                ow_ = _ow509.step(NAV, st, b["x"], b["z"], goal, now, ctx)   # s8t509 OTHERWAY (rule in brainlib/otherway.py)
+                if ow_ is not None:
+                    ctx.send(f"ctl {i} 0 0 {CTL_MS}"); mv_stop(i)
+                    return None if ow_ == "again" else "FAIL"
                 pl.pop("wp2d_pts", None); f = NAV.point_field(st["k"]); w = NAV.waypoint_f(f, None, b["x"], b["z"], ck=i) if f is not None else None; ctx.inc("bwalk_field")
             if w is None: ctx.send(f"ctl {i} 0 0 {CTL_MS}"); return None
             pl.pop("arrive_m", None); pl.pop("walk", None)
@@ -4716,9 +5575,15 @@ def bwalk(i, b, pl, now, goal):
 # out until the timeout. Now: every node in both old windows (floor y-2.2 .. y+1.2, the 1.5 m cell square) is scored by the 3D distance from its standing
 # point (floor + FOOT_UP) to the entry, the old score (2D + 2 x height) breaks ties [D]
 GUN_BNODE_R = 1.5
+GUNSPOT_ON, GUNSPOT_M = _flag("gunspot", True), 1.6   # s8t441, switch gunspot (rule in _gun_goal)
 def _gun_goal(G, x, y, z):
     """-> the building-map node a man standing on comes nearest the gun entry (x, y, z) from, or None"""
     fu = nav3d_mod.FOOT_UP; r = int(math.ceil(GUN_BNODE_R / G.g)); i0, j0 = round(x / G.g), round(z / G.g); best = None
+    # s8t441 GUNSPOT (USER Essen 2026-12-13: 'Three bots couldn't reach one bunker gun near the Wasserfall ... make sure the fixes apply to all future map
+    # generations'). FACTS [V nav_bld.bin of 26 maps]: the node nearest that gun's entry lies in a sealed piece (928 nodes, no way in) inside the bunker, the place a
+    # man gets to is an alcove 1.4 m from the entry; 14 map guns on 7 maps (Iwo_Jima 2, Tobruk 2, Broodseinde 5 ..) had their goal in a sealed room. RULE [D]: a
+    # node a man can get to within GUNSPOT_M of the entry wins over a nearer sealed one. Asked of the map data itself, so it holds for every map built later
+    lv_ = G.live() if GUNSPOT_ON else None; bl_ = None
     for di in range(-r, r + 1):
         for dj in range(-r, r + 1):
             for k in G.cell.get((i0 + di, j0 + dj), ()):
@@ -4727,6 +5592,8 @@ def _gun_goal(G, x, y, z):
                 h = math.hypot(px - x, pz - z)   # (the old nearest() window: the whole cell square, corners to ~2.1 m)
                 sc = (round(math.sqrt(h * h + (py + fu - y) ** 2), 2), h + 2 * min(abs(py - (y - 1.0)), abs(py - y)))
                 if best is None or sc < best[0]: best = (sc, k)
+                if lv_ is not None and lv_[k] and sc[0] <= GUNSPOT_M and (bl_ is None or sc < bl_[0]): bl_ = (sc, k)
+    if bl_ is not None and not lv_[best[1]]: ctx.inc("gunspot_live"); return bl_[1]
     return best[1] if best else None
 def _gun_bnode(x, y, z):   # v59z81 (gunuse): the building-map node at a gun's entry point (the entry's height is the floor or ~1 m above it) -> (x, floor y, z) or None
     G = getattr(nav3d, "pg", None)
@@ -4734,6 +5601,10 @@ def _gun_bnode(x, y, z):   # v59z81 (gunuse): the building-map node at a gun's e
     k = _gun_goal(G, x, y, z)
     return G.p(k) if k is not None else None
 gunuse.bwalk = bwalk; gunuse.bnode = _gun_bnode
+def _bnode_live(nd):   # s8t441: can a man get to this building node from the street?
+    G = getattr(nav3d, "pg", None); k = G.nearest(nd[0], nd[1], nd[2], 0.2, 0.2) if G is not None else None
+    return k is not None and bool(G.live()[k])
+gunuse.bnode_live = _bnode_live
 gunuse.leave3d = lambda j, t, why: nav3d.leave(j, t, why) if j in nav3d.st else None   # s8t342 review: a gun walk given up inside ends its nav3d session
 gunuse.n3dwait = lambda j: j in nav3d.mkway or (j in nav3d.waiting and not nav3d.waiting[j][2])   # s8t342 review: stair yield / make-way - no GWSTILL stall
 # v59z208 (gunuse STOREY_DY): the building-map walk from a bot to a gun's entry on another floor - A* on nav_bld with the team's learned blocks, cached
@@ -4755,7 +5626,7 @@ def _gun_walk3d(x, y, z, ex, ey, ez, team, now):
     if gun3d_bud[0] != now: gun3d_bud[0] = now; gun3d_bud[1] = 0
     if gun3d_bud[1] >= GUN3D_TICK_N: return "later"
     gun3d_bud[1] += 1
-    raw = G.astar(s, t, max_exp=GUN3D_EXP, blocked=nav3d.pblk.get(team) or set())
+    raw = G.astar(s, t, max_exp=GUN3D_EXP, blocked=nav3d.blk(team) if hasattr(nav3d, "blk") else (nav3d.pblk.get(team) or set()))   # s8t459: + standing doors
     L = sum(math.dist(G.p(u), G.p(w)) for u, w in zip(raw, raw[1:])) if raw else float("inf")
     if len(gun3d_cache) > 2000: gun3d_cache.clear()
     gun3d_cache[key] = (now, L); ctx.inc("gun3d_search"); ctx.inc("gun3d_noroute" if not raw else "gun3d_route")
@@ -4763,7 +5634,7 @@ def _gun_walk3d(x, y, z, ex, ey, ez, team, now):
 gunuse.walk3d = _gun_walk3d
 # v59z207 making way in buildings (nav3d.py MW_ON): the step aside is driven by the mover; only a controlled soldier on foot that no gun / seat /
 # climb test owns may be moved
-nav3d.mover = mover; nav3d.stop_fn = lambda j: (ctx.send(f"ctl {j} 0 0 {CTL_MS}"), mv_stop(j))
+nav3d.mover = mover; mover.n3 = nav3d; nav3d.stop_fn = lambda j: (ctx.send(f"ctl {j} 0 0 {CTL_MS}"), mv_stop(j))
 nav3d.mw_ok = lambda j: (ab.controlled(j) and (ctx.bots.get(j) or {}).get("kind") == 2 and not (ctx.bots.get(j) or {}).get("bseat") and (ctx.bots.get(j) or {}).get("seated") != 1
                          and j not in gunner.st and j not in climb and j not in ctx.__dict__.get("seated", {}))
 
@@ -4789,6 +5660,7 @@ def spot_confirm(i, b, pl, now):
         ctx.inc("spot_conf_log"); ctx.log(f"SPOTCHECK bot{i} spot {k3} {pose3} at ({b['x']:.2f},{b['y']:.2f},{b['z']:.2f}) floor ray {sc[1]:.2f} view ray {'none' if not sv or sv[0] == 0 else '%.2f (kind %d)' % (sv[1], sv[0])} -> {'BAD' if blocked else 'ok'}")
     if blocked: holds.spots.bad.add(k3); holds.drop(i); hold_enter(i, b, pl, now)
 
+from brainlib.hold import FLAGFIRST_ON as _FLAGFIRST506   # s8t506
 HOLD_CAP_CHK_S = 1.0   # [D] v59z96: how often a holder asks whether its point became contested / calm
 # v59z226 / s8t326 (brainlib/approach.py, switch defcover): a point holder (no squad position, not up at the flag) is checked against the expected approach
 # every APPR_CHK_S while no enemy is known near the point; a slot APPR_REPOS_DEG off every live approach for APPR_SWING_S, picked APPR_COMMIT_S ago or more,
@@ -4827,7 +5699,8 @@ def hold_step(i, b, pl, now):
         pl["cap_chk"] = now; con_ = holds.contested(pl["cp"], hits.team.get(i), now)
         cpx_ = NAV.cps.get(pl["cp"])
         in_r_ = cpx_ is not None and math.hypot(pl["slot"][0] - cpx_[0], pl["slot"][1] - cpx_[1]) <= cpx_[2]   # v59z97: a covered slot inside the radius is kept when the point is contested
-        if con_ is not None and con_ != "off" and pl["slot_calm"] and not in_r_:
+        if con_ is not None and _FLAGFIRST506 and pl.get("defpos") and not in_r_ and con_.startswith("enemy") and not holds.flag_call(i, b, pl["cp"], hits.team.get(i), now): ctx.inc("hold_flagfirst_enough")   # s8t506: enough men at the flag, he keeps the squad's position
+        elif con_ is not None and con_ != "off" and (pl["slot_calm"] or (_FLAGFIRST506 and pl.get("defpos") and con_.startswith("enemy") and not str(pl.get("dp_src") or "").startswith("ORDER"))) and not in_r_:
             ctx.inc("hold_capture_in"); _hold_reslot(i, b, pl, now, f"{con_} -> into the capture radius")
             if not pl.get("slot"): return
         elif con_ is None and not pl["slot_calm"]:
@@ -4862,6 +5735,10 @@ def hold_step(i, b, pl, now):
         y3, pose3, k3 = pl["slot3"]; r_ = bwalk(i, b, pl, now, (pl["slot"][0], y3, pl["slot"][1]))
         if r_ is None and now - pl["slot_t"] <= max(HOLD_BWALK_S, pl.get("slot_walk_s", 0.0) + 20.0): return   # v59z40: far defence spots
         res = "arrived" if r_ == "DONE" else "fail" if r_ == "FAIL" else "timeout"
+        if r_ == "FAIL" and (pl.get("bw") or {}).get("apart"):   # s8t510 APARTWAY (rule in brainlib/apartway.py)
+            hold_unreach[i] = now; ctx.inc("hold_apart")
+            if ctx.rn("hold_apart") <= 40: ctx.log(f"HOLDAPART bot{i} {pl['cp']} position ({pl['slot'][0]:.1f},{pl['slot'][1]:.1f}): only doors / tunnels / jumps lead out of here ({b['x']:.1f},{b['z']:.1f}) -> travels to the point by the walking tables, squad position ignored {HOLD_UNREACH_S:.0f} s")
+            holds.drop(i); release(i); ctx.plan.pop(i, None); return
         if r_ == "FAIL" and holds.spots is not None:   # v48z12: no walkable route (e.g. only over a bridge, now impassable) -> spot bad this run, re-pick
             holds.spots.bad.add(k3); ctx.inc("hold_spot_unreach"); pl.pop("slot3", None); pl.pop("slot", None); holds.drop(i)
             ctx.log(f"HOLDSPOT bot{i} spot {k3} unreachable - marked bad, re-picking") if ctx.stats["hold_spot_unreach"] <= 30 else None
@@ -4915,6 +5792,7 @@ def hold_step(i, b, pl, now):
                             pl["slot_walk_s"] = max(pl.get("slot_walk_s", HOLD_WALK_S), L_ / 2.5 + 10.0); pl["slot_t"] = now
                             if L_ > 2.0 * math.hypot(tgt[0] - b["x"], tgt[1] - b["z"]) + 30.0: ctx.inc("hold_path_detour")
                         else:
+                            if room_exit(i, b, now, True): pl["slot_path"] = None; return   # s8t494 ROOMEXIT
                             d_un = math.hypot(tgt[0] - b["x"], tgt[1] - b["z"]); ctx.inc("hold_slot_unreach")
                             atk_ = CLIMB_KEEP and (cps.owner.get(pl.get("cp")) != hits.team.get(i) or str(pl.get("dp_src") or "").startswith(("FM", "SIEGE")))   # v59z220: an attacker walks on
                             if atk_ and d_un <= HOLD_UNREACH_M: ctx.inc("hold_unreach_attacker")
@@ -4927,7 +5805,7 @@ def hold_step(i, b, pl, now):
                             if NAV3D and nav3d.off_passage(i, b, hits.team.get(i), now, "hold", pose_after="crouch"): ctx.inc("hold_off_passage")   # v59z207: not on a stair / walkers' passage
                             return
                 pth = pl.get("slot_path") or []
-                while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < HUNT_WP_M: pth.pop(0)
+                legsight.follow(NAV, i, b, pl, pth, HUNT_WP_M, now, ctx)   # s8t493 LEGSIGHT
                 if pth: tgt = pth[0]; pl["wp2d_pts"] = pth[:6]
             pl["target"] = tgt; mover.step(i, b, pl, now); return
     if pl.get("brg") is None: ctx.send(f"ctl {i} 0 0 {CTL_MS}"); return
@@ -5121,12 +5999,13 @@ def win_hold_step(i, b, pl, now):
     err = (wk["brg"] - b["hd"] + 180.0) % 360.0 - 180.0
     ctx.send(f"ctl {i} 0 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS}"); ctx.inc("win_hold_ticks")
 
+from brainlib import winwalk
 def win_step(i, b, pl, now):
     """v49b (USER 2026-10-31: bots fight from upper floors): walk to the window spot chosen by fight._start_rays (bwalk: street map to the
     building piece, then the building walker); arrived -> pose of the spot + a fight from it (begin with fire = cover = that pose);
     no route -> spot bad this run; ends when the threat is gone / dead / within WIN_ABORT_M and seen (fight where it stands) / WIN_MAX_S."""
-    tk = pl["tk"]; dfd = pl.get("defend")
-    if b.get("t") is None and not dfd: win_end(i, pl, now, "threatgone"); return
+    tk = pl["tk"]; dfd = pl.get("defend"); winwalk.note(pl, b, now)
+    if b.get("t") is None and not dfd and not winwalk.go_on(ctx, pl, now): win_end(i, pl, now, "threatgone"); return   # s8t498 WINWALK (rules at brainlib/winwalk.py)
     if isinstance(tk, int) and health.dead(tk) and not dfd: win_end(i, pl, now, "dead"); return
     if now - pl["t0"] > WIN_MAX_S:
         # s8t424 WINBAN (FACT [V bf42brain.log 18:25:46-18:29:50, Con Tien]: window spots 17210 / 17242 (1850,47-51,1163-1168) were picked 3 times;
@@ -5144,6 +6023,9 @@ def win_step(i, b, pl, now):
     if r_ == "DONE" and dfd and b.get("t") is None:   # v49h: defensive window reached with no threat right now -> watch toward the fire's bearing
         ctx.inc("win_arrived"); ctx.inc("defwin_arrived")
         win_hold(i, dict(k=pl["k"], pose=pl["pose"], brg=pl.get("brg", b["hd"]), x=b["x"], y=b["y"] - 1.0, z=b["z"], since=now, seen=now, hold_s=WINHOLD_DEF_S, early=pl.get("early")), now, "defend"); return
+    if r_ == "DONE" and b.get("t") is None:   # s8t498 WINWALK
+        ctx.inc("win_arrived"); ctx.inc("win_walkon_there")
+        win_hold(i, dict(k=pl["k"], pose=pl["pose"], brg=winwalk.bearing(pl, b), x=b["x"], y=b["y"] - 1.0, z=b["z"], since=now, seen=now, hold_s=WINHOLD_S), now, "lost sight on the way"); return
     if r_ == "DONE":
         ctx.inc("win_arrived"); ctx.set_pose(i, pl["pose"]); p_ = pl["pose"]
         if dfd: ctx.inc("defwin_arrived")
@@ -5188,16 +6070,20 @@ def flank_decide(i, b, pl, now):
     if ctx.rn("fdlog") <= 60: ctx.log(f"FLANKDECIDE bot{i} {ch}: fight {fight:.2f} (d {d:.0f} m, ttk {tt if tt is None else round(tt, 2)}, seen {seen}) vs flank {flank:.2f} (angle {pl.get('via_ang', 0):.0f}, {rem:.0f}/{tot:.0f} m left) noise {noise:+.2f}")
     return ch
 
+def _ls_log(s):
+    if ctx.rn("legsight_replan") <= 60: ctx.log(s)
+
 def flank_step(i, b, pl, now):
     """v48z11: walk on along the via path; while a threat is visible the DLL aims at it and fires when the line is clear (fighter.combat_move)"""
+    if legsight.LEGSIGHT_ON and not pl.get("via_path"):   # s8t493 LEGSIGHT (5) (rules in legsight.py): no route yet / none found is no reason to walk straight there - the objective walk plans it (coarse route first) or drops the flank
+        ctx.inc("legsight_flankplan"); objective_step(i, b, pl, now); return
     if pl.get("via_path") is None:
         pp_ = NAV.astar_xz(b["x"], b["z"], pl["via"][0], pl["via"][1]); pl["via_path"] = pp_ or []
     vp = pl["via_path"]
-    while vp and math.hypot(vp[0][0] - b["x"], vp[0][1] - b["z"]) < HUNT_WP_M: vp.pop(0)
-    g = vp[0] if vp else (pl["via"][0], pl["via"][1])
+    legsight.pop(NAV, b["x"], b["z"], vp, HUNT_WP_M, pl, now); g = legsight.check(NAV, i, b, pl, vp[0], now, ctx.inc, _ls_log) if vp else (pl["via"][0], pl["via"][1])   # s8t493 LEGSIGHT
     if math.hypot(pl["via"][0] - b["x"], pl["via"][1] - b["z"]) < VIA_REACH_M: objective_step(i, b, pl, now); return
     pl["target"] = g
-    if fighter.combat_move(i, b, pl, now, g): ctx.inc("fdec_cmove")
+    if fighter.combat_move(i, b, pl, now, g): ctx.inc("fdec_cmove"); _driven(i)   # s8t481 SWEEPSKIP
     else: mover.step(i, b, pl, now); ctx.inc("fdec_walk")
 
 def hunt_end(i, pl, now, why):
@@ -5237,7 +6123,7 @@ def hunt_step(i, b, pl, now):
         if not p: hunt_end(i, pl, now, "nopath"); return
         pl["path"] = p; ctx.inc("hunt_paths")
     pth = pl["path"]
-    while pth and math.hypot(pth[0][0] - b["x"], pth[0][1] - b["z"]) < HUNT_WP_M: pth.pop(0)
+    legsight.follow(NAV, i, b, pl, pth, HUNT_WP_M, now, ctx)   # s8t493 LEGSIGHT
     if not pth: hunt_end(i, pl, now, "reached"); return
     pl["target"] = pth[0]; pl["wp2d_pts"] = pth[:6]; mover.step(i, b, pl, now); ctx.inc("hunt_ticks")
 
@@ -5406,10 +6292,22 @@ def tick_post(now):
         try: breach.tick(now)
         except Exception as e_: ctx.inc("breach_exc"); (ctx.stats.get("breach_exc", 0) <= 3) and ctx.log(f"BREACH tick failed {e_!r} " + __import__("traceback").format_exc().replace(chr(10), " | ")[-500:])
     _mk("post_books_spawn")
+    if SECOND is not None:
+        try: SECOND.tick(now)
+        except Exception as e_: ctx.inc("sc_exc"); (ctx.stats.get("sc_exc", 0) <= 3) and ctx.log(f"SECONDCORE tick failed {e_!r}")
     if NAV is not None:   # s8t371 NAVLESS: Coral Sea runs with no walking map (review: these threw every tick)
         NAV.new_tick()  # v45a: one new lane field per loop
         try: NAV.sides_tick([(j_, b_["x"], b_["z"], b_.get("terr") is None or b_.get("y") is None or b_["y"] - b_["terr"] < SIDE_AGL or (NAV._k(b_["x"], b_["z"]) in NAV.deck)) for j_, b_ in ctx.bots.items() if b_.get("kind") == 2 and b_.get("x") is not None])   # v59z224
         except Exception as e_: NAV.side_hint = {}; ctx.inc("sides_exc"); (ctx.stats.get("sides_exc", 0) <= 3) and ctx.log(f"SIDES tick failed {e_!r}")
+        if NAV.fgy:   # s8t498 FENCES: men in the half of a cell that belongs to the ground on the other side of a trench wall
+            try: NAV.fence_tick([(b_["x"], b_["z"], NAV.foot_y(b_)) for b_ in ctx.bots.values() if b_.get("kind") == 2 and b_.get("x") is not None], ctx.inc)
+            except Exception as e_: NAV.lowk = {}; ctx.inc("fence_exc"); (ctx.stats.get("fence_exc", 0) <= 3) and ctx.log(f"FENCES tick failed {e_!r}")
+        try: legsight.hints(NAV, _gun_hfn(), [(b_["x"], b_["z"], b_.get("y")) for b_ in ctx.bots.values() if b_.get("kind") == 2 and b_.get("x") is not None and b_.get("veh") in (None, "0x00000000", "0")], ctx.inc)   # s8t493 LIPSIDE
+        except Exception as e_: ctx.inc("lipside_exc"); (ctx.stats.get("lipside_exc", 0) <= 3) and ctx.log(f"LIPSIDE failed {e_!r}")
+        try:   # s8t498 BANKOUT (rules at brainlib/bankout.py)
+            if getattr(ctx, "bankout", None) is None: ctx.bankout = bankout.BankOut(ctx, NAV, _gun_hfn())
+            if ctx.bankout.marks: ctx.bankout.hints([(j_, b_["x"], b_["z"], b_.get("y")) for j_, b_ in ctx.bots.items() if b_.get("kind") == 2 and b_.get("x") is not None and b_.get("veh") in (None, "0x00000000", "0")], now)
+        except Exception as e_: ctx.inc("bankout_exc"); (ctx.stats.get("bankout_exc", 0) <= 3) and ctx.log(f"BANKOUT failed {e_!r}")
         NAV.clean_tick(log=ctx.log)   # v58z: fields carried by links that became bad this round, rebuilt in 3 ms slices
         if getattr(NAV, "fields_ver", 0) != _fields_ver[0]:   # v59z209: point fields rebuilt from the live grid (a door / gate opened) -> NO WAY marks are stale
             _fields_ver[0] = NAV.fields_ver; n_nw_ = len(obj_noway); obj_noway.clear(); ctx.inc("obj_noway_cleared", n_nw_)
@@ -5459,7 +6357,7 @@ def tick_post(now):
         except Exception as e:
             ctx.inc("fa_frz_exc")
             if ctx.rn("fa_frz_exc") <= 3: ctx.log(f"FAILAUDIT freeze bookkeeping exception {e!r}")
-    for nm_, ob_, c_ in (("VEHLEARN", vlearn, "vl_exc"), ("FAILAUDIT", failaudit, "fa_exc"), ("BREAKER", breaker39, "brk_exc")):
+    for nm_, ob_, c_ in (("VEHLEARN", vlearn, "vl_exc"), ("VEHAUDIT", vaudit, "va_exc"), ("FAILAUDIT", failaudit, "fa_exc"), ("BREAKER", breaker39, "brk_exc")):
         if ob_ is None: continue
         try: ob_.tick(now)
         except Exception as e:
@@ -5565,7 +6463,7 @@ def tick(now):
     if SENSE3D:     # v46a: one 3D scan per loop for a bot high above the terrain (logging only)
         j = s3d.due(now)
         if j is not None: s3d.scan(j, ctx.bots[j], now)
-    health.hot = {p.get("tk") for p in ctx.plan.values() if p.get("state") == "FIGHT" and isinstance(p.get("tk"), int)} | {b.get("tb") for b in ctx.bots.values() if isinstance(b.get("tb"), int)}   # v37c
+    health.hot = {p.get("tk") for p in ctx.plan.values() if p.get("state") == "FIGHT" and isinstance(p.get("tk"), int)} | {b.get("tb") for b in ctx.bots.values() if isinstance(b.get("tb"), int)} | (getattr(getattr(getattr(getattr(crew, "naval", None), "air", None), "blearn", None), "hot", None) or set())   # v37c; s8t441: men out of bounds
     plan, bots = ctx.plan, ctx.bots; planned = 0; climb_pass(now); yield_pass(now); space_still_pass(now); flush_pending(now); ctx.flush_pose(now); _mk("pre_passes")
     weapons.prefetch(now); items.refresh(now); items.flush(now); hits.tick(now); rounds.tick(now); dodge.tick(now); health.tick(now); ab.tick(now); human.tick(now); poses.tick(now); _mk("pre_books")
     perc.tick(now); fighter.reload_sweep(now); _mk("pre_perc")
@@ -5632,12 +6530,18 @@ def tick(now):
                     if ctx.rn("vl_death_exc") <= 3: ctx.log(f"VEHLEARN death exception {e!r}")
             if hits.team.get(i) in (1, 2) and not (i in bots and bots[i]["kind"] == 1) and (plan.get(i) or {}).get("state") != "BOARD":   # v59z207: lost on foot (LR_DEATH_*)
                 if killz is not None: killz.note(hits.team.get(i), x, z, now); lane_mem.pop(i, None)   # v59z214
+                if deathwhy is not None:
+                    try: deathwhy.note(i, hits.team.get(i), x, z, now, (plan.get(i) or {}).get("state"))
+                    except Exception as e_: ctx.inc("deathwhy_exc"); (ctx.log(f"DEATHWHY exception {e_!r}") if ctx.rn("deathwhy_exc") <= 3 else None)
                 if appr is not None:   # v59z226: where the man who killed him stood -> the expected approach of the own points round him (approach.loss)
                     try: appr.loss(hits.team.get(i), x, z, i, now)
                     except Exception: ctx.inc("defc_loss_exc")
                 if SPLASH_ON:   # s8t327 review: a man lost inside a crewed enemy splash gun's arc marks a splash threat (the hit rows carry no shell damage)
                     try: _splash_loss(hits.team.get(i), x, z, now)
                     except Exception: ctx.inc("splash_loss_exc")
+                if crew.killers is not None and hits.team.get(i) in (1, 2):   # s8t507 COUNTERBAT (killers.py)
+                    try: crew.killers.lost(hits.team.get(i), x, z, now)
+                    except Exception as e_: ctx.inc("killer_lost_exc"); (ctx.log(f"COUNTERBAT exception {e_!r}") if ctx.rn("killer_lost_exc") <= 3 else None)
                 lr_deaths.setdefault(hits.team.get(i), []).append((now, x, z)); lr_deaths[hits.team.get(i)][:] = [q for q in lr_deaths[hits.team.get(i)] if now - q[0] < LR_DEATH_S]
             ctx.log(f"VANISH bot{i} at ({x:.1f},{z:.1f}) nearest teammate {nn:.1f} m, teammates within 5 m: {n5}, state {(plan.get(i) or {}).get('state')}")
     while vanish and now - vanish[0][0] > 3.0: vanish.pop(0)
@@ -5767,6 +6671,7 @@ def tick(now):
         if b.get("seated") == 1 and i not in ctx.__dict__.get("seated", {}): ctx.__dict__.setdefault("seated", {})[i] = [now, now]; ctx.inc("seated"); ctx.log(f"SEATED bot{i} (state field) - brain lets go")   # v40v
         st = ctx.__dict__.get("seated", {}).get(i)        # v40t (a15 bot5: lower-body anim 479 = template Lb_SitInVehicle id, aflags 2,
         if st:                                            # 2.9 m above ground beside vehicle bot15, thr 1, not moving) -> seated in a vehicle:
+            if i in plan and (plan[i] or {}).get("state") == "STEAL" and _flag("stealreach", True) and i not in vfight.stolen: vfight.stolen[i] = plan[i].get("root"); ctx.inc("steal_entered"); ctx.log(f"STEAL bot{i} IN {(veh.v.get(plan[i].get('root')) or {}).get('name')}")   # s8t506: this line came before steal_step could book it (9 of 9)
             if i in plan: release(i); plan.pop(i, None); ctx.inc("seated_drop")   # DESIGN: hand it to the native AI while seated
             if now - st[1] > 3.0: st[1] = now; ctx.send(f"botrep {i}"); mover.stuck_rep.add(i)   # re-check; move._botrep clears it
             continue
@@ -5784,20 +6689,31 @@ def tick(now):
                 pl_d = plan.get(i)
                 if pl_d and pl_d.get("state") == "DODGE":
                     if dodge.step(i, b, pl_d, now): continue
+                    kp_ = pl_d.get("keep")   # s8t509 SHELLDODGE: on with what he was doing
+                    if kp_: mv_stop(i); plan[i] = kp_; ctx.inc("shell_back"); continue
                     release(i); plan.pop(i, None)
                 elif not (pl_d and pl_d.get("state") in _dgm.KEEP_STATES):
                     th_d = dodge.threat(i, b, now)
                     if th_d is not None:
                         st_d = pl_d.get("state") if pl_d else "idle"
                         if st_d in ("REPAIR", "VEXP", "MINE", "DISARM"): engineer._end(i, pl_d, now, "grenade near", cool=2.0)
-                        fighter.stand(i); plan[i] = dodge.start(i, b, th_d, now, st_d); continue
+                        fighter.stand(i); plan[i] = dodge.start(i, b, th_d, now, st_d)
+                        if th_d.get("shell") and st_d in _dgm.SH_BACK: plan[i]["keep"] = pl_d
+                        continue
             except Exception as e:
                 ctx.inc("dodge_exc"); plan.pop(i, None)
                 if ctx.stats["dodge_exc"] <= 5: import traceback; ctx.log(f"DODGE exception bot{i}: {e!r} " + traceback.format_exc().replace(chr(10), ' | ')[-600:])
-        if NAV is not None and getattr(NAV, "water", None) is not None and NAV.swimming(b["x"], b["z"], b.get("y")):   # v58b: swimming overrides fights; v58d wet mask + height
-            if pocket is not None: pocket.swum(i, b, now)   # v59z219
+        if piercap is not None and b.get("veh") in (None, "0x00000000", "0"):   # s8t460 PIERCAP: a capture hold under a pier deck (before the swim logic: he may swim to his spot)
+            try:
+                if piercap.step(i, b, plan.get(i), now): obj_stepped.add(i); continue
+            except Exception as e_:
+                ctx.inc("piercap_exc"); piercap.hold.pop(i, None)
+                if ctx.stats["piercap_exc"] <= 3: import traceback; ctx.log(f"PIERCAP exception bot{i}: {e_!r} " + traceback.format_exc().replace(chr(10), ' | ')[-500:])
+        if NAV is not None and getattr(NAV, "water", None) is not None and NAV.swimming(b["x"], b["z"], b.get("y")):   # v58b: swimming overrides fights; v58d wet mask +height
+            psw_ = pocket is not None and pocket.swum(i, b, now)   # v59z219; s8t494 POOLSWIM: True = his way out of a dead end goes on through the water
             swim_seen[i] = (now, b["x"], b["z"])   # v59z186: the next dry tick near here = a real exit (Nav.note_exit)
             if swim_pend.pop(i, None) is not None: ctx.inc("swim_exit_false")   # v59z225: back in the water before SWIM_REAL_S - it was no way out (CONFIRMED REAL EXITS)
+            if psw_: obj_stepped.add(i); continue
             try: swim_step(i, b, plan.get(i), now)
             except Exception as e:
                 ctx.inc("v58_exc")
@@ -5827,6 +6743,7 @@ def tick(now):
         if not USE_NATIVE_THREAT and b.get("tb") is None and b["t"] is not None: b["t"] = None; ctx.inc("native_threat_dropped")   # v36k
         pl0 = plan.get(i); sv = perc.seen.get(i); tk = pl0.get("tk") if pl0 and pl0.get("state") == "FIGHT" else None
         if tk is None and UF_FIRE and pl0 and pl0.get("state") == "FSEARCH": tk = (getattr(fighter, "tk_pending", None) or {}).get(i)   # s8t333 review [0]: the coming fight's target
+        if tk is None: tk = movekeep.target(ctx, fighter, pl0, i)   # s8t498 MOVEKEEP: the same on the walk to the firing spot
         if pl0 and pl0.get("state") == "FIGHT" and pl0.get("tk") is not None and b.get("tb") is None: b["tb"] = pl0["tk"]   # v36y: current = fight target
         tb_restored = b.get("tb") is None and last_tb.get(i) is not None
         if tb_restored: b["tb"] = last_tb[i]             # v36y: S packets give fresh dicts - remember the choice
@@ -5837,7 +6754,9 @@ def tick(now):
             b["t"] = own[:3]; b["tb"] = own[3]
         elif tk is not None and perc.known(i, tk, now):
             o = perc._obj(tk); b["t"] = (o["x"], o["y"], o["z"]); b["tb"] = tk; ctx.inc("tgt_keep")
+        elif tk is not None and fighter.sus_keep(i, b, tk, now): pass   # s8t449 VEGFIRE (rules at perception.VEGFIRE_ON): his believed spot in foliage
         elif tk is not None and FAR_KEEP and _far_keep(i, b, tk, now): pass   # s8t334: a return fight's far shooter at his last reported spot
+        elif tk is not None and movekeep.last_spot(ctx, perc, pl0, i, b, tk, now): pass   # s8t498 MOVEKEEP: at his last reported spot
         elif b["t"] is None:                             # v34: no native threat -> nearest enemy the TEAM heard/saw (perception.py)
             st = perc.synth(i, b, now)
             if st: b["t"] = st[:3]; b["tb"] = st[3]; ctx.inc("synth_threat_ticks")
@@ -5885,14 +6804,21 @@ def tick(now):
                         f"teamMem={'H' in perc.mem.get(perc._team(i) or 0, {})} seat {b.get('bseat')}/{b.get('veh')} gun {b.get('gun') is not None} gunner {i in gunner.st} crew {i in crew.bs if CREW_ON else '-'} fire {b.get('fire', '-')} item {b.get('item', '-')}")
         pl = plan.get(i)
         md_ = ctx.__dict__.get("mv_drive", {})
-        if i in md_ and (pl is None or pl.get("state") not in ("OBJ", "MOVE", "FMOVE")):
+        if _mvmod.mv_over(md_, i, pl, now):   # s8t490: not the order of this very tick (rule in move.py)
             ctx.send(f"mv {i} 0 0 0 0"); md_.pop(i, None); ctx.inc("mv_drive_stop")   # v41t: travel ended -> stop the vector drive
         sv_h = perc.seen.get(i); sees_enemy = sv_h is not None and now - sv_h[1] < 1.5   # v36r (user 23:04: medic in the MedPack loop again)
+        if i in medic.wh and (not sees_enemy or _med_far(i, b, sv_h, now)): medic.keep_pack(i, now)   # s8t498 MEDWALKKEEP (rule in medic.py)
         # s8t334 (ufreach; FACT [V r334 analysis B]: 29 of 117 late under-fire reactions to the user were cancelled by 'sees N' although the TGTRANGE
         # gate had dropped that enemy as beyond the bot's reach (MP40 75 m x15, 90 m x9 vs 101-216 m) - no fight, no cover, the bot walked on upright,
         # e.g. bot36 aborted 19:32:35, dead 19:32:36): only an enemy in sight that it can fight cancels / prevents the under-fire reaction
         sees_fight = sees_enemy if not (UF_REACH and sees_enemy) else (b.get("t") is not None and b.get("tb") is not None and fighter.in_range(i, b))
-        if pl and pl["state"] == "HEAL" and sees_enemy and not (_med_far(i, b, sv_h, now) and not ctx.inc("healgo_heal_kept_far")):  # v36r: an enemy in sight ends the heal - fight first (at_hold switches back to the gun); s8t364 medeager: not a far one
+        try:   # s8t486 DECKRUN: straight across a short bridge, before every reaction that would stop him on it
+            if deckrun.DECKRUN_ON and _deckrun_step(i, b, pl, now, sv_h, sees_enemy): continue
+        except Exception as e_:
+            ctx.inc("deckrun_exc")
+            if ctx.stats["deckrun_exc"] <= 3: import traceback; ctx.log(f"DECKRUN exception bot{i}: {e_!r} " + traceback.format_exc().replace(chr(10), ' | ')[-500:])
+        pl = plan.get(i)
+        if pl and pl["state"] == "HEAL" and sees_enemy and not _glimpse(i, b, now, sees_fight) and not (_med_far(i, b, sv_h, now) and not ctx.inc("healgo_heal_kept_far")):  # v36r: an enemy in sight ends the heal - fight first (at_hold switches back to the gun); s8t364 medeager: not a far one
             ctx.inc("heal_abort_seen"); ctx.log(f"bot{i} HEAL aborted: sees {sv_h[0]}") if ctx.stats["heal_abort_seen"] <= 20 else None
             plan.pop(i, None); pl = None
         if pl and pl["state"] == "HEAL":                 # v29
@@ -5911,10 +6837,18 @@ def tick(now):
             if ctx.stats["hit_react_exc"] <= 3: import traceback; ctx.log(f"HITREACT exception bot{i}: {e_!r} " + traceback.format_exc().replace(chr(10), ' | ')[-500:])
         if not sees_enemy and b.get("seated") != 1 and b.get("veh") in (None, "0x00000000", "0") and not (pl and (pl["state"] in UD_KEEP or pl.get("bld") or pl.get("climb") or pl.get("air"))):   # v59z95: under a deck -> out first
             try:
-                if _underdeck_walk(i, b, now): ctx.inc("underdeck_override"); continue
+                if _underdeck_walk(i, b, now): ctx.inc("underdeck_override"); _driven(i); continue   # s8t481 SWEEPSKIP
+                if pl and pl["state"] in DE_STATES and _deckedge_step(i, b, now): _driven(i); continue   # s8t454 DECKEDGE; s8t481 SWEEPSKIP
+                if (pl is None or pl["state"] in DE_STATES or (LCXLCT_ON and pl["state"] != "BOARD")) and (LCXLCT_ON or not sees_enemy) and _lct_off(i, b, now): _driven(i); continue   # s8t455 LCTWALK; s8t457 LCXLCT: every plan but BOARD, enemy in sight or not (the boat exit watch no longer runs on such a craft)
             except Exception as e_:
                 ctx.inc("underdeck_exc")
                 if ctx.stats["underdeck_exc"] <= 3: import traceback; ctx.log(f"UNDERDECK exception bot{i}: {e_!r} " + traceback.format_exc().replace(chr(10), ' | ')[-500:])
+        if LCXLCT_ON and sees_enemy and b.get("seated") != 1 and b.get("veh") in (None, "0x00000000", "0") and not (pl and (pl["state"] == "BOARD" or pl.get("climb"))):   # s8t457 LCXLCT: on a landed LCT's deck with an enemy in sight - off it (or into its tank) first
+            try:
+                if _lct_off(i, b, now): ctx.inc("lctoff_seen"); continue
+            except Exception as e_:
+                ctx.inc("lctoff_exc")
+                if ctx.stats["lctoff_exc"] <= 3: ctx.log(f"LCTOFF exception bot{i}: {e_!r}")
         if pocket is not None and not sees_enemy and b.get("seated") != 1 and b.get("bseat") != 1 and b.get("veh") in (None, "0x00000000", "0") and i not in mg_gun and i not in gunuse.walk and i not in ctx.pending and not (pl and pl.get("state") in ("BOARD", "STEAL", "LCEXIT", "BREACH")):
             try:   # v59z219: ground that leads nowhere on foot -> out by the water (brainlib/pocket.py)
                 if pocket.step(i, b, pl, now): obj_stepped.add(i); continue
@@ -5967,6 +6901,9 @@ def tick(now):
             continue
         if pl and pl["state"] in ("VFIGHT", "VCOVER", "REPAIR", "VEXP", "MINE", "DISARM", "HEALGO", "GREN", "SUPPLY", "UNDERFIRE", "DOORGREN", "KITGO"):   # v52 plans (vehicles / engineer / medic seek / grenades); s8t332 KITGO
             try:
+                if VEH_ON and veh.v and pl["state"] in _va.ALERT_STATES and vfight.alert(i, b, pl, now):   # s8t494 TANKALERT (brainlib/vehalert.py)
+                    st_a = pl["state"]
+                    if vfight.decide(i, b, None, now, sees_enemy, engineer if ENG_ON else None, gren if GREN_ON else None): ctx.inc("tankalert_" + st_a.lower()); ctx.log(f"TANKALERT bot{i}: {st_a} -> {(plan.get(i) or {}).get('state')}"); continue
                 rep_ok_ = (pl["state"] == "REPAIR" or (ENG_ON and engineer.brave(pl))) and sees_enemy and repair_ok(i, b, near52, now)   # v53l (USER): a repair goes on unless the enemy is near / shooting at us; s8t432: + clearing a mine for a waiting vehicle
                 if rep_ok_: ctx.inc("repair_kept_far" if pl["state"] == "REPAIR" else "disarm_kept_far")
                 elif pl["state"] == "HEALGO" and sees_enemy and _med_far(i, b, sv_h, now): rep_ok_ = True; ctx.inc("healgo_kept_far")   # s8t364 medeager: the walk to a patient goes on past a far enemy
@@ -5979,7 +6916,7 @@ def tick(now):
                     near_ = ob_.get("x") is not None and math.hypot(ob_["x"] - b["x"], ob_["z"] - b["z"]) < AMB_ABORT_M
                     if (av_ is not None and (sv_h[0] in (av_.get("crew") or []) or sv_h[0] in (av_.get("pcrew") or []))) or not near_: amb_ok_ = True; ctx.inc("mine_amb_kept_seen")
                 if pl["state"] in ("REPAIR", "MINE", "DISARM", "HEALGO", "SUPPLY", "UNDERFIRE", "KITGO") and sees_enemy and not rep_ok_ and not amb_ok_ \
-                        and (sees_fight or pl["state"] != "UNDERFIRE" or pl.get("air") or ctx.inc("uf_keep_unreachable")) and not _uf_wood_keep(i, b, pl, now, sv_h):   # an enemy in sight: fight first (VEXP / VFIGHT / GREN are fights); s8t334 ufreach
+                        and (sees_fight or pl["state"] != "UNDERFIRE" or pl.get("air") or ctx.inc("uf_keep_unreachable")) and not _uf_wood_keep(i, b, pl, now, sv_h) and not (pl["state"] in ("REPAIR", "HEALGO", "SUPPLY", "KITGO") and _glimpse(i, b, now, sees_fight)):   # an enemy in sight: fight first (VEXP / VFIGHT / GREN are fights); s8t334 ufreach
                     ctx.inc(f"{pl['state'].lower()}_abort_seen"); ctx.log(f"{pl['state']} bot{i} aborted: sees {sv_h[0]}")
                     if pl["state"] == "UNDERFIRE": ctx.inc("underfire_engage")
                     if pl["state"] == "KITGO" and kitpick is not None: kitpick.cool[i] = now + 20.0
@@ -6069,6 +7006,9 @@ def tick(now):
                     ctx.log(f"HEALGO bot{i} -> hurt teammate bot{sk[0]} {health.hp[sk[0]][0]:.1f}/{health.hp[sk[0]][1]:.0f} at {sk[1]:.1f} m (heal radius {sk[2]:.1f})"); continue
         if fight_mod.OPEN_MOVE_ON and pl is not None and pl["state"] in ("OBJ", "OBJHOLD", "HOLD") and not sees_fight and now - uf_check.get(i, 0) > 0.5 and now >= uf_cool.get(i, 0):   # s8t334 ufreach: sees_fight
             uf_check[i] = now; dg_ = perc.danger(i, b, now, hits)   # v53x: incoming fire while travelling / holding and no enemy in sight -> react
+            if dg_ and pl["state"] == "OBJ" and _td496.haste(ctx, hits.team.get(i)) >= 0.2:   # s8t496 HASTE: no stop for a near miss on the way to a point to take
+                o9_ = _obj_info(i)
+                if o9_ and not o9_["ours"] and _td496.runs_on(ctx, i, hits.team.get(i), dg_, now): dg_ = None
             if dg_ and CLIMB_KEEP and pl.get("bld") and not str(dg_).startswith("hit"): dg_ = None; ctx.inc("bld_uf_skip")   # v59z220: in the stairs the way on is the cover (a hit still counts)
             ad_ = None if dg_ else air_danger(i, b, now)   # s8t51: a plane about to bomb us -> the same cover reaction
             if ad_: dg_ = ad_[0]; ctx.inc("underfire_air")
@@ -6102,7 +7042,7 @@ def tick(now):
                 # OBJ_HALF_FRESH_S is re-planned every 2nd loop (by bot index parity) - the DLL follower keeps walking to its waypoint (WP_MS 700 ms),
                 # the OBJ_STALE_S 0.6 s sweep catches a missed drive; bots that see / hear an enemy are planned every loop as before [D]
                 if pl is not None and pl.get("state") in ("OBJ", "OBJHOLD") and (ctx.loop_n + i) % 2 == 1 and now - (mover.lastdrv.get(i) or (-1e9,))[0] < OBJ_HALF_FRESH_S:
-                    ctx.inc("obj_halfrate_skip"); continue
+                    ctx.inc("obj_halfrate_skip"); wpwatch.keep(ctx, i, b, pl, now); continue   # s8t498 HALFKEEP: his follower goes on
                 objective_step(i, b, pl, now); continue      # v41: no threat -> the brain travels to the objectives (no native travel)
             if pl: release(i); plan.pop(i, None)
             continue
@@ -6138,8 +7078,10 @@ def tick(now):
             wk_ = pl.get("win")
             if util is not None and not wk_ and not util.keep_fight(i, b, pl, now):   # v59z47 scored decisions: ADVANCE beat ENGAGE twice -> move on
                 fighter.stand(i); plan.pop(i, None); fighter.__dict__.setdefault("rblock", {})[i] = (b.get("tb"), now + _utilmod.SKIP_S); objective_step(i, b, None, now); continue
-            pl = fighter.update(i, b, pl, now)
+            t0_ = pl["t0"]; pl = fighter.update(i, b, pl, now)
             if pl and pl["state"] == "FIGHT": continue
+            if wk_: winpose.ended(ctx, fighter.spots, i, wk_, t0_, pl is None and fighter.__dict__.get("lost_at", {}).get(i) == now, now)   # s8t510
+            if wk_ and pl is None and (fighter.__dict__.get("rblock", {}).get(i) or (0, 0))[1] == now + fight_mod.RBLOCK_S and winpose.shot(ctx, fighter.spots, i, wk_, now): objective_step(i, b, None, now); continue   # s8t510 WINSHOT
             if wk_ and (pl is None or pl.get("state") == "BREAK"): win_hold(i, wk_, now, "fight ended"); continue   # v49e: back to watching from the window
         rb_ = getattr(fighter, "rblock", {}).get(i)   # v59z45: a target its rounds could not reach (fight.update 'rounds blocked') - keep travelling
         if rb_ and b.get("tb") == rb_[0] and now < rb_[1] and (pl is None or pl["state"] in ("OBJ", "OBJHOLD")):
@@ -6177,13 +7119,22 @@ def tick(now):
             sv2 = perc.seen.get(i); seen_now = sv2 is not None and sv2[0] == b.get("tb") and now - sv2[1] < 1.0
             if b.get("tb") is not None and not seen_now and (math.dist((b["x"], b["z"]), (b["t"][0], b["t"][2])) > HEARD_ENGAGE_M or _perc_above(i, b)):   # v59z210: or above, unseen
                 ctx.inc("heard_far_skip")      # v36m: not seen + far -> no stand-up fight in the open; native AI keeps moving the bot
+                # s8t498 PLANKEEP. FACT [V Wake soak 2026-12-22, PEEKDBG counters in lockstep]: 1-2 men lost their task here in every tick, for up to 50 s (10-35 new objective walks a second):
+                # the keep rule above asks whether he SEES any enemy, this one whether he sees his TARGET - a man who saw one enemy while his target was another one, only heard and far, fell
+                # through the first and lost his plan here, got a new one next tick and never took a step. RULE [D] (switch plankeep): he goes on with his objective / his hold, in the same tick
+                if PLANKEEP_ON:
+                    if pl and pl["state"] not in ("OBJ", "OBJHOLD"): release(i); plan.pop(i, None); pl = None
+                    elif pl: ctx.inc("heard_far_keep")
+                    objective_step(i, b, pl, now); continue
                 if pl: release(i); plan.pop(i, None)
                 continue
             if b.get("tb") is not None and not fighter.at_hold(i, b) and want_advance(i, b, pl, now): continue   # v36o
             pc_ = getattr(fighter, "perc_cool", {}).get(i)
             if b.get("tb") is not None and not seen_now and pc_ and pc_[0] == b.get("tb") and now - pc_[1] < PERC_RETRY_S:
                 ctx.inc("perc_cool_skip"); objective_step(i, b, pl, now); continue   # v41r: unseen target a fight just lost -> keep travelling
-            if b.get("tb") is not None and fighter.in_range(i, b) and not fighter.at_hold(i, b):
+            brk_ = fight_mod.BREAKCOVER_ON and pl is not None and pl["state"] == "BREAK" and now - pl.get("brk", -1e9) < fight_mod.BREAK_MAX_S   # s8t506 BREAKCOVER (rule in fight.py): the search for cover first
+            if brk_: ctx.inc("break_cover_ask")
+            if b.get("tb") is not None and not brk_ and fighter.in_range(i, b) and not fighter.at_hold(i, b):
                 # v34b: a heard/shared enemy -> go LOOK for it (run 19:52: 5291 perceived-threat ticks but only 57 fights - plan_cover
                 # sent the bots to hidden spots AWAY from enemies they had only heard). fighter.start picks a spot whose fire pose SEES the
                 # enemy (FMOVE there) or a side-peek wall; with none it faces the enemy in place and fires only if the line of fire is clear.
@@ -6219,6 +7170,7 @@ def tick(now):
     if n_see_ and n_see_ == len(order_): ctx.inc("t_react_us", int(1e6 * (time.time() - now))); ctx.inc("t_react_n")   # v59z179: every bot saw an enemy
     _mk("bots")
     wo_ = ctx.__dict__.get("wp_on", {})
+    if wpwatch.ON: _wpw.tick(now, now, [j_ for j_, t_ in wo_.items() if t_ < now], {j_: t_ for j_, t_ in wo_.items() if t_ >= now})   # s8t498 WPWATCH: census
     for j_ in [j_ for j_, t_ in wo_.items() if t_ < now]:   # v49f: a follower nobody refreshed this tick (fight, hold, release) stops at once
         wo_.pop(j_, None); ctx.send(f"wp {j_} 0 0"); ctx.inc("wp_stop_stale")
     _mk("after_wpstop")
@@ -6267,6 +7219,21 @@ def tick(now):
                 f"pending={i in ctx.pending} heal={i in medic.__dict__.get('active', {})}")
 
 SLOPE_MASK = globals().get("SLOPE_MASK"); SLOPE_SEEN = set()
+# s8t506 COUNTERS. FACTS [V Amiens 03:06, scratch pref.py / repcost.py]: the PEEKDBG line was written every 2 s, a third of the whole log, and took 3 ms of a 30 ms loop (458 name beginnings compared for each of 2500 counters); 2050 of
+# the 4562 counters in the code, most '..._exc' (a rule that fails) among them, stood in no line at all. RULE [D]: the line comes every PK_S, a name is compared once, '_exc' counters are always shown; every PK_ALL_S the line
+# COUNTERS lists the others that are not 0
+PK_S, PK_ALL_S = 10.0, 60.0; _PKC = {}; _PKT = {}
+def _pk_shown(k, p):
+    r = _PKC.get(k)
+    if r is None: r = _PKC[k] = k.startswith(p) or k.endswith("_exc")
+    return r
+def _pk_due(t=None):
+    t = time.time() if t is None else t
+    if t - _PKT.get("p", 0.0) < PK_S: return False
+    _PKT["p"] = t
+    if t - _PKT.get("a", t - PK_ALL_S + 2 * PK_S) >= PK_ALL_S: _PKT["a"] = t; ctx.log("COUNTERS " + " ".join(f"{k}={v}" for k, v in sorted(ctx.stats.items()) if v and _PKC.get(k) is False))
+    elif "a" not in _PKT: _PKT["a"] = t - PK_ALL_S + 2 * PK_S
+    return True
 def report(loop_max):
     s = ctx.stats; st = {}
     if SLOPE_MASK is not None:   # v58p (s7t39: no position data showed whether bots walk the opened slopes): on-foot bots on opened cells, every report
@@ -6294,9 +7261,9 @@ def report(loop_max):
             f" | wake resolved={s.get('wakeResolved',0)} refused={s.get('wakeRefused',0)} noBody={s.get('wakeNoBody',0)}")
     ctx.log("V52 " + " ".join(f"{k}={v}" for k, v in sorted(s.items()) if k.split("_")[0] in ("veh", "vfight", "vcover", "vexp", "repair", "mine", "mines", "disarm", "eng", "healgo", "gren", "gheat", "v52", "vhunt", "rocket", "vfpose", "steal")))   # v52 counters
     ctx.log("V53 " + " ".join(f"{k}={v}" for k, v in sorted(s.items()) if k.split("_")[0] in ("board", "boardseat", "crew", "vmode", "vcal", "gun", "soloswap")))   # v53 crew counters; v59z180: + soloswap
-    ctx.log(f"V53F waypoint reused/fresh={getattr(NAV, 'wp_reused', 0)}/{getattr(NAV, 'wp_fresh', 0)} coarse fields={len(getattr(NAV, '__dict__', {}).get('_cf', {}))} 1m point fields={len(getattr(NAV, '__dict__', {}).get('_pf', {}))} "
+    ctx.log(f"V53F waypoint reused/fresh={getattr(NAV, 'wp_reused', 0)}/{getattr(NAV, 'wp_fresh', 0)} way out of closed ground walked/shut={getattr(NAV, 'wo_n', 0)}/{getattr(NAV, 'wo_shut', 0)} own steps back={getattr(NAV, 'back_n', 0)} coarse fields={len(getattr(NAV, '__dict__', {}).get('_cf', {}))} 1m point fields={len(getattr(NAV, '__dict__', {}).get('_pf', {}))} "
             + " ".join(f"{k}={v}" for k, v in sorted(s.items()) if k.startswith(("lane_cchain", "lane_splice", "lane_join", "lane_via_", "lane_field", "lane_main", "lane_left", "lane_right"))))   # v53f loop options 1 + 3
-    ctx.log(f"V58Z navclean fields={getattr(NAV, 'clean_n', 0)} basin_fallback={getattr(NAV, 'basin_n', 0)} bad_links={len(getattr(NAV, 'link_bad', ()))}")   # v58z
+    ctx.log(f"V58Z navclean fields={getattr(NAV, 'clean_n', 0)} basin_fallback={getattr(NAV, 'basin_n', 0)} startcell={getattr(NAV, 'startcell_n', 0)} tightwp={getattr(NAV, 'tightwp_n', 0)}/{getattr(NAV, 'tightpt_n', 0)} sees_low={getattr(NAV, 'sees_low', 0)} bad_links={len(getattr(NAV, 'link_bad', ()))}")   # v58z
     ctx.log(f"V53H paths built/failed={getattr(NAV, 'path_n', 0)}/{getattr(NAV, 'path_fail', 0)} "
             + " ".join(f"{k}={v}" for k, v in sorted(s.items()) if k.startswith(("bwalk_path", "bwalk_field", "gunuse_path", "idle_", "cover_stand", "cover_crouch", "cover_tcand", "cover_arrive", "hold_terrain", "prone_terrain", "vcal_", "boardseat_got", "boardseat_m", "crew_stuck", "crew_plan", "crew_unstick", "crew_rev", "crew_back", "crew_la_back", "crew_cover", "crew_flank", "crew_tgt", "crew_wait", "crew_escort", "escort_", "pick_at", "crew_face", "crew_drv", "crew_tree", "lane_via_c"))))   # v53h; v53i stuck / plans; v53k
     from brainlib.hits import BANDS                       # v36n: hit distances per team + brain fire pulses per band
@@ -6308,15 +7275,15 @@ def report(loop_max):
     ctx.log(rounds.dev_summary())   # v59z118
     # v59z119 (FACT [V Iwo sim log + this file]: no summary line printed the rangepose_ / turn_spread_ / advh_ / still_fire / inf_plane_ counters -
     # the v59z118 watch list and the advh_ counters the USER wanted read on 2026-11-15 could not be read from any log)
-    ctx.log("FIRECNT " + " ".join(f"{k}={v}" for k, v in sorted(s.items()) if k.startswith(("rangepose_", "turn_spread", "advh_", "advance", "still_fire", "inf_plane", "bursts", "supp_bursts", "cmove_burst", "underfire_", "knife_", "rush_", "at_self", "hit_return", "mag_counted", "uf_", "rclear_", "perc_fire", "fstart_far", "hunt_far", "danger_far", "fsearch_close", "fmove_close", "fstart_timeout", "tgt_keep_retfire", "ray_prio", "ray_low", "ray_stale_low", "ray_unsent", "threat_long", "open_", "wpost_", "calm_strafe", "swim_xmem_", "cover_try", "cover_found", "fstart_close", "fsearch_aim", "press_uncounted", "rocket_gsample", "gun_ind_", "jump_wedge", "jump_stuck", "rescue_", "soloswap_type", "reload_cover", "scan_rescan", "swim_exit_real_refused", "slow_reload", "peek_fail", "person_rows", "human_is_row", "botrep_err", "hits_on_person", "modecheck_", "mode_reload",
+    ctx.log("FIRECNT " + " ".join(f"{k}={v}" for k, v in sorted(s.items()) if k.startswith(("rangepose_", "turn_spread", "advh_", "advance", "still_fire", "inf_plane", "bursts", "supp_bursts", "cmove_burst", "underfire_", "knife_", "rush_", "at_self", "hit_return", "mag_counted", "uf_", "rclear_", "perc_fire", "fstart_far", "hunt_far", "danger_far", "fsearch_close", "fmove_close", "fstart_timeout", "tgt_keep_retfire", "ray_prio", "ray_low", "ray_stale_low", "ray_unsent", "threat_long", "open_", "wpost_", "calm_strafe", "swim_xmem_", "cover_try", "cover_found", "fstart_close", "fsearch_aim", "press_uncounted", "rocket_gsample", "gun_ind_", "mortar_", "jump_wedge", "jump_stuck", "rescue_", "soloswap_type", "reload_cover", "scan_rescan", "swim_exit_real_refused", "slow_reload", "peek_fail", "person_rows", "human_is_row", "botrep_err", "hits_on_person", "modecheck_", "mode_reload",
                                                                     "selfaudit_", "gunuse_skip_trap", "spawnsel_static_trap", "kitgo_skip_trap", "jump_spot", "freeze_", "kitgo_stuck",
                                                                     "tq_", "kq_", "vl_", "fa_", "lim_", "brk_", "breaker_", "ledger39", "bundle_", "swtrial_", "housekeep_",
                                                                     "gunuse_vgun", "gunuse_skip_vtrial", "gunuse_skip_failaudit", "gunuse_use_explore", "kitgo_skip_failaudit",
                                                                     "kitgo_listener", "gunuse_listener", "crew_rolefill", "vehq_", "kitq_", "radio_", "vlrole_",
                                                                     "gunuse_rearfb", "gunuse_trench_", "crew_arty_noway_", "gunuse_3d", "gunuse_2d_", "crew_goal_flip", "n3d_exit_gun"))))   # s8t342: + GWSTILL / FLIPSTUCK counters   # s8t340: + the rear-blocked / trench / artillery-no-way counters   # s8t339: + the self-audit / vehicle learner counters   # s8t338: + freeze_ / kitgo_stuck   # s8t337: + its counters   # s8t334: + the s8t333 / s8t334 counters; s8t335 / s8t336: + their own
     ctx.log(rounds.rx_summary())   # v41j (DLL v85)
-    ctx.log("PEEKDBG " + " ".join(f"{k}={v}" for k, v in sorted(ctx.stats.items()) if k.startswith(("climbcap_", "crew_lanepush", "crew_elevquiet", "air_snap", "air_strafe_", "air_unarmed", "para_skip_", "lanebook_", "wheelcall_", "soloswap_way", "soloswap_wheel", "crew_goalopen", "crew_fieldride_", "vdrive_", "esc_", "crew_launch_h", "gv_", "truck_", "board_roof", "apc_support_back", "air_hs_", "air_unarmed", "air_taxi_", "air_taxidb_bad", "drv_", "apc_close", "crew_coax_cool", "crew_tgt_aim_high", "crew_tgt_crewveh", "crew_crewveh_exc", "crew_arty_off_road", "crew_arty_clear_road", "board_skip_tanknear", "drivemem_", "heli_", "crew_edge", "crew_slip", "crew_face", "crew_lane", "crew_goal_held_lt", "apc_flee", "apc_escort", "vclear_", "crew_stuck", "soloswap_lane", "crew_halt_far", "crew_far_inf", "crew_apc_front", "crew_plan_short", "kz_", "defc_", "crew_cas_", "crew_tilt_", "crew_pitch_stop", "crew_capopp", "tankfm_", "fm_", "sub_", "swim_sub_", "ferry_craft", "ferry_unpin", "ferry_orbit_", "ferry_dodge_", "air_bail_carry", "air_diveprof", "air_fight_", "air_evade_", "air_diveapp", "airwalk_", "crew_fieldride", "raidguard_", "objdemo_", "board_skip_useless", "spawnsel_veh_useless", "crew_vehuse", "objfield_", "steal_", "board_plane_gunner", "crew_planeteam", "air_gunner_", "gunuse_unreach_both", "crew_goalroute", "crew_burnhp", "crew_craftteam", "shiphold_craft_", "lcvp_shipelig", "lcvp_pierelig", "deckpick_", "decklearn_","board_use_sub", "board_ticks_sub", "radio_", "underfire_radio", "coax_imp", "crew_inf_", "crew_coax_watch", "crew_elev_climb", "crew_amph", "crew_jeep_bump", "crew_bound_far", "crew_phull_exc", "crew_road_on", "crew_road_off", "vroads_m", "cmd_", "spawnsel_", "kitsel_", "spawnjob_", "human_hits", "humanveh", "ferry_beach_squad", "ferry_beach_", "pocket_", "ferry_exit_", "own_", "seat_exit", "hjump", "unlinked_", "objpose_", "b3win_", "mvwin_", "obj_", "eye_", "sel_", "seated", "peek_", "air_deck_claim", "craft_level", "craft_driver_stern", "hug_", "advance_hug", "gren_", "tgt_dead", "hp_corpse", "pose_seen", "tgt_pose", "tgt_mate", "f_killed", "team_changes", "item_done", "mag_rounds", "posechg_", "prone_", "posedbg", "pspd_", "dpose_", "dposebad_", "wptr_", "rb_", "t_pump", "fstart_", "fsearch_", "ray_async", "spot_cache", "spot_", "hunt_", "side_", "learn_", "fdec_", "arr_", "bld_", "win_", "wp2d_", "wp_stop", "bwalk_", "defwin_", "ewin_", "blkexit_", "threat_", "react_", "mverr_", "hold_spot", "spot_confirm", "bwalk_", "pose_iv_", "pose_dwell", "pose_crouch", "pose_stand", "pose_prone", "rxsrc_", "poseflip_", "perc_cool", "perc_engage", "f_lost", "mv_drive", "unstick_", "b3kind_", "obj_stale", "lpath_", "fmove_blocked", "move_blocked", "cp_", "obj_pick_", "obj_left_", "hold_", "lane_", "s3d_", "n3d_", "goto_", "cover_", "human_chk", "mg_", "jump_", "gun_", "gunuse_", "ngun_", "aim_ngun", "hits_on_gunner", "jump_stuck", "wet_hold", "wet_stall", "wetride", "shore_craft_", "beached_moor", "lcvp_beached", "ferry_shore", "ferry_precheck", "board_in", "board_start", "board_shore", "craft_adopt", "lcvp_shipfill", "ship_dstation",
-                                                     "relstrand_", "lcvp_holdstretch", "relsettle_", "crew_elevtilt_", "crew_armhold", "crew_inffar_", "crew_ordseen_", "crew_owkeep", "ferrytest_trip_", "ladfloor_", "board_end_released", "gun_fogcap", "crew_fogcap", "cmd_tkpush", "cmd_lastcap", "ladround_", "ladban_", "reldead_", "air_deck_seat", "air_deck_grace", "air_deck_pilot", "air_gunner_free", "crew_bowet", "crew_defhold", "crew_ysign_ship", "kitsel_post", "hitswitch", "pick_shooter", "medmove", "medwalk", "engweave", "crew_flipbrg", "ferry_exit_xjump", "ferry_exit_xroute_wet", "ferry_trap_wallskip", "ferry_trap_wallup", "crew_ysign_ship", "crew_seekfar", "crew_boback", "ship_fs_", "crew_ship_counter", "crew_ship_pitchskip", "apc_hitmove", "apc_route", "crew_ysign_bothstuck", "crew_ysign_alt", "crew_ysign_flip", "ship_arc","crew_ysign_hold", "air_runway_spawn_short", "heal_wet_skip", "heal_retry_cool", "heal_player", "healgo_reached_player", "cmd_player_medic", "supply_goal", "supply_nopath", "repair_craft_outside", "lctrap_repair_skip", "stuck_late_log", "soloswap_stay_apc", "soloswap_rowgap_drop", "soloswap_alone_gap", "soloswap_want_apc", "crew_rowmem_exc", "crew_gap_", "gun_kit_", "gun_vmg_", "gun_pitch_out", "gun_rowgap_keep",
+    if _pk_due(): ctx.log("PEEKDBG " + " ".join(f"{k}={v}" for k, v in sorted(ctx.stats.items()) if _pk_shown(k, ("wdog_", "gc_", "known_flyer", "air_runin", "air_speedup", "wp_stale", "wp_stop", "slowstack", "plan_again", "planspin", "bank", "heard_far", "crew_laykeep", "roomexit_", "tankalert_", "hide_", "tankfm_noback", "gun_aa_hold", "crew_arty_base", "stalesteer", "move_tgtswap", "swim_again", "air_hardturn", "eyes_", "kitsel_kr", "lane_vialast", "move_orbit", "move_arrhold", "gun_onunseen", "cmd_laststage", "cmd_truefoes", "cmd_lastneed", "cmd_flankkeep", "killer_", "cmd_settle", "veh_reuse", "air_edgehold", "jump_wedge", "crew_tdfront", "crew_cover_", "bld_linkout", "crew_jeep", "spawntrap", "cmdfront", "cmd_front", "lane_round", "crew_first", "tankpos", "firepos", "apc_stay", "apc_hide", "apc_short", "apc_threat", "apc_escort", "assume_", "lease_", "sc_", "eyes_", "supply_", "haz_", "air_edge_", "border_", "heli_border", "air_border", "swim_link", "para_wayout", "gunspot", "trans_pax_", "ua_wait", "bnd_", "climbcap_", "crew_lanepush", "crew_tdclaim_", "crew_duelhold", "crew_vs_reuse", "crew_arty_solo_", "crew_cover_stale", "crew_owcover_", "crew_apcback_", "crew_tdhold", "crew_slotspot_", "crew_owstand_", "crew_deckoff", "crew_deckalign", "deckrun_", "legsight_", "fmdry_", "lipside_", "lipback", "lipyield", "deck_onward", "deck_route", "hold_rundeck", "crew_gunback", "crew_yield_", "veh_yield", "gun_vfog", "crew_elevquiet", "air_snap", "air_strafe_", "air_unarmed", "para_skip_", "lanebook_", "wheelcall_", "follow_swim", "tx_batches", "board_skip_", "board_onground", "soloswap_way", "soloswap_wheel", "crew_goalopen", "crew_fieldride_", "vdrive_", "esc_", "crew_launch_h", "gv_", "truck_", "board_roof", "apc_support_back", "air_hs_", "air_unarmed", "air_taxi_", "air_taxidb_bad", "drv_", "apc_close", "crew_coax_cool", "pick_heli", "perc_heli", "aim_heli", "air_runway_none", "bld_hot", "heli_lzsep", "gun_mz", "gun_alt", "heli_pad_threat", "heli_safe_home", "spawnsel_gunship", "board_seatpos_learn", "gun_loff_kept", "vis_veg", "gun_fog_skip", "soloswap_wetwheel", "apc_load_wet_go", "deckstall_", "vdrive_overtake", "crew_fm_roll", "vfight_smallveh", "gren_veh_close", "crew_tgt_nest", "crew_tgt_skip_nest", "veh_veg", "gun_arc", "gun_mk", "gun_atk", "gunuse_atk", "lct_", "gun_sus", "f_sus", "f_veg", "veh_sus", "tgt_keep_sus", "rnd_imp_implaus", "gunuse_tower", "gun_heli_ground", "heli_alt", "heli_order_gunner", "gun_mgpost", "gun_shooter", "gun_nest_shooter", "air_ownline", "air_taxi_line_taken", "air_line_skip_drop", "crew_tgt_aim_high", "crew_tgt_crewveh", "crew_crewveh_exc", "crew_arty_off_road", "crew_arty_clear_road", "board_skip_tanknear", "drivemem_", "heli_", "crew_edge", "crew_slip", "crew_face", "crew_lane", "crew_goal_held_lt", "apc_flee", "apc_escort", "vclear_", "crew_stuck", "soloswap_lane", "crew_halt_far", "crew_far_inf", "crew_apc_front", "crew_plan_short", "kz_", "defc_", "crew_cas_", "crew_tilt_", "crew_pitch_stop", "crew_capopp", "tankfm_", "fm_", "sub_", "swim_sub_", "ferry_craft", "ferry_unpin", "ferry_orbit_", "ferry_dodge_", "air_bail_carry", "air_diveprof", "air_fight_", "air_evade_", "air_diveapp", "airwalk_", "crew_fieldride", "raidguard_", "objdemo_", "board_skip_useless", "spawnsel_veh_useless", "crew_vehuse", "objfield_", "steal_", "board_plane_gunner", "crew_plane_held", "crew_planeteam", "air_gunner_", "gunuse_unreach_both", "crew_goalroute", "crew_burnhp", "crew_craftteam", "shiphold_craft_", "lcvp_shipelig", "lcvp_pierelig", "deckpick_", "decklearn_","board_use_sub", "board_ticks_sub", "radio_", "underfire_radio", "coax_imp", "crew_inf_", "crew_coax_watch", "crew_elev_climb", "crew_amph", "crew_jeep_bump", "crew_bound_far", "crew_phull_exc", "crew_road_on", "crew_road_off", "vroads_m", "cmd_", "spawnsel_", "kitsel_", "spawnjob_", "human_hits", "humanveh", "ferry_beach_squad", "ferry_beach_", "pocket_", "ferry_exit_", "own_", "seat_exit", "hjump", "unlinked_", "objpose_", "b3win_", "mvwin_", "obj_", "eye_", "sel_", "seated", "peek_", "air_deck_claim", "craft_level", "craft_driver_stern", "hug_", "advance_hug", "gren_", "tgt_dead", "hp_corpse", "pose_seen", "tgt_pose", "tgt_mate", "f_killed", "team_changes", "item_done", "mag_rounds", "posechg_", "prone_", "posedbg", "pspd_", "dpose_", "dposebad_", "wptr_", "rb_", "t_pump", "fstart_", "fsearch_", "ray_async", "spot_cache", "spot_", "hunt_", "side_", "learn_", "fdec_", "arr_", "bld_", "win_", "wp2d_", "wp_stop", "bwalk_", "defwin_", "ewin_", "blkexit_", "threat_", "react_", "mverr_", "hold_spot", "spot_confirm", "bwalk_", "pose_iv_", "pose_dwell", "pose_crouch", "pose_stand", "pose_prone", "rxsrc_", "poseflip_", "perc_cool", "perc_engage", "f_lost", "mv_drive", "unstick_", "b3kind_", "obj_stale", "lpath_", "fmove_blocked", "move_blocked", "cp_", "obj_pick_", "obj_left_", "hold_", "lane_", "s3d_", "n3d_", "climb_", "ladfree", "goto_", "cover_", "human_chk", "mg_", "jump_", "gun_", "gunuse_", "ngun_", "aim_ngun", "hits_on_gunner", "jump_stuck", "wet_hold", "wet_stall", "wetride", "shore_craft_", "beached_moor", "lcvp_beached", "ferry_shore", "ferry_precheck", "board_in", "board_start", "board_shore", "craft_adopt", "lcvp_shipfill", "ship_dstation",
+                                                     "relstrand_", "lcvp_holdstretch", "relsettle_", "crew_elevtilt_", "crew_armhold", "crew_inffar_", "crew_ordseen_", "crew_owkeep", "ferrytest_trip_", "ladfloor_", "board_end_released", "gun_fogcap", "crew_farfall", "crew_fogcap", "cmd_tkpush", "cmd_lastcap", "ladround_", "ladban_", "reldead_", "air_deck_seat", "air_deck_grace", "air_deck_pilot", "air_gunner_free", "crew_bowet", "crew_defhold", "crew_ysign_ship", "kitsel_post", "hitswitch", "pick_shooter", "medmove", "medwalk", "engweave", "crew_flipbrg", "ferry_exit_xjump", "ferry_exit_xroute_wet", "ferry_trap_wallskip", "ferry_trap_wallup", "crew_ysign_ship", "crew_seekfar", "crew_seek_ride", "crew_refuge", "body_", "helisign", "hold_nogo", "swim_net", "learn_", "rescue_", "vfight_nest", "obj_dry", "dry_checks", "crew_boback", "ship_fs_", "crew_ship_counter", "crew_ship_pitchskip", "apc_hitmove", "apc_route", "crew_ysign_bothstuck", "crew_ysign_alt", "crew_ysign_flip", "ship_arc","crew_ysign_hold", "air_runway_spawn_short", "heal_wet_skip", "heal_retry_cool", "heal_player", "healgo_reached_player", "cmd_player_medic", "supply_goal", "supply_nopath", "repair_craft_outside", "lctrap_repair_skip", "stuck_late_log", "soloswap_stay_apc", "soloswap_rowgap_drop", "soloswap_alone_gap", "soloswap_want_apc", "crew_rowmem_exc", "crew_gap_", "gun_kit_", "gun_vmg_", "gun_pitch_out", "gun_rowgap_keep",
                                                      "repair_beach", "deckstall_", "ferry_beachleft", "ferry_beachstop", "board_end_beachleft", "board_skip_deckstall", "selfaudit_nodrive"))))   # s8t369 infantry: + repair_beach_ (s8t368 REPAIRBEACH printed nowhere) / DECKSTALL / BEACHLEFT / BEACHSTOP / NODRIVESTUCK; s8t368 sweep counters; v36z5; v37b + hug/grenade counters; v59z225: + ferry_beach_ / pocket_ / ferry_exit_ (s325: those counters were in no log line); s8t343: + the WETHOLD / shore craft / beached / boarding counters (Stalingrad: no line said why no boat was taken); s8t361: + lcvp_shipfill / ship_dstation (naval SHIPFILL / DSTATION)
     ctx.log(f"TIMING per loop avg ms: pump {s.get('t_pump_ms',0)/nl:.0f} pre {s.get('t_pre_ms',0)/nl:.0f} vision {s.get('t_vision_ms',0)/nl:.0f} plan {s.get('t_plan_ms',0)/nl:.0f} post {s.get('t_post_ms',0)/nl:.0f} flush {s.get('t_flush_ms',0)/nl:.0f} | loops {nl}"
             + f" | react {s.get('t_react_us',0) / 1000.0 / max(1, s.get('t_react_n',0)):.1f} ms (state packet -> last bot that sees an enemy planned, {s.get('t_react_n',0)} loops)")   # v59z14: + pre; v59z179: + post, react
@@ -6364,14 +7331,21 @@ ctx.log(f"brain v52b (DLL v102b, mine disarming): vehicles={VEH_ON} engineer={EN
 ctx.log(f"SWITCHES {len(_sw.values())} from switches.txt" + (" (none: old single files / defaults)" if not _sw.values() else "") + f" | old single files still read for names not in it")   # v59z44
 ctx.log(f"brain v36k nativethreat={'ON' if USE_NATIVE_THREAT else 'OFF'} | v37e switches grenades={GREN_ON} poseaim={POSE_ON} hug={_fmod.HUG_ON} crouchpeek={_fmod.CROUCH_PEEK}"); ctx.log(f"brain v28 start (PITCH_SIGN {__import__('brainlib.fight', fromlist=['x']).PITCH_SIGN:+.0f}) (cover blocker <= {__import__('brainlib.core', fromlist=['x']).COVER_NEAR_M} m, deadline {sys.argv[1] if DEADLINE else 'none'} s)")
 last_print = 0.0; loop_max = 0.0
+_slowst = None   # s8t498 SLOWSTACK (rules in slowstack.py)
+try:
+    from brainlib import slowstack as _slsm
+    if _slsm.ON: _slowst = _slsm.Watch(ctx)
+except Exception as e_: ctx.log(f"SLOWSTACK off {e_!r}")
 PROF_EVERY = 4   # [D] v49j: sampled profile (1 loop in 4) so the run's timing stays close to normal
 PROF = None   # v48s (step 3, USER 2026-10-30): CPU profile of the brain's own work (tick + audit, not the pump wait); switch profile.txt '1'
+if _flag("sampleprof", False): from brainlib import sampleprof as _sp506; _sp506.start(os.path.join(HERE if "HERE" in globals() else os.path.dirname(os.path.abspath(__file__)), "bf42sample.txt")); ctx.log("SAMPLEPROF on -> bf42sample.txt")   # s8t506
 if _flag("profile", False): import cProfile; PROF = cProfile.Profile(); ctx.log("PROFILE ON: tick + audit under cProfile (adds overhead; shares matter, not totals)")
 GTEST_F = os.path.join(HERE, "grenadetest.txt")   # v36z11: one-shot grenade test instead of the brain loop
 try:
     if os.path.exists(GTEST_F):
         os.remove(GTEST_F); from brainlib import gtest
         def _upkeep(now): items.refresh(now); items.flush(now); hits.tick(now); ab.tick(now); human.tick(now)
+        if STARTWAIT is not None: STARTWAIT.done()   # s8t456
         gtest.run(ctx, items, human, ab, hits, _upkeep); DEADLINE = time.time()
     if LANES and NAV is not None and lanes_mod.WIDE:   # v49k: build the flank start fields of where the bots stand now (spawns, points) before driving them
         end_ = time.time() + 2.0
@@ -6379,6 +7353,7 @@ try:
         nb_, nw_, dt_ = lanes.prewarm([b_ for b_ in ctx.bots.values() if b_["kind"] == 2], PREWARM_S)
         ctx.log(f"PREWARM flank start fields: {nb_} built of {nw_} start cells in {dt_:.1f} s"); ctx.inc("prewarm_fields", nb_)
         ctx.log(f"COARSE {LEVEL}: {getattr(NAV, 'coarse_info', 'not built')}")   # v53j per-map block size
+    if STARTWAIT is not None: STARTWAIT.done()   # s8t456: from here on the brain drives
     _status(f"controlling the bots on {LEVEL_INFO.get('key') or LEVEL} since {time.strftime('%H:%M:%S')} (start took {time.time() - _T_START:.0f} s)",
             chat=f"AI brain in control ({time.time() - _T_START:.0f} s start)")
     if _LVL39 and _flag("breaker", True):   # s8t339 (rules at brainlib/breaker.py): optional subsystems that throw every tick are switched off
@@ -6392,6 +7367,7 @@ try:
                                    ("kz_exc", killz, "tick", "kill zones"), ("defc_exc", appr, "tick", "expected approaches"), ("survey_exc", survey, "tick", "strip survey"),
                                    ("kitgo_exc", kitpick, "want", "kit pick-up (new walks)"), ("gunuse_exc", gunuse, "tick", "gun use (new walks)"),
                                    ("vl_exc", vlearn, "tick", "vehicle learner"), ("vl_death_exc", vlearn, "death", "vehicle learner kill credits"),
+                                   ("va_exc", vaudit, "tick", "vehicle use report (vehaudit)"),
                                    ("fa_exc", failaudit, "tick", "failure ledger (silent gunners)"),
                                    ("radio_exc", getattr(commander, "radio", None) if commander is not None else None, "tick", "commander radio"),
                                    ("vlrole_exc", vlearn, "role_fill", "vehicle roles from the data (vrolefill)")):
@@ -6403,12 +7379,21 @@ try:
             ctx.log(f"BREAKER watching {len(breaker39.reg)} subsystems" + (f"; started OFF (tripped in earlier brains of this build): {sorted(breaker39.start_off)}" if breaker39.start_off else ""))
         except Exception as e_: breaker39 = None; ctx.log(f"BREAKER start failed {e_!r}")
     _T_LOOP0 = time.time()
+    for q_ in _ra442:
+        for l_ in q_: ctx.log(l_)
+    try: ctx.log(f"STARTTIME {time.time() - _T_PROC442:.1f} s from the program's start to the first loop")
+    except Exception: pass
+    gcp_ = None   # s8t498 GCPAUSE (rules in brainlib/gcpause.py)
+    try:
+        from brainlib.gcpause import GcPause as _Gcp; gcp_ = _Gcp(ctx); gcp_.start()
+    except Exception as e_: ctx.inc("gc_exc"); ctx.log(f"GCPAUSE start failed {e_!r}")
     ctx.log_buffered = True   # v59z179: tick() flushes the log once per loop (core.log / log_flush); off again after the loop
     while DEADLINE is None or time.time() < DEADLINE:
         t0 = time.time()
         try:
             ctx.ray_wait = 0.0; ctx.ray_batches = 0; ctx.ray_n = 0; ctx.gren_wait = 0.0   # v40l
             tp0 = time.time(); ctx.pump(tp0 + PUMP_CAP_S, stop_on_state=True); now = time.time(); ctx.inc("t_pump_ms", int(1000 * (now - tp0)))
+            if gcp_ is not None: gcp_.tick()   # s8t498 GCPAUSE
             if freeze is not None:   # s8t338: before any planning - the stall detectors read ctx.frozen
                 try: ctx.frozen = freeze.update(now, ctx.bots, getattr(ctx, "t_state", None), getattr(ctx, "human_pos", None), getattr(ctx, "human_fwd", None))
                 except Exception: ctx.frozen = False; ctx.inc("freeze_exc")
@@ -6431,23 +7416,35 @@ try:
                 ctx.log(f"GAME GONE: no state packet for {quiet_:.0f} s - stopping"); _autobrain_note("no state packets - game closed, stopping"); _status("stopped - the game closed"); break
             prof_on = PROF and ctx.stats.get("t_loops", 0) % PROF_EVERY == 0   # v49j: profile every PROF_EVERY-th loop (overhead on the rest = 0)
             if prof_on: PROF.enable()
-            try: supply.track(); (ctx.hazards.tick(now) if getattr(ctx, "hazards", None) else None); bld_hotload(now); tick(now); audit.tick(time.time())   # v57: swimmers
+            if _slowst is not None: _slowst.begin()   # s8t498 SLOWSTACK
+            try: supply.track(); supply.measure(now); (ctx.hazards.tick(now) if getattr(ctx, "hazards", None) else None); bld_hotload(now); tick(now); audit.tick(time.time())   # v57: swimmers
             finally:
                 if prof_on: PROF.disable()
+            if ctx.__dict__.get("bomb_learner") is not None:   # s8t508 BOMBLEARN: a BOMBAUDIT line per bomb type every 5 min
+                try: ctx.bomb_learner.audit(time.time())
+                except Exception as e_: ctx.inc("bomblearn_exc"); (ctx.stats.get("bomblearn_exc", 0) <= 3) and ctx.log(f"BOMBAUDIT failed {e_!r}")
             if stuckaudit is not None:   # s8t337: the point-field rebuild after avoid changes
                 try: stuckaudit.tick(now)
                 except Exception as e_:
                     ctx.inc("selfaudit_exc")
                     if ctx.stats.get("selfaudit_exc", 0) <= 3: ctx.log(f"SELFAUDIT failed {e_!r}")
+            for _wd79 in (watchdog, assume):   # s8t479: progress watchdog + assumption checks (each paces itself: 1 s / 2 s)
+                if _wd79 is None: continue
+                try: _wd79.tick(now)
+                except Exception as e_:
+                    ctx.inc("wdog_exc")
+                    if ctx.stats.get("wdog_exc", 0) <= 3: ctx.log(f"WDOG/ASSUME tick failed {e_!r} " + traceback.format_exc().replace(chr(10), " | ")[-400:])
             if roundsum is not None and roundsum.n != _RC39["rn"]:   # s8t337 / s8t339: a new round closes the last one's ledgers (files + report + bundle)
                 _rn39 = _RC39["rn"]; _RC39["rn"] = roundsum.n   # review s8t337: set first - a failing round end is not replayed every loop
                 if _rn39 is not None and not _RC39.pop("hooked", False): _round_close39(now, "round")   # review s8t339: normally done in the tickets reset hook
-            if _MAP_SNAP is not None and roundsum is not None and roundsum.n != _RLD["n"]:   # s8t336 (brainlib/reload.py): a new round - map data built since this brain loaded it?
-                _RLD["n"] = roundsum.n; why_r = _rld.due(HERE, LEVEL_INFO, _MAP_SNAP, DEADLINE, _ma36.status, _ma36.running, auto=sys.argv[1:] == ["0"])   # review: DLL launches only (argv '0')
+            if (_MAP_SNAP is not None or (MOD_BUSY and SLOW_RELOAD)) and roundsum is not None and roundsum.n != _RLD["n"]:   # s8t336 (brainlib/reload.py): a new round - map data built since this brain loaded it?
+                _RLD["n"] = roundsum.n; why_r = _rld.due(HERE, LEVEL_INFO, _MAP_SNAP, DEADLINE, _ma36.status, _ma36.running, auto=sys.argv[1:] == ["0"]) if _MAP_SNAP is not None else None   # review: DLL launches only (argv '0')
+                if not why_r and MOD_BUSY and SLOW_RELOAD:   # s8t456 MODGENBG
+                    from brainlib import reload as _rld; why_r = _rld.mod_due(HERE, MOD_BUSY[0], MOD_BUSY[1], DEADLINE, _lvmod.mod_lock, auto=sys.argv[1:] == ["0"])
                 if why_r:
                     _RLD["why"] = why_r; ctx.inc("slow_reload"); ctx.log(f"RELOAD round {roundsum.n} start: {why_r} - this brain stops and starts a fresh one that loads it")
                     _autobrain_note(f"handing over to a fresh brain: {why_r}")
-                    _status("map data finished building - restarting the brain to load it (the game's own AI meanwhile, usually 15-30 s, up to ~2 min)", chat="AI brain: map data finished - restarting to load it (~30 s)"); break
+                    _status("new data finished - restarting the brain to load it (the game's own AI meanwhile, usually 15-30 s, up to ~2 min)", chat="AI brain: new data finished - restarting to load it (~30 s)"); break
             for i_p47, b_p47 in ctx.bots.items():   # s8t347 (DLL v105r personRows, switch humanrows): a human player's row - seen and fought like a soldier, never commanded
                 if b_p47.get("person") and (i_p47, b_p47.get("pid")) not in _PERS47:
                     _PERS47.add((i_p47, b_p47.get("pid"))); ctx.inc("person_rows")
@@ -6463,6 +7460,7 @@ try:
                         _status("the game mode differs from the one loaded - restarting the brain to load it (~30 s)", chat="AI brain: game mode differs - restarting to load it (~30 s)"); break
                     ctx.log("MODECHECK no restart (not a DLL launch or switch slowreload 0) - the next start loads the mode the vehicles showed")
             ctx.inc("t_loops")   # v36s; v38 audit
+            if _slowst is not None: _slowst.end()   # s8t498 SLOWSTACK (rules in slowstack.py)
             loop_max = max(loop_max, time.time() - t0)
             if time.time() - t0 > 0.2 and ctx.rn("slowlog") < 30:   # v48z2: 0.4 -> 0.2 s (t96n loop max 277 ms, no SLOW line)   # v40i (audit a4: A6 = 20 loops > 0.4 s): where the time went
                 ctx.inc("slowlog"); sg = getattr(ctx, "seg", (0, 0, 0, 0))
@@ -6507,7 +7505,7 @@ finally:
                                                                        "deck_skip_shore", "deck_exit_underwater", "ferry_strand", "air_edge_", "gun_ff_hold", "air_avoid",
                                                                        "gun_nest_", "trans_gunner_", "crew_td_", "vfight_skip_mgnest", "human_seat",
                                                                        "alert_", "danger_matehit", "perc_matehit", "vfight_abort_inf", "wp_stop_aim", "air_trans_", "trans_pax_",
-                                                                       "veh_vis_threat", "vcover_", "crew_repair_hold_armour", "crew_repair_wait_armour", "gren_veh_", "spawnsel_land_wet", "spawnsel_trans_seat", "gunuse_ladder", "gunuse_raised", "lladder_"))))   # v59z167; v59z168 air_avoid; v59z170 nests / gunner jumps / TD / seated player; v59z171 alert / wild shots; v59z172 transport run-in / drops   # v58r: tank shots at AT guns per 50 m band, v58o-q counters; v59z166: deck spawns, swimmer boarding, v59z165 own-airframe frames
+                                                                       "veh_vis_threat", "vehfire_", "gundir_", "danger_vehfire", "nest_", "pick_nest", "offmap_", "crew_yfix", "heli_liftsep", "fence_side", "fence_men", "fence_off", "fence_exc", "gunuse_stuck_walk", "gun_seat_cannon", "guntrap_caught", "guntrap_back", "guntrap_use", "guntrap_stay", "guntrap_exc", "heli_lzroad", "heli_pick_claimed", "crew_gunacc", "gun_acc_", "laneexit_", "vunder_", "atruck_", "tdrive_", "esc_leave", "vcover_", "crew_repair_hold_armour", "crew_repair_wait_armour", "gren_veh_", "spawnsel_land_wet", "spawnsel_trans_seat", "gunuse_ladder", "gunuse_raised", "lladder_"))))   # v59z167; v59z168 air_avoid; v59z170 nests / gunner jumps / TD / seated player; v59z171 alert / wild shots; v59z172 transport run-in / drops   # v58r: tank shots at AT guns per 50 m band, v58o-q counters; v59z166: deck spawns, swimmer boarding, v59z165 own-airframe frames
     except Exception as e_: ctx.log(f"RUNSUM failed {e_!r}")
     if PROF:   # v48s: top functions by own time and by cumulative time -> bf42profile.txt
         try:
@@ -6550,6 +7548,7 @@ finally:
     try:   # v54d: this round's blocked building / through-building links -> Maps\<Level>\bld_learned.json (applied from 2 rounds on)
         if NAV is not None and _flag("navlearn_auto", True):
             from brainlib.navauto import save_bld as _bld_save; fb_ = _bld_save(nav3d, NAV); ctx.log(f"NAVLEARN building links: {fb_[1]} new this round -> {fb_[0]}")
+            oneway.save(NAV, ctx.log)   # s8t510
     except Exception as e: ctx.log(f"NAVLEARN building save failed: {e!r}")
     try:   # v54c (USER: vehicles learn and document routes like the infantry): stuck cells / drive-throughs -> Maps\<Level>\vnav_learned.json
         fv_ = crew.save_learned() if CREW_ON else None
@@ -6563,6 +7562,7 @@ finally:
             fj_ = mover.save_jumps(os.path.join(os.path.dirname(NAV.path), "human_jumps.json"), NAV)
             if fj_: ctx.log(f"JUMPNOTE {fj_[1]} jumps of this round saved -> human_jumps.json ({fj_[0]} links)")
             ff_ = mover.save_jump_failed(os.path.join(os.path.dirname(NAV.path), "jump_failed.json"))   # v59z100
+            climbout.save(mover, NAV, ctx.log)   # s8t510
             if ff_ is not None: ctx.log(f"JUMPSPOT survey link results saved -> jump_failed.json ({ff_} links closed for good)")
     except Exception as e: ctx.log(f"SURVEY / JUMPNOTE save failed: {e!r}")
     try: nav3d.dump(os.path.join(HERE, "nav3d_dump.json"))   # v47e: the team graphs of this run
@@ -6580,7 +7580,7 @@ finally:
         try: scorecard.final(time.time())   # v59z47
         except Exception as e_: ctx.log(f"SCORECARD failed {e_!r}")
     try:   # v37d: bf42brain.log is rewritten by every run (r50 lost when r51 started at once) -> keep each run's summary in bf42runs.log
-        ctx.logf.flush(); lines = open(os.path.join(HERE, "bf42brain.log"), errors="replace").read().splitlines()
+        logthread.sync(ctx.logf); lines = open(os.path.join(HERE, "bf42brain.log"), errors="replace").read().splitlines()
         keep = [l for l in lines if any(k in l for k in (" AB axis", " AB allies", "HITDIST", "SHOTDIST", "PEEKDBG", "TIMING", "EXCEPTION", "aimff ", "aimw ", "aimk tau", "wpk tau", "AUDIT ", "ROUND", "GUNYAW", "POSEDBG", "RNDX"))]
         last = {}
         for l in keep: last[l[9:] if l[9:].startswith(("AUDIT A", "AUDIT B", "ROUND bot")) and "=" not in l[9:20] else l[9:15]] = l   # v38b: audit details kept; v40d: every ROUND line
@@ -6591,7 +7591,7 @@ finally:
         try:
             def _rld_log(m):
                 _autobrain_note(m)
-                try: ctx.log(m); ctx.logf.flush()
+                try: ctx.log(m); logthread.sync(ctx.logf)
                 except Exception: pass
             # review s8t336: a newer brain that asked this one to quit meanwhile (a game process restarted at the round change: the DLL launched its own)
             # loads the finished data itself - a respawn would fight it for the port and both could end
@@ -6602,11 +7602,11 @@ finally:
                 # review s8t336: this stop's record (RUNSUM, the save lines, RELOAD) went into the log the round rotation had just opened - under the 200 KB a
                 # new brain archives, so the fresh brain would overwrite it: archived here as logs/bf42brain_<time>_reload.log
                 try:
-                    ctx.logf.flush(); ctx.logf.close(); os.makedirs(os.path.join(HERE, "logs"), exist_ok=True)
+                    logthread.sync(ctx.logf); ctx.logf.close(); os.makedirs(os.path.join(HERE, "logs"), exist_ok=True)
                     os.replace(os.path.join(HERE, "bf42brain.log"), os.path.join(HERE, "logs", time.strftime("bf42brain_%Y%m%d_%H%M%S") + "_reload.log"))
-                    ctx.logf = open(os.path.join(HERE, "bf42brain.log"), "a")
+                    ctx.logf = logthread.open_log(os.path.join(HERE, "bf42brain.log"), "a")
                 except Exception as e_: _autobrain_note(f"RELOAD log archive failed {e_!r}")
-                try: ctx.sock.close()   # the port is free at once for the fresh brain
+                try: ctx.tx_flush(); ctx.sock.close()   # the port is free at once for the fresh brain
                 except Exception: pass
                 if _rld.respawn(__file__, sys.argv[1:], HERE, log=_rld_log):
                     # review s8t336: the round rotation's report + gzip thread (roundsum._gzip, a daemon) still works on the round log just closed - an exit now

@@ -4,6 +4,7 @@ Every learned pair / link is found again in the new files by where it lies: a no
 its two end nodes (LINK_M, either way round); what is not there any more is dropped. Written only when the old file belongs to the old map files.
 usage: python bldcarry.py old_nav_bld.bin old_nav.bin new_nav_bld.bin new_nav.bin bld_learned.json"""
 import sys, os, json, math, struct, zlib, array, collections
+import navio   # s8t501: walking maps, packed or not
 NODE_M, NODE_DY, LINK_M = 0.1, 0.15, 1.5   # the graph's nodes stand on a 0.25 m raster: a node is the same one only at its very place
 
 
@@ -16,7 +17,7 @@ def nodes(path):
 
 
 def links(path):
-    with open(path, "rb") as fh: n = struct.unpack("<I", fh.read(4))[0]; return json.loads(fh.read(n)).get("links") or []
+    with navio.opened(path) as fh: n = struct.unpack("<I", fh.read(4))[0]; return json.loads(fh.read(n)).get("links") or []
 
 
 def carry(old_bld, old_nav, new_bld, new_nav, lf, log=print):
@@ -55,7 +56,7 @@ def carry(old_bld, old_nav, new_bld, new_nav, lf, log=print):
                     if e1 <= LINK_M and e2 <= LINK_M and (best is None or e1 + e2 < best[0]): best = (e1 + e2, j)
         if best is None: llost += 1
         else: L[str(best[1])] = max(L.get(str(best[1]), 0), ev)
-    new = dict(d); new.update(sig={"nav_bld_size": os.path.getsize(new_bld), "links": len(Ln), "rules": sg.get("rules")}, pblk=P, link_bad=L,
+    new = dict(d); new.update(sig={"nav_bld_size": os.path.getsize(new_bld), "links": len(Ln), "rules": sg.get("rules")}, pblk=P, link_bad=L, link_at={},   # s8t441: places are written anew (navauto.save_bld)
                               carried=f"tools/bldcarry.py: {len(P)} of {len(d.get('pblk') or {})} node pairs, {len(L)} of {len(d.get('link_bad') or {})} links")
     tmp = lf + ".tmp"; json.dump(new, open(tmp, "w"), indent=0); os.replace(tmp, lf)
     log(f"carried over: {len(P)} of {len(d.get('pblk') or {})} learned node pairs ({lost} gone), {len(L)} of {len(d.get('link_bad') or {})} learned links ({llost} gone); nodes {len(No)} -> {len(Nn)}, links {len(Lo)} -> {len(Ln)}")

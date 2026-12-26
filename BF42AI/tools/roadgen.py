@@ -107,7 +107,7 @@ def ribbon(F):
     h, w = F.shape[:2]; n = int(math.ceil(math.hypot(h, w))); best = np.zeros((h, w), np.float32); bw = np.zeros((h, w), np.int8); bt = np.zeros((h, w), np.int8)
     n = max(h, w) if h == w else n   # square maps: their corners rotate out - land there is never driven
     c = np.array([(n - 1) / 2.0] * 2); ci = np.array([(h - 1) / 2.0, (w - 1) / 2.0]); L = max(3, int(LEN_M / PX_M)); sk = max(1, int(round(SIDE_M / PX_M)))
-    for b in range(NA):
+    def one(b):
         th = math.pi * b / NA; M = np.array([[math.cos(th), -math.sin(th)], [math.sin(th), math.cos(th)]])
         R = np.stack([ndi.affine_transform(F[..., k], M, ci - M @ c, output_shape=(n, n), order=1, mode="nearest") for k in range(F.shape[2])], 2)
         A = ndi.uniform_filter1d(R, L, axis=1, mode="nearest"); A2 = ndi.uniform_filter1d(R * R, L, axis=1, mode="nearest"); S = ndi.uniform_filter1d(A, sk, axis=0, mode="nearest"); sc = sw = None
@@ -117,8 +117,15 @@ def ribbon(F):
             s = np.minimum((dl * u).sum(2), (dr * u).sum(2)) / (1.0 + UNEVEN_K * np.sqrt(np.maximum(0.0, ndi.uniform_filter1d(A2, k, axis=0, mode="nearest") - C * C).sum(2)))
             if sc is None: sc = s; sw = np.zeros(s.shape, np.int8)
             else: q = s > sc; sc = np.where(q, s, sc); sw[q] = wi
-        off = c - M.T @ ci; v = ndi.affine_transform(sc, M.T, off, output_shape=(h, w), order=1, mode="constant"); q = v > best
-        best[q] = v[q]; bw[q] = ndi.affine_transform(sw, M.T, off, output_shape=(h, w), order=0, mode="constant")[q]; bt[q] = b
+        off = c - M.T @ ci; return (ndi.affine_transform(sc, M.T, off, output_shape=(h, w), order=1, mode="constant"), ndi.affine_transform(sw, M.T, off, output_shape=(h, w), order=0, mode="constant"))
+    import concurrent.futures as cf
+    try:
+        import workers
+        nt = min(6, workers.count(NA))
+    except ImportError: nt = 1
+    with cf.ThreadPoolExecutor(max(1, nt)) as ex:   # s8t441: several directions at once (scipy works outside Python's lock), joined in their order - the same result
+        for a0 in range(0, NA, 2 * max(1, nt)):   # (not all results in memory)
+            for b, (v, w_) in zip(range(a0, NA), ex.map(one, range(a0, min(NA, a0 + 2 * max(1, nt))))): q = v > best; best[q] = v[q]; bw[q] = w_[q]; bt[q] = b
     return best, bw, bt
 
 def learn(lv, F, seeds, w, drop=None):

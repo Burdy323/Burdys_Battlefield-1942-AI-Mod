@@ -10,7 +10,24 @@ as signed degrees (round - target). pitch + = round above the aim point.
 Impacts are matched by projectile pointer in ANY arg (which arg holds it is UNVERIFIED - tallied as 'imp_arg<k>'). Whether terrain
 hits come through 0x4AEB60 is UNVERIFIED -> 'matched' share answers it."""
 import math, time
-from .vehicles import weapon_g_add, WG_MIN_M   # v59z114
+from .vehicles import weapon_g_add, WG_MIN_M, rocket_sample, rocket_g, RA_OFF_MAX, RA_LAG   # v59z114; s8t490 ROCKETAIM
+from . import switches as _swr
+from . import mortarfix   # s8t500 MORTARFIX
+from . import bomblearn as _bomblearn   # s8t508 BOMBLEARN
+# s8t449 IMPOK (USER 2026-12-15 test: verify the mortar fix). FACTS [V bf42brain 22:51 Broken Arrow, COAXIMPACT USMortarGunBarrel]: 6 of 25 impact
+# records lay 17-105 m off the aim line, e.g. 304 m out in the second of a 65 m/s shell's launch (22:52:39) - a later projectile at a reused
+# object address matched the stale record; those samples kept the mortar's quartile spread over WG_SPREAD, so no weapon g was ever accepted.
+# RULE [D]: an impact farther than the launch speed could carry the round in the time since launch (+ IMPOK_SLACK_S, + IMPOK_M) is not this
+# round's - no sample, no impact line. Switch impok
+IMPOK_ON = _swr.flag("impok", True); IMPOK_SLACK_S, IMPOK_M = 0.5, 5.0
+# s8t509 OWNIMPACT. FACTS [V Amiens w551-w554]: (1) 55 of 301 bomb rounds and 33-55 rockets a round were matched with an impact no such round could have made (an older projectile's record for the
+# same address, read after the new launch) - the round was dropped and its own impact, still to come, found nobody (mortars wait since s8t502); (2) 18 rounds of armed bomb runs were 'too
+# fast for a bomb': the Spad's rockets leave the rack 45 m/s faster than the plane - the learner saw 4 of its 6 runs. RULE [D] (switch ownimpact): a bomb / rocket / shell whose
+# impact is impossible waits on for its own one; the rack's own speed counts in the test for 'one of his bombs'.
+OWNIMPACT_ON = _swr.flag("ownimpact", True)
+BOMBFALL_ON = _swr.flag("bombfall", True)   # s8t468 BOMBFALL (rules at air.BOMBAIM_ON): bot bombs' real fall -> weapon_g 'bomb <weapon>'
+BF_G_MIN, BF_G_MAX, BF_MIN_DROP_M, BF_MIN_T_S, BF_LOG_N = 4.0, 30.0, 12.0, 0.5, 80
+WGHORIZ_ON = _swr.flag("gunwg", True)   # s8t447 GUNWG (rules at gunner.GUNWG_ON): a measured drop uses the flight time by the horizontal speed
 # s8t335 WORLD GRAVITY FROM SLOW PROJECTILES ONLY (FACT [V r335 analysis C, FH Foy 2026-12-03/04]: 15 ROCKETG samples of 8.9-10.1 from K98 / G43 VFIGHT
 # shots at 745 m/s ('drop below the launch line +0.04 m over 99.3 m' = position noise) filled the 15-sample median at 22:04 - mortar g fell from 27.8-28.4
 # to 14.3-20.1 for the rest of the session; mortar target deaths 40 % at g >= 25 vs 16 % after): a world-g sample needs a projectile of RG_MAX_V m/s or
@@ -18,6 +35,7 @@ from .vehicles import weapon_g_add, WG_MIN_M   # v59z114
 RG_SLOW_ONLY, RG_MAX_V, RG_MIN_DROP_M = True, 300.0, 0.5
 
 ROUND_LOG_MAX = 150           # detailed 'ROUND' lines per run
+MORTAR_PEND_S = 25.0         # s8t500 MORTARIMP: a mortar's shell flies 10-15 s (it was forgotten in the air: no impact of one was ever matched)
 PENDING_S = 6.0              # keep unmatched rounds this long (timeToLive of bullets read 1.0 - HANDOFF line 146; grenades 3 s)
 POLL_S = 0.25
 
@@ -56,7 +74,7 @@ class Rounds:
         self.ctx.send(f"rounds {self.rn if self.rn is not None else 0}")
         self.ctx.send(f"impacts {self.im if self.im is not None else 0}")
         self.ctx.send(f"rndx {self.rx if self.rx is not None else 0}")
-        for p in [p for p, r in self.pending.items() if now - r["t"] > PENDING_S]:
+        for p in [p for p, r in self.pending.items() if now - r["t"] > (MORTAR_PEND_S if r.get("mortar") else PENDING_S)]:
             r = self.pending.pop(p); self.ctx.inc("rnd_unmatched")
             if r.get("brain"): self.ctx.inc("rnd_unmatched_brain")
 
@@ -98,6 +116,12 @@ class Rounds:
             self.rn = n + 1; self.ctx.inc("rnd_all"); self.wn[w] = self.wn.get(w, 0) + 1   # v40f: real rounds per weapon object
             r = {"t": now - age / 1000.0, "own": own, "team": team, "w": w, "pos": v[0:3], "fwd": v[3:6], "vel": v[6:9]}
             i = self.hits.pid.get(own); r["bot"] = i
+            if BOMBFALL_ON and i is not None:   # s8t468 BOMBFALL: a slow round (plane speed) of a bot whose bomb run is armed = one of its bombs
+                ba_ = (self.ctx.__dict__.get("bomb_arm") or {}).get(i)
+                if ba_ and now <= ba_["until"]:
+                    sp_ = math.sqrt(sum(c * c for c in r["vel"]))
+                    if 0.5 * ba_["spd"] <= sp_ <= 1.6 * ba_["spd"] + 10.0 + (float(ba_.get("rv") or 0.0) if OWNIMPACT_ON else 0.0): r["bomb"] = ba_; self.ctx.inc("bomb_round")
+                    else: self.ctx.inc("bomb_round_speed_skip")
             for h_ in self.__dict__.get("round_hooks") or ():   # v59z199: more listeners (breach.py charges) - before the dodge, which skips r['charge']
                 try: h_(r, proj)
                 except Exception as e:
@@ -128,6 +152,7 @@ class Rounds:
                 if rw.get("el_cmd") is not None:   # v52n: launch pitch error vs the commanded pitch -> VehFight corrects the next shot (same pose/spot)
                     self.ctx.__dict__.setdefault("rocket_perr", {})[i] = dict(err=vp - rw["el_cmd"], pose=rw.get("pose"), x=rw["bx"], z=rw["bz"], now=rw["now"],
                                                                          steady=bool(rw.get("steady")))   # s8t332: vehicles.py applies only a steady shot's error
+                    if not rw.get("crew") and rw.get("root") is not None and rw.get("bx") is not None and rw.get("wname") and not str(rw["wname"]).startswith("gun ") and abs(vp - rw["el_cmd"]) <= RA_OFF_MAX: rocket_sample(self.ctx, rw["wname"], "off", vp - rw["el_cmd"])   # s8t490 ROCKETAIM
                 if not rw.get("crew") and str(rw.get("wname") or "").startswith("gun ") and rw.get("raw") is not None:   # v59z128: gunner MGs - launch pitch
                     lo = self.ctx.__dict__.setdefault("launch_off", {}).setdefault(rw["wname"], [])                    # vs the gun's world elevation (gunner.launch_pitch)
                     lo.append((vp - rw["raw"], 0.0)); del lo[:-15]; self.ctx.inc("gun_launch_off")
@@ -140,7 +165,7 @@ class Rounds:
                             for k_ in (rw["wname"], rw.get("lkey")):
                                 if k_: q_ = LY_.setdefault(k_, []); q_.append(ya_); del q_[:-15]
                             self.ctx.inc("gun_launch_yaw")
-                if rw.get("crew"):   # v53s (s7t13: 9 tank shots left 0.41-0.63 deg ABOVE the gun direction read at the shot): per-weapon launch offsets
+                if rw.get("crew") or rw.get("arty"):   # (arty: s8t500 ARTYAIM) v53s (s7t13: 9 tank shots left 0.41-0.63 deg ABOVE the gun direction read at the shot): per-weapon launch offsets
                     lo = self.ctx.__dict__.setdefault("launch_off", {}).setdefault(rw["wname"], [])
                     lo.append((vp - rw["raw"], _wrap(vy - rw["raw_yaw"]) if rw.get("raw_yaw") is not None else 0.0)); del lo[:-15]
                     self.ctx.log(f"LAUNCHOFF {rw['wname']} pitch {vp - rw['raw']:+.2f} yaw {(_wrap(vy - rw['raw_yaw']) if rw.get('raw_yaw') is not None else 0.0):+.2f} deg (n {len(lo)})")
@@ -165,6 +190,8 @@ class Rounds:
                 b = self.ctx.bots.get(i)
                 if b and b.get("t") is not None: self._brain_round(i, b, r)
                 if b and age < 150: self._gsearch(i, b, r, w)
+            mw_ = self.ctx.__dict__.get("mortar_watch", {}).get(i)   # s8t500 MORTARIMP: the shell of the mortar shot just ordered (not the soundless blind round beside it)
+            if mw_ is not None and -0.2 <= r["t"] - mw_["t"] < 2.5 and math.hypot(*r["vel"]) > 0.5 * mw_["v"]: self.ctx.mortar_watch.pop(i, None); r["mortar"] = mw_; mortarfix.launch_sample(self.ctx, mw_["name"], mw_["el"], _ang(r["vel"])[1], mw_["org"], r["pos"], r["vel"])
             self.pending[proj] = r
 
     def _brain_round(self, i, b, r):
@@ -242,9 +269,33 @@ class Rounds:
                 except Exception as e:
                     self.ctx.inc("onimp_exc")
                     if self.ctx.rn("onimp_exc") <= 3: self.ctx.log(f"ROUNDS on_impact exception {e!r}")
-            if r.get("rocket"): self._rocket_impact(r, pos, args)
+            if r.get("rocket") and self._rocket_impact(r, pos, args) is False and OWNIMPACT_ON: self.pending[args[k]] = r; self.ctx.inc("rnd_own_wait"); continue
+            if r.get("mortar") and self._mortar_impact(r, pos) is False: self.pending[args[k]] = r   # not its impact: its own is still to come
+            if r.get("bomb"):
+                try:
+                    if self._bomb_impact(r, pos) is False and OWNIMPACT_ON: self.pending[args[k]] = r; self.ctx.inc("rnd_own_wait"); continue
+                except Exception as e_: self.ctx.inc("bomb_imp_exc"); (self.ctx.stats.get("bomb_imp_exc", 0) <= 3) and self.ctx.log(f"BOMBFALL exception {e_!r}")
             if r.get("brain"): self.ctx.inc("rnd_matched_brain")
             if r.get("brain"): self._brain_impact(r, pos, args, raw)
+
+    def _in_blast(self, bot, ip, R):
+        """s8t502: (enemies, own men) alive within R m of the impact - whether the guns achieve anything; stats mortar_blast_foe / _own / _hit (shells with an enemy in the blast)"""
+        T = getattr(self.hits, "team", None) or {}; me = T.get(bot); n = [0, 0]
+        if me not in (1, 2) or not R: return None
+        for j, b in list(self.ctx.bots.items()):
+            if j != bot and b.get("kind") and T.get(j) in (1, 2) and (b["x"] - ip[0]) ** 2 + (b["y"] - ip[1]) ** 2 + (b["z"] - ip[2]) ** 2 <= R * R: n[T[j] == me] += 1
+        self.ctx.inc("mortar_blast_foe", n[0]); self.ctx.inc("mortar_blast_own", n[1]); self.ctx.inc("mortar_blast_hit", int(n[0] > 0)); return n
+    def _mortar_impact(self, r, ip):
+        """s8t500 MORTARIMP: where a mortar's shell came down against the point it was aimed at (nobody measured it before; the FlyingPig fired 84 shells in a round and hit nobody)"""
+        m = r["mortar"]; p = r["pos"]; ux, uz = m["x"] - p[0], m["z"] - p[2]; d = math.hypot(ux, uz) or 0.1; ux /= d; uz /= d; dx, dz = ip[0] - p[0], ip[2] - p[2]
+        fl = __import__("time").time() - r["t"]   # s8t502 IMPOK here too [V Amiens round 22:04]: Frz155er 'landed -111 m long ... 0.1 s' (14 of 71 kept lines under 1 s): another shell's impact, the correction must not learn from it
+        if IMPOK_ON and math.hypot(dx, dz) > math.hypot(r["vel"][0], r["vel"][2]) * (fl + IMPOK_SLACK_S) + IMPOK_M: self.ctx.inc("mortar_imp_implausible"); return False
+        dg_ = getattr(self.ctx, "dodge", None)
+        if dg_ is not None and r.get("shell_at"): dg_.shell_hit(r, ip)   # s8t509 SHELLDODGE
+        lon, lat = dx * ux + dz * uz - d, dx * uz - dz * ux; vy, vp = _ang(r["vel"]); k = self.ctx.__dict__.setdefault("mortar_imp", {}).setdefault(m["name"], [])
+        k.append((round(lon, 1), round(lat, 1), round(d, 1))); del k[:-40]; self.ctx.inc("mortar_imp"); dm = m.get("dm") or d
+        mortarfix.sample(self.ctx, m["name"], r["vel"], (dx, ip[1] - p[1], dz), m.get("g") or 14.7); fx_ = mortarfix.fix(self.ctx, m["name"]); lf_ = mortarfix.launch_fix(self.ctx, m["name"]); bl_ = self._in_blast(r.get("bot"), ip, m.get("R"))
+        if self.ctx.stats.get("mortar_imp", 0) <= 150: self.ctx.log(f"MORTARIMP bot{r.get('bot')} {m['name']}: aimed {d:.0f} m off at height {m['y'] - p[1]:+.0f} m, landed {lon:+.0f} m long {lat:+.0f} m right of it at height {ip[1] - p[1]:+.0f} m | launch pitch {vp:.1f} (ordered {m['el']:.1f}) speed {math.hypot(*r['vel']):.1f} (data {m['v']:.0f}), {fl:.1f} s | solved for {dm:.0f} m; from now range x{fx_[0]:.2f}, drift {fx_[1]:+.1f} deg, launch {lf_[0]:+.1f} deg {lf_[1]:+.1f} m up {lf_[2]:+.1f} m on" + (f" | in its {m['R']:.0f} m blast: {bl_[0]} enemies, {bl_[1]} own" if bl_ else ""))
 
     def _rocket_impact(self, r, ip, args):
         """v52e: where the rocket hit vs the aim point at the shot: vertical miss (+ = high), horizontal distance launch -> impact vs the
@@ -253,12 +304,17 @@ class Rounds:
         di = math.hypot(ip[0] - p[0], ip[2] - p[2]); tof = max(0.01, now - r["t"])
         # height the rocket would have at the impact distance on a straight line along its launch velocity, minus the real impact height = drop
         vh = math.hypot(r["vel"][0], r["vel"][2]) or 1.0; y_line = p[1] + r["vel"][1] / vh * di; drop = y_line - ip[1]
+        if IMPOK_ON and di > vh * (tof + IMPOK_SLACK_S) + IMPOK_M: self.ctx.inc("rnd_imp_implausible"); return False   # s8t449 IMPOK (rules at IMPOK_ON)
         # height of the aim point's line at the impact distance (target at rw d) to judge high / low at the target
         dy_t = ip[1] - (p[1] + (t[1] - p[1]) * (di / max(rw["d"], 0.1)))
         self.ctx.inc("rocket_impacts"); self.ctx.inc("rocket_high" if dy_t > 0.5 else "rocket_low" if dy_t < -0.5 else "rocket_level")
         if rw.get("wname") and rw.get("v") and di >= WG_MIN_M and drop > 0:   # v59z114: this weapon's own gravity (vehicles.weapon_g)
-            gw_ = 2.0 * drop / (di / max(rw["v"], 1.0)) ** 2
+            vs_ = math.sqrt(sum(c * c for c in r["vel"])) or 1.0   # s8t447 GUNWG: flight time by the HORIZONTAL speed (was the whole speed: g / cos^2 of the launch angle - +13 % at 20 deg)
+            gw_ = 2.0 * drop / (di / max(rw["v"] * (vh / vs_ if WGHORIZ_ON else 1.0), 1.0)) ** 2
             if 3.0 <= gw_ <= 40.0: weapon_g_add(self.ctx, rw["wname"], gw_); self.ctx.inc("weapon_gsample")
+        if not rw.get("crew") and rw.get("el_cmd") is not None and rw.get("root") is not None and rw.get("wname") and not str(rw["wname"]).startswith("gun ") and rw.get("gm") and rw.get("v") and RA_LAG[0] <= di <= RA_LAG[1] and drop > 0:   # s8t490 ROCKETAIM: how long it flew straight
+            tf_ = di / max(rw["v"], 1.0); lag_ = tf_ - math.sqrt(2.0 * drop / (rocket_g(self.ctx) * rw["gm"]))
+            if RA_LAG[2] <= lag_ <= RA_LAG[3]: rocket_sample(self.ctx, rw["wname"], "lag", lag_)
         gm = rw.get("gm")   # v52o: a gravity sample when the rocket flew (nearly) the full distance (not stopped early by something in the way)
         if gm and rw["d"] >= 30.0 and abs(di - rw["d"]) <= 0.15 * rw["d"] and drop > 0 and RG_SLOW_ONLY and (rw["v"] > RG_MAX_V or 0.5 * 14.2 * gm * (di / max(rw["v"], 1.0)) ** 2 < RG_MIN_DROP_M):
             self.ctx.inc("rocket_gsample_fast_skip")   # s8t335 (rule at RG_SLOW_ONLY)
@@ -266,6 +322,12 @@ class Rounds:
             gw = 2.0 * drop / (di / max(rw["v"], 1.0)) ** 2 / gm
             if 5.0 <= gw <= 30.0: self.ctx.__dict__.setdefault("rocket_g_samples", [14.2, 13.9, 19.6]).append(round(gw, 2)); self.ctx.inc("rocket_gsample"); self.ctx.log(f"ROCKETG bot{r['bot']} world g sample {gw:.2f} m/s^2 (samples {self.ctx.rocket_g_samples[-15:]})")
         self.ctx.__dict__.setdefault("rocket_impact", {})[r["bot"]] = (time.time(), di, rw["d"])   # v57: crew.arty_gunner - shells stopped short = masked gun
+        dg_ = getattr(self.ctx, "dodge", None)
+        if dg_ is not None and r.get("shell_at"): dg_.shell_hit(r, ip)   # s8t509 SHELLDODGE: was it reckoned right?
+        dw_ = getattr(self.ctx, "deathwhy", None)   # s8t509
+        if dw_ is not None and not rw.get("coax"):
+            try: n_, p_ = dw_.who(r["bot"]); dw_.impact(n_ + " shell", dw_.hits.team.get(r["bot"]), ip[0], ip[2], 8.0, time.time(), p_)
+            except Exception: self.ctx.inc("deathwhy_exc")
         if rw.get("crew") and not rw.get("coax") and getattr(self, "blast", None) is not None:   # v59z98: what a main-gun round's burst does to soldiers near it (brainlib/blast.py)
             try: self.blast.note_impact(r["bot"], rw.get("wname"), ip)
             except Exception: self.ctx.inc("blast_exc")
@@ -280,6 +342,36 @@ class Rounds:
         self.ctx.log(f"ROCKET bot{r['bot']} impact at {di:.1f} m of {rw['d']:.1f} | impact y {ip[1]:.2f} vs aim line {ip[1] - dy_t:.2f} -> {dy_t:+.2f} m "
                      f"({'HIGH' if dy_t > 0.5 else 'LOW' if dy_t < -0.5 else 'level'}) | drop below the launch line {drop:+.2f} m over {di:.1f} m "
                      f"(model g {rw['g']:.2f} -> {0.5 * rw['g'] * (di / max(rw['v'], 1)) ** 2:.2f} m) | hit obj {args[1]:#x} | flight ~{tof:.2f} s (poll-limited)")
+    def _bomb_impact(self, r, ip):
+        """s8t468 BOMBFALL (rules at air.BOMBAIM_ON): the bomb's launch (point, velocity = the plane's) and impact -> g_eff of the no-drag fall that
+        lands there (the DLL's CCIP model): t = horizontal distance / horizontal speed, g = 2 (drop - v_down t) / t^2; + where it fell vs the aim point"""
+        bw = r["bomb"]; p, v = r["pos"], r["vel"]; now = time.time(); tof = max(0.01, now - r["t"])
+        vh = math.hypot(v[0], v[2])
+        if vh < 10.0: self.ctx.inc("bomb_imp_slow"); return
+        di = math.hypot(ip[0] - p[0], ip[2] - p[2]); drop = p[1] - ip[1]
+        if IMPOK_ON and di > vh * (tof + IMPOK_SLACK_S) + IMPOK_M: self.ctx.inc("bomb_imp_implausible"); return False
+        t_ = di / vh; g_ = 2.0 * (drop + v[1] * t_) / (t_ * t_) if t_ > 0.05 else None   # v[1] < 0 = the bomb leaves going down
+        ok_ = g_ is not None and BF_G_MIN <= g_ <= BF_G_MAX and drop >= BF_MIN_DROP_M and t_ >= BF_MIN_T_S
+        if ok_: weapon_g_add(self.ctx, "bomb " + bw["wname"], g_); self.ctx.inc("bomb_gsample")
+        else: self.ctx.inc("bomb_gsample_skip")
+        ax, ay, az = bw["aim"]; ux, uz = v[0] / vh, v[2] / vh; dx, dz = ip[0] - ax, ip[2] - az
+        al = dx * ux + dz * uz; cr = dx * uz - dz * ux; dd = math.hypot(dx, dz)   # cr + = right of the track (heading convention atan2(x, z))
+        dg_ = getattr(self.ctx, "dodge", None)
+        if dg_ is not None and r.get("shell_at"): dg_.shell_hit(r, ip)   # s8t509 SHELLDODGE
+        self.ctx.inc("bomb_imp"); self.ctx.inc("bomb_imp_near" if dd <= bw.get("rb", 15.0) else "bomb_imp_far")
+        dw_ = getattr(self.ctx, "deathwhy", None)   # s8t509
+        if dw_ is not None:
+            try: dw_.impact(dw_.who(r["bot"])[0] + " bomb", dw_.hits.team.get(r["bot"]), ip[0], ip[2], bw.get("rb", 15.0), time.time())
+            except Exception: self.ctx.inc("deathwhy_exc")
+        bl_ = _bomblearn.of(self.ctx)   # s8t508 BOMBLEARN: kept over the rounds; corrects the next runs
+        if bl_ is not None:
+            try: bl_.impact(r["bot"], bw, p, v, ip, t_, g_ if ok_ else None, al, cr, now)
+            except Exception as e_: self.ctx.inc("bomblearn_exc"); (self.ctx.stats.get("bomblearn_exc", 0) <= 3) and self.ctx.log(f"BOMBLEARN impact failed {e_!r}")
+        if self.ctx.stats.get("bomb_imp_log", 0) < BF_LOG_N:
+            self.ctx.inc("bomb_imp_log")
+            self.ctx.log(f"BOMBFALL bot{r['bot']} {bw['wname']} on {bw.get('tgt')}: fell {drop:.0f} m over {di:.0f} m ({t_:.2f} s at {vh:.0f} m/s, path "
+                         f"{math.degrees(math.atan2(v[1], vh)):+.0f} deg) -> g {('%.1f' % g_) if g_ is not None else '-'}{'' if ok_ else ' (not used)'} (aimed with {bw.get('g', 0.0):.1f}) | impact "
+                         f"{al:+.0f} m long {cr:+.0f} m right of the aim point = {dd:.0f} m, impact y {ip[1]:.1f} vs aim y {ay:.1f}")
     def blocked(self, i, tb, now, n=3, win=15.0, short_m=15.0):
         """v59z45 -> True when bot i's last n impacts at target tb within win s all landed short_m+ short of it (terrain / a wall in the way)"""
         L_ = [q for q in self.imp.get(i, []) if now - q[0] < win and q[1] == tb]

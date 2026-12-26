@@ -55,8 +55,10 @@ class MineWay:
         core = set()
         for o in ob: core |= set(self.c.vn.cells_around(o[1], o[2], CORE_M))
         mf = st["mine_cost"] = lambda k: (CORE_X if k in core else RIM_X) if k in mc else 0.0
-        self.ctx.inc("crew_mineway_soft")
-        return lambda k: mf(k) if k in mc else (ex(k) if ex is not None else 0.0)
+        self.ctx.inc("crew_mineway_soft"); f = lambda k: mf(k) if k in mc else (ex(k) if ex is not None else 0.0)
+        mf.d = ("mine", mc, core, CORE_X, RIM_X); dx = getattr(ex, "d", None)   # s8t442 SECONDCORE: the same as data (brainlib/secondcore.py cost_of)
+        if ex is None or dx is not None: f.d = ("soft", mc, mf.d, dx)
+        return f
     def ahead(self, st, x, z, t, now, hit=HIT_M):
         """mines on the route ahead: [(route metres, obj, x, z, own)], nearest first"""
         pth = st.get("path"); c = st.get("mw_c")

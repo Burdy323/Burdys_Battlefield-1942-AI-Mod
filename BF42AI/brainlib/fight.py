@@ -2,7 +2,11 @@
 Fire control facts (firepulse/reloadtest, HANDOFF.md): pulsing fire works for auto, semi and fire-on-release weapons;
 holding Reload (slot 24) refilled more bots than tapping it. Range gating comes from weapons.ranges() (stats-based)."""
 import math, random
-from . import switches as _sw
+from . import switches as _sw, ticketdrive as _td496, movekeep as _mk506
+# s8t506 BREAKCOVER. FACTS [V 13 server rounds, audit]: 761 fights in the open ended 'breaking off to cover', none of them led to a walk to cover: the planner's rule 'an enemy in range -> fight' stands above the one that
+# lets a break-off through to the cover search - 472 were in a new fight within 1 s, often on the same spot, 28 died. RULE [D] (switch breakcover): a man nobody shoots at or aims at, or who pushes for the flag, goes on
+# firing (asked again every BREAK_ASK_S); any other in danger does go: for BREAK_MAX_S no new fight starts before the cover search has answered. 0 = as before
+BREAKCOVER_ON, BREAK_ASK_S, BREAK_MAX_S = _sw.flag("breakcover", True), 2.0, 2.0
 from .core import wrap, bearing, aim_hd, COVER_NEAR_M, CTL_MS, COVER_SPACING_M, TIGHT_SPACING_M
 from .cover import grid_ok as _grid_ok   # v48z5
 from .targets import Targets
@@ -145,6 +149,7 @@ SLOW_RPS, STILL_MPS = 1.0, 0.5
 CLOSE_FIGHT_M, DRY_CHECKS = 10.0, 2   # v36z3 DESIGN: fight in place within 10 m; out of ammo only after 2 reload cycles without ammo
 SIDEARM_GAIN, SIDEARM_BACK_M = 2.0, 10.0   # v36z DESIGN: sidearm only if its model ttk is <= half the primary's; back beyond pref + 10 m   # v36t DESIGN: < 1 round/s = bolt-action; 'still' = measured speed <= 0.5 m/s (perception, 0.5 s window)
 _OLD_STRAFE = (2.5, (1.5, 3.0))   # DESIGN CHOICE (v32, user 18:42 'fire while strafing'): open-ground fights sidestep 2.5 m every 1.5-3 s
+HELI_PILOT_UP = 0.6   # [D] s8t444 HELIINF (rule at bf42brain HELIINF_ON): the aim point on a helicopter pilot - DLL seat point (gunseat, 30001 + bot) this far up his own matrix [U: the seated soldier's matrix; check AIM / ROUND lines]
 SMG_FIRE_M, SMG_MIN_FALLOFF_M = 150.0, 30.0   # [D] v58x (USER 2026-11-02): SMGs (falloff start >= 30 m; pistols 20 m excluded) engage up to 150 m
 SMG_BURST_ON_S, SMG_BURST_OFF_S = 0.40, 0.60   # [D] v58x: automatic fire on the move beyond the falloff start = short controlled bursts; v59z67: human SMG bursts at 50 m+ = 3-4 rounds (0.40 s at 540-600 rpm), pause 0.5-0.8 s [was 0.25, 0.45]
 COMBAT_MOVE = True                     # v32: a MOVE to cover with the threat visible keeps aiming + firing (DLL v71 'mv' walks without turning)
@@ -156,6 +161,7 @@ except OSError: OPEN_MOVE_ON = True    # v53w (USER 2026-11-01): open fight unde
 # ArisakaCarbine 0.73 vs 0.35 deg in that round) [D]. Switch tgtpose (0 = standing half-height for every target, no crouch rule)
 TGTPOSE_ON = _sw.flag("tgtpose", True)
 LR_POSE = _sw.flag("lrpose", True)   # s8t333 (rule in Fighter.range_pose)
+VEGFIRE_F = _sw.flag("vegsight", True) and _sw.flag("vegfire", True)   # s8t449 VEGFIRE (rules at perception.VEGFIRE_ON)
 # review [2]: the crouch try after a blind prone needs, from the last sight: blind check 0.6 s + prone -> crouch POSE_MIN_S + crouch -> stand POSE_MIN_S
 # (worst case 2.0 s) + a sight ray (VIS_EVERY_S 0.3, reply a tick later) - LOST_S 1.5 ended the fight first; while the try is still unseen [D]
 RP_TRY_LOST_S = 3.0
@@ -401,6 +407,8 @@ class Fighter:
         v23: switch items (items.py) when the bot has the right kind of firearm: soldier (or unresolved) target -> best non-AT
         firearm (AT kits: the pistol), 'other' target -> AT weapon. True = do not fight/fire this tick (wrong weapon, switching)."""
         import time
+        md_ = self.ctx.__dict__.get("medic")
+        if md_ is not None and md_.pack_kept(i, time.time()): self.ctx.inc("medwalk_pack_kept"); return True   # s8t498 MEDWALKKEEP (rule in medic.py)
         tk = self.targets.of(b.get("thr")) if b else None
         cur_at = bool(self.weapons.anti_armour(i))
         want_at = tk == "other"
@@ -638,8 +646,11 @@ class Fighter:
         hl = getattr(self, "health", None)
         if isinstance(tk, int) and hl is not None and hl.dead(tk):
             ctx.log(f"bot{i} FIGHT end: target bot{tk} killed"); ctx.inc("f_killed"); self.stand(i); ctx.plan.pop(i, None); return None
-        if pl.get("vis") or pl.get("ducked"): pl["seen"] = now   # ducking behind cover on purpose is not losing the target
-        lost_s = LOST_S
+        if VEGFIRE_F: self._sus(i, b, pl, tk, now)   # s8t449 VEGFIRE (rules at perception.VEGFIRE_ON): his believed spot in foliage
+        if pl.get("vis") or pl.get("ducked") or pl.get("sus"): pl["seen"] = now   # ducking behind cover on purpose is not losing the target
+        lost_s = LOST_S; cw_ = _mk506.cover_walk(pl, b, now)   # s8t506 COVERWALK (rule in movekeep.py)
+        if cw_: pl["seen"] = max(pl["seen"], now); pl["cgw"] = True; ctx.inc("f_cover_keep")
+        elif pl.pop("cgw", None) and pl.get("omode") == "cover": pl["seen"] = max(pl["seen"], now + _mk506.COVER_SIT_S - LOST_S); ctx.inc("f_cover_there")
         if b.get("t") is not None and math.hypot(b["t"][0] - b["x"], b["t"][2] - b["z"]) <= CLOSE_WATCH_M and not _other_storey(b):   # v59z98; v59z211: same storey only
             lost_s = CLOSE_LOST_S
             if now - pl["seen"] > CLOSE_BLIND_S and not pl.get("close_watch"):
@@ -650,7 +661,7 @@ class Fighter:
         np_t = pl.get("rp_np_t")   # s8t333 review [2] (lrpose): a blind prone's crouch try (range_pose) - unseen since it began -> room for crouch, stand, one sight check
         if np_t is not None and pl["seen"] <= np_t and lost_s < RP_TRY_LOST_S: lost_s = RP_TRY_LOST_S; ctx.inc("f_lost_rptry_ticks")
         if now - pl["seen"] > lost_s:
-            ctx.log(f"bot{i} FIGHT end: target out of sight {lost_s} s"); ctx.inc("f_lost"); ctx.inc("f_lost_close" if lost_s == CLOSE_LOST_S else "f_lost_far"); self.stand(i); ctx.plan.pop(i, None)
+            ctx.log(f"bot{i} FIGHT end: target out of sight {lost_s} s"); ctx.inc("f_lost"); ctx.inc("f_lost_close" if lost_s == CLOSE_LOST_S else "f_lost_far"); self.stand(i); ctx.plan.pop(i, None); self.__dict__.setdefault("lost_at", {})[i] = now   # s8t510 WINPOSE
             if not pl.get("ever_vis"):
                 # v41r (p1: 21/25 fast pose flips = this end -> the next tick restarted a 'perceived enemy' side-peek fight on the same
                 # unseen target, crouch again, every ~1.6 s): remember it; bf42brain skips perceived fights on it for PERC_RETRY_S
@@ -666,9 +677,10 @@ class Fighter:
         if self.at_hold(i, b) and self.weapons.anti_armour(i):   # v22; v36z3: a switch in progress (out of ammo, sidearm) keeps the fight
             ctx.log(f"bot{i} FIGHT end: anti-armour weapon vs infantry"); ctx.inc("f_at"); self.stand(i)
             ctx.plan[i] = dict(state="HOLD", target=None, t0=now, why="anti-armour weapon vs infantry"); return ctx.plan[i]
+        if pl["until"] and now > pl["until"] and BREAKCOVER_ON and (cw_ or pl.get("omode") == "push" or not pl.get("danger")): pl["until"] = now + BREAK_ASK_S; ctx.inc("f_break_calm")   # s8t506 BREAKCOVER: nobody shoots at him - no reason to stop
         if pl["until"] and now > pl["until"]:
             ctx.log(f"bot{i} FIGHT end: breaking off to cover"); ctx.inc("f_break"); self.stand(i)
-            ctx.plan[i] = dict(state="BREAK", target=None, t0=0, why="break off"); return ctx.plan[i]
+            ctx.plan[i] = dict(state="BREAK", target=None, t0=0, why="break off", brk=now); return ctx.plan[i]
         if self.ctx.rl_until.get(i, 0) > now and not pl.get("peek") and not pl.get("side") and not pl.get("rl_cover"):
             # v36z4 (user 00:13: a bot that must reload goes to cover first and peeks out only after the reload). Open fight + reload started
             # -> look for a firing spot with cover / a wall (start(); a fight from cover stays in the cover pose while reloading). No spot ->
@@ -801,9 +813,9 @@ class Fighter:
             else:
                 pl["pz"] = not pl.get("pz", False)
                 held = self.weapons.held_fire(i)   # v18: hold the trigger where held fire was measured to work (pulsing halved the rate)
-                fire = 1 if (pl.get("vis") and (aimed or DLL_GATE) and (held or pl["pz"]) and not duck and not hold) else 0
+                fire = 1 if ((pl.get("vis") or pl.get("sus")) and (aimed or DLL_GATE) and (held or pl["pz"]) and not duck and not hold) else 0   # s8t449 VEGFIRE: + his believed spot
                 if not fire:
-                    pl["nofire"] = "novis" if not pl.get("vis") else "notaimed" if not (aimed or DLL_GATE) else "duck" if duck else "hold" if hold else "pulse"   # v40j audit B1
+                    pl["nofire"] = "novis" if not (pl.get("vis") or pl.get("sus")) else "notaimed" if not (aimed or DLL_GATE) else "duck" if duck else "hold" if hold else "pulse"   # v40j audit B1
                     nf = pl.setdefault("nfc", {}); nf[pl["nofire"]] = nf.get(pl["nofire"], 0) + 1   # v40l: reasons since the last trigger press
                 else: pl["nfc"] = {}
                 if held and fire and not self.burst_ok(i, b, pl, now): fire = 0; ctx.inc("burst_pause")   # v53x: suppressive bursts inside burst_ok
@@ -1071,12 +1083,14 @@ class Fighter:
         oi = self.obj_info(i) if getattr(self, "obj_info", None) else None
         risk = oi.get("risk", 0) if oi else 0
         if pl.get("danger", "").startswith("hit"): risk += 1
-        urgent = bool(oi and ((not oi["ours"] and oi["dist"] <= PUSH_M) or (oi["ours"] and oi["enemies_on"] > 0)))
+        hu_ = _td496.haste(self.ctx, (getattr(self.ctx, "haste_team", None) or {}).get(i)) if oi and not oi["ours"] else 0.0   # s8t496 HASTE (rule 2 at brainlib/ticketdrive.py)
+        urgent = bool(oi and ((not oi["ours"] and oi["dist"] <= PUSH_M * (1.0 + 1.5 * hu_)) or (oi["ours"] and oi["enemies_on"] > 0)))
         near = bool(oi and oi["dist"] <= PUSH_NEAR_M)
         mob_ = self.mob(i, b, pl, now) if not self.slow_fire(i) else 0.0   # review: bolt-action rifles / snipers keep the cover rules
-        cap_ = PUSH_RISK + (MOB_PUSH_ADD if mob_ >= MOB_MIN else 0)   # s8t359: base-game style fight takes more risk (rule at WPOSTURE_ON)
+        cap_ = PUSH_RISK + (1 if hu_ >= 0.5 else 0) + (MOB_PUSH_ADD if mob_ >= MOB_MIN else 0)   # s8t359: base-game style fight takes more risk (rule at WPOSTURE_ON)
         if (urgent and risk <= cap_) or (near and risk <= cap_ + 1):
             pl["omode"] = "push"; pl.pop("cg", None); self.ctx.inc("open_push")
+            if hu_ > 0.2: self.ctx.inc("tdrive_push")
             if (urgent and risk > PUSH_RISK) or (near and not urgent and risk > PUSH_RISK + 1): self.ctx.inc("open_push_mob")
             if self.ctx.rn("open_push") <= 60: self.ctx.log(f"OPENDEC bot{i} PUSH to {oi['cp']} {oi['dist']:.0f} m (ours {oi['ours']}, enemies on it {oi['enemies_on']}, risk {risk}, mobility {mob_:.2f})")
             return
@@ -1086,7 +1100,7 @@ class Fighter:
             return
         t = b.get("t"); cg = self.terrain_cover(i, b, t[0], t[2], t[1] + 0.6) if t else None   # threat eye = position point + EYE 0.6 (core)
         if cg is not None:
-            pl["omode"] = "cover"; pl["cg"] = cg; self.ctx.inc("open_tcover")
+            pl["omode"] = "cover"; pl["cg"] = cg; pl["cgt"] = now; self.ctx.inc("open_tcover")
             if self.ctx.rn("open_tcover") <= 60: self.ctx.log(f"OPENDEC bot{i} COVER terrain spot {math.hypot(cg[0] - b['x'], cg[1] - b['z']):.0f} m (risk {risk}, objective {oi['cp'] if oi else '-'} {oi['dist'] if oi else 0:.0f} m)")
             return
         wf_ = getattr(self, "wood_fn", None)   # s8t335 (fightwood, rule at bf42brain._fight_wood): no terrain cover -> a wood within reach
@@ -1099,7 +1113,7 @@ class Fighter:
                 wg_ = None; self.ctx.inc("open_wood_exc")
                 if self.ctx.rn("open_wood_exc") <= 3: self.ctx.log(f"OPENDEC wood exception {e_!r}")
             if wg_ is not None:
-                pl["omode"] = "cover"; pl["cg"] = (wg_[0], wg_[1]); pl["cwood"] = True; self.ctx.inc("open_wood" if wg_[2] > 0.5 else "open_wood_stay")
+                pl["omode"] = "cover"; pl["cg"] = (wg_[0], wg_[1]); pl["cgt"] = now; pl["cwood"] = True; self.ctx.inc("open_wood" if wg_[2] > 0.5 else "open_wood_stay")
                 if wg_[2] > 0.5 and self.ctx.rn("open_wood_log") < 40:
                     self.ctx.inc("open_wood_log"); self.ctx.log(f"OPENDEC bot{i} WOOD at ({wg_[0]:.0f},{wg_[1]:.0f}) {wg_[2]:.0f} m away, target {math.hypot(t[0] - b['x'], t[2] - b['z']):.0f} m (risk {risk})")
                 return
@@ -1314,15 +1328,55 @@ class Fighter:
         tx, ty, tz = b["t"]; err = wrap(bearing(b, tx, tz) - aim_hd(b))
         ly, _a = self.aim(i, b, pl, err, now)
         self.ctx.send(f"ctl {i} 0 {max(-1.0, min(1.0, err / 30.0)):.3f} {CTL_MS} 0 {ly:.3f}"); self.ctx.inc("fsearch_aim_ticks"); return True
+    def _sus(self, i, b, pl, tk, now):
+        """s8t449 VEGFIRE (rules at perception.VEGFIRE_ON): sets pl['sus'] = the believed spot of target tk (aimed and fired at this tick:
+        b['t'] moved there, his live point kept in b['t_live'] for the line-of-fire ray) or clears it"""
+        ts_ = b.pop("t_sus", None); b.pop("t_live", None)
+        pc = getattr(self, "perc", None); vg = pc.__dict__.get("veg") if pc is not None else None
+        if vg is None or tk is None or isinstance(tk, tuple) or b.get("t") is None: pl.pop("sus", None); return
+        if pl.get("vis") and not ts_:   # a real sighting (line of fire clear, no foliage hides him): the belief = where he is now
+            pl["bel"] = (b["t"][0], b["t"][1], b["t"][2], now, tk); pl.pop("sus", None); return
+        if not pl.get("vray"): pl.pop("sus", None); return   # no ray yet, or a wall between
+        from . import perception as _pm
+        bl = pl.get("bel"); bl = bl if bl is not None and bl[4] == tk else None
+        m = (pc.mem.get(pc._team(i)) or {}).get(tk)
+        if m is not None and (bl is None or m[3] > bl[3]): bl = (m[0], m[1], m[2], m[3], tk)
+        if bl is None or now - bl[3] > _pm.SUS_S or math.hypot(bl[0] - b["x"], bl[2] - b["z"]) > _pm.SUS_MAX_M:
+            if pl.pop("sus", None) is not None: self.ctx.inc("f_sus_end_old")
+            return
+        from .core import CHEST
+        try: h = vg.hidden(b["x"], b["y"] + self.eye_h(pl), b["z"], bl[0], bl[1] + CHEST, bl[2], _pm.VEG_BLOCK_M)
+        except Exception: self.ctx.inc("f_sus_exc"); pl.pop("sus", None); return
+        if h < _pm.VEG_BLOCK_M:   # the believed spot is open: he would be seen there
+            if pl.pop("sus", None) is not None: self.ctx.inc("f_sus_end_open")
+            return
+        if pl.get("sus") is None:
+            self.ctx.inc("f_sus_start"); self.ctx.inc("f_sus_log")
+            if self.ctx.rn("f_sus_log") <= 40: self.ctx.log(f"bot{i} SUSPECT FIRE at {tk}: believed spot ({bl[0]:.0f},{bl[2]:.0f}) {now - bl[3]:.1f} s old, {math.hypot(bl[0] - b['x'], bl[2] - b['z']):.0f} m, foliage {h:.1f} m")
+        pl["sus"] = bl[:3]; pl["sus_t"] = bl[3]; b["t_live"] = b["t"]; b["t"] = bl[:3]; self.ctx.inc("f_sus_ticks")
+    def sus_keep(self, i, b, tk, now):
+        """s8t449 VEGFIRE: the fight's target is no longer known (perception LIVE_S) but its believed spot still holds -> b['t'] there, True"""
+        if not VEGFIRE_F: return False
+        from . import perception as _pm
+        pl = self.ctx.plan.get(i) or {}; s_ = pl.get("sus")
+        if s_ is None or pl.get("state") != "FIGHT" or pl.get("tk") != tk or now - pl.get("sus_t", -1e9) > _pm.SUS_S: return False
+        b["t"] = tuple(s_); b["tb"] = tk; b["t_sus"] = True; self.ctx.inc("tgt_keep_sus"); return True
     def fire_ray(self, b, pl):
         """v30b (user 14:35: bots shoot at targets behind walls): line of fire = this pose's eye -> target chest (where the gun aims),
         cast to 0.3 m short; a soldier body hit within the last 1.5 m counts as the target (see flush). Was standing eye -> target eye,
         stopped 1 m short: a crouched/prone shooter or a target behind a low wall 'saw' over it."""
         from .core import CHEST
-        tx, ty, tz = b["t"]; st = (b["x"], b["y"] + self.eye_h(pl), b["z"]); v = (tx - st[0], ty + CHEST - st[1], tz - st[2])
-        d = math.sqrt(v[0]**2 + v[1]**2 + v[2]**2)
-        if d <= 0.8: return None
-        k = (d - 0.3) / d; return st, (v[0]*k, v[1]*k, v[2]*k)
+        hs_ = self._heli_tb(b)   # s8t444 HELIINF: a helicopter pilot - the ray to his seat stops short of the hull (perception.HELI_RAY_SHORT_M)
+        from .perception import HELI_RAY_SHORT_M, HELI_EYE_Y
+        tx, ty, tz = b.get("t_live") or b["t"]; st = (b["x"], b["y"] + self.eye_h(pl), b["z"]); v = (tx - st[0], ty + (HELI_EYE_Y if hs_ else CHEST) - st[1], tz - st[2])
+        d = math.sqrt(v[0]**2 + v[1]**2 + v[2]**2); cut_ = HELI_RAY_SHORT_M if hs_ else 0.3
+        if d <= cut_ + 0.5: return None
+        k = (d - cut_) / d; return st, (v[0]*k, v[1]*k, v[2]*k)
+    def _heli_tb(self, b):
+        """s8t444 HELIINF -> perception's (root, height, speed, name) when this bot's target is a low helicopter's pilot, else None"""
+        tb_ = b.get("tb"); p_ = getattr(self, "perc", None)
+        if tb_ is None or isinstance(tb_, tuple) or p_ is None or not hasattr(p_, "heli_pilot"): return None
+        return p_.heli_pilot(tb_)
     def aim(self, i, b, pl, err, now=None):
         """v24: -> (lookY, aimed). Pitch target from the elevation to the target's chest; asks for body+0x2B0 every tick."""
         from .core import EYE, CHEST
@@ -1342,6 +1396,10 @@ class Fighter:
             so = ng[tbv].get("seat_off")
             if so and self.__dict__.setdefault("_gseat", {}).get(i) != so: self._gseat[i] = so; self.ctx.send(f"gunseat {i} {so[0]:.3f} {so[1]:.3f} {so[2]:.3f}")
             tb1 = 30001 + tbv; self.ctx.inc("aim_ngun")   # v36: 'H' = human (DLL v76 humanMat)   # v34/v35e: perception target (bot / bot j's native threat)
+        elif isinstance(tbv, int) and self._heli_tb(b) is not None:   # s8t444 HELIINF: a helicopter pilot - the DLL seat point (his own matrix, HELI_PILOT_UP up)
+            so = (0.0, HELI_PILOT_UP, 0.0)
+            if self.__dict__.setdefault("_gseat", {}).get(i) != so: self._gseat[i] = so; self.ctx.send(f"gunseat {i} {so[0]:.3f} {so[1]:.3f} {so[2]:.3f}")
+            tb1 = 30001 + tbv; self.ctx.inc("aim_heli_pilot")
         self.ctx.__dict__.setdefault("aim_eye", {})[i] = self.eye_h(pl)   # v40u: rounds.py compares the launch height with this LOS eye
         # v59z171 WILD SHOTS (USER 2026-11-22 'do wild Shots'). FACTS [V bf42brain.log 19:40]: RNDX (DLL launch frame) 257 brain rounds with the aim
         # window on: |round - target| median 0.08 deg, none > 5; all 18 with it OFF: median 23 deg, 10 > 20 deg; 18 of 20 ROUND lines > 5 deg came
@@ -1428,11 +1486,17 @@ class Fighter:
         if not self.visq: return
         self._flush_apply(self.ctx.cast_batch(self.visq), self.visq, BODY_VT); self.visq.clear()
     def _flush_apply(self, res, visq, BODY_VT):
-        for key, (bi, _, vec) in visq.items():
+        for key, (bi, org_, vec) in visq.items():
             r = res.get(key); p = self.ctx.plan.get(bi); L = math.sqrt(sum(c * c for c in vec))
             if p is not None:
                 body_end = r is not None and r[0] != 0 and len(r) > 2 and r[2] == BODY_VT and r[1] >= L - 1.5   # v30b: hit the target soldier itself
                 p["vis"] = r is not None and (r[0] == 0 or body_end); self.ctx.inc("visok" if p["vis"] else "visno")
+                if VEGFIRE_F:   # s8t449 VEGFIRE (rules at perception.VEGFIRE_ON): the line of fire is clear of walls (vray) - foliage may still hide him
+                    p["vray"] = p["vis"]; tv_ = p.get("vtb"); pc_ = getattr(self, "perc", None)
+                    if p["vis"] and tv_ is not None and not isinstance(tv_, tuple) and pc_ is not None:
+                        try: hv_ = pc_._veg_hid(bi, tv_, org_, vec, L)
+                        except Exception: hv_ = False; self.ctx.inc("f_veg_exc")
+                        if hv_: p["vis"] = False; self.ctx.inc("f_veg_hid")
                 if p["vis"]: p["ever_vis"] = True   # v48u: only a real visibility-ray hit counts (begin() presets vis=True, so the old update() check
                                                     # marked every fight 'seen' on its first tick -> perc_cool set 88 times for 811 lost fights in t96g)
                 tb0 = p.get("vtb"); self.ctx.inc(f"vis{'ok' if p['vis'] else 'no'}_{'nat' if tb0 is None else 'perc'}")   # v36h
@@ -1440,5 +1504,5 @@ class Fighter:
                     b = self.ctx.bots.get(bi); self.ctx.inc("blockdbg")
                     self.ctx.log(f"BLOCKDBG bot{bi} tb={p.get('vtb')} pose={p.get('pose')} side={bool(p.get('side'))} L={L:.1f} "
                                  f"hit={'noreply' if r is None else '%s d=%.1f vt=%s' % (r[0], r[1], r[2] if len(r) > 2 else '?')} "
-                                 f"vec=({vec[0]:.1f},{vec[1]:.1f},{vec[2]:.1f}) eye={_[1]:.2f} bodyY={b['y'] if b else 0:.2f}")
+                                 f"vec=({vec[0]:.1f},{vec[1]:.1f},{vec[2]:.1f}) eye={org_[1]:.2f} bodyY={b['y'] if b else 0:.2f}")
                 if body_end: self.ctx.inc("vis_body_end")

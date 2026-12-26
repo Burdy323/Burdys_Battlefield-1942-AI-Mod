@@ -8,6 +8,22 @@ they should spread out and take cover from the direction they expect the enemy).
 - holder: walks to its slot, turns to face the threat, crouches."""
 import math
 from .approach import APP_LIVE_MIN, wrap as _awrap   # v59z226
+try:
+    from . import switches as _swh; _GROUNDSLOT_ON = _swh.flag("groundslot", True)   # s8t458 GROUNDSLOT
+except Exception: _GROUNDSLOT_ON = True
+from . import slotstuck as _slotstuck   # s8t498 SLOTSTUCK (rules at brainlib/slotstuck.py)
+# s8t506 SLOTKEEP (audit). FACTS [V 20 rounds / 15 maps]: 16,839 positions given out, 3,313 reached (Wake 8 %, Tobruk 9 %, Crete 48-55 %): every short fight ends the hold and the next choice knew
+# nothing of the last - Amiens bot48 01:01:52-01:02:29: slots 8, 82, 107, 82 m from the flag. RULE [D] (switch slotkeep): the man's last position at this point is tried again for SLOTKEEP_S and
+# worth SLOTKEEP_BONUS metres, unless the point went calm / contested since, the squad's place moved SLOTKEEP_MOVE_M, or he was hit at it (within SLOTKEEP_HIT_M). 0 = as before
+# s8t506 FLAGFIRST (audit). FACTS [V, same rounds]: 843 men on foot were assigned to own points with an enemy within 50 m of the flag, 301 of them were within 50 m; 13 of 19 points lost with 5+
+# men assigned had 0-1 man near the flag (Broodseinde 16:09:41 Springfield: 19 men in 3 squads, sent 45-105 m away 15 s before). The rule 'into the capture radius when a capture starts' (v59z96)
+# took a new slot, but round the squad's position again. RULE [D] (switch flagfirst): while an enemy is at an own point the nearest men within FLAG_CALL_M take slots at the FLAG, FLAG_PER per
+# known enemy there (FLAG_MIN-FLAG_MAX); the others keep the squad's position. A player's order comes first. 0 = as before
+try: from . import switches as _sw506h; SLOTKEEP_ON, FLAGFIRST_ON = _sw506h.flag("slotkeep", True), _sw506h.flag("flagfirst", True)
+except Exception: SLOTKEEP_ON = FLAGFIRST_ON = True
+SLOTKEEP_S, SLOTKEEP_BONUS, SLOTKEEP_MOVE_M, SLOTKEEP_HIT_M = 60.0, 40.0, 30.0, 12.0
+FLAG_CALL_M, FLAG_PER, FLAG_MIN, FLAG_MAX = 150.0, 2, 3, 8
+from . import deckrun as _deckrun486   # s8t486 DECKRUN (rules at brainlib/deckrun.py)
 
 HHOLD_MIN_S, HHOLD_FULL_S, HHOLD_BONUS_M = 20.0, 60.0, 20.0   # [D] v59z69: a human hold cell counts from 20 s (or 2+ players); worth up to 20 m of walk at 60 s
 MEM_S, MEM_M, APPROACH_M = 20.0, 120.0, 25.0
@@ -113,6 +129,25 @@ class Holds:
         if t0 is not None and now - t0 < CAP_CALM_S: return "enemy was at the point"
         return None
 
+    def flag_call(self, i, b, cp, team, now):
+        """s8t506 FLAGFIRST -> True: an enemy is at own point cp and man i is one of the nearest who are needed at the flag"""
+        if not FLAGFIRST_ON or cp not in self.nav.cps or self.contested(cp, team, now) not in ("enemy at the point", "enemy was at the point"): return False
+        cx, cz, r = self.nav.cps[cp]; d = math.hypot(b["x"] - cx, b["z"] - cz)
+        if d > FLAG_CALL_M: return False
+        n = sum(1 for v in getattr(self.perc, "mem", {}).get(team, {}).values() if now - v[3] <= CAP_CALM_S and math.hypot(v[0] - cx, v[2] - cz) <= r + CAP_IN_M)
+        have = 0
+        for j, v in self.live(cp):
+            if j == i: continue
+            q = self.ctx.bots.get(j)
+            if math.hypot(v[1] - cx, v[2] - cz) <= r or (q is not None and math.hypot(q["x"] - cx, q["z"] - cz) < d): have += 1
+        return have < min(FLAG_MAX, max(FLAG_MIN, FLAG_PER * n))
+    def _kept(self, i, b, cp, calm, cx, cz, now):
+        """s8t506 SLOTKEEP -> (x, z) of the man's last position here while it still counts, else None"""
+        m = self.__dict__.setdefault("mem506", {}).get(i)
+        if not SLOTKEEP_ON or m is None or m[0] != cp or m[3] != calm or now - m[4] > SLOTKEEP_S or math.hypot(m[5] - cx, m[6] - cz) > SLOTKEEP_MOVE_M: return None
+        h = (getattr(getattr(self, "hits", None), "last_hit", None) or {}).get(i)
+        if h and h[0] > m[4] and math.hypot(b["x"] - m[1], b["z"] - m[2]) < SLOTKEEP_HIT_M: self.mem506.pop(i, None); self.ctx.inc("hold_keep_hit"); return None
+        return m[1], m[2]
     def _obj_cover(self, x, z, brg):
         """v59z97: an object adequately covers (x, z) from the threat bearing - a blocked walking cell 0.8-2.0 m away on the bearing and on
         brg - 15 or brg + 15 -> distance (m) of the nearer one on the bearing, else None"""
@@ -295,6 +330,7 @@ class Holds:
         if center is not None: cx, cz, cy_c, brg, src, rad = center[0], center[1], center[2], center[3], "squad defence", center[5] + 2.0
         else: brg, src = self.threat(cp, team, now, i)   # v59z226: i -> spread over the expected approaches
         taken = [(v[1], v[2]) for j, v in self.live(cp) if j != i]
+        nogo_ = _slotstuck.nogo(self, i, now)   # s8t498 SLOTSTUCK: positions this man could not reach
         best = None; why = {"ring": 0, "grid": 0, "clear": 0, "spacing": 0, "ok": 0}
         if center is None: cands = ((cx + rr * math.sin(math.radians(a)), cz + rr * math.cos(math.radians(a))) for rr in RINGS if rr <= rad - 2.0 for a in range(0, 360, 15))
         else:   # v59z41 (USER s8t75: defenders 'still bunched up too much'): a firing line across the threat bearing, DEF_SPACING_M apart
@@ -323,17 +359,27 @@ class Holds:
         hum_ = {}   # v59z69: human hold positions of this point / team inside the search area -> candidates with a bonus
         for hx, hz, hs in (getattr(self, "hpos", None) or {}).get((cp, team), ()):
             if math.hypot(hx - cx, hz - cz) <= (rad + (OUT_RINGS if calm else POINT_OUT_RINGS)[-1] if center is None else rad): hum_[(hx, hz)] = HHOLD_BONUS_M * min(1.0, hs / HHOLD_FULL_S)
-        cands += list(hum_)
+        cands += list(hum_); kp_ = self._kept(i, b, cp, calm, cx, cz, now)   # s8t506 SLOTKEEP
+        if kp_ is not None: cands.append(kp_)
+        gl_ = False   # s8t458 GROUNDSLOT (switch groundslot; facts at bf42brain PIEROUT): a man at ground level gets no slot in a deck or rim cell - that slot is UNDER the deck
+        if _GROUNDSLOT_ON and getattr(nv, "deck", None) and b.get("y") is not None:   # (the Tarawa pier: men sent to slots under it stalled at its pile frames); one on the deck keeps them
+            k0_ = nv._k(b["x"], b["z"]); t0_ = nv.deck.get(k0_) if k0_ is not None else None
+            gl_ = t0_ is None or (b["y"] - 1.0) < t0_ - nv.deck_h
+        rim_ = getattr(nv, "deck_rim", None) or set()
         open_pen = POINT_OPEN_PEN   # v59z52 (USER s8t97: 'Bots still were not in cover at cap point 2'; FACT [V s8t97]: hold_open 461 vs hold_cover 797 = 37 % open): squad defence slots too (was 30)
+        rund_ = _deckrun486.cells(nv)   # s8t486 DECKRUN: no squad position on a short bridge men run across
         for x, z in cands:
             if True:
                 k = nv._k(x, z)
                 if k is None or nv.grid[k]: why["grid"] += 1; continue
+                if k in rund_: why["grid"] += 1; self.ctx.inc("hold_rundeck_skip"); continue
+                if gl_ and any(q_ in nv.deck or q_ in rim_ for q_ in (k, k - 1, k + 1, k - nv.w, k + nv.w)): why["grid"] += 1; self.ctx.inc("hold_groundslot_skip"); continue   # s8t458 GROUNDSLOT (+ the cell beside: the deck overhangs it)
                 if center is not None and getattr(nv, "water", None) is not None and nv.water[k] and k not in (getattr(nv, "deck", None) or ()): why["grid"] += 1; continue   # v59z219: no slot in deep water (those cells are open for swimmers)
                 if not nv._clear(x, z, x, z): why["clear"] += 1; continue
                 inr_ = calm and (x - px0) ** 2 + (z - pz0) ** 2 <= (prad + 1.0) ** 2
                 if inr_ and (brg is None or self._obj_cover(x, z, brg) is None): why["radius"] += 1; continue   # v59z96: not inside the radius of a calm own point - v59z97: unless an object covers the slot from the threat
                 if any(math.hypot(x - tx, z - tz) < spacing for tx, tz in taken): why["spacing"] += 1; continue
+                if nogo_ and any(math.hypot(x - tx, z - tz) < _slotstuck.NOGO_R for tx, tz in nogo_): why["spacing"] += 1; self.ctx.inc("hold_nogo_skip"); continue
                 why["ok"] += 1
                 cov = self._covered(x, z, brg) if brg is not None else None
                 if not cov and not calm and center is None and brg is not None and (x - px0) ** 2 + (z - pz0) ** 2 <= (prad + 1.0) ** 2:   # v59z102
@@ -345,6 +391,7 @@ class Holds:
                 if inr_: sc -= IN_COVER_BONUS_M   # v59z97: a covered slot inside the radius is preferred
                 hb_ = hum_.get((x, z))
                 if hb_: sc -= hb_
+                if kp_ is not None and x == kp_[0] and z == kp_[1]: sc -= SLOTKEEP_BONUS
                 if best is None or sc < best[0]: best = (sc, x, z, cov, bool(hb_), vw, inr_)
         self.__dict__.setdefault("view", {})[i] = best[5] if best else None
         if best and best[5] is not None: self.ctx.inc("hold_view_blind" if best[5] <= 0.0 else "hold_view_some" if best[5] < VIEW_GOOD else "hold_view_good")
@@ -353,7 +400,7 @@ class Holds:
         if self.spots is not None and brg is not None and cy is not None:
             # v48n (USER: tactical spot score on every storey): a WINDOW spot (eyes see >= 15 m toward the threat, torso covered) within
             # rad - 2 m in 3D of the point (capture radius 2D or 3D [U] -> 3D is inside either way) beats a ring slot (cover only, view unknown) [D]
-            taken3 = [(v[1], v[4] if len(v) > 4 else cy, v[2]) for j, v in self.live(cp) if j != i]
+            taken3 = [(v[1], v[4] if len(v) > 4 else cy, v[2]) for j, v in self.live(cp) if j != i] + [(x_, cy, z_) for x_, z_ in nogo_]
             sb = self.spots.best(cx, cy, cz, rad - 2.0, brg, taken3, b["x"], b["y"] - 1.0, b["z"], up=True)   # v49h: defenders prefer upper-storey windows
             if sb is None and calm and center is None and not (best and best[6]):   # v59z97: no window inside the radius and no object-covered slot there -> a window in the band outside it
                 sb = self.spots.best(cx, cy, cz, rad + OUT_RINGS[-1], brg, taken3, b["x"], b["y"] - 1.0, b["z"], up=True)
@@ -366,6 +413,10 @@ class Holds:
         if calm: self.ctx.inc("hold_calm_in_cover" if best[6] else "hold_calm_out_cover" if best[3] else "hold_calm_out_open")   # v59z97
         if best[4]: self.ctx.inc("hold_human_pos")
         self.slots[i] = (cp, best[1], best[2], best[3] is not None)
+        t0_ = now
+        if kp_ is not None: self.ctx.inc("hold_keep_same" if (best[1], best[2]) == kp_ else "hold_keep_other")
+        if kp_ is not None and (best[1], best[2]) == kp_: t0_ = self.mem506[i][4]
+        self.__dict__.setdefault("mem506", {})[i] = (cp, best[1], best[2], calm, t0_, cx, cz)
         return best[1], best[2], best[3], brg, src, None
 
     def drop(self, i): self.slots.pop(i, None); self.app_of.pop(i, None)   # s8t326 review: app_of too

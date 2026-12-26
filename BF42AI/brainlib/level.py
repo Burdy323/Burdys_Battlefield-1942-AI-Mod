@@ -37,18 +37,24 @@ def _cp_positions(text):
             cur = None
     return out
 
+ON_SLOW = None; INDEX_SLOW_S = 5.0   # s8t456 STARTWAIT (brainlib/startwait.py): called once when the levels take longer than this to read (the first start with a mod reads all of them)
+
 def index(here, log=print):
     """{'<mod folder>|<level>': {'sig', 'archives', 'cps': {mode: [[x, z], ...]}}} for every level of every mod (cached)"""
     gf = _tools(here); root = os.path.dirname(here); fp = os.path.join(here, "levels_index.json")
     try: old_ = json.load(open(fp)); old = old_.get("levels", {}) if old_.get("ver") == INDEX_VER else {}   # v59z88: an index read before the block-comment fix is read again
     except (OSError, ValueError): old = {}
-    mods = gf._ci(root, "Mods"); new = {}; n_read = 0
+    mods = gf._ci(root, "Mods"); new = {}; n_read = 0; t0_ = time.time(); told_ = ON_SLOW is None
     for md in sorted(os.listdir(mods)) if mods else []:
         mdir = os.path.join(mods, md)
         if not os.path.isdir(mdir): continue
         for lvl, arcs in gf.all_levels([mdir]).items():
             k = f"{md}|{lvl}"; sg = gf.sig(arcs)
             if k in old and gf.sig_same(sg, old[k].get("sig")): new[k] = dict(old[k], archives=arcs, sig=sg); continue   # s8t345 sigsize: a time-zone date shift is no change (gamefs.sig_same); review: this PC's paths + dates (an index from another install / a moved game folder held absolute paths that do not exist here)
+            if not told_ and time.time() - t0_ > INDEX_SLOW_S:
+                told_ = True
+                try: ON_SLOW("reading the levels of the installed mods (once)")
+                except Exception as e: log(f"LEVEL index: on_slow failed {e!r}")
             cps = {}
             for f in arcs:
                 try:
@@ -341,8 +347,8 @@ def data_path(here, base):
         if os.path.exists(p): return p
     return os.path.join(here, f"{base}_bf1942.json")
 
-def ensure_mod_data(here, log=print, timeout=300):
-    """v56: run tools/modgen.py for the running mod (not the base game: its files are the checked hand builds) - it returns at once when the
+def _ensure_once(here, log=print, timeout=300):
+    """v56 (switch modgenbg 0): run tools/modgen.py for the running mod (not the base game: its files are the checked hand builds) - it returns at once when the
     files are up to date with the installed archives"""
     import subprocess
     mod = CURRENT.get("mod")
@@ -355,5 +361,63 @@ def ensure_mod_data(here, log=print, timeout=300):
         ok = r.returncode == 0 and all(os.path.exists(os.path.join(here, f"{b}_{mod}.json")) for b in ("vehicles", "weapons", "guns"))
     except Exception as e: log(f"MODGEN {mod} failed to run {e!r}"); return False
     log(f"MODGEN {mod}: {'ok' if ok else 'FAILED (modwork/' + mod + '/modgen.log, modgen_crash.log)'} in {time.time() - t0:.1f} s - game data "
+        + ("vehicles / weapons / guns_" + mod + ".json" if ok else "falls back to the base game's files"))
+    return ok
+
+# s8t456 MODGENBG (USER 2026-12-17: an FHSW player on release 0.1 got kits_FHSW.json but no vehicles_ / weapons_ / guns_FHSW.json; 'Fix all three'). FACTS [V]: modgen writes its three
+# files at its end; the brain ended it after 300 s at every start (subprocess timeout) and the next start began from nothing - FH alone takes 74-100 s on the user's PC, so a slow PC
+# with a bigger mod never got them and its bots played with the base game's vehicles and weapons. RULES [D]: modgen starts as soon as the mod is known (beside the map build), detached
+# and below normal priority; the brain waits MOD_WAIT_S for it, then plays with the files there are while it goes on - also after the game has closed; when it is done a fresh brain
+# takes over at the next round start (reload.mod_due). Switch modgenbg (0 = as before: ended after 300 s).
+MOD_WAIT_S, MOD_SLOW_S = 300.0, 6.0   # longest wait at the start / modgen not back by then = it makes the files (the check 'up to date' takes ~1 s)
+RC_BUSY = 3                           # tools/modgen.py: another modgen of this mod is at work
+_MODP = {}                            # mod -> (Popen, start time)
+
+def _bg_on():
+    try: from . import switches as _sw; return _sw.flag("modgenbg", True)
+    except Exception: return True
+
+def _mod_files(here, mod): return all(os.path.exists(os.path.join(here, f"{b}_{mod}.json")) for b in ("vehicles", "weapons", "guns"))
+
+def mod_lock(here, mod):
+    """a modgen of this mod is at work"""
+    try: return _tools(here).lock_held(os.path.join(here, "modwork", mod, "modgen.lock"))
+    except Exception: return False
+
+def mod_start(here, log=print):
+    """start modgen for the running mod without waiting -> True when started (the base game's files are the checked hand builds)"""
+    import subprocess
+    mod = CURRENT.get("mod")
+    if not mod or mod.lower() == "bf1942" or not _bg_on(): return False
+    fl = 0
+    if os.name == "nt": fl = 0x08000000 | 0x00000200 | 0x00004000   # CREATE_NO_WINDOW (its own steps inherit the hidden console) | NEW_PROCESS_GROUP | BELOW_NORMAL
+    try: _MODP[mod] = (subprocess.Popen([sys.executable, os.path.join(here, "tools", "modgen.py"), os.path.dirname(here), mod], cwd=here, creationflags=fl, stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, start_new_session=(os.name != "nt")), time.time())
+    except Exception as e: log(f"MODGEN {mod} failed to run {e!r}"); return False
+    return True
+
+def ensure_mod_data(here, log=print, tick=None, on_slow=None, wait=MOD_WAIT_S):
+    """v56 / s8t456: the running mod's data made or checked -> True / False (failed) / "busy" (still being made: it goes on in the background) / "quit".
+    tick(s): lets s seconds pass, true = stop waiting; on_slow(): called once when it is making files"""
+    if not _bg_on(): return _ensure_once(here, log)
+    mod = CURRENT.get("mod")
+    if not mod or mod.lower() == "bf1942": return True
+    if mod not in _MODP and not mod_start(here, log): return False
+    t0 = time.time(); told = False; tick = tick or (lambda s: time.sleep(s))
+    while True:
+        p, ts = _MODP[mod]; rc = p.poll()
+        if rc == RC_BUSY and not mod_lock(here, mod):   # the other one is done: check its files
+            if not mod_start(here, log): return False
+            continue
+        if rc is not None and rc != RC_BUSY: break
+        if not told and time.time() - ts > MOD_SLOW_S:
+            told = True; log(f"MODGEN {mod}: the mod's data is being made (modwork/{mod}/modgen.log)")
+            if on_slow: on_slow()
+        if time.time() - t0 > wait:
+            log(f"MODGEN {mod}: not ready after {time.time() - ts:.0f} s - it goes on in the background; this brain plays with " + (f"the older vehicles / weapons / guns_{mod}.json" if _mod_files(here, mod) else "the base game's files"))
+            return "busy"
+        if tick(0.1 if time.time() - t0 < 3.0 else 1.0): return "quit"
+    ok = rc == 0 and _mod_files(here, mod)
+    log(f"MODGEN {mod}: {'ok' if ok else 'FAILED (modwork/' + mod + '/modgen.log, modgen_crash.log)'} in {time.time() - ts:.1f} s - game data "
         + ("vehicles / weapons / guns_" + mod + ".json" if ok else "falls back to the base game's files"))
     return ok

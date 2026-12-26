@@ -9,7 +9,7 @@ landing craft ramp = RotationalBundle with setInputToPitch c_PIPitch (Lcvp_Ramp 
 Slot numbers = REFERENCE 3.1 (0 Yaw, 1 Pitch, 2 Roll, 3 Throttle). Measured responses (rates, speeds) live in vehcal_<mod>.json / are learned
 live - this file only holds what the game files state.
 usage: python3 vehphys.py <Objects dir> <vehicles_<mod>.json (updated in place)>"""
-import sys, os, json
+import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vehcrew
 pin, fl, vec = vehcrew.pin, vehcrew.fl, vehcrew.vec
@@ -66,12 +66,42 @@ def phys(T, root, sea=True):
     if out['ramps']: c['ramp'] = 1
     return out
 
+TURN_MAX_DEG = 60.0
+def turning(T, root):
+    """s8t488: the tightest circle of a wheeled vehicle / half-track, from the game files: distance between the steered axles and the others / tan(wheel lock)
+    -> {radius, k (1/m), wheelbase, lock} or None (tracks only, no wheels). A spring under a RotationalBundle on c_PIYaw is a steered wheel. FACT [V 18 replays,
+    12 types; learned gains of drive_learned.json]: the tightest curves driven are 0.6 - 1.0 of k (Willys 0.24 of 0.26, Hanomag 0.18 of 0.19, M35 0.12 of 0.17)"""
+    st, fx = [], []
+    def kids(n):
+        if n in T: return [n]
+        out = []
+        while f'{n}{len(out) + 1}' in T: out.append(f'{n}{len(out) + 1}')   # setRandomGeometries: every variant has the same wheels
+        return out[:1]
+    def go(n, z, lock, d):
+        for q in kids(n):
+            t = T[q]; ty = t['type'].lower(); p = t['p']
+            if d > 8 or (d and ty == 'playercontrolobject'): return
+            if ty == 'rotationalbundle' and pin((p.get('setinputtoyaw') or ['c_PINone'])[0]) == 0: lock = max(abs(vec((p.get(k) or ['0/0/0'])[0])[0]) for k in ('setminrotation', 'setmaxrotation'))
+            if ty == 'spring': (st if lock else fx).append((z, lock))
+            for c, o in t['kids']: go(c, z + o[2], lock, d + 1)
+    go(root, 0.0, 0.0, 0)
+    if not st or not fx: return None
+    wb = abs(sum(q[0] for q in st) / len(st) - sum(q[0] for q in fx) / len(fx)); lock = min(TURN_MAX_DEG, max(q[1] for q in st))
+    if wb < 0.5: return None
+    k = math.tan(math.radians(lock)) / wb
+    return dict(radius=round(1.0 / k, 2), k=round(k, 3), wheelbase=round(wb, 2), lock=lock)
+
 def main(objdir, jpath):
     T, _ = vehcrew.parse(objdir); J = json.load(open(jpath)); n = 0
+    nt = 0
     for key, v in J['vehicles'].items():
+        if key in T and v.get('category') == 'VCLand' and v.get('drive'):
+            tu = turning(T, key); nt += bool(tu)
+            if tu: v['turn'] = tu
+            else: v.pop('turn', None)
         if v.get('category') not in ('VCAir', 'VCSea', 'Air', 'Sea') or key not in T: continue
         v['phys'] = phys(T, key, v.get('category') in ('VCSea', 'Sea')); n += 1
     J['_source_phys'] = 'tools/vehphys.py (v59): air / sea controls + physics from the object files (per mod, automatic in modgen)'
-    json.dump(J, open(jpath, 'w'), indent=1, sort_keys=True); print('air/sea vehicles with phys', n)
+    json.dump(J, open(jpath, 'w'), indent=1, sort_keys=True); print('air/sea vehicles with phys', n, '| wheeled land vehicles with a turning circle', nt)
 
 if __name__ == '__main__': main(sys.argv[1], sys.argv[2])

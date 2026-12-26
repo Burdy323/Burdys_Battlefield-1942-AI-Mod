@@ -18,6 +18,7 @@ def audit_vehicles(fp, out):
     D = load(fp)
     if not D: out.append(("E", fp, "-", "unreadable / missing")); return set(), set()
     V = D.get("vehicles") or {}; dmg = D.get("damage") or {}; items = set((D.get("items") or {}).keys())
+    ad = D.get("att_damage") or {}; audit_measures(fp, D, V, out)
     names = set(V); pco_child = {p.lower() for v in V.values() for p in (v.get("seat_pcos") or [])}
     for k, v in V.items():
         if k in pco_child: continue   # a seat template listed on its own (its vehicle carries it)
@@ -45,15 +46,38 @@ def audit_vehicles(fp, out):
                 if not w.get("velocity") and (w.get("att_direct") or -1) >= 0 and not DROPPED.search(w.get("name") or ""):
                     out.append(("W", fp, f"{k} / {w.get('name')}", "weapon velocity 0 / missing (lead and arc cannot be computed)"))
                 a = w.get("att_direct")
+                if a is not None and a >= 0 and str(a) not in dmg and str(a) in ad and not ad[str(a)]: continue   # s8t488: it does no damage in the game either (a deploy item, a mine layer, a starter)
                 if a is not None and a >= 0 and str(a) not in dmg: out.append(("W", fp, f"{k} / {w.get('name')}", f"attack material {a} not in the damage table (velocity {w.get('velocity')})"))
                 elif (w.get("velocity") or 0) and w["velocity"] < 5.0: out.append(("W", fp, f"{k} / {w.get('name')}", f"weapon velocity {w['velocity']} m/s (a dummy? the brain would aim it as a gun)"))
     return names, items
+
+def audit_measures(fp, D, V, out):
+    """s8t488: what modgen measures - only for data that has it (gen 17+)"""
+    import modcheck
+    if not any("ai_template" in v for v in V.values()): return
+    try: AF = json.load(open(fp.replace("vehicles_", "airframes_")))["planes"]
+    except (OSError, ValueError, KeyError): AF = None
+    dmg = D.get("damage") or {}; worn = set(); att = set()
+    for k, v in V.items():
+        if modcheck.land(v):
+            f = v.get("footprint")
+            for q in ("footprint", "armor", "hull_y"):
+                if not v.get(q): out.append(("W", fp, k, f"land vehicle without {q}: the brain uses one default for all"))
+            if f and abs(f[0] + f[1]) > 1.0: out.append(("W", fp, k, f"hull {f[0]} .. {f[1]} m wide is lopsided (a loose part taken for the hull?)"))
+            if f and not (0.5 <= f[1] - f[0] <= 12.0 and 0.8 <= f[3] - f[2] <= 40.0): out.append(("W", fp, k, f"hull {f[1] - f[0]:.1f} x {f[3] - f[2]:.1f} m is not a vehicle's"))
+            worn |= {str(x) for x in ((v.get("armor") or {}).get("dominant") or {}).values()}
+        elif modcheck.boat(v) and not v.get("hull_box"): out.append(("W", fp, k, "boat without a hull size"))
+        elif v.get("category") == "VCAir" and (v.get("drive") or {}).get("throttle_slot") is not None and AF is not None and k not in AF: out.append(("W", fp, k, "aircraft without an outline (others keep a 14 m square clear)"))
+        for s in v.get("seats") or []: att |= {str(w["att_direct"]) for w in s.get("weapons") or [] if (w.get("att_direct") or -1) >= 0 and (w.get("velocity") or 0) > 0}
+    miss = {a: sorted(x for x in worn if x not in dmg[a]) for a in att if a in dmg}; miss = {a: x for a, x in miss.items() if x}
+    if miss: out.append(("I", fp, "damage table", f"{sum(len(x) for x in miss.values())} pairs of a vehicle gun's material and a vehicle's armour have no row in the game's table (counted as no damage): " + "; ".join(f"{a} on {', '.join(x[:8])}" for a, x in sorted(miss.items())[:12])))
 
 def audit_weapons(fp, out):
     W = load(fp)
     if W is None: return set()
     for k, w in W.items():
         if not isinstance(w, dict) or k.startswith("_") or MELEE_OR_TOOL.search(k): continue   # v59z130: "_items" (ammo of slot >= 4 items)
+        if "no file template in this mod" in str(w.get("source")): continue   # s8t488: a base-game entry kept beside the mod's own
         if not w.get("velocity"): out.append(("W", fp, k, "hand weapon velocity 0 / missing"))
         if not w.get("cells") and not w.get("soldierCells"): out.append(("W", fp, k, "no damage cells (lethality / armour checks see 0)"))
     return set(k.lower() for k in W)
@@ -94,7 +118,7 @@ def audit_maps(here, mods, out):
                     for t, bt in (g.get("byTeam") or {}).items():
                         if (bt.get("pco") or "").lower() not in known: out.append(("W", d, lv, f"map gun at {g.get('pos')} team {t}: '{bt.get('pco')}' not in the {mod} data"))
 
-def run(here, only=None):
+def run(here, only=None, maps=True):
     out = []; mods = {}
     fs = os.listdir(here)
     for f in sorted(fs):
@@ -106,7 +130,7 @@ def run(here, only=None):
         gn = audit_guns(os.path.join(here, f"guns_{mod}.json"), vn, out)
         audit_kits(os.path.join(here, f"kits_{mod}.json"), wn | {i.lower() for i in items}, items, out)
         mods[mod] = dict(veh=vn, guns=gn)
-    audit_maps(here, mods, out)
+    if maps: audit_maps(here, mods, out)
     return out
 
 if __name__ == "__main__":

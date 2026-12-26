@@ -16,8 +16,9 @@ or depth under the hull < 1.6 m) -> RAMP (slot 1 held RAMP_S; sign: learned '<tp
 then the gunner, then the driver). Beach = the shore cell (0 < depth <= 2 m next to land) nearest the enemy / neutral control point nearest
 the boat, whose straight run from the approach point stays over water. FERRY TEST (ferrytest.txt): bots on ships board landing craft first;
 one FERRYTEST line per trip (load, detach, transit, beach, ramp, unload, men ashore) + a FERRYTEST SUM line every 60 s."""
-import math, os, time
+import collections, math, os, time
 from . import switches as _sw
+from . import vehicles as _vh498   # s8t498 HULLHDSEA
 from .core import person_row, occupied   # s8t347; s8t361 occupied (ferryguns: crewed enemy ships)
 
 def wrap(a): return (a + 180.0) % 360.0 - 180.0
@@ -43,6 +44,82 @@ PAIR_M, PAIR_SLOW, PAIR_S = 16.0, 2.0, 3.0   # [D] v59z61: another craft this cl
 CRAFT_GAIN_M, CRAFT_PLAN_MS = 3.0, 4.0   # [D] v59z248
 CRAFT_HOLD_S, CRAFT_HOLD_OFF_S = 6.0, 10.0   # [D] v59z248
 CRAFTABEAM_ON = _sw.flag("craftabeam", True)
+# s8t454 HULLCLEAR (USER 2026-12-17 FH Tarawa: 'A LCVP collided with an LCT5'). FACTS [V bf42brain.log 00:14:08-00:14:25 + naval.json]: the LCT_Mk5 lay still,
+# its hull 37 m long and 10.6 m wide, across the way of an Lcvp at 15 m/s; the passing distance asked for was 12 m from its CENTRE ('closest 12 m' - through
+# its side); the dodge cut the throttle at once and with it the rudder (full rudder + no throttle 2.4 deg/s, with throttle 9-22 deg/s) and the Lcvp ran
+# into it (LCT hp 1000 -> 977); on the other side of 15 deg to port it 'stood on' for a craft that lay at rest. RULES [D] (switch hullclear): the distance
+# to keep = both hull boxes along the miss line + CRAFT_GAP_M (at least CRAFT_CLEAR_M); the throttle stays on while there is room to turn, astern when there
+# is none left; a craft at rest (< CRAFT_REST_V) never gives way, so it is turned away from on either side.
+HULLCLEAR_ON = _sw.flag("hullclear", True); CRAFT_GAP_M, CRAFT_REST_V, CRAFT_STOP_S = 4.0, 1.5, 1.5
+# s8t454 DEEPHULL (USER 2026-12-17 FH Tarawa: 'They should be driving that to the shore asap'). FACTS [V sea.bin + naval.json, scratchpad t454 app.py /
+# lctland.py]: the LCT_Mk5 draws 1.1 m; its beach (998,854) at Red_Beach lies behind ~190 m of reef flat 0.2-1.7 m deep - it can only ground far out and
+# strand its tanks; the hull gets within 8 m of dry land at (1342,900), (1419,1152), (1170,595) ... The picker's second pass takes any water over 0.3 m (an
+# Lcvp's need). RULE [D] (switch deephull): a craft drawing DEEP_DRAFT_M or more lands only at shore cells its hull (draft + DEEP_UNDER_M under it, half its
+# beam to the sides) can come within its bow length + DEEP_GAP_M of, over the water joined to where it lies; the run's shallow end = its bow + DEEP_GAP_M.
+# No such shore cell on the map -> the old choice.
+# s8t463 ROWCHECK (USER 2026-12-18 18:18 round, picture: an LVT4 circling at the Allied spawn). FACTS [V BF42AI.log + bf42brain.log + replay_20261218-181812]:
+# the DLL's census rebound row 43 to the LCVP driver at the Fletcher (SEATLINK row 43 id 200, ROSTER 'ok 0') while row 43's own body was the man who had spawned
+# into LVT4 1191 (SPAWNY bot 43 at (443.9,878.8); the replay: pid 211 alone in its seat 0); the brain listed bot43 AND bot55 as drivers of that LCVP. Its
+# trip 5 read the craft's place from each driver's own row (drv_xz) - 900 m apart - so its speed read 10^4-10^5 m/s and from 18:20:39 to 18:25:23 it sent
+# 'thr -1 steer +1' (94 lines); the DLL frame probe (DRVPROBE B43 LVT4) applied exactly that, reverse with full steer: the LVT4 circled astern at 3.8 m/s,
+# 27.7 deg/s for 5 min while crew drove 'bot44' (ctl +1) into nothing. RULE [D] (switch rowcheck): a craft's brain driver whose own row lies ROWFAR_M+ from the
+# craft does not drive it (throttle / steer 0); after ROWFAR_S its trip ends and the man gets out ('use', once) - on foot the DLL's census relinks him (its own EJECT path).
+# The cause is in the DLL [V code + log]: row 43's NEW soldier (SPAWNY 'bseat 1', 1 s after SEATLINK) kept the old life's g_bseat / g_bseatBody, so census skipped
+# SEATLINK (it runs only while bseat is 0) and kept mapping row 43 to the LCVP driver's body - a DLL fix is still open. 0 = as before
+ROWCHECK_ON = _sw.flag("rowcheck", True); ROWFAR_M, ROWFAR_S = 40.0, 2.0
+# s8t506 MENBOAT. FACT [V audit, Wake 12-22 01:29-01:41]: DEEPHULL was made for the LCT with tanks aboard; it also caught the Daihatsu (draws 1.6 m) with men only: '17 of 1056 shore cells', 14 of them at the east tip: 9 of 18 trips landed 542-727 m from
+# their point, 125-185 s under way; the old picker's beaches lie 49-60 m from the same points and the boats that used it got within 15-32 m. RULE [D] (switch menboat): the deep plan only for a craft that carries vehicles
+MENBOAT_ON = _sw.flag("menboat", True)
+# s8t506 REEFCOST. FACT [V audit, FH Tarawa 12-22 04:35-04:46 + sea.bin]: the beach choice counted the way on foot and by boat, never the water in between: 10 of 22 landings stopped 236-385 m off the beach, 11 of 30 trips had no sea route at all and
+# drove straight at the reef. Offline with the real maps: Red_Beach 350 m -> 16 m, 342 -> 61, Takarango 173 -> 12, Wake unchanged. RULE [D] (switch reefcost): when the chosen run grounds more than REEF_OK_M out or its approach has no route, the REEF_N cheapest shore
+# cells are looked at again, a metre of shallows beyond RUN_FREE_M counting REEF_W metres; approaches without a sea route are left out
+REEFCOST_ON = _sw.flag("reefcost", True); REEF_M, REEF_OK_M, REEF_W, REEF_N, REEF_TRY_N, REEF_GAIN_M, REEF_NOROUTE_M = 0.9, 40.0, 2.0, 600, 60, 40.0, 1000.0
+DEEPHULL_ON = _sw.flag("deephull", True); DEEP_DRAFT_M, DEEP_UNDER_M, DEEP_GAP_M = 0.8, 0.25, 8.0
+# (sim s454a: the beach (1398,1006) came out, its way from naval.route's 16 m grid did not - a straight line over the reef, 'GROUNDED in transit at depth 0.4 m'): the way
+# comes from the same 4 m cells (_deep_plan: 910 m through the channel beside the Betio pier to (1342,900)), followed like a fine route with a longer look-ahead.
+DEEP_BANK_W, DEEP_BANK_M, DEEP_TRY_N, DEEP_TANK_M, DEEP_BOW_M = 2.0, 16.0, 300, 24.0, 0.8   # [D]
+# s8t454 APPSHIP (USER 2026-12-17 FH Tarawa: the LCT 'drove towards a distant friendly destroyer'). FACT [V bf42brain.log 00:14:29-00:15:12]: the approach
+# (936,1208) was clear of ships when it was picked; the Fletcher then sailed to (870,1195)..(906,1174) and the LCT, arriving with a 75 m turn to make, met
+# 'Fletcher hull 60 m ahead - turn starboard' = away from the beach. RULE [D]: the approach is looked at again every APPSHIP_EVERY_S on the way; a ship within
+# APP_SHIP_M of it (+ 1.5 m per metre the craft's bow is longer than an Lcvp's) -> another approach for the same point, twice a trip at most.
+APPSHIP_ON = _sw.flag("appship", True); APPSHIP_EVERY_S = 3.0
+# s8t455 LCTREEF (USER 2026-12-17 FH Tarawa; facts at crew.LCT_REEF_ON / vnav.FORD_ON): the player put the LCT on the reef edge at (1143,1153) 45 s after he sailed and drove a
+# Sherman ashore over 1.1 m of water; the plan here would have sailed 910 m round to dry sand. RULE [D] (switch lctreef): a craft whose deck vehicles may all ford lands where its
+# bow reaches ground - shallows included - joined to the tank map's main part, at the least sea way + drive to the point; the ramp drops with REEF_BOW_M of water at the bow.
+LCTREEF_ON = _sw.flag("lctreef", True); REEF_BOW_M = 1.5
+# s8t455 REEFBACK (FACT [V bf42brain.log 01:53:19-01:53:34]: Lcvp trip 10 ran onto a reef patch 440 m from any beach, depth 1.0, 'GROUNDED ... unloading here': its driver stood in the
+# water off the walking map for 4.5 min). RULE [D] (switch reefback): aground more than REEF_FAR_M from the beach of the trip -> astern first, REEF_BACK_N times
+REEFBACK_ON = _sw.flag("reefback", True); REEF_FAR_M, REEF_BACK_N = 120.0, 3
+# s8t457 LCXLCT (USER 2026-12-17 FH Tarawa 17:51 round: 'bots getting stuck on objects on the LCT5'). FACTS [V bf42brain.log 17:54:49-17:57:31]: bot61 left the LCT's wheel
+# and stood on its stern at ship-local (-0.1..-0.9, 3.0, -15.4) for 93 s, then again to the round's end: 'LCEXIT bot61 in beached LCT_MK5 ... no progress to the bow for 3.0 s
+# (43.4 m to go) - jumps over the left gunwale', 'BOATJUMP bot61 over the port side of LCT_MK5', 'STUCK bot61: moved 0.04 m in 1.5 s with thr=1 ... slots Throttle=0.00',
+# 'DECKSTALL ... no input reaches him' - the exit watch made for open boats (walk to the bow, else jump the side) ran on the 37 m craft whose stern stands 2.5 m over
+# its well deck behind rails, against the s8t455 deck walk (naval LCTWALK: ladder, deck graph); bot28 / bot55 got the same two lines. 'LCTRAP ... walks out over the
+# bow' started the same watch for men walking its deck. RULE [D] (switch lcxlct): on a craft naval's deck walk covers (large, with a deck graph, lctwalk on) no exit
+# watch, no side jump and no trap watch start; such a man is walked by naval.craft_walk / craft_off (bf42brain._lct_off, now for every plan but BOARD). 0 = as before
+LCXLCT_ON = _sw.flag("lcxlct", True)
+# s8t457 REEFSTOP. FACTS [V bf42brain.log 17:54:45-49 + replay + planner heights (scratchpad t457/offgrid.py)]: the LCT's run hit 'BEACHED' near (1148,1200) at 7 m/s; the ramp
+# phase keeps 'thr 1.0 if dep_g > 0.8' ('keep it on the sand') and the reef is 1.12 m deep, so it drove on under full power while the ramp fell and lay still at
+# (1161.6,1179.5), 19 m on. On that heading the tanks have a safe way off the bow only while its middle is short of (1161,1181): beyond, the reef drops to 2 m ahead
+# and to both sides. Sim s457a (it ran on to (1167,1165)): 'LCTOFF ... stays aboard'. RULE [D] (switch reefstop): a reef landing (beach.reef) drops its ramp where
+# crew._off_target finds its tanks a way off (when they wade); from 'BEACHED' on it goes on at REEF_CREEP_MS at most until its middle is over water it counts as landed
+# in (its draft + 0.5 m), then brakes - throttle astern while faster than REEF_STOP_MS (REEF_HELM_S at most) - and its driver keeps the wheel until it lies still. 0 = as before
+# s8t457 part 2 RAMPFULL (facts / rule at tools/navalgen.RAMPFULL; switch rampfull): the ramp key is held the full travel time of the craft's ramp from the map build
+# (naval.json ships[tpl].ramp.full_s) + RAMP_FULL_PAD_S, never less than before (RAMP_S / RAMP_START_S); no data = as before
+RAMPFULL_ON = _sw.flag("rampfull", True); RAMP_FULL_PAD_S = 0.8   # [D]
+# s8t459 DECKLAND (USER 2026-12-17 21:44 FH Tarawa pic 2 'These bots were stuck under and clipping into the pier, again'). FACTS [V bf42brain.log 21:45:36 - 21:47:20,
+# replay_20261217-214429, scratchpad t459]: 'FERRYWALK beach (1402,1094) ... for Pier: no way on foot' x5, then 'FERRY trip 3 lcvp ... beach (1406,1126) for CP Pier' - the
+# pier HEAD, 33 m out at sea: walk_in took it for the open dry cells within 20 m (the pier head's own planks at 63.7 m, deck-tail cells), whose field runs along the
+# deck. The six men left the ramp at (1397,1129) in the water 2 m under the deck (the building map has no way up there: deck 63.4-64.2 and the water under it
+# 58.5-61.6 are separate pieces), 'SWIM ... to land (1402.0,1118.0)', 'the bank there cannot be climbed', 'WETHOLD ... waits on land for a boat', 5 in one clump
+# under the pier end for 25-72 s, 3 of them walked 40 m along under the deck. RULE [D]: the landing ground of walk_in is no deck / deck-tail / deck-rim cell, and a
+# landing cell within DECKLAND_NEAR cells of a deck must reach ground DECKLAND_CLEAR cells clear of every deck on its field before its way steps onto a deck cell
+# (a man out of a boat at the water stands under a deck, not on it); the landing ground is the nearest such cell standing at most DECKLAND_RISE over the water
+# (sea.bin) - a pier head / quay is no beach. Switch deckland (0 = as before).
+DECKLAND_ON = _sw.flag("deckland", True); DECKLAND_NEAR, DECKLAND_CLEAR, DECKLAND_M = 6, 3, 160.0   # [D] cells, cells, metres of the way followed
+DECKLAND_RISE, DECKLAND_TRY = 1.2, 60   # [D] (offline t459 deckland.py: the Betio pier head's dry cells stand 2.0 m over the water by sea.bin, Red Beach's landing cells 0.1-0.9 m under it)
+REEFSTOP_ON = _sw.flag("reefstop", True); REEF_STOP_MS, REEF_CREEP_MS, REEF_HELM_S = 1.0, 2.5, 10.0   # [D]
+SEASTART_ON = _sw.flag("seastart", True)   # s8t454 (rule in drive(), phase detach)
 LCVP_CLOCK_ON = _sw.flag("lcvpclock", True)   # v59z249 (naval PIER BOATS): a trip's end clears the craft's wait clock (naval.lcvp_t)
 SHIP_LOOK_M, SHIP_CLEAR_M = 60.0, 12.0  # [D] v59z17: ship hulls checked this far ahead of a landing craft, with this clearance
 BEACH_EVAL_S, BEACH_STUCK_R, BEACH_STUCK_FRAC, BAD_BEACH_R = 60.0, 30.0, 0.5, 60.0   # [D] v59z53e: landing check after 60 s / still within 30 m / half the living men / no landing within 60 m of a bad beach
@@ -246,6 +323,11 @@ NEAR_RUN_M = 150.0   # [D] v59z202 NEAR-SHORE RUN (naval.NEAR_LAND_M): a trip st
 # skipped. RULES [D]: a trip that STARTS in the ramp phase (a driver just spawned / sat down) holds the ramp RAMP_START_S; a trip's 'ramp down' is
 # unproven until a man walks out past the bow (naval.note_ramp proven) - a man stuck at the bow RAMP_DOUBT_S with it unproven drops the memory
 RAMP_START_S, RAMP_DOUBT_S = 4.5, 3.0
+# s8t498 RAMPWAIT. FACTS [V Wake soak 2026-12-22 01:29-01:36, 12 Daihatsu landings]: where the ramp was believed, the first man walked out over the bow 2-5 s after 'trip N dropped
+# it'; the other 4 were doubted after 3 s ('ramp NOT down after all') - a man walked out over the same bow 4, 4, 5 and 31 s after the drop: it was down each time, still
+# folding out when the test ran. Five men jumped over the gunwales instead, bot57 needed 28 s more. RULE [D] (switch rampwait): within RAMP_OPEN_S of the drop, nobody out yet, a man
+# waiting at the bow is not stuck: no doubt about the ramp, no gunwale jump, no takeover (the jump over the lip stays).
+RAMPWAIT_ON, RAMP_OPEN_S = _sw.flag("rampwait", True), 6.0
 LEG_DEPTH, LEG_FREE_M, STRAND_TRIP_S = 1.5, 20.0, 20.0   # [D] v59z194: route legs of a shore launch over water deeper than this (draft ~1.1 m) except the first m / a stranded takeover this fresh drops the ramp
 TURN_ROOM_M, TURN_NEED_DEG, TRIP_CHECK_S, RUN_GRACE_S = 30.0, 90.0, 30.0, 6.0   # [D] v59z195 shore_plan: land within this on both sides = a channel, no room to turn / a first leg this far off the bow needs it / trip_possible cache / a direct run from rest is not 'still' this long
 WANT_KEEP_S = 300.0   # [D] v59z196: a bot's 'boarded for this point' (want_cp) counts this long for the beach choice
@@ -486,6 +568,66 @@ class Ferry:
             except Exception as e: self.ctx.inc("ferry_squad_exc"); self.ctx.log(f"FERRY squad target failed {e!r}")
         return n, c
     def pick_beach(self, W, t, cp=None, now=None, excl=None):
+        """_pick_beach (below) and s8t506 REEFCOST (rule at REEFCOST_ON)"""
+        r_ = self._pick_beach(W, t, cp, now, excl)
+        if not REEFCOST_ON or r_ is None or r_.get("deep"): return r_
+        try: return self.reef_better(W, r_, r_.get("cpos") or (W["x"], W["z"]), excl)
+        except Exception as e_:
+            self.ctx.inc("ferry_reef_exc")
+            if self.ctx.rn("ferry_reef_exc") <= 3: self.ctx.log(f"FERRYREEF failed {e_!r} - the old choice")
+            return r_
+    def _ground_m(self, sp, b, kd):
+        """s8t506 REEFCOST -> how far from b the straight run sp -> b first meets water of kd m or less (0 = never)"""
+        L = math.hypot(b[0] - sp[0], b[1] - sp[1]); k = max(1, int(L / 4.0))
+        for q in range(k):
+            if self.nv.depth(sp[0] + (b[0] - sp[0]) * q / k, sp[1] + (b[1] - sp[1]) * q / k) <= kd: return L * (1 - q / k)
+        return 0.0
+    def _sea_part(self, W):
+        """s8t506 REEFCOST -> f(x, z): True when craft W can sail from where it is to there (naval.route's grid and steps, by connected parts)"""
+        nv = self.nv; g = nv.safe_grid(nv.need(W), nv.pad_cells(W)); s = nv.safe_point(W, W["x"], W["z"])
+        if g is None: return lambda x, z: True
+        if s is None: return lambda x, z: False
+        import numpy as np
+        from scipy import ndimage
+        k = (int(math.ceil(nv.need(W))), nv.pad_cells(W)); C_ = self.__dict__.setdefault("_seapart", {})
+        if k not in C_ or C_[k][0] is not g[0]: C_[k] = (g[0], ndimage.label(g[0], np.ones((3, 3), int))[0])
+        lab, c, n = C_[k][1], g[1], g[2]
+        def at(x, z): return int(lab[max(0, min(n - 1, int(z / c))), max(0, min(n - 1, int(x / c)))])
+        l_ = at(*s); return lambda x, z: l_ > 0 and at(x, z) == l_
+    def reef_better(self, W, r0, ref, excl=None, walk=True):
+        """s8t506 REEFCOST (rule at REEFCOST_ON) -> r0, or a beach whose way by boat, through the shallows and on foot is REEF_GAIN_M shorter; the dict carries 'ground' (m from the beach where the craft grounds)"""
+        nv = self.nv
+        if not REEFCOST_ON or nv.sea is None or self.shore is None: return r0
+        kd = max(REEF_M, 0.1 - ((nv.sd(W) or {}).get("keel_y") or 0.0)); sails = self._sea_part(W); g0 = self._ground_m(r0["app"], r0["beach"], kd); ok0 = sails(*r0["app"]); r0["ground"] = g0
+        if g0 <= REEF_OK_M and ok0: return r0
+        import numpy as np
+        def cost(b, g): return math.hypot(b[0] - ref[0], b[1] - ref[1]) + BOAT_W * math.hypot(b[0] - W["x"], b[1] - W["z"]) + REEF_W * max(0.0, g - RUN_FREE_M)
+        c0 = cost(r0["beach"], g0) + (0.0 if ok0 else REEF_NOROUTE_M); sh = self.shore; c = nv.cell; D = nv.sea; n = r0.get("cp")
+        sc = np.hypot(sh[:, 0] - ref[0], sh[:, 1] - ref[1]) + BOAT_W * np.hypot(sh[:, 0] - W["x"], sh[:, 1] - W["z"]); o = np.argsort(sc)[:REEF_N]; bx, bz, sc = sh[o, 0], sh[o, 1], sc[o]; s = np.arange(8.0, 400.0, 8.0); C = []
+        for ux, uz in ((W["x"] - bx, W["z"] - bz), (bx - ref[0], bz - ref[1])):   # (the two directions of _pick)
+            L = np.maximum(np.hypot(ux, uz), 1.0); ux, uz = ux / L, uz / L; X = bx[:, None] + ux[:, None] * s; Z = bz[:, None] + uz[:, None] * s; i, j = (X / c).astype(int), (Z / c).astype(int)
+            in_ = (X >= 0) & (Z >= 0) & (i < D.shape[1]) & (j < D.shape[0]); H = np.where(in_, D[np.clip(j, 0, D.shape[0] - 1), np.clip(i, 0, D.shape[1] - 1)], -99.0)
+            dp = H >= APPROACH_DEPTH + 1.0; a = dp.argmax(1); low = (H <= kd) & (np.arange(len(s))[None, :] < a[:, None]); g = np.where(low.any(1), s[len(s) - 1 - low[:, ::-1].argmax(1)], 0.0)
+            q = sc + REEF_W * np.maximum(0.0, g - RUN_FREE_M); q[~dp.any(1)] = np.inf
+            C += [(float(q[m]), int(m), float(X[m, a[m]]), float(Z[m, a[m]]), float(ux[m]), float(uz[m])) for m in np.nonzero(q < c0 - REEF_GAIN_M)[0]]
+        taken = [q_["beach"]["beach"] for r_, q_ in self.st.items() if r_ != W["root"] and q_.get("beach")] + [(v["x"], v["z"]) for v in self.veh.v.values() if v.get("vtype") == "VTLcvp" and v["root"] != W["root"] and nv.depth(v["x"], v["z"]) < 2.5]
+        walk = walk and n is not None and self._walk_maps() is not None; self._wdesc = WALK_DESC_N; self._wforce = 24; C.sort(); best = None
+        for q, m, ax, az, ux, uz in C[:REEF_TRY_N]:
+            b = (float(bx[m]), float(bz[m]))
+            if best is not None and q >= best[0]: break
+            if any(math.hypot(b[0] - p[0], b[1] - p[1]) < BEACH_SEP2 for p in taken) or any(math.hypot(b[0] - p[0], b[1] - p[1]) < FG_EXCL_M for p in excl or ()) or any(math.hypot(b[0] - p[0], b[1] - p[1]) < BAD_BEACH_R for p in self.bad): continue
+            sp = nv.safe_point(W, ax, az)
+            if sp is None or not sails(*sp): self.ctx.inc("ferry_reef_noroute"); continue
+            g = self._ground_m(sp, b, kd); q = cost(b, g)
+            if q >= (best[0] if best is not None else c0 - REEF_GAIN_M) or self._near_hull(sp, W) or not self.gentle(b[0], b[1], -ux, -uz) or (walk and not self.walk_in(b[0], b[1], n)): continue
+            best = (q, dict(r0, beach=b, app=sp, ground=g))
+        if best is None: self.ctx.inc("ferry_reef_keep"); return r0
+        self.ctx.inc("ferry_reef_better"); r_ = best[1]; r_.pop("route", None)
+        if self.ctx.rn("ferry_reef_better") <= 40:
+            self.ctx.log(f"FERRYREEF {W.get('name')} at ({W['x']:.0f},{W['z']:.0f}) for {n}: beach ({r0['beach'][0]:.0f},{r0['beach'][1]:.0f}) grounds {g0:.0f} m out{'' if ok0 else ', no sea route'} -> ({r_['beach'][0]:.0f},{r_['beach'][1]:.0f}), "
+                         f"{math.hypot(r_['beach'][0] - ref[0], r_['beach'][1] - ref[1]):.0f} m from the point, grounds {r_['ground']:.0f} m out")
+        return r_
+    def _pick_beach(self, W, t, cp=None, now=None, excl=None):
         """-> dict(cp, beach (x, z), app (x, z)) or None. v59z196: cp = land for this point (trip_eta); else the point the men aboard boarded
         the craft for (crew_want), else their squads' task, else the nearest point not ours. s8t361 excl = [(x, z)] beaches already tried
         (ferryguns): no shore cell within FG_EXCL_M of them; such a search never marks the walk caches nor falls back to the no-walk choice"""
@@ -496,6 +638,9 @@ class Ferry:
         sc = np.sqrt((self.shore[:, 0] - ref[0]) ** 2 + (self.shore[:, 1] - ref[1]) ** 2) + BOAT_W * np.sqrt((self.shore[:, 0] - W["x"]) ** 2 + (self.shore[:, 1] - W["z"]) ** 2)
         taken = [q["beach"]["beach"] for r_, q in self.st.items() if r_ != W["root"] and q.get("beach")]   # v59z12 USER s8t41: boats must not land on top of each other
         taken += [(v["x"], v["z"]) for v in self.veh.v.values() if v.get("vtype") == "VTLcvp" and v["root"] != W["root"] and self.nv.depth(v["x"], v["z"]) < 2.5]   # + boats already left on the beach
+        if DEEPHULL_ON and not excl and (not MENBOAT_ON or self.crew._deck_mates({}, W)):   # s8t454 DEEPHULL, s8t506 MENBOAT
+            dp_ = self._deep_plan(W, n, ref, taken)
+            if dp_ is not None: self.ctx.inc("ferry_deephull"); dp_["cpos"] = c; return dp_
         order = np.argsort(sc)[:200]
         # v59z219 (USER 2026-12-01 Mimoyecques pic 1, facts at brainlib/pocket.py): trips to (1250,974) / (1338,978) - outside the walking map, no way on
         # foot to any point: beaches a man can walk on from first (walk_in), at BEACH_SEP, or BEACH_SEP2 when that lands clearly nearer; the old list only
@@ -553,6 +698,15 @@ class Ferry:
                 if m is not None: ok &= np.frombuffer(bytes(m), "u1").reshape(h, w) == 0
             ok = ok.copy()
             for k in nav.deck: ok[k // w, k % w] = False
+            if DECKLAND_ON:   # s8t459 DECKLAND: nor its tail / rim cells; dk_ = cells near any of them (walk_in)
+                dm_ = np.zeros((h, w), bool)
+                for k in list(nav.deck) + list(getattr(nav, "deck_tail", ()) or ()) + list(getattr(nav, "deck_rim", ()) or ()): dm_[k // w, k % w] = True
+                ok &= ~dm_; self._dkm = {}
+                for r_n in (DECKLAND_CLEAR, DECKLAND_NEAR):
+                    d_ = dm_.copy()
+                    for _ in range(r_n):
+                        e_ = d_.copy(); e_[1:, :] |= d_[:-1, :]; e_[:-1, :] |= d_[1:, :]; e_[:, 1:] |= d_[:, :-1]; e_[:, :-1] |= d_[:, 1:]; d_ = e_
+                    self._dkm[r_n] = d_
             mf_ = getattr(nav, "mfield", None) if getattr(nav, "mfield", None) is not nav.field else None   # metric walking fields: no way through deep water (finite = a dry route)
             r_ = (ok, {n_: np.frombuffer(f, "<u2").reshape(h, w) for n_, f in nav.field.items()}, {n_: np.frombuffer(f, "<u2").reshape(h, w) for n_, f in (mf_ or {}).items()})
         except Exception as e:
@@ -580,8 +734,27 @@ class Ferry:
             zz, xx = np.where(m_)
             if len(xx):
                 d2 = (xx + x0 - gx) ** 2 + (zz + z0 - gz) ** 2; j = int(np.argmin(d2))
+                nv_ = getattr(self, "nv", None)
+                if DECKLAND_ON and nv_ is not None and getattr(nv_, "sea", None) is not None and d2[j] <= R * R:   # s8t459 DECKLAND: the nearest landing ground a man
+                    j = None   # out of the water can step onto - not a platform / quay standing DECKLAND_RISE over the water (FH Tarawa pier head: 2.0 m)
+                    for jj in np.argsort(d2)[:DECKLAND_TRY]:
+                        if d2[jj] > R * R: break
+                        if nv_.depth(nav.x0 + xx[jj] + x0 + 0.5, nav.z0 + zz[jj] + z0 + 0.5) >= -DECKLAND_RISE: j = int(jj); break
+                    if j is None:
+                        why = f"its landing ground stands over {DECKLAND_RISE:.1f} m above the water (a quay / platform)"; self.ctx.inc("ferry_deckland_raised")
+                        self._wbeach[k_] = False; self.ctx.inc("ferry_beach_nowalk"); self._walk_log(bx, bz, cp, why); return False
                 if d2[j] <= R * R:
                     r_ = True
+                    dkm_ = self.__dict__.get("_dkm") if DECKLAND_ON and nav.deck else None
+                    if dkm_ and dkm_[DECKLAND_NEAR][zz[j] + z0, xx[j] + x0]:   # s8t459 DECKLAND (rule at DECKLAND_ON): beside a deck - its way may not start on the deck
+                        pk_ = getattr(self.ctx, "pocket", None); k_d = int((zz[j] + z0) * nav.w + xx[j] + x0); dt_ = getattr(nav, "deck_tail", None) or ()
+                        if pk_ is None: r_ = False; why = "it lands beside a deck (no field walker to look at its way)"
+                        else:
+                            for q in pk_._descend(nav.field[cp], k_d, DECKLAND_M):
+                                if not dkm_[DECKLAND_CLEAR][q // nav.w, q % nav.w] and not (nav.water is not None and nav.water[q]): break   # on ground clear of the deck
+                                if q in nav.deck or q in dt_: r_ = False; why = f"its way to {cp} runs on a deck a man out of a boat at the water does not get onto"; break
+                        self.ctx.inc("ferry_deckland_" + ("ok" if r_ else "no"))
+                        if not r_: self._wbeach[k_] = False; self.ctx.inc("ferry_beach_nowalk"); self._walk_log(bx, bz, cp, why); return False
                     fw_ = self.__dict__.get("_wdesc", 0) > 0
                     if not fw_ and not dry: fw_ = self.__dict__.get("_wforce", 0) > 0; self._wforce = self.__dict__.get("_wforce", 0) - 1   # no dry route known: the way must be looked at
                     if fw_:
@@ -630,6 +803,99 @@ class Ferry:
                 if walk and not self.walk_in(bx, bz, n): break   # v59z219
                 return dict(cp=n, cpos=c, beach=(bx, bz), app=sp)
         return None
+    def _deep_shore(self, W):
+        """s8t454 DEEPHULL (rules at DEEPHULL_ON) -> dict(mask over self.shore, hull = sea cells the hull's middle can be at, near = per shore cell the nearest of
+        them, need = water it needs, bow) or None (a shallow boat, no data, no shore cell in reach)"""
+        sd = self.nv.sd(W) or {}; k = sd.get("keel_y"); ex = sd.get("extent")
+        if k is None or not ex or -k < DEEP_DRAFT_M or self.nv.sea is None or self.shore is None: return None
+        c = self.nv.cell; D = self.nv.sea; C_ = self.__dict__.setdefault("_deepsh", {}); tpl = (W.get("name") or "").lower(); need = max(-k + DEEP_UNDER_M, FINE_DEPTH); bow = ex["z"][1]
+        try:
+            import numpy as np
+            from scipy import ndimage
+            if tpl not in C_:
+                hb = max(abs(ex["x"][0]), abs(ex["x"][1])); C_[tpl] = [ndimage.label(ndimage.binary_erosion(D >= need, iterations=max(1, int(round(hb / c)))))[0], {}]
+            lab, ms = C_[tpl]; i, j = int(W["x"] / c), int(W["z"] / c); R = 8
+            if not (0 <= i < D.shape[1] and 0 <= j < D.shape[0]): return None
+            w = lab[max(0, j - R):j + R + 1, max(0, i - R):i + R + 1]; w = w[w > 0]
+            if not len(w): return None
+            l = int(np.bincount(w).argmax())
+            if l not in ms:
+                dist, ij = ndimage.distance_transform_edt(lab != l, return_indices=True); sh = self.shore; b, a = np.clip((sh[:, 1] / c).astype(int), 0, D.shape[0] - 1), np.clip((sh[:, 0] / c).astype(int), 0, D.shape[1] - 1)
+                ms[l] = dict(mask=dist[b, a] * c <= bow + DEEP_GAP_M, near=(ij[0][b, a], ij[1][b, a]), hull=lab == l, need=need, bow=bow, graph=None)
+                self.ctx.log(f"FERRYDEEP {tpl}: draws {-k:.1f} m - {int(ms[l]['mask'].sum())} of {len(sh)} shore cells within {bow + DEEP_GAP_M:.0f} m of water its hull can use")
+            return ms[l] if ms[l]["mask"].any() else None
+        except Exception as e_:
+            self.ctx.inc("ferry_deephull_exc")
+            if self.ctx.rn("ferry_deephull_exc") <= 3: self.ctx.log(f"FERRYDEEP {tpl} failed {e_!r}")
+            return None
+    def _deep_plan(self, W, n, ref, taken):
+        """s8t454 DEEPHULL -> pick_beach's dict + route (the 4 m cells from the craft to its last deep water, cheapest way, keeping off the banks) + deep=True, for the
+        shore cell with the least distance to ref + BOAT_W x sea way; with land vehicles aboard only where the vehicle map's main part is at the shore. None = the old picker"""
+        M = self._deep_shore(W)
+        if M is None: return None
+        try:
+            import numpy as np
+            from scipy import ndimage
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import dijkstra
+            c = self.nv.cell; H = M["hull"]
+            if M["graph"] is None:   # (Tarawa: 206316 cells, 0.05 s; a search 0.03 s)
+                w = 1.0 + DEEP_BANK_W * np.exp(-ndimage.distance_transform_edt(H) * c / DEEP_BANK_M); ix = np.full(H.shape, -1, np.int64); ix[H] = np.arange(int(H.sum())); A, B, C = [], [], []; h_, w_ = H.shape
+                for dz, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
+                    sa = (slice(0, h_ - dz), slice(max(0, -dx), w_ - max(0, dx))); sb = (slice(dz, h_), slice(max(0, dx), w_ + min(0, dx))); a, b = ix[sa], ix[sb]; q = (a >= 0) & (b >= 0)
+                    A.append(a[q]); B.append(b[q]); C.append((w[sa][q] + w[sb][q]) * 0.5 * c * math.hypot(dz, dx))
+                N = int(H.sum()); M["graph"] = (ix, coo_matrix((np.concatenate(C), (np.concatenate(A), np.concatenate(B))), shape=(N, N)).tocsr(), np.stack(np.nonzero(H), 1))
+            ix, G, cells = M["graph"]; s = int(np.argmin((cells[:, 1] - W["x"] / c + 0.5) ** 2 + (cells[:, 0] - W["z"] / c + 0.5) ** 2)); dist, pred = dijkstra(G, directed=False, indices=s, return_predecessors=True)
+            sh = self.shore; L = dist[ix[M["near"]]]; sc = np.hypot(sh[:, 0] - ref[0], sh[:, 1] - ref[1]) + BOAT_W * L; sc[~M["mask"] | ~np.isfinite(L)] = np.inf
+            vn = getattr(self.crew, "vn", None); lab = big = None
+            if vn is not None and self.crew._deck_mates({}, W):
+                lab = vn._parts(); big = int(np.bincount(lab[lab > 0]).argmax()) if lab is not None and (lab > 0).any() else None
+            if LCTREEF_ON and big is not None and vn.fordc is not None and all(self.crew.can_ford(o_) for _, o_ in self.crew._deck_mates({}, W)):   # s8t455 LCTREEF
+                r_ = self._reef_plan(W, n, ref, taken, M, dist, pred, ix, cells, vn)
+                if r_ is not None: return r_
+            self._wdesc = WALK_DESC_N; self._wforce = 24; why = collections.Counter()
+            for j in np.argsort(sc)[:DEEP_TRY_N].tolist():
+                if not np.isfinite(sc[j]): break
+                bx, bz = float(sh[j, 0]), float(sh[j, 1]); hz, hx = int(M["near"][0][j]), int(M["near"][1][j]); px, pz = (hx + 0.5) * c, (hz + 0.5) * c; d_ = math.hypot(bx - px, bz - pz) or 1.0
+                if any(math.hypot(bx - tx, bz - tz) < BEACH_SEP for tx, tz in taken): why["taken"] += 1; continue
+                if any(math.hypot(bx - q[0], bz - q[1]) < BAD_BEACH_R for q in self.bad): why["bad"] += 1; continue
+                if not self.gentle(bx, bz, (bx - px) / d_, (bz - pz) / d_): why["steep"] += 1; continue
+                if big is not None:
+                    k = vn.nearest_open(bx, bz, 5)
+                    if k is None or int(lab[k]) != big or k in (vn.vd or ()) or math.hypot(vn.wp(k)[0] - bx, vn.wp(k)[1] - bz) > DEEP_TANK_M: why["no tank ground"] += 1; continue
+                if n is not None and not self.walk_in(bx, bz, n): why["no way on"] += 1; continue
+                k = int(ix[hz, hx]); P = []
+                while k >= 0: P.append(((cells[k, 1] + 0.5) * c, (cells[k, 0] + 0.5) * c)); k = int(pred[k])
+                P = [(float(a), float(b)) for a, b in P[::-1]]; self.ctx.log(f"FERRYDEEP {W.get('name')} at ({W['x']:.0f},{W['z']:.0f}): beach ({bx:.0f},{bz:.0f}) for {n}, {float(np.hypot(bx - ref[0], bz - ref[1])):.0f} m from it, {len(P)} cells of deep water" + (", tanks aboard" if big is not None else "") + (f", passed over {dict(why)}" if why else ""))
+                return dict(cp=n, cpos=None, beach=(bx, bz), app=P[-1], route=P, deep=True)
+            if self.ctx.rn("ferry_deep_none") < 5: self.ctx.log(f"FERRYDEEP {W.get('name')}: no shore for {n} ({dict(why)}) - the old choice")
+            self.ctx.inc("ferry_deep_none"); return None
+        except Exception as e_:
+            self.ctx.inc("ferry_deephull_exc")
+            if self.ctx.rn("ferry_deephull_exc") <= 3: self.ctx.log(f"FERRYDEEP plan failed {e_!r}")
+            return None
+    def _reef_plan(self, W, n, ref, taken, M, dist, pred, ix, cells, vn):
+        """s8t455 LCTREEF (rules at LCTREEF_ON) -> _deep_plan's dict + reef=True: the place where the craft can put its bow on ground its tanks drive on to ref - shallows
+        included - with the least sea way + drive, or None"""
+        import numpy as np
+        from scipy import ndimage
+        c = self.nv.cell; H = M["hull"]; lab = vn._fparts(); g = vn._parts()
+        if lab is None or g is None or int(vn.c) != int(c): return None
+        big = int(np.bincount(g[g > 0]).argmax()); l = int(np.bincount(lab[g == big]).argmax()); T = np.zeros(H.shape, bool); i0, j0 = int(vn.x0 // c), int(vn.z0 // c); t = (lab == l).reshape(vn.h, vn.w)
+        if vn.vd: t = t.copy(); t.ravel()[list(vn.vd)] = False
+        a0, b0 = max(0, i0), max(0, j0); T[b0:min(H.shape[0], j0 + vn.h), a0:min(H.shape[1], i0 + vn.w)] = t[b0 - j0:min(H.shape[0], j0 + vn.h) - j0, a0 - i0:min(H.shape[1], i0 + vn.w) - i0]
+        d, ij = ndimage.distance_transform_edt(~T, return_indices=True); z, x = cells[:, 0], cells[:, 1]; tz, tx = ij[0][z, x], ij[1][z, x]
+        sc = dist + np.hypot((tx + 0.5) * c - ref[0], (tz + 0.5) * c - ref[1]); sc[~np.isfinite(dist) | (d[z, x] * c > M["bow"] + DEEP_GAP_M)] = np.inf
+        for k in np.argsort(sc)[:4000:4].tolist():
+            if not np.isfinite(sc[k]): break
+            bx, bz = (tx[k] + 0.5) * c, (tz[k] + 0.5) * c
+            if any(math.hypot(bx - u, bz - v) < 2.0 * BEACH_SEP for u, v in taken) or any(math.hypot(bx - q[0], bz - q[1]) < BAD_BEACH_R for q in self.bad): continue
+            P = []; q = k
+            while q >= 0: P.append((float((cells[q, 1] + 0.5) * c), float((cells[q, 0] + 0.5) * c))); q = int(pred[q])
+            P = P[::-1]; self.ctx.inc("ferry_reef_plan")
+            self.ctx.log(f"FERRYDEEP {W.get('name')} at ({W['x']:.0f},{W['z']:.0f}): lands its tanks at the shallows ({bx:.0f},{bz:.0f}) for {n} - {len(P)} cells of deep water, then {math.hypot(bx - ref[0], bz - ref[1]):.0f} m of ground they can drive on ({self.nv.depth(bx, bz):.1f} m of water there)")
+            return dict(cp=n, cpos=None, beach=(float(bx), float(bz)), app=P[-1], route=P, deep=True, reef=True)
+        return None
     def gentle(self, bx, bz, ix, iz):
         """v59z190: the land behind beach cell (bx, bz) in the inland direction (ix, iz) rises no faster than BEACH_RISE_M (sea.bin: height = -depth)"""
         for d_, hmax in BEACH_RISE_M:
@@ -639,7 +905,7 @@ class Ferry:
         """s8t361 GUN-AWARE BEACHES (rule at FERRYGUNS_ON) -> pick_beach's choice, or another shore cell for the same point whose sea route is no
         detour / is less exposed to the known manned enemy guns; the dict carries 'route' (naval.route, may be None) when checked"""
         r0 = self.pick_beach(W, t, cp, now)
-        if not FERRYGUNS_ON or r0 is None: return r0
+        if not FERRYGUNS_ON or r0 is None or r0.get("deep"): return r0   # (s8t454: a deep hull has its own route)
         try: return self._gun_pick(W, t, time.time() if now is None else now, r0)
         except Exception as e:
             self.ctx.inc("ferry_beach_gun_exc")
@@ -672,7 +938,7 @@ class Ferry:
                     w = sum(g["w"] for g in guns if self.nv.gun_sees(g, px, pz)) + hot * sum(1 for sx, sz in ships if math.hypot(px - sx, pz - sz) < FG_SHIP_M)
                     if w: expo += w * (seg / n) / FG_BOAT_MS
         ref = r_.get("cpos") or (W["x"], W["z"])
-        sc = math.hypot(bx - ref[0], bz - ref[1]) + BOAT_W * S + FG_ROUTE_W * max(0.0, L - S) + FG_EXPO_M * expo
+        sc = math.hypot(bx - ref[0], bz - ref[1]) + BOAT_W * S + FG_ROUTE_W * max(0.0, L - S) + FG_EXPO_M * expo + REEF_W * max(0.0, r_.get("ground", 0.0) - RUN_FREE_M)   # (s8t506 REEFCOST)
         return dict(route=rt, L=L, S=S, expo=expo, detour=L > FG_DETOUR * S and L - S > FG_DETOUR_MIN_M, score=sc)
     def _gun_pick(self, W, t, now, r0):
         guns, ships, hot = self._gun_threats(t, now); t0 = time.perf_counter()   # (the budget counts the route / beach work, not naval's own gun list)
@@ -688,7 +954,7 @@ class Ferry:
             excl.append(r_["beach"])
             if wmax_ is not None and math.hypot(r_["beach"][0] - cpos_[0], r_["beach"][1] - cpos_[1]) > wmax_: self.ctx.inc("ferry_beach_gun_far"); continue   # not by another point
             ev.append((r_, self._beach_cost(W, r_, guns, ships, hot)))
-        ok_ = [q for q in ev if not q[1]["detour"]] or ev   # a detour only when every beach looked at is one
+        ok_ = [q for q in ev if not q[1]["detour"] and q[0].get("ground", 0.0) <= max(REEF_OK_M, r0.get("ground", 0.0))] or ev   # a detour only when every beach looked at is one
         best = min(ok_, key=lambda q: q[1]["score"]); best[0]["route"] = best[1]["route"]
         self.ctx.inc("ferry_beach_gun_alt" if best[0] is not r0 else "ferry_beach_gun_keep")
         self.ctx.inc("ferry_beach_gun_log")
@@ -838,8 +1104,26 @@ class Ferry:
         c = self.crew.cal.get((tpl, "ramp"))
         if c and c[1] >= 1: return c[0], "learned"
         return RAMP_PRIOR, "verified s8t41"
+    def _row_far(self, i, b, W, now):
+        """s8t463 ROWCHECK (rules at ROWCHECK_ON): driver bot i's own row is ROWFAR_M+ from craft W - no commands to it; after ROWFAR_S the trip ends and he gets out once"""
+        rf = self.__dict__.setdefault("_rowfar", {}); e = rf.get(i)
+        if e is None or e["root"] != W["root"] or now - e["seen"] > 5.0: e = rf[i] = dict(root=W["root"], t0=now, seen=now, use_t=-1e9, logged=False)
+        e["seen"] = now; self.ctx.inc("ferry_row_far")
+        s = self.crew.bs.setdefault(i, dict(root=W["root"], role="driver", t0=now)); self.crew.ctl_drive(i, s, 0.0, 0.0, now)
+        if now - e["t0"] < ROWFAR_S: return True
+        st = self.st.get(W["root"])
+        if st is not None and st.get("drv") == i:
+            self.ctx.inc("ferrytest_trip_fail"); self.trips.append(dict(n=st["n"], ok=False)); self.st.pop(W["root"], None); self.unload.pop(W["root"], None)
+        if not e["logged"]:
+            e["logged"] = True; self.ctx.inc("ferry_row_lost")
+            if self.ctx.rn("ferry_row_lost") <= 20: self.ctx.log(f"FERRYROW bot{i} seated as driver of {W.get('name')} at ({W['x']:.0f},{W['z']:.0f}) but its own row is at ({b['ox']:.0f},{b['oz']:.0f}), {math.hypot(b['ox'] - W['x'], b['oz'] - W['z']):.0f} m away (the DLL's rows are mixed) - no commands to the craft{', trip ' + str(st['n']) + ' ends' if st is not None and st.get('drv') == i else ''}, the man gets out")
+        if e["use_t"] < 0.0: e["use_t"] = now; self.ctx.send(f"use {i}"); self.ctx.inc("ferry_row_use")   # once: a man on foot beside a vehicle must not be sent back in
+        return True
     def drive(self, i, b, W, now):
         """one tick for the brain driver of landing craft W (BOATHOLD released) -> True"""
+        if ROWCHECK_ON and b.get("ox") is not None and b.get("oz") is not None and W.get("x") is not None and math.hypot(b["ox"] - W["x"], b["oz"] - W["z"]) > ROWFAR_M:
+            return self._row_far(i, b, W, now)   # s8t463 ROWCHECK
+        if ROWCHECK_ON: (self.__dict__.get("_rowfar") or {}).pop(i, None)
         tpl = (W.get("name") or "").lower(); t = self.crew.team(i); s = self.crew.bs.setdefault(i, dict(root=W["root"], role="driver", t0=now))
         st = self.st.get(W["root"])
         if TRIPLABEL_ON and st is not None and st.get("drv") != i and st.get("gone_t") is not None:   # s8t362 TRIPLABEL: a new man took the wheel inside the
@@ -886,7 +1170,7 @@ class Ferry:
             if S is None and shore_ is None and st["phase"] == "detach" and hasattr(self.nv, "near_land") and self.nv.near_land(W, now):   # v59z202 NEAR-SHORE RUN
                 st["near_run"] = True; self.ctx.inc("ferry_near_trip")
             if st["phase"] == "ramp": st["ramp_hold"] = RAMP_START_S   # v59z205: a driver who just sat down / spawned in - hold the ramp key longer
-        x, z = b.get("ox", W["x"]), b.get("oz", W["z"]); hull = b.get("hd", hd_of(W["fx"], W["fz"]))
+        x, z = self.veh.drv_xz(i, b, W) if hasattr(self.veh, "drv_xz") else (b.get("ox", W["x"]), b.get("oz", W["z"])); hull = _vh498.sea_hd(b, W, now, self.ctx); hull = hd_of(W["fx"], W["fz"]) if hull is None else hull   # s8t457 ROWXZ; s8t498 HULLHDSEA
         if st["last"] is not None:
             dt = max(1e-3, now - st["last"][2]); fx, fz = math.sin(math.radians(hull)), math.cos(math.radians(hull))
             vf = ((x - st["last"][0]) * fx + (z - st["last"][1]) * fz) / dt; st["vf"] = 0.7 * st["vf"] + 0.3 * vf; st["spd"] = abs(st["vf"])
@@ -932,10 +1216,19 @@ class Ferry:
                 # v59z160: a boat launched from its own shore that sits in shallow water near its start is pushing off, not at the enemy beach -> astern
                 st["sh_back"] = st.get("sh_back", 0) + 1; st["back_until"] = now + STUCK_BACK_S; st.pop("gr_t", None); self.ctx.inc("ferry_shore_backoff")
                 self.ctx.log(f"FERRY trip {st['n']} {st['tpl']}: aground {math.hypot(x - st['p0'][0], z - st['p0'][1]):.0f} m from its shore start at depth {dep:.1f} m - astern {STUCK_BACK_S:.0f} s (try {st['sh_back']})")
+            if REEFBACK_ON and st.get("gr_t") and now - st["gr_t"] > GROUND_S and st.get("beach") and st.get("rf_back", 0) < REEF_BACK_N and ph != "run" and dep > 0.3 \
+                    and math.hypot(st["beach"]["beach"][0] - x, st["beach"]["beach"][1] - z) > REEF_FAR_M:   # s8t455 REEFBACK
+                st["rf_back"] = st.get("rf_back", 0) + 1; st["back_until"] = now + 2.0 * STUCK_BACK_S; st.pop("gr_t", None); self.ctx.inc("ferry_reef_back")
+                self.ctx.log(f"FERRY trip {st['n']} {st['tpl']}: aground at depth {dep:.1f} m, {math.hypot(st['beach']['beach'][0] - x, st['beach']['beach'][1] - z):.0f} m from its beach - astern {2.0 * STUCK_BACK_S:.0f} s (try {st['rf_back']})")
             if st.get("gr_t") and now - st["gr_t"] > GROUND_S:
                 st["res"]["beach_depth"] = dep_g; st["res"]["beach_dist"] = math.hypot(st["beach"]["beach"][0] - x, st["beach"]["beach"][1] - z) if st.get("beach") else None
                 self._phase(st, "ramp", now, f"GROUNDED in {ph} at depth {dep:.1f} m (bow {dep_bow:.1f} m) - unloading here"); self.ctx.inc("ferry_grounded_unload")
                 st["ramp_g0"] = b.get("gpitch"); rs, src = self.ramp_sign(tpl); st["ramp_s"] = rs; st["ramp_src"] = src; ph = "ramp"
+        if ph == "detach" and SEASTART_ON and st.get("ship_root") is None and dep > GROUND_DEPTH + 1.0:
+            # s8t454 SEASTART (USER 2026-12-17 FH Tarawa: the LCT 'drove a little further'. FACT [V bf42brain.log 00:15:38-00:15:48]: a trip that started at
+            # sea, on no ship, ran the detach phase 10 s full ahead on the heading it happened to have - away from the beach - then 'DETACH FAIL ... ramp
+            # down here' in 11 m of water): a boat on no ship in deep water has nothing to detach from
+            st["res"]["detach"] = 0.0; self.ctx.inc("ferry_seastart"); self._phase(st, "clear", now, f"afloat on no ship at depth {dep:.1f} m"); ph = "clear"
         if ph == "detach":
             thr = 1.0
             if W.get("y", 99.0) < self.nv.water + 1.0:   # v59z12 (s8t41 FACT: both Enterprise boats sat in the water at y 18.6 for 10 s, still inside the hull box (+2 m) of the carrier -> 'DETACH FAIL'): down at the water = detached (attached boats hang ~8 m up [V CAL])
@@ -966,7 +1259,7 @@ class Ferry:
                     return self._out(i, s, st, 0.0, 0.0, 0.0, now)
                 db_ = math.hypot(bc["beach"][0] - x, bc["beach"][1] - z)
                 if FERRYDODGE_ON: st["clr_p"] = (x, z)   # s8t361 DODGE: where the clear phase ended (own / team ships checked by _fd_own until the boat is FD_FREE_M from here)
-                if st.get("near_run") and not st.get("shore") and db_ < NEAR_RUN_M:   # v59z202 NEAR-SHORE RUN (naval.NEAR_LAND_M): no approach point out at sea
+                if st.get("near_run") and not st.get("shore") and not bc.get("deep") and db_ < NEAR_RUN_M:   # v59z202 NEAR-SHORE RUN (naval.NEAR_LAND_M): no approach point out at sea
                     st["beach"] = bc; st["path"] = []; st["run_grace"] = now + RUN_GRACE_S; self.ctx.inc("ferry_near_run")
                     self._phase(st, "run", now, f"beach ({bc['beach'][0]:.0f},{bc['beach'][1]:.0f}) for CP {bc['cp']} - NEAR-SHORE RUN: {db_:.0f} m off at depth {dep:.1f} m, straight in")
                     return self._out(i, s, st, 1.0, 0.0, 0.0, now)
@@ -988,8 +1281,9 @@ class Ferry:
                     if kind_ == "fine":   # v59z197 FINE ROUTE: the transit follows the 4 m path by pure pursuit
                         st["fine"] = True; self.ctx.inc("ferry_fine_trip")
                         self.ctx.log(f"FERRY trip {st['n']} {st['tpl']}: {why_}")
-                else: rt_ = bc["route"] if (FERRYGUNS_ON and "route" in bc) else self.nv.route(W, bc["app"][0], bc["app"][1])   # s8t361 ferryguns: the route pick_beach_g measured
+                else: rt_ = bc["route"] if ((FERRYGUNS_ON or bc.get("deep")) and "route" in bc) else self.nv.route(W, bc["app"][0], bc["app"][1])   # s8t361 ferryguns: the route pick_beach_g measured
                 st["beach"] = bc; st["path"] = rt_ or [bc["app"]]
+                if bc.get("deep"): st["path"] = list(bc["route"]); st["fine"] = True; st["look"] = FINE_LOOK_M + (self.nv.sd(W).get("extent") or {"z": [0, 6.0]})["z"][1]   # s8t454 DEEPHULL
                 self._phase(st, "transit", now, f"beach ({bc['beach'][0]:.0f},{bc['beach'][1]:.0f}) for CP {bc['cp']} {('at (%.0f,%.0f)' % bc['cpos']) if bc['cpos'] else ''}, approach ({bc['app'][0]:.0f},{bc['app'][1]:.0f}), route {len(st['path'])} pts")
             else:   # away from the hull: head out along the line ship -> boat
                 want = hd_of(x - S["x"], z - S["z"]); thr = 1.0; steer = self._steer(hull, want, st, sg)
@@ -1000,6 +1294,7 @@ class Ferry:
                 bx_, bz_ = st["beach"]["beach"]; st["run_grace"] = now + RUN_GRACE_S
                 self._phase(st, "run", now, f"end of the narrow-water route {math.hypot(bx_ - x, bz_ - z):.0f} m from the beach, depth {dep:.1f}")
         elif ph == "transit":
+            self._app_ship(st, W, now)   # s8t454 APPSHIP
             pth = st["path"]
             while pth and len(pth) > 1 and math.hypot(pth[0][0] - x, pth[0][1] - z) < 30.0: pth.pop(0)
             orb_ = self._orbit_step(st, W, x, z, hull, pth, now, dep) if FERRYORBIT_ON else None   # s8t361 ORBIT: points passed / inside the turn, circles
@@ -1024,7 +1319,17 @@ class Ferry:
             else: st["still_t"] = None
             # v59z12 (s8t41 FACT: trip 2 'BEACHED at depth 1.2 m, 113 m from the beach cell, 15.8 m/s' - a reef patch on the way in; the men got out in the
             # water, 0 on land): shallow water counts only near the beach cell; elsewhere the boat drives on until it stops
-            if (dep_g < BEACH_DEPTH and db < BEACH_NEAR_M) or (st["still_t"] and now - st["still_t"] > BEACH_STILL_S and now - st["tph"] > 3.0 and now > st.get("run_grace", 0.0)):   # v59z195: + a direct run starts from rest
+            near_ = dep_g < BEACH_DEPTH and db < BEACH_NEAR_M
+            if st["beach"].get("reef"): near_ = db < (self.nv.sd(W).get("extent") or {"z": [0, 6.0]})["z"][1] + DEEP_GAP_M and dep_bow <= REEF_BOW_M   # s8t455 LCTREEF: the bow over ground the tanks drive on
+            elif st["beach"].get("deep"): near_ = near_ and dep_bow < DEEP_BOW_M   # s8t454 DEEPHULL (sim s454b: 'BEACHED at depth 3.1 m, 35 m from the beach cell, 7.9 m/s' - 15 m short with 37 m of hull): on until the bow is at the sand, or it stops
+            if REEFSTOP_ON and st["beach"].get("reef") and not near_ and db < 60.0:   # s8t457 REEFSTOP: ... or the first place its tanks have a way off the bow
+                try:
+                    h_ = math.radians(hull); ot_ = self.crew._off_target(dict(x=x, z=z), math.sin(h_), math.cos(h_), (self.nv.sd(W).get("extent") or {"z": [0, 6.0]})["z"][1]) if getattr(self.crew, "vn", None) is not None and self.crew.vn.fordc is not None else None
+                    if ot_ is not None and ot_[4] <= 2.0: near_ = True; self.ctx.inc("ferry_reef_offok")
+                except Exception as e_:
+                    self.ctx.inc("ferry_reefstop_exc")
+                    if self.ctx.rn("ferry_reefstop_exc") <= 3: self.ctx.log(f"REEFSTOP exception {e_!r}")
+            if near_ or (st["still_t"] and now - st["still_t"] > BEACH_STILL_S and now - st["tph"] > 3.0 and now > st.get("run_grace", 0.0)):   # v59z195: + a direct run starts from rest
                 st["res"]["beach_depth"] = dep; st["res"]["beach_dist"] = db
                 self._phase(st, "ramp", now, f"BEACHED at depth {dep:.1f} m, {db:.0f} m from the beach cell, {st['spd']:.1f} m/s")
                 st["ramp_g0"] = b.get("gpitch"); rs, src = self.ramp_sign(tpl); st["ramp_s"] = rs; st["ramp_src"] = src
@@ -1032,13 +1337,13 @@ class Ferry:
             thr = 1.0 if dep_g > 0.8 else (RAMP_HOLD_THR if dep_bow > RAMP_BOW_WALL else 0.0)   # keep it on the sand [D]; v59z190: never drive the bow up a wall (was dep > 0.8, the hull centre)
             if st.get("abort"): thr = 0.0   # v59z194: no trip (_no_trip) / a takeover in deep water - the boat stays where it is
             ramp = st["ramp_s"]
-            if now - st["tph"] > st.get("ramp_hold", RAMP_S):   # v59z205: RAMP_START_S for a trip that started in this phase
+            if now - st["tph"] > self._ramp_hold(W, st):   # v59z205: RAMP_START_S for a trip that started in this phase; s8t457 RAMPFULL
                 g0, g1 = st.get("ramp_g0"), b.get("gpitch")
                 note = "no ramp angle in the driver's B row [U]" if g0 is None or g1 is None else f"driver B-row pitch {g0:.1f} -> {g1:.1f}"
                 if g0 is not None and g1 is not None and abs(g1 - g0) > 20.0:
                     c = self.crew.cal.setdefault((tpl, "ramp"), [st["ramp_s"], 0, 0]); c[0] = st["ramp_s"]; c[1] = min(c[1] + 1, 20)
                 st["res"]["ramp"] = f"{st['ramp_s']:+.0f} ({st['ramp_src']}), {note}"
-                self.unload[W["root"]] = now; self._phase(st, "unload", now, f"ramp input {st['ramp_s']:+.0f} ({st['ramp_src']}) held {st.get('ramp_hold', RAMP_S):.1f} s; {note}")
+                self.unload[W["root"]] = now; self._phase(st, "unload", now, f"ramp input {st['ramp_s']:+.0f} ({st['ramp_src']}) held {self._ramp_hold(W, st):.1f} s; {note}")
                 if hasattr(self.nv, "note_ramp"): self.nv.note_ramp(W, now, f"trip {st['n']} dropped it")   # v59z202 RAMP MEMORY
                 st["men"] = [c for c in (W.get("crew") or []) if c != i and c != "H"]
                 for c in st["men"] + [i]: self.exiting[c] = (W["root"], now)
@@ -1058,12 +1363,29 @@ class Ferry:
                 if (self.exiting.get(c) or (None,))[0] != W["root"]: self.exiting[c] = (W["root"], now)   # v59z202: a man who spawned in during the unload gets the exit walk too (bot16 / bot57 stood in the hull)
                 ol_ = getattr(self.nv, "out_log", None)
                 if ol_ is not None and c not in ol_: ol_.add(c); self.ctx.log(f"LCVPOUT bot{c} leaves {W['name']} at ({W['x']:.0f},{W['z']:.0f}): trip {st['n']} unload (ramp down)")
-            if not others or now - st["tph"] > UNLOAD_DRV_S:
+            rm_ = REEFSTOP_ON and (st.get("beach") or {}).get("reef") and not st.get("abort") and st["spd"] > REEF_STOP_MS and now - st["tph"] < REEF_HELM_S   # s8t457 REEFSTOP: at the wheel until it lies still
+            if rm_: self.ctx.inc("ferry_reef_helm")
+            if (not others or now - st["tph"] > UNLOAD_DRV_S) and not rm_:
                 if now - st.get("use_t", -1e9) > 1.1: st["use_t"] = now; self.ctx.send(f"use {i}"); self.ctx.inc("ferry_driver_use")
         if st["phase"] in ("clear", "transit", "run") and thr > 0:
             if now < st.get("back_until", 0): thr = -1.0; steer = -steer if abs(steer) > 0.2 else sg
             else: steer, thr = self._avoid_ships(W, st, x, z, hull, steer, thr, sg, now)
+        if REEFSTOP_ON and st["phase"] in ("ramp", "unload") and (st.get("beach") or {}).get("reef") and not st.get("abort"):   # s8t457 REEFSTOP (rules at REEFSTOP_ON)
+            ok_ = dep <= max(0.5, -float(self.nv.sd(W).get("keel_y") or 0.0)) + 0.5   # its middle over water it counts as landed in (crew.craft_landed, LCT_UNDER_M)
+            if not ok_: thr = 1.0 if st["spd"] < REEF_CREEP_MS else 0.0; self.ctx.inc("ferry_reef_creep")   # the bow is on the reef, the middle not yet: on, slowly
+            elif st["spd"] > REEF_STOP_MS and now - st.get("reef_t", now) < REEF_HELM_S: thr = -1.0; self.ctx.inc("ferry_reef_brake")
+            else: thr = 0.0; self.ctx.inc("ferry_reef_rest")
+            if ok_: st.setdefault("reef_t", now)
         return self._out(i, s, st, thr, steer, ramp, now, W, x, z, hull, dep)
+    def _ramp_hold(self, W, st):
+        """s8t457 RAMPFULL -> seconds to hold the ramp key for craft W in trip state st"""
+        h = st.get("ramp_hold", RAMP_S)
+        if RAMPFULL_ON:
+            r = (self.nv.sd(W) or {}).get("ramp") or {}
+            if r.get("full_s"):
+                h2 = float(r["full_s"]) + RAMP_FULL_PAD_S
+                if h2 > h: h = h2; self.ctx.inc("ferry_ramp_full")
+        return h
     def legs_ok(self, pts, deep=LEG_DEPTH, free0=LEG_FREE_M):
         """v59z194: the polyline pts (boat first) stays over water deeper than deep, the first free0 m excepted (a boat at its shore floats in shallows)"""
         d0 = 0.0
@@ -1089,6 +1411,7 @@ class Ferry:
         or there is room to turn (turn_room); ('direct', [], why) = straight at the beach when that line stays deep up to RUN_FREE_M before
         it, under the same turn rule; v59z197: ('fine', path points, why) = the FINE ROUTE (see FINE_DEPTH) when both fail or pick_beach found
         no beach (bc beach None, shore_bc) - it sets bc's beach / approach; else (None, None, why) - no trip"""
+        if bc is not None and bc.get("deep"): return "fine", list(bc["route"]), "deep hull: its own way over the fine depth map"   # s8t454
         if bc.get("beach") is not None and bc.get("app") is not None:
             rt_ = self.nv.route(W, bc["app"][0], bc["app"][1]); pth_ = list(rt_ or [bc["app"]])
             room_ = self.turn_room(x, z, hull)
@@ -1258,8 +1581,20 @@ class Ferry:
             if math.hypot(S["x"] - p[0], S["z"] - p[1]) > 400.0: continue
             ex = self.nv.sd(S).get("extent") or {"x": [-10, 10], "z": [-80, 80]}
             lx, _, lz = self.nv.to_local(S, p[0], S["y"], p[1])
-            if ex["x"][0] - APP_SHIP_M <= lx <= ex["x"][1] + APP_SHIP_M and ex["z"][0] - APP_SHIP_M <= lz <= ex["z"][1] + APP_SHIP_M: return True
+            pad_ = APP_SHIP_M + (1.5 * max(0.0, ((self.nv.sd(W) or {}).get("extent") or {"z": [-6.0, 6.0]})["z"][1] - 6.1) if APPSHIP_ON else 0.0)   # s8t454 APPSHIP: a long craft turns wide
+            if ex["x"][0] - pad_ <= lx <= ex["x"][1] + pad_ and ex["z"][0] - pad_ <= lz <= ex["z"][1] + pad_: return True
         return False
+    def _app_ship(self, st, W, now):
+        """s8t454 APPSHIP (rule at APPSHIP_ON): a ship has moved onto the approach point -> another shore cell / approach for the same point"""
+        if not APPSHIP_ON or st.get("app_hit") or now - st.get("ash_t", -1e9) < APPSHIP_EVERY_S or st.get("ash_n", 0) >= 2 or not st.get("beach"): return
+        st["ash_t"] = now; app = st["beach"]["app"]
+        if math.hypot(app[0] - W["x"], app[1] - W["z"]) < 60.0 or not self._near_hull(app, W): return
+        st["ash_n"] = st.get("ash_n", 0) + 1; tm_ = self.crew.team(st.get("drv")) if st.get("drv") is not None else self.crew.own_team(W)
+        bc_ = self.pick_beach_g(W, tm_, cp=st["beach"].get("cp")); self.ctx.inc("ferry_appship")
+        if bc_ is None or math.hypot(bc_["app"][0] - app[0], bc_["app"][1] - app[1]) < 20.0: return
+        rt_ = bc_["route"] if (FERRYGUNS_ON and "route" in bc_) else self.nv.route(W, bc_["app"][0], bc_["app"][1])
+        st["beach"] = bc_; st["path"] = rt_ or [bc_["app"]]; st.pop("app_hit", None); st.pop("al_t", None); self.ctx.inc("ferry_appship_new")
+        self.ctx.log(f"FERRY trip {st['n']} {st['tpl']}: a ship lies at the approach ({app[0]:.0f},{app[1]:.0f}) - new beach ({bc_['beach'][0]:.0f},{bc_['beach'][1]:.0f}), approach ({bc_['app'][0]:.0f},{bc_['app'][1]:.0f}) for {bc_.get('cp')}")
     def _on_way(self, O, x, z, hull, st):
         """v59z248 CRAFTABEAM: going on (own speed, at least CRAFT_PLAN_MS) brings landing craft O at least CRAFT_GAIN_M nearer within CRAFT_T s"""
         fx, fz = math.sin(math.radians(hull)), math.cos(math.radians(hull)); sp_ = max(st.get("spd", 0.0), CRAFT_PLAN_MS)
@@ -1334,17 +1669,20 @@ class Ferry:
             if d_ > CRAFT_LOOK_M: continue
             rvx, rvz = (O.get("vx") or 0.0) - ovx, (O.get("vz") or 0.0) - ovz; rv2 = rvx * rvx + rvz * rvz
             tc = max(0.0, min(CRAFT_T, -(rx_ * rvx + rz_ * rvz) / rv2)) if rv2 > 1e-3 else 0.0
-            cpa = math.hypot(rx_ + rvx * tc, rz_ + rvz * tc)
-            if cpa >= CRAFT_CLEAR_M: continue
+            cpa = math.hypot(rx_ + rvx * tc, rz_ + rvz * tc); rest_ = HULLCLEAR_ON and math.hypot(O.get("vx") or 0.0, O.get("vz") or 0.0) < CRAFT_REST_V
+            clr_ = self._craft_clear(W, O, rvx, rvz, rx_, rz_) if HULLCLEAR_ON else CRAFT_CLEAR_M   # s8t454 HULLCLEAR
+            if cpa >= clr_: continue
             if CRAFTABEAM_ON and d_ - cpa < CRAFT_GAIN_M:   # v59z248: alongside / behind / drawing away - going on brings it no nearer
                 self.ctx.inc("ferry_craft_abeam"); continue
             side = wrap(hd_of(rx_, rz_) - hull)   # + = the other craft is to starboard
-            if side < -15.0 and d_ > CRAFT_CLEAR_M: continue   # on our port side: we stand on (it gives way)
+            if side < -15.0 and d_ > clr_ and not rest_: continue   # on our port side: we stand on (it gives way) - s8t454: one at rest does not
             if abs(side) > CRAFT_ASTERN_DEG: continue   # v59z160 (sim Mimoyecques s8t244: two island Lcvp moored 13 m apart in line, both bows 180 deg - the one ahead
             #   held throttle 0 for the one astern, the one astern for the one ahead; both spun in place 3 min, ferry_craft_avoid 14074): a craft astern is
             #   left behind by going ahead [D]
             self.ctx.inc("ferry_craft_avoid")
-            thr_ = 0.0 if (d_ < 2.5 * CRAFT_CLEAR_M or abs(side) < 30.0) else thr
+            if HULLCLEAR_ON: thr_ = 0.0 if d_ < clr_ + 0.5 * CRAFT_CLEAR_M else thr   # s8t454: the rudder needs the screw - power stays on while there is room to turn
+            else: thr_ = 0.0 if (d_ < 2.5 * CRAFT_CLEAR_M or abs(side) < 30.0) else thr
+            if HULLCLEAR_ON and abs(side) < 45.0 and cpa < 0.6 * clr_ and sp_ > CRAFT_REST_V and d_ - clr_ < sp_ * CRAFT_STOP_S: thr_ = -1.0; self.ctx.inc("ferry_craft_astern")   # no room left to turn
             if CRAFTABEAM_ON and thr_ == 0.0 and thr > 0:   # v59z248: never held at rest for good by a craft that does not move away
                 if now < st.get("cav_off", 0.0): thr_ = thr; self.ctx.inc("ferry_craft_drive_on")
                 elif st["spd"] >= BEACH_STILL_MS: st.pop("cav0_t", None)
@@ -1352,9 +1690,19 @@ class Ferry:
                     st["cav_off"] = now + CRAFT_HOLD_OFF_S; st.pop("cav0_t", None); thr_ = thr; self.ctx.inc("ferry_craft_hold_out")
                     self.ctx.log(f"FERRY trip {st['n']} {st['tpl']}: held at rest {CRAFT_HOLD_S:.0f} s by craft {O.get('name')} {d_:.0f} m at {side:+.0f} deg - drives on (rudder starboard), no craft stop for {CRAFT_HOLD_OFF_S:.0f} s")
             if now - st.get("cav_log", -1e9) > 5.0: st["cav_log"] = now; self.ctx.log(f"FERRY trip {st['n']} {st['tpl']}: craft {O.get('name')} {d_:.0f} m at {side:+.0f} deg, closest {cpa:.0f} m in {tc:.0f} s - turn starboard{'' if thr_ else ', throttle off'}")
-            return sg, thr_
+            return (-sg if rest_ and side > 0.0 else sg), thr_   # s8t454: away from a craft at rest; the rule of the road (starboard) for one under way
         st.pop("cav0_t", None)
         return steer, thr
+    def _craft_clear(self, W, O, rvx, rvz, rx, rz):
+        """s8t454 HULLCLEAR (rules at HULLCLEAR_ON): the closest-approach distance W has to keep from O - what both hull boxes reach along the miss line
+        (square to the relative velocity; at no relative speed the line between them) + CRAFT_GAP_M, at least CRAFT_CLEAR_M"""
+        L = math.hypot(rvx, rvz); ux, uz = (-rvz / L, rvx / L) if L > 0.5 else (rx / (math.hypot(rx, rz) or 1.0), rz / (math.hypot(rx, rz) or 1.0)); r = 0.0
+        for Q in (W, O):
+            ex = (self.nv.sd(Q) or {}).get("extent")
+            if not ex: return CRAFT_CLEAR_M
+            n = math.hypot(Q.get("fx") or 0.0, Q.get("fz") or 0.0) or 1.0; c = abs(ux * (Q.get("fx") or 0.0) + uz * (Q.get("fz") or 0.0)) / n; s = math.sqrt(max(0.0, 1.0 - c * c))
+            r += max(abs(ex["x"][0]), abs(ex["x"][1])) * s + max(abs(ex["z"][0]), abs(ex["z"][1])) * min(1.0, c)
+        return max(CRAFT_CLEAR_M, r + CRAFT_GAP_M)
     def _fine_ctl(self, st, x, z, hull, sg):
         """v59z197 FINE ROUTE transit control (see FINE_DEPTH) -> (thr, steer, run): pure pursuit along st['path'] - the farthest point within
         FINE_LOOK_M on a straight line deeper than FINE_DEPTH; throttle off above FINE_SLOW_MS while that aim is FINE_SLOW_DEG off the bow or the
@@ -1368,7 +1716,7 @@ class Ferry:
             return 1.0, self._steer(hull, hd_of(bx_ - x, bz_ - z), st, sg), True
         j_ = 1
         for q in range(1, len(pth)):
-            if math.hypot(pth[q][0] - x, pth[q][1] - z) > FINE_LOOK_M: break
+            if math.hypot(pth[q][0] - x, pth[q][1] - z) > st.get("look", FINE_LOOK_M): break
             j_ = q
         while j_ > 1 and not self.legs_ok([(x, z), pth[j_]], FINE_DEPTH, 0.0): j_ -= 1
         tgt = pth[j_]; e_ = wrap(hd_of(tgt[0] - x, tgt[1] - z) - hull)
@@ -1400,7 +1748,13 @@ class Ferry:
     def note_exit(self, i, W, now):
         """v59z15: any boat exit (also a boat the human or nobody drives) walks the man out over the ramp first (USER s8t44: 'I landed one of the
         japanese transport ships and only one bot was able to run out')"""
+        if self._deckwalked(W): self.ctx.inc("ferry_exit_lct_skip"); return   # s8t457 LCXLCT
         self.exiting[i] = (W["root"], now)
+    def _deckwalked(self, W):
+        """s8t457 LCXLCT (rules at LCXLCT_ON): craft W is one naval's deck walk covers"""
+        nv = self.nv
+        try: return bool(LCXLCT_ON and W is not None and getattr(nv, "lctwalk", False) and nv._lct_big(W) and nv.deck((W.get("name") or "").lower()) is not None)
+        except Exception: return False
     def exit_life(self, now):
         """v59z225 THE EXIT WATCH ENDS WITH THE LIFE. FACTS: sim s325_mimo2 bot19 landed (RAMP 20:34:36), fakedll 'DEATH bot19 team2 by shell' 20:34:38,
         'LCEXIT dropped: not in infantry list' 20:34:43, then 20:34:58 'LCEXIT bot19 still at the boat after 20 s at (1005.9,26.7,1558.7)' - an island spawn
@@ -1735,6 +2089,7 @@ class Ferry:
             self.exiting.pop(i, None)
             if (self.ctx.plan.get(i) or {}).get("state") == "LCEXIT": self.ctx.plan.pop(i, None)
         W = self.veh.v.get(e[0])
+        if self._deckwalked(W): done_(); (self.__dict__.get("_sj") or {}).pop(i, None); self.ctx.inc("ferry_exit_lct_drop"); return False   # s8t457 LCXLCT
         if (self.ctx.plan.get(i) or {}).get("why") == "player GET IN": self.exiting.pop(i, None); self.ctx.inc("ferry_exit_getin"); return False   # v59z219 ([V 00:00:03-26]: the exit walk overwrote 6 of 8 GET IN plans)
         sj_ = (self.__dict__.get("_sj") or {}).get(i)
         if sj_ is not None and sj_["root"] == e[0] and sj_["eid"] == e[1]: return self.side_step(i, b, W, sj_, now)   # s8t354 SIDE JUMP
@@ -1777,7 +2132,9 @@ class Ferry:
         if not stuck_ and now - e[1] > STRAND_IN_S and now - self.__dict__.get("_strand_skip_t", -1e9) > 0.5: self._strand_skip_t = now; self.ctx.inc("ferry_strand_wait_walking")
         sr_ = self.__dict__.setdefault("_strand_root", {})
         rdn_ = hasattr(self.nv, "ramp_down") and self.nv.ramp_down(W)
-        if rdn_ and hasattr(self.nv, "ramp_proven") and not self.nv.ramp_proven(W) and lz > ex["z"][1] - 2.5 and now - xs_[3] > RAMP_DOUBT_S and now - xs_[1] > RAMP_DOUBT_S:
+        ropen_ = RAMPWAIT_ON and rdn_ and hasattr(self.nv, "ramp_opening") and self.nv.ramp_opening(W, now, RAMP_OPEN_S)   # s8t498 RAMPWAIT (rules at RAMP_OPEN_S)
+        if ropen_ and stuck_: stuck_ = False; self.ctx.inc("ferry_ramp_wait")
+        if rdn_ and not ropen_ and hasattr(self.nv, "ramp_proven") and not self.nv.ramp_proven(W) and lz > ex["z"][1] - 2.5 and now - xs_[3] > RAMP_DOUBT_S and now - xs_[1] > RAMP_DOUBT_S:
             # v59z205 (rules at RAMP_DOUBT_S): an UNPROVEN 'ramp down' with a man stuck at the bow -> it is not down; the stranded takeover drops it
             self.nv.forget_ramp(W, now, f"bot{i} stuck at the bow (lz {lz:+.1f}, {dex_:.1f} m to go) for {now - xs_[3]:.1f} s - the takeover may drop it"); rdn_ = False
         if now - xs_[3] > EXIT_JUMP_S and lz > ex["z"][1] - 2.0 and now - self.__dict__.setdefault("_exjump", {}).get(i, -1e9) > EXIT_JUMP_GAP_S:
@@ -1970,6 +2327,7 @@ class Ferry:
             if (self.ctx.plan.get(j) or {}).get("state") == "BOARD": continue
             for W in lc_:
                 if abs(W["x"] - bj["x"]) > TRAP_R or abs(W["z"] - bj["z"]) > TRAP_R: continue
+                if self._deckwalked(W): self.ctx.inc("ferry_trap_lct_skip"); continue   # s8t457 LCXLCT
                 ex = self.nv.sd(W).get("extent") or {"x": [-2, 2], "z": [-7, 7], "y": [-2, 3]}
                 lx, ly, lz = self.nv.to_local(W, bj["x"], bj["y"], bj["z"])
                 if not (ex["x"][0] - 0.3 <= lx <= ex["x"][1] + 0.3 and ex["z"][0] - 0.5 <= lz <= ex["z"][1] + 0.5 and ly > ex["y"][0] - 1.0): continue
