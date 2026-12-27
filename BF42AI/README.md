@@ -112,6 +112,7 @@ The many other switches are mainly for testing. `1` is on and `0` is off.
 
 | Problem | What to check |
 |---|---|
+| The setup tool does not start: "Windows cannot access the specified device, path or file" | Windows blocked it before it could run, most often because of antivirus software. 1) Look for `Burds_BF42AI_Overhaul.exe` in *Windows Security > Virus & threat protection > Protection history*, or in your own antivirus's quarantine, and allow or restore that one file if your copy came from the official GitHub page. Do not turn the antivirus off. 2) Right-click the file, choose *Properties*, tick **Unblock** if it is there and click OK. 3) If the file is missing, copy the `BF42AI` folder from the download again. |
 | The bots play as before | Open `BF42AI\brain_status.txt`. It says what the AI is doing, or why it is not running. |
 | `brain_status.txt` is old or missing | Open `BF42AI\BF42AI.log` and search for `AUTOBRAIN`. If there are only `failed` lines and no `started`, check that `BF42AI\python\python.exe` is there (copy the `BF42AI` folder from the download again if not). If `autobrain_python =` in `switches.txt` names a `python.exe` that no longer exists, empty the value after the `=`. |
 | There is no `BF42AI.log` | The mod is not enabled. Run the setup tool and click Enable. |

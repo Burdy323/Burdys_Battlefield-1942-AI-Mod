@@ -179,10 +179,14 @@ def nested_pcos(T, name, base):
     nodes = []; walk(T, name, list(base), nodes)
     return [(n, [round(c, 3) for c in pos]) for ty, n, pos in nodes if ty == 'pco']
 def seat_order(T, key):
-    """s8t353: [(pco template, position in the vehicle frame)] in the order main() lists the seats (root first, then breadth first)"""
-    out = [(key, [0.0, 0.0, 0.0])]; q = nested_pcos(T, key, (0.0, 0.0, 0.0))
+    """s8t353: [(pco template, position in the vehicle frame)] in the order main() lists the seats (root first, then breadth first).
+    s8t511 SEATLOOP (player report 2026-12-27, BattleGroup42: the first start never ended, modgen at ~6 GB in this file): BG42's submarine subviiccoop has ITSELF among its seats, the seats
+    were followed for ever. A seat that is already above itself in the chain is no seat; the same template twice side by side (two equal passenger seats) stays two seats"""
+    out = [(key, [0.0, 0.0, 0.0])]; q = [(s, sp, (key,)) for s, sp in nested_pcos(T, key, (0.0, 0.0, 0.0))]
     while q:
-        s, sp = q.pop(0); out.append((s, sp)); q += nested_pcos(T, s, sp)
+        s, sp, up = q.pop(0)
+        if s in up: continue
+        out.append((s, sp)); q += [(n, np_, up + (s,)) for n, np_ in nested_pcos(T, s, sp)]
     return out
 def drive_info(T, AI, root):
     nodes = []; walk(T, root, [0.0, 0.0, 0.0], nodes)
@@ -204,15 +208,11 @@ def main(objdir, jpath):
     for key, v in V.items():
         if key not in T or T[key]['type'].lower() != 'playercontrolobject': continue
         dr = drive_info(T, AI, key)
-        w0, y0, p0, e0, nested = seat_info(T, key)
-        seats = [{'pco': T[key]['name'], 'role': 'driver', 'weapons': w0, 'yaw': y0, 'pitch': p0}]
-        allpcos = [key]; q = list(nested)
-        while q:
-            s = q.pop(0); allpcos.append(s); w, y, p, e, nn = seat_info(T, s); q += nn
-            seats.append({'pco': T[s]['name'], 'role': 'gunner' if w else 'passenger', 'weapons': w, 'yaw': y, 'pitch': p, 'entries': e})
-        so_ = seat_order(T, key)   # s8t353: each seat's PCO position in the vehicle frame ('entries' stay PCO-local - the brain adds 'pco_pos', switch seatpos)
-        if [T[s_]['name'] for s_, _ in so_] == [st['pco'] for st in seats]:
-            for st, (_, sp) in zip(seats, so_): st['pco_pos'] = sp
+        w0, y0, p0, e0, _n = seat_info(T, key); so_ = seat_order(T, key)   # s8t353: each seat's PCO position in the vehicle frame ('entries' stay PCO-local - the brain adds 'pco_pos', switch seatpos)
+        seats = [{'pco': T[key]['name'], 'role': 'driver', 'weapons': w0, 'yaw': y0, 'pitch': p0, 'pco_pos': so_[0][1]}]
+        for s, sp in so_[1:]:   # s8t511: one list of seats for both (was: a second loop of its own, endless on a seat inside itself)
+            w, y, p, e, _n = seat_info(T, s)
+            seats.append({'pco': T[s]['name'], 'role': 'gunner' if w else 'passenger', 'weapons': w, 'yaw': y, 'pitch': p, 'entries': e, 'pco_pos': sp})
         mk = next((k for k in mob if k == key + 'mobile' or k == (v.get('name') or '').lower() + 'mobile' or k == key + '_mobile'), None)
         mp = mob.get(mk, {}) if mk else {}
         # s8t488 (FACT [V game files]: a vehicle names its AI template (ObjectTemplate.aiTemplate) and that one its plug-ins (aiTemplate.addPlugIn); the name guess above found

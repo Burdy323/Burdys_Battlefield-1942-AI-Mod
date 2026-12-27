@@ -7,12 +7,19 @@ FACTS [V logs]: a Python process thinks on one core. On Hastings (round 12-12 23
 RULES [D]: two or three helper processes (this file run as a program): 'routes' (two of them from ROUTES2_CORES processors on; a search goes to the one with fewer waiting) - vehicle route searches (vnav.step, smoothing included), 'fields' - walking-cost maps (nav._clean_gen, nav.point_field,
 nav.coarse_field, threat._field_gen; scipy when there is one, else the same Python search). The brain sends the job and goes on; the answer is taken in a later loop. The helpers hold copies of the maps;
 what changed since the last job is sent before it (Helper.sync). The same code and data give the same routes (tools/sim/secondcheck.py compares them).
-No helper (switch secondcore 0, fewer than CORES_MIN processors, not ready yet, broke off, a job over JOB_MAX_S) -> the brain does the job itself in slices, as before. A helper ends when the brain ends
+No helper (switch secondcore 0, fewer than CORES_MIN processors, not ready yet, broke off too often) -> the brain does the job itself in slices, as before (s8t511 HELPERLIFE: below). A helper ends when the brain ends
 (its input closes)."""
 import array, math, os, pickle, queue, struct, subprocess, sys, threading, time, zlib
 try: from brainlib.oneway import code as _lc   # s8t510 ONEWAY
 except ImportError: from oneway import code as _lc   # (the map tools load the modules by themselves)
-CORES_MIN = 4; ROUTES2_CORES = 8; JOB_MAX_S = 8.0; FIELD_MAX_S = 20.0; LATE_MAX = 5; CRC_EVERY_S = 2.0; DROP_S = 6.0; STAT_S = 60.0; INF = 65535
+CORES_MIN = 4; ROUTES2_CORES = 8; JOB_MAX_S = 8.0; CRC_EVERY_S = 2.0; DROP_S = 6.0; STAT_S = 60.0; INF = 65535
+# s8t511 HELPERLIFE. FACTS [player report 2026-12-27, BattleGroup42 4408-race_to_lyon, 8 threads, Wine]: 'SECONDCORE routes: ended (5 jobs in a row without an answer)' after 2-3 minutes, both
+# route helpers off for the rest of the round, then 33 vehicles in VQUEUE, longest wait ~2 min, crews standing still 32-47 % of the time (9-11 % with JOB_MAX_S 40, LATE_MAX 1000). CAUSE [V code]:
+# the 8 s ran from the moment a job was handed over, waiting behind other jobs included, and five jobs handed over together ran out in one loop: a helper that was hard at work was given up for
+# good, and its whole queue fell on the brain, which is far slower at it. RULES [D]: (1) a helper says when it begins a job and, during long searches, every BEAT_S; only one that has work and says
+# nothing for HANG_S is given up; (2) a helper that broke off is started again (RESTART_MAX a round in all), its jobs go to the other one or wait for it (RESTART_WAIT_S), a job that saw
+# JOB_LIVES helpers end is done in the brain; (3) a route search not even begun after JOB_MAX_S may come back to the brain, ONE at a time; (4) a search nobody asks for any more is broken off
+HANG_S, BEAT_S, BEAT_CELLS = 60.0, 1.0, 5000; RESTART_MAX, RESTART_WAIT_S, JOB_LIVES = 4, 15.0, 2
 WAIT = "wait"   # a map generator yields this while a helper works on its map (nav.clean_tick: nothing to do in this loop)
 NOT_SENT = frozenset(("mesh", "mesh5", "hard", "free", "slip", "slip1", "slip_near", "gates", "prior", "burned", "rc", "wetf", "_pl", "_ro", "_hnp", "road_rows", "_plc", "vdy", "vdj", "vdc", "_fpl", "_fdry"))   # vnav: not read by a search
 # s8t500 FASTROUTE (switch fastroute). FACTS [V server round bf1918 Amiens 11:26-11:37, 687 searches]: 44 vehicles waited longer than 1 s for their route, 23 longer than 2 s (up to 5.9 s): (1) 13
@@ -70,8 +77,9 @@ def _grade(vn):
 # ================================================================ in the brain
 class Helper:
     """one helper process; put() a job, take() its answer in a later loop"""
-    def __init__(self, here, name, ctx=None):
-        self.name = name; self.ctx = ctx; self.p = None; self.dead = None; self.up = False; self.n = 0; self.open = {}; self.res = {}; self.sent = {}; self.keep = {}; self.late = 0; self.q = queue.SimpleQueue(); self.busy_ms = 0.0; self.done = 0; self.lat = 0.0; self.lat_max = 0.0
+    def __init__(self, here, name, ctx=None, n0=0, again=False):
+        self.here = here; self.t0 = self.t_tick = time.time(); self.begun = set(); self.heard = False; self.quiet = 0.0; self.again = again   # s8t511 HELPERLIFE
+        self.name = name; self.ctx = ctx; self.p = None; self.dead = None; self.up = False; self.n = n0; self.open = {}; self.res = {}; self.sent = {}; self.keep = {}; self.q = queue.SimpleQueue(); self.busy_ms = 0.0; self.done = 0; self.lat = 0.0; self.lat_max = 0.0
         try:
             fl = 0x08000000 | 0x00004000 if os.name == "nt" else 0   # no window, below normal priority (the game and the brain come first)
             self.p = subprocess.Popen([sys.executable, os.path.abspath(__file__), name], cwd=here, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=fl, close_fds=True)
@@ -101,19 +109,25 @@ class Helper:
             while True:
                 h = r.read(4)
                 if len(h) < 4: break
-                m = pickle.loads(r.read(struct.unpack("<I", h)[0]))
-                if m[0] == "up": self.info = m[1]; self.t_up = time.time(); self.up = True
+                m = pickle.loads(r.read(struct.unpack("<I", h)[0])); self.heard = True
+                if m[0] == "at": self.begun.add(m[1])   # s8t511: at work on job m[1]
+                elif m[0] == "up": self.info = m[1]; self.t_up = time.time(); self.up = True
                 else: self.res[m[0]] = m[1:] + (time.time(),)   # id -> (ok?, value, ms of work, when it came)
         except Exception as e: self.dead = self.dead or f"read {e!r}"
         self.dead = self.dead or "its output closed"
     def stop(self): self.dead = self.dead or "stopped"; self.q.put(None)
+    def kill(self, why):
+        """s8t511: given up; the process is ended by force (it may no longer read its input)"""
+        self.dead = self.dead or why; self.q.put(None)
+        try: self.p.kill()
+        except Exception: pass
     def put(self, kind, prio, *a):
         self.n += 1; now = time.time(); self.open[self.n] = [now, now, kind]; self.q.put((prio, self.n, kind, a)); return self.n
-    def take(self, i, max_s):
-        """-> None = not there yet, (True, value) = the answer, (False, why) = do it yourself"""
+    def take(self, i, max_s=None):
+        """-> None = not there yet, (True, value) = the answer, (False, why) = do it yourself. max_s: a job not begun after this long is taken back"""
         r = self.res.pop(i, None); o = self.open.get(i); now = time.time()
         if r is not None:
-            self.open.pop(i, None); self.done += 1; self.busy_ms += r[2]; self.late = 0
+            self.open.pop(i, None); self.done += 1; self.busy_ms += r[2]
             if o is not None: d = r[3] - o[0]; self.lat += d; self.lat_max = max(self.lat_max, d)
             if not r[0]:
                 self._inc("sc_job_failed")
@@ -121,18 +135,23 @@ class Helper:
             return (bool(r[0]), r[1])
         if self.dead is not None: self.open.pop(i, None); return (False, self.dead)
         if o is None: return (False, "unknown job")
-        if now - o[0] > max_s:
-            self.open.pop(i, None); self._inc("sc_late"); self.q.put((0, 0, "drop", (i,))); self.late += 1
-            if self.late >= LATE_MAX: self.dead = f"{LATE_MAX} jobs in a row without an answer"; self.q.put(None)
-            return (False, "too slow")
+        if max_s is not None and i not in self.begun and now - o[0] > max_s:
+            self.open.pop(i, None); self._inc("sc_late"); self.q.put((0, 0, "drop", (i,))); return (False, "not begun")
         o[1] = now; return None
     def tick(self, now):
         """once per loop: jobs nobody asks for any more are taken back, answers to them dropped"""
+        dt = min(1.0, max(0.0, now - self.t_tick)); self.t_tick = now   # s8t511: the brain's own loops count (a PC that slept or a brain that stood is no silence of the helper)
+        if self.heard or not self.open: self.heard = False; self.quiet = 0.0
+        elif self.ready():
+            self.quiet += dt
+            if self.quiet > HANG_S: self.kill(f"no sign of life for {HANG_S:.0f} s with {len(self.open)} jobs waiting")
         if not self.open and not self.res: return
         for i, o in list(self.open.items()):
             if now - o[1] > DROP_S: self.open.pop(i, None); self._inc("sc_dropped"); self.q.put((0, 0, "drop", (i,)))
         for i in list(self.res):   # (filled by the reader thread)
             if i not in self.open: self.res.pop(i, None)
+        for i in list(self.begun):
+            if i not in self.open: self.begun.discard(i)
     # ---- map copies
     def sync(self, key, obj, names=None, skip=NOT_SENT, each=(), full=False):
         """what changed in obj's tables since the last call -> sent as one message. Large byte tables are compared by checksum every CRC_EVERY_S (a map changed in place), cell maps with a
@@ -162,6 +181,7 @@ class Helper:
 
 class SecondCore:
     """started first thing (the helpers load numpy / scipy while the brain waits for the game), given the maps later (attach)"""
+    nre = 0; back = None   # s8t511 HELPERLIFE: helpers started again so far; (route search that came back to the brain, when)
     def __init__(self, ctx, here, vn=None, nav=None):
         self.ctx = ctx; self.vn = self.nav = None; self.t = time.time(); self.pf = {}; self.cf = {}; self.got = {"field": {}, "coarse": {}}; self.adj = None
         self.rs = [Helper(here, "routes", ctx) for _ in range(2 if (os.cpu_count() or 1) >= ROUTES2_CORES else 1)]; self.f = Helper(here, "fields", ctx); self.hs = self.rs + [self.f]
@@ -180,19 +200,29 @@ class SecondCore:
     def lost_f(self): return self.f is None or self.f.dead is not None
     def stop(self):
         for h in self.hs: h.stop()
+    def coming(self, now): return any(h.again and not h.up and h.dead is None and now - h.t0 < RESTART_WAIT_S for h in self.rs)
+    def _again(self, h):
+        """s8t511 HELPERLIFE: a new process for helper h that broke off (its job numbers go on: an old number is never a new job); the maps are sent anew with the first job"""
+        self.nre += 1; n = Helper(h.here, h.name, self.ctx, h.n, True); self.ctx.inc("sc_restart")
+        if h is self.f: self.f = n; self.adj = None
+        else: self.rs[self.rs.index(h)] = n
+        self.hs[self.hs.index(h)] = n
     def tick(self, now):
         for st, kind in ((self.cf, "coarse"), (self.pf, "field")):   # maps that are there are kept although nobody asked in this loop (they are asked for again later)
             for k, i in list(st.items()):
                 if i and i in self.f.res:
-                    r = self.f.take(i, FIELD_MAX_S); g = self.got[kind]
+                    r = self.f.take(i); g = self.got[kind]
                     if r[0]:
                         st.pop(k, None); g[k] = r[1]
                         while len(g) > (64 if kind == "coarse" else 6): g.pop(next(iter(g)))
                     else: st[k] = 0   # this one is made here
-        for h in self.hs:
+        for h in list(self.hs):
             h.tick(now)
-            if h.dead is not None and not h.__dict__.get("told"): h.told = True; self.ctx.inc("sc_dead"); self.ctx.log(f"SECONDCORE {h.name}: ended ({h.dead}) - the brain does these jobs itself from here on")
-            elif h.up and not h.__dict__.get("told_up"): h.told_up = True; self.ctx.log(f"SECONDCORE {h.name}: ready {h.t_up - self.t:.1f} s after its start ({h.info})")
+            if h.dead is not None and not h.__dict__.get("told"):
+                h.told = True; self.ctx.inc("sc_dead"); re_ = h.up and h.dead != "stopped" and self.nre < RESTART_MAX
+                self.ctx.log(f"SECONDCORE {h.name}: ended ({h.dead}) - " + (f"started again ({self.nre + 1} of {RESTART_MAX})" if re_ else "the brain does its jobs itself from here on"))
+                if re_: self._again(h)
+            elif h.up and not h.__dict__.get("told_up"): h.told_up = True; self.ctx.log(f"SECONDCORE {h.name}: ready {h.t_up - h.t0:.1f} s after its start ({h.info})")
         if now - self.__dict__.get("ts", self.t) >= STAT_S:
             self.ts = now
             for h in self.hs:
@@ -203,6 +233,7 @@ class SecondCore:
         i = j.get("rid"); h = j.get("rh")
         if i is None:
             h = min((h for h in self.rs if h.ready()), key=lambda h: len(h.open), default=None)
+            if h is None and j["n"] == 0 and self.coming(time.time()): return False   # s8t511: a new helper is starting
             ex = j["extra"]; d = getattr(ex, "d", None)
             if h is None or j["n"] or j.get("sm") is not None or (ex is not None and d is None):
                 j["loc"] = True
@@ -213,9 +244,13 @@ class SecondCore:
             so = j.get("solid"); self.ctx.inc("sc_routes")
             j["rh"] = h; j["rid"] = h.put("route", 3 if j.get("low") else 1 if j["cap"] < 60000 else 1.5 if FASTROUTE and (j["h0"] or 0.0) <= NEAR_CELLS else 2, dict(ford=j.get("ford"), hill=j.get("hill"), far_s=j.get("far_s"), s=j["s"], g=j["g"], gp=j["gp"], gxz=j["gxz"], cap=j["cap"] * FAR_CAP if FASTROUTE and j["cap"] == 60000 else j["cap"], h0=j["h0"], solid=None if so is None else frozenset(so), ring=j["ring"], start_xz=j["start_xz"], goal_xz=j["goal_xz"], dyn=j["dyn"], amph=j.get("wc") is not None, ex=d))
             return False
-        a = h.take(i, JOB_MAX_S)
+        now = time.time(); b_ = self.back; a = h.take(i, JOB_MAX_S if b_ is None or b_[0].get("done") or now - b_[1] > JOB_MAX_S else None)   # s8t511: one search at a time comes back
         if a is None: return False
-        if not a[0]: j["loc"] = True; j["rid"] = None; self.ctx.inc("sc_route_back"); return None
+        if not a[0] and h.dead is not None and j.get("lives", 0) + 1 < JOB_LIVES:   # s8t511: its helper ended: to the other one / the new one
+            j["lives"] = j.get("lives", 0) + 1; j["rid"] = j["rh"] = None; self.ctx.inc("sc_route_again"); return False
+        if not a[0]:
+            if a[1] == "not begun": self.back = (j, now)
+            j["loc"] = True; j["rid"] = None; self.ctx.inc("sc_route_back"); return None
         path, why, n, best, st = a[1]; j.update(path=path, why=why, n=n, done=True); self.ctx.inc("sc_route_ok")
         if best is not None: j["best"] = best
         if st and isinstance(j.get("solid"), set): j["solid"].update(st)
@@ -230,7 +265,7 @@ class SecondCore:
         self._nav(); i = self.f.put("field", 3, seeds, cost, swim, bad, strict, top); self.ctx.inc("sc_fields")
         while True:
             yield WAIT
-            a = self.f.take(i, FIELD_MAX_S)
+            a = self.f.take(i)
             if a is None: continue
             if not a[0]: return None
             r = array.array("H"); r.frombytes(a[1]); return r
@@ -244,7 +279,7 @@ class SecondCore:
             if kind == "field": self._nav()
             store[k] = self.f.put(kind, 2 if kind == "field" else 1, *a); self.ctx.inc("sc_" + kind); return False
         if i == 0: return None
-        r = self.f.take(i, FIELD_MAX_S)
+        r = self.f.take(i)
         if r is None: return False
         if not r[0]: store[k] = 0; return None   # this one is made here
         store.pop(k, None); return r[1]
@@ -267,7 +302,7 @@ class SecondCore:
     def gate_take(self, i):
         """-> the ways, None = not there yet, False = do it here"""
         if self.f is None: return False
-        a = self.f.take(i, FIELD_MAX_S); return None if a is None else a[1] if a[0] else False
+        a = self.f.take(i); return None if a is None else a[1] if a[0] else False
 
 
 # ================================================================ in the helper
@@ -302,7 +337,7 @@ class Graph:
         w[l] = lw; G = csr_matrix((w, self.ix, self.ptr), shape=(self.N, self.N))
         d = dijkstra(G, directed=True, indices=np.asarray(sorted(seeds)), min_only=True, limit=np.inf if top else float(INF - 1))
         return np.where(np.isinf(d), INF, np.minimum(d, INF - 1)).astype(np.uint16).tobytes()
-def field_py(nav, seeds, cost, swim, bad, strict, top):
+def field_py(nav, seeds, cost, swim, bad, strict, top, beat=None):
     """the same without scipy (nav._clean_gen's search)"""
     import heapq; sw = getattr(nav, "swim", 3)   # s8t506 BRIDGECOST
     w, h, g, mk, mv, wat = nav.w, nav.h, nav.grid, nav._mask, nav._moves, nav.water if swim else None; d = array.array("I", [0xFFFFFFFF]) * (w * h); pq = [(0, k) for k in seeds]; adj = {}; pop, push = heapq.heappop, heapq.heappush
@@ -312,9 +347,10 @@ def field_py(nav, seeds, cost, swim, bad, strict, top):
                 for a, b in ((l[0], l[1]), (l[1], l[0])):
                     if not (strict and g[b]) and _lc(i, l, b) not in bad: adj.setdefault(a, []).append((b, l[2]))
     for k in seeds: d[k] = 0
-    heapq.heapify(pq); lim = 0xFFFFFFFF if top else INF
+    heapq.heapify(pq); lim = 0xFFFFFFFF if top else INF; n_ = 0
     while pq:
-        dd, k = pop(pq)
+        dd, k = pop(pq); n_ += 1
+        if beat is not None and not n_ & 65535: beat()   # s8t511
         if dd > d[k]: continue
         m_ = mk[k]
         for bit, off, c in mv:
@@ -329,7 +365,7 @@ def field_py(nav, seeds, cost, swim, bad, strict, top):
 
 class Work:
     def __init__(self, name):
-        self.name = name; self.vn = self.nav = self.adj = self.gr = None; self.drop = set(); self.np = None
+        self.name = name; self.vn = self.nav = self.adj = self.gr = None; self.drop = set(); self.np = None; self.cur = None; self.beat = lambda: None
         from brainlib import vnav as V, nav as N
         self.V, self.N = V, N; V.SMOOTH_SLICE_S, V.SMOOTH_MAX_S = 0.25, 1.0   # smoothing is not cut short here (the brain's limit 0.3 s keeps its loop short)
         if name == "fields":
@@ -353,7 +389,9 @@ class Work:
         import heapq as _h
         j = dict(ford=p.get("ford"), far_s=p.get("far_s"), s=p["s"], g=p["g"], gp=p["gp"], gxz=p["gxz"], open=[(0.0, p["s"])], cost={p["s"]: 0.0}, prev={}, extra=ex, n=0, cap=p["cap"], done=False, path=None, why=None, wc=vn.wetc if p["amph"] else None, h0=p["h0"],
                  solid=so, ring=p["ring"], start_xz=p["start_xz"], goal_xz=p["goal_xz"], dyn=p["dyn"], dyn_cost=True, expo=expo_of(p["ex"]), hill=p.get("hill"))
-        while not vn.step(j, 1 << 30): pass
+        while not vn.step(j, BEAT_CELLS):   # s8t511: in pieces - a sign of life, and an end when nobody asks for it any more
+            self.beat()
+            if self.cur in self.drop: return None, "dropped", j["n"], None, st
         return j["path"], j["why"], j["n"], j.get("best"), st
     def field(self, seeds, cost, swim, bad, strict, top):
         n = self.nav; cost = n._pen if cost is None else cost; seeds = [k for k in seeds if not n.grid[k]] if strict else seeds
@@ -363,7 +401,7 @@ class Work:
                 if self.gr is None: self.gr = Graph(n, self.np)
                 return self.gr.run(seeds, cost, swim, bad, strict, top)
             except ValueError: pass
-        return field_py(n, seeds, cost, swim, bad, strict, top)
+        return field_py(n, seeds, cost, swim, bad, strict, top, self.beat)
     def gate(self, s, block, goals, cap):
         from brainlib.cmdfront import gate_now
         return gate_now(self.adj, s, block, goals, cap)
@@ -408,12 +446,16 @@ def main(name):
     except Exception: pass
     t0 = time.perf_counter(); from brainlib.secondcore import Work as W_
     w = W[0] = W_(name); threading.Thread(target=read, daemon=True).start(); say(("up", f"Python {sys.version.split()[0]}{', scipy' if w.np is not None else ', no scipy' if name == 'fields' else ''}, {time.perf_counter() - t0:.1f} s to load"))
+    tb = [0.0]
+    def beat():
+        if time.perf_counter() - tb[0] >= BEAT_S: tb[0] = time.perf_counter(); say(("at", w.cur))
+    w.beat = beat
     while True:
         _p, _n, (prio, i, kind, a) = q.get()
         if kind == "sync": w.sync(*a); continue
         if kind == "drop" or i in w.drop: w.drop.discard(i); continue
-        t = time.perf_counter()
+        w.cur = i; t = tb[0] = time.perf_counter(); say(("at", i))
         try: r = (i, True, getattr(w, kind)(*a), (time.perf_counter() - t) * 1000.0)
         except Exception: import traceback; r = (i, False, traceback.format_exc(), (time.perf_counter() - t) * 1000.0)
-        say(r)
+        w.drop.discard(i); say(r)
 if __name__ == "__main__": main(sys.argv[1] if len(sys.argv) > 1 else "routes")
