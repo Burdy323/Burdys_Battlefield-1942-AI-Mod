@@ -3,11 +3,15 @@ import math, re, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import objrot   # v59z221: pitch / roll
 def fl(v):
     m = re.match(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?', v); return float(m.group(0)) if m else 0.0   # v59z111: leading number only (FH '-5.384-', see tools/vehcrew.fl)
+def harms(t):
+    """s8t512 KILLZONE. FACT [V FH objects, FH_Falaise_Pocket-1944]: 'axiskiller30m' and 'PushCageKillInside' are SupplyDepots too ('addVehicleType 7tp -1 -10 0' = health taken; a real pad '-1 4 0')
+    and 5 of them stood in that map's list of repair pads"""
+    v = t['p'].get('addvehicletype') or []; return len(v) >= 3 and fl(v[2]) < 0
 def kinds(t):
     p = t['p']; ws = fl((p.get('workonsoldiers') or ['0'])[0]) > 0; wv = fl((p.get('workonvehicles') or ['0'])[0]) > 0; out = []
     if ws and 'addammotype' in p: out.append('ammo')
     if ws and 'sethealth' in p and len(p['sethealth']) >= 2 and fl(p['sethealth'][1]) > 0: out.append('health')
-    if wv and 'addvehicletype' in p: out.append('vrepair')
+    if wv and 'addvehicletype' in p: out.append('vkill' if harms(t) else 'vrepair')
     if wv and 'addammotype' in p and 'addvehicletype' not in p: out.append('vammo')
     return out
 def flat(T, name, off=(0.0, 0.0, 0.0), d=0, acc=None, R=objrot.I3):

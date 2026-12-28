@@ -2,7 +2,9 @@
 'supply_points', read the level's archives on this PC (Mods/bf1942/Archives/bf1942/levels/<Level>.rfa, then its _000.._009 patches in order,
 later files override), take StaticObjects.con and any ObjectTemplate .con files inside them (a custom map's own objects), and compute the
 supply points with the stock template index Maps/supply_templates.json (tools/supplyindex.py) + those custom templates. Pure Python
-(tools/rfa.py, tools/lzo.py). [U] custom objects shipped in OTHER archives (Archives/objects*.rfa) are not read."""
+(tools/rfa.py, tools/lzo.py). s8t512 SUPPLYINDEX. FACT [V
+player's log 2026-12-27 'SUPPLYAUTO failed FileNotFoundError ... SUPPLY 0 soldier depots'; the packages 0.1 - 0.2.1]: the index lay in Maps/, which no release ships - no player's bots knew an ammo box
+or a medic cabinet; and it held the base game's templates only. Now supply_<mod>.json in the main folder, made by tools/modgen.py from the mod's own objects (its whole chain)."""
 import os, sys, json, glob, re
 
 def level_texts(here, level):
@@ -29,7 +31,17 @@ def level_texts(here, level):
             elif "objecttemplate.create" in txt.lower(): cons.append(txt)
     return static, cons, files
 
-SUPPLY_ROT = 3   # v59z221: 3 = pitch / roll of the objects and of their parts; v54: placement sign fixed (world = pos + (c*ox + s*oz, -s*ox + c*oz), VERIFIED on the infantry pathmap) -> points built before are rebuilt
+def index(here, log=print):
+    """{template: [[ox, oy, oz, kind, radius, team, depot]]} of the loaded mod, else of the base game -> (index, file name or None, True: the mod's own - the points need no second look)"""
+    try:
+        from . import level as _lv
+        mod = _lv.CURRENT.get("mod")
+    except Exception: mod = None
+    for f in ([f"supply_{mod}.json"] if mod else []) + ["supply_bf1942.json", os.path.join("Maps", "supply_templates.json")]:
+        try: return json.load(open(os.path.join(here, f))), f, f == f"supply_{mod or 'bf1942'}.json"
+        except (OSError, ValueError): pass
+    log("SUPPLYAUTO no supply_<mod>.json - only the map's own templates are known"); return {}, None, False
+SUPPLY_ROT = 4   # s8t512: 4 = the mod's own index; v59z221: 3 = pitch / roll of the objects and of their parts; v54: placement sign fixed (world = pos + (c*ox + s*oz, -s*ox + c*oz), VERIFIED on the infantry pathmap) -> points built before are rebuilt
 
 def build(here, level, log=print):
     tools = os.path.join(here, "tools")
@@ -42,7 +54,7 @@ def build(here, level, log=print):
     static, cons, files = level_texts(here, level)
     if not files: log(f"SUPPLYAUTO no archive for level {level}"); return d.get("supply_points")
     if static is None: log(f"SUPPLYAUTO {level}: no StaticObjects.con in {[os.path.basename(f) for f in files]}"); return d.get("supply_points")
-    idx = json.load(open(os.path.join(here, "Maps", "supply_templates.json")))
+    idx, src, own = index(here, log)
     T = S.parse_text(cons)
     if T:   # custom templates: flatten with stock entries for children the map does not define
         def flat_c(name, off=(0.0, 0.0, 0.0), dpt=0, acc=None, R=S.objrot.I3):
@@ -60,7 +72,10 @@ def build(here, level, log=print):
             a = flat_c(name)
             if a: idx[name] = a
     pts = S.points(static, idx)
-    d["supply_points"] = pts; d["_supply_rot"] = SUPPLY_ROT; d["_supply_source"] = f"brainlib/supplyauto.py (v54) from {[os.path.basename(f) for f in files]}"
+    bad = {n for n, a in idx.items() if any(e[3] == "vkill" for e in a) and not any(e[3] == "vrepair" for e in a)}; rp = d.get("repair_points") or []   # s8t512 KILLZONE (tools/supplymap_core.harms)
+    if any((p.get("object") or "").lower() in bad for p in rp):
+        d["repair_points"] = [p for p in rp if (p.get("object") or "").lower() not in bad]; log(f"SUPPLYAUTO {level}: {len(rp) - len(d['repair_points'])} of {len(rp)} repair points take health - left out")
+    d["supply_points"] = pts; d["_supply_rot"] = SUPPLY_ROT if own else 0; d["_supply_source"] = f"brainlib/supplyauto.py (s8t512, {src}) from {[os.path.basename(f) for f in files]}"
     os.makedirs(os.path.dirname(out), exist_ok=True); json.dump(d, open(out, "w"), indent=1)
     from collections import Counter
     log(f"SUPPLYAUTO {level}: {len(pts)} supply points {dict(Counter(p['kind'] for p in pts))} from {len(files)} archive(s), {len(T)} map templates -> {out}")

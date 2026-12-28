@@ -155,11 +155,11 @@ for v in route_spawns:
 reps = []
 if objdir:
     import objrot   # v59z221: pitch / roll of the object and of its parts
-    from supplymap_core import kid_frames
+    from supplymap_core import kid_frames, harms
     def depots(name, off, d=0, acc=None, R=objrot.I3):
         acc = [] if acc is None else acc; t = T.get(name)
         if not t or d > 8: return acc
-        if t['type'].lower() == 'supplydepot' and 'addvehicletype' in t['p']: acc.append((off, fl((t['p'].get('radius') or ['0'])[0])))
+        if t['type'].lower() == 'supplydepot' and 'addvehicletype' in t['p'] and not harms(t): acc.append((off, fl((t['p'].get('radius') or ['0'])[0])))
         for c, o2, R2 in kid_frames(t, off, R): depots(c, o2, d + 1, acc, R2)
         return acc
     for t_, pos_, rot_ in objrot.statics(open(find('StaticObjects.con'), encoding='latin1').read()):   # v59z199 case-blind; v59z137: unreadable position -> no depot; v59z221 (an object without a rotation line counts too)

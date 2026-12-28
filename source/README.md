@@ -1,6 +1,6 @@
 # Source of BF42AI.dll and Burds_BF42AI_Overhaul.exe
 
-This is the source of the two compiled files in releases 0.2 and 0.2.1 (they are the same in both).
+This is the source of the two compiled files in releases 0.2, 0.2.1 and 0.2.2 (they are the same in all three).
 
 | File | What it is |
 |---|---|
@@ -32,7 +32,7 @@ powershell -ExecutionPolicy Bypass -File .\installer\build_overhaul.ps1
 
 To use your own builds, close the game and copy both files over the ones in your `Battlefield 1942\BF42AI` folder.
 
-## Comparing with releases 0.2 and 0.2.1
+## Comparing with releases 0.2, 0.2.1 and 0.2.2
 
 - `BF42AI.dll`: the same as the released file, except for the build timestamp in the file header.
 - `Burds_BF42AI_Overhaul.exe`: not byte-identical. The released one was built with a slightly newer list of game-file checks

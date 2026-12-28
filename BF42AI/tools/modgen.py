@@ -21,6 +21,16 @@ def put(obj, path):
     with open(path + ".tmp", "w") as f: json.dump(obj, f, indent=1, sort_keys=True)
     os.replace(path + ".tmp", path)
 
+def supply(mod, odir, log, anew=False):
+    """s8t512 SUPPLYINDEX (facts at brainlib/supplyauto.py): supply_<mod>.json = the ammo / medic / repair depots of every object template; also for a mod whose data was made before this step"""
+    p = os.path.join(HERE, f"supply_{mod}.json")
+    if (os.path.exists(p) and not anew) or not os.path.isdir(odir): return
+    try:
+        import vehcrew; from supplymap_core import flat
+        T, _ = vehcrew.parse(odir); o = {n: a for n, a in ((n, flat(T, n)) for n in T) if a}
+        with open(p + ".tmp", "w") as f: json.dump(o, f, sort_keys=True)
+        os.replace(p + ".tmp", p); log(f"supply index: {len(o)} templates with supply depots")
+    except Exception as e: log(f"supply index failed {e!r}")
 def main():
     root, mod = sys.argv[1:3]
     work = os.path.join(HERE, "modwork", mod); os.makedirs(work, exist_ok=True); logp = os.path.join(work, "modgen.log")
@@ -32,6 +42,7 @@ def main():
     except (OSError, ValueError): st = {}
     outs = {k: os.path.join(HERE, f"{k}_{mod}.json") for k in ("vehicles", "weapons", "guns")}
     if st.get("gen") == GEN_VER and gamefs.sig_same(sg, st.get("sources"), objs + games + meshes, st.get("sources_crc")) and all(os.path.exists(p) for p in outs.values()):   # s8t345 sigsize: gamefs.sig_same
+        supply(mod, os.path.join(work, "objects"), log)
         log("up to date"); return 0
     # s8t456 (USER 2026-12-17, FHSW on a slow PC: no vehicles_ / weapons_ / guns_FHSW.json): the brain no longer ends this program after 300 s - it goes on beside the game, so a
     # second start must not empty the work folder under it
@@ -47,6 +58,7 @@ def main():
     G = vehdata.build_game(odir, gdir); G["_source"] = f"tools/modgen.py (v56) vehdata.build_game from {[os.path.basename(f) for f in objs + games]}"
     tmpv = os.path.join(work, "vehicles.json"); json.dump(G, open(tmpv, "w"), indent=1, sort_keys=True)
     vehcrew.main(odir, tmpv)
+    supply(mod, odir, log, True)
     T, AI, W = vehdata.parse_templates(odir); J = json.load(open(tmpv)); nc = 0
     for key, v in J["vehicles"].items():   # burning: hp below criticalDamage loses hpLostWhileCriticalDamage per second (game data)
         pr = (T.get(key) or {}).get("props", {})

@@ -20,6 +20,9 @@ try:
     from . import switches as _sw347; PEEK_AUDIT = _sw347.flag("peekaudit", True)
 except Exception: PEEK_AUDIT = True
 PEEK_QUIET_S = 2.0   # [D] s8t348: state packets for this long after a peek, and still no answer = lost (rule at _peek_note)
+TX_SHARE, TX_WAIT_TOP_S = 8.0, 0.012   # s8t512 SENDCOST. FACT [V player's logs 2026-12-27, Wine]: 22 - 32 datagrams a loop (13 here), the slow-loop looks found the brain in sendto 254 of 476 times
+# (404 of 6153 here), 'pre' 60 - 105 ms a loop (7 - 11 here). [U: the cost of one send there was not measured - TIMING prints it now]. RULE [D]: a command waits TX_SHARE x the mean cost of a
+# send for company, between TX_WAIT_S and TX_WAIT_TOP_S - a cheap send (8 us here) changes nothing, a dear one takes at most about 1/8 of the time
 TX_WAIT_S, TX_MAX_B, TX_ASKS = 0.0015, 1300, 10   # [D] s8t436 CMDBATCH (rule at _tx): longest wait of a command, bytes per datagram, questions to the DLL
 try: CMDBATCH_ON = _sw347.flag("cmdbatch", True)
 except Exception: CMDBATCH_ON = True
@@ -347,10 +350,13 @@ class Ctx:
         if q and (self._tn + len(cmd) > TX_MAX_B): self.tx_flush(); q = self._tq
         if not q: self._tt = t_
         q.append(cmd); self._tn += len(cmd) + 1
-        if t_ - self._tt > TX_WAIT_S: self.tx_flush()
+        if t_ - self._tt > self._tw: self.tx_flush()
+    _tw = TX_WAIT_S; _tc = 0.0   # s8t512 SENDCOST: how long a command waits for company; mean cost of a send [s]
     def tx_flush(self):
         q = self.__dict__.get("_tq")
-        if q: self._tq = []; self._tn = 0; self.stats["tx_batches"] = self.stats.get("tx_batches", 0) + 1; self.sock.sendto("\n".join(q).encode(), DLL)
+        if q:
+            self._tq = []; self._tn = 0; self.stats["tx_batches"] = self.stats.get("tx_batches", 0) + 1; b = "\n".join(q).encode(); t_ = time.perf_counter(); self.sock.sendto(b, DLL)
+            d_ = time.perf_counter() - t_; self.stats["t_tx_us"] = self.stats.get("t_tx_us", 0) + int(d_ * 1e6); self._tc += 0.05 * (min(d_, 0.02) - self._tc); self._tw = min(TX_WAIT_TOP_S, max(TX_WAIT_S, TX_SHARE * self._tc))
     def _tx_ask(self, now):
         """state packets arrive: the DLL is asked up to TX_ASKS times whether it takes batches"""
         if CMDBATCH_ON and not self.__dict__.get("txb") and self.__dict__.get("_txn", 0) < TX_ASKS and now - self.__dict__.get("_txt", 0.0) > 2.0:
