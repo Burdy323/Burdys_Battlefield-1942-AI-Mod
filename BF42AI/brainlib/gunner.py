@@ -1207,7 +1207,7 @@ class Gunner:
             except Exception: rl_ = None
             if rl_ not in MGLIGHT_ROLES: continue
             d0 = math.hypot(v["x"] - ox, v["z"] - oz)
-            if d0 > MGLIGHT_M or d0 < 3.0: continue
+            if d0 > MGLIGHT_M or d0 < 3.0 or self._veh_fogged(v, d0, cur): continue   # s8t513: FOGCREW was missing here (an MG fired at jeeps / APCs through solid fog)
             tof = d0 / vel; tx, tz = v["x"] + v.get("vx", 0.0) * tof, v["z"] + v.get("vz", 0.0) * tof; dx, dz = tx - ox, tz - oz; dxz = math.hypot(dx, dz)
             el = ballistic_el(dxz, v["y"] + aim_up(v) - oy, vel, g); yt = wrap(math.degrees(math.atan2(dx, dz)) - h0); pt = -el
             if not ((full or lim[0] + ARC_PAD <= yt <= lim[1] - ARC_PAD) and lim[2] <= pt <= lim[3]): continue
@@ -1366,6 +1366,7 @@ class Gunner:
             sh, _h = self.dual_best(D, v)
             if sh is None: self.ctx.inc("gun_dual_nohurt"); continue
             d0 = math.hypot(v["x"] - ox, v["z"] - oz)
+            if self._veh_fogged(v, d0, cur): continue   # s8t513: FOGCREW was missing here
             if d0 < 3.0 or d0 > (min(DUAL_KNOWN_M, sh["reach"]) if known else sh["reach"]): continue
             tof = d0 / sh["v"]; dx, dz = v["x"] + v.get("vx", 0.0) * tof - ox, v["z"] + v.get("vz", 0.0) * tof - oz; dxz = math.hypot(dx, dz)
             pt = -ballistic_el(dxz, v["y"] + aim_up(v) - oy, sh["v"], rocket_g(self.ctx) * sh["gm"]); yt = wrap(math.degrees(math.atan2(dx, dz)) - h0)

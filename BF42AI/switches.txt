@@ -1078,3 +1078,11 @@ ladwalk = 1
 winshot = 1
 # s8t510 CLIMBSURE: a jump over 1.1 m counts as a way out after two successes and not more failures, and is judged during the round (two men stood 5 min at a wall one man had got over by luck)
 climbsure = 1
+# s8t513 BGWAIT: under 12 processors or under Wine the slow part of a map build and the bake of learned cells wait until the game is closed (tools/gamewait.py; at most 2 h per map); 0 = beside the game
+bgwait = 1
+# s8t513 CROUTE: the route helpers search land routes in C (brainlib/croute_c.dll), the same routes in a small part of the time; 0 = in Python
+croute = 1
+# s8t513 FOGNEG: fog that starts far behind the viewer (BattleGroup42 Commandos -50..50 m): sight = 70 % of the fog's end; 0 = the middle of the band as everywhere (0 m there)
+fogneg = 1
+# s8t513 FOGVEH: nobody on the ground sees a land vehicle beyond the end of the fog (planes and ships as before); 0 = as before
+fogveh = 1

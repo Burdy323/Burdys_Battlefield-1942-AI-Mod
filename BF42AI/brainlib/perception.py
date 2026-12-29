@@ -101,6 +101,10 @@ CREW_SOLDIER_M = None
 # Not capped: ships and planes (as before), mortars working on reports (CREW_REPORT_M = the old 70 %). No fog band on the map = no change. 0 = as before
 FOGCREW_ON = _sw.flag("fogcrew", True)
 VEH_FOG_M = None
+# s8t513 FOGVEH (BattleGroup42 player): 132 of the 160 BG42 maps set the view distance beyond the fog end (Commandos 400 m / 50 m): the fog is solid there, yet crews and AT men saw land
+# vehicles to the view distance. RULE (switch fogveh): nobody on the ground sees a land vehicle beyond the fog end; planes and ships (as viewer or target) as before
+FOGVEH_ON = _sw.flag("fogveh", True)
+FOG_END_M = None
 CREW_REPORT_M = None
 # s8t367 HITPICK (USER 2026-12-08 Wake test: 'I would fire shots that hit at a soldier crouching in the open, and he wouldn't target me (being the
 # nearest most immediate threat)'; 'reaction time seems a little slow, especially beyond 5 meters'). FACTS [V code]: pick() took only enemies seen

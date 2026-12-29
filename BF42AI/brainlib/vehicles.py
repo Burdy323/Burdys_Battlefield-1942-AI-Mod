@@ -435,6 +435,7 @@ def gflank_out_point(vx, vz, fx, fz, side, d, deg=GFLANK_OUT_DEG):
     """v59z227: the point deg (GFLANK_OUT_DEG) off the barrel (unit fx, fz) on the side 'side' (+1 / -1 as VehFight._gun_frame), GFLANK_OUT_R_F x d from the gun (vx, vz)"""
     a = math.radians(deg); r = d * GFLANK_OUT_R_F
     return (vx + (fx * math.cos(a) + fz * side * math.sin(a)) * r, vz + (fz * math.cos(a) - fx * side * math.sin(a)) * r)
+FOG_FREE_VTS = ("VTFighter", "VTDiveBomber", "VTBomber", "VTLevelBomber", "VTCarrier", "VTDestroyer", "VTBattleship", "VTSubmarine")   # s8t513 FOGVEH
 PLANE_VTS_INF = ("VTFighter", "VTDiveBomber", "VTBomber", "VTLevelBomber")   # s8t51: infantry never fights these (planes are left to the AA guns / fighters)
 HUNT_TYPES = ("VTHeavyTank", "VTLightTank", "VTApc", "VTArmoredCar", "VTTankHunter", "VTScoutCar", "VTArtillery")   # not stationary guns
 RELOAD_MIN_S = 4.0           # same rule as fight.py RELOAD_HOLD_S (reloadtest v54: 4 s hold refilled a 5-round rifle)
@@ -915,6 +916,9 @@ class Vehicles:
                         if not k or k[4] != "vision" or now - k[0] > 1.0: self.known[t][v["root"]] = (now, v["x"], v["y"], v["z"], "engine", None)
             for r in [r for r, k in self.known[t].items() if now - k[0] > MEM_S or r not in self.v]: self.known[t].pop(r)
         reqs = {}
+        from . import perception as _pmf   # s8t513 FOGVEH (rules at perception.FOGVEH_ON)
+        fend_ = _pmf.FOG_END_M if _pmf.FOGVEH_ON and _pmf.FOG_END_M and _pmf.FOG_END_M < view_m else None; far_ = FOG_FREE_VTS
+        free_ = {c_ for v_ in self.v.values() if v_.get("vtype") in far_ for c_ in (v_.get("crew") or [])} if fend_ else ()
         # v52l: bots in a VFIGHT first, then round robin (was always the same dict order -> fighting bots' sight went stale)
         order = [i for i, b in bots.items() if b["kind"] == 2 and controlled(i)]
         if order:
@@ -930,7 +934,7 @@ class Vehicles:
             if b is None or v is None or now - ts_ > 2.0 or now - self._vt.get((i, root), 0) < VIS_EVERY_S or len(reqs) >= VIS_RAYS: continue
             ex = (b["x"], b["y"] + 0.65, b["z"]); vec = (v["x"] - ex[0], v["y"] + aim_up(v) - ex[1], v["z"] - ex[2])
             L = math.sqrt(sum(c * c for c in vec)); ro = b.get("ray_off") or 0.0
-            if L < 1.0 or L > view_m: continue
+            if L < 1.0 or L > view_m or (fend_ and L > fend_ and i not in free_ and v.get("vtype") not in far_): continue
             if ro and L > ro + SEEN_SHORT_M + 1.0:
                 ex = (ex[0] + vec[0] / L * ro, ex[1] + vec[1] / L * ro, ex[2] + vec[2] / L * ro); vec = (v["x"] - ex[0], v["y"] + aim_up(v) - ex[1], v["z"] - ex[2]); L = math.sqrt(sum(c * c for c in vec))
             f = max(0.0, L - SEEN_SHORT_M) / L
@@ -953,7 +957,7 @@ class Vehicles:
                 if not al_: continue
                 v = min(al_, key=lambda v_: (v_["x"] - b["x"]) ** 2 + (v_["z"] - b["z"]) ** 2)
                 dx, dz = v["x"] - b["x"], v["z"] - b["z"]; d = math.hypot(dx, dz)
-                if d > COVER_M or d < 1.0 or now - self._vt.get((i, v["root"]), 0) < VIS_EVERY_S: continue
+                if d > COVER_M or (fend_ and d > fend_) or d < 1.0 or now - self._vt.get((i, v["root"]), 0) < VIS_EVERY_S: continue
                 if d > THREAT_ALLROUND_M and abs(((math.degrees(math.atan2(dx, dz)) - aim_hd(b)) + 180) % 360 - 180) > fov_deg: continue
                 ex = (b["x"], b["y"] + 0.65, b["z"]); vec = (v["x"] - ex[0], v["y"] + aim_up(v) - ex[1], v["z"] - ex[2])
                 L = math.sqrt(sum(c * c for c in vec))
@@ -972,6 +976,7 @@ class Vehicles:
                 dx = vx_ - bx_
                 if dx > view_m or dx < -view_m: continue
                 dz = vz_ - bz_; d = math.hypot(dx, dz)
+                if fend_ and d > fend_ and i not in free_ and v.get("vtype") not in far_: self.ctx.inc("veh_fog_skip"); continue   # s8t513 FOGVEH
                 if d > view_m or d < 1.0 or now - vt_.get((i, root_), 0) < VIS_EVERY_S: continue
                 # v52s (s6t13: AT VFIGHTs aimed at yaw err 0.0-2.1 but 'seen False' - body hd 44 vs camera ghd -16, -24 vs -83, -108 vs -83:
                 # the view cone used the BODY heading, which lags the camera by up to ~60 deg while 'aim' turns it) -> camera heading

@@ -13,6 +13,11 @@ lvl = sys.argv[1]; mn = sys.argv[2] if len(sys.argv) > 2 else "2"
 lj = os.path.join(lvl, "learned_blocks.json"); lock = os.path.join(lvl, "navlearn_auto.lock"); logp = os.path.join(lvl, "navlearn_auto.log")
 def log(s):
     with open(logp, "a") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + s + "\n")
+import gamewait, gamefs   # s8t513 BGWAIT: the bake after the game (the brain closes the learned cells of the file it has loaded by itself); one that waits is enough
+if gamewait.on() and gamewait.playing():
+    _w = gamefs.lock_take(os.path.join(lvl, "navlearn_wait.lock"))
+    if _w is None: log("another bake of this level waits for the end of the game - skipped"); sys.exit(0)
+    gamewait.hold(log, "navlearn", os.path.join(lvl, "navlearn_wait.txt")); gamewait.turn()
 if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 900: log("another bake is running - skipped"); sys.exit(0)
 _sl = os.path.join(lvl, "navslope_auto.lock")   # v58o: the slope job rewrites the same files -> bake at the next brain start
 if os.path.exists(_sl) and time.time() - os.path.getmtime(_sl) < 1800: log("slope job running - skipped"); sys.exit(0)

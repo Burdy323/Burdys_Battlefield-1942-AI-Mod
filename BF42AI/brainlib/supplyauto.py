@@ -19,7 +19,7 @@ def level_texts(here, level):
         cur = _lv.CURRENT if _lv.CURRENT.get("key") == level else None
     except Exception: cur = None
     files = list(cur["archives"]) if cur else sorted(f for f in glob.glob(os.path.join(lv, "*.rfa")) if re.fullmatch(re.escape(level.lower()) + r"(_\d{3})?\.rfa", os.path.basename(f).lower()))
-    static, cons = None, []
+    static, cons, dep = None, [], 99   # s8t513: dep = folder depth of the file taken: a game mode's own copy (Ctf/StaticObjects.con) is not the level's
     for f in files:
         data = open(f, "rb").read()
         for e in rfa.entries(data):
@@ -27,8 +27,13 @@ def level_texts(here, level):
             if not n.endswith(".con"): continue
             raw = lzo.read(data, e) if e[1] != e[2] else data[e[3]:e[3] + e[2]]
             txt = raw.decode("latin1", "replace")
-            if n.endswith("/staticobjects.con"): static = txt
+            if n.endswith("/staticobjects.con"):
+                if n.count("/") <= dep: static, dep = txt, n.count("/")
             elif "objecttemplate.create" in txt.lower(): cons.append(txt)
+    if static is not None and "object.create" not in static.lower():   # s8t513 MODEFILES (tools/gamefs.py)
+        import gamefs
+        L = gamefs.read_entries(files, lambda n: n.endswith("/staticobjects.con"))
+        static = L[min(L, key=lambda n: n.count("/"))][1].decode("latin1", "replace")
     return static, cons, files
 
 def index(here, log=print):

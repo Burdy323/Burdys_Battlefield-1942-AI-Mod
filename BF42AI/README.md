@@ -55,6 +55,8 @@ The AI needs its own map of each level and builds it the first time you play the
 - **Building interiors, cover spots and the rest** are built in the background afterwards. This usually takes 1 to 5
   minutes, longer on very large maps or a PC with few processor cores. You can keep playing or close the game
   meanwhile.
+  On a PC with fewer than 12 logical processors, or under Wine, this part waits until you close the game, for up to
+  2 hours (`bgwait = 0` in `switches.txt` builds it while you play).
 
 **The first start with a new mod** takes longer still: the AI reads the mod's levels, vehicles and weapons once. If it is not
 done after five minutes, the AI starts with the base game's data, finishes the rest in the background and loads it at the

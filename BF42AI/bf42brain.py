@@ -567,6 +567,10 @@ if MAPVIEW_ON:                          # view_distance (Init.con Game.setViewDi
             except Exception as _e2: ctx.log(f"MAPVIEW fog not read from the level archives ({_e2!r})")
         _vi = _vd
         if isinstance(_fog, list) and len(_fog) == 2 and None not in _fog and _fog[1] > _fog[0]: _vi = min(_vd, _fog[0] + INF_FOG_FRAC * (_fog[1] - _fog[0]))
+        # s8t513 FOGNEG (BattleGroup42 player): a fog band that starts far behind the camera (Commandos -50..50, Snowy Park -100..50) has its middle at 0 m or below: soldiers were blind
+        # past 20 m and every 'x or view distance' test read the 0 as no limit, so gun crews fired 380 m through solid fog. There the limit is 70 % of the fog end.
+        if _flag("fogneg", True) and isinstance(_fog, list) and len(_fog) == 2 and None not in _fog and _fog[1] > max(_fog[0], 0.0) and _vi < 0.2 * _fog[1]: _vi = min(_vd, 0.7 * _fog[1])
+        if isinstance(_fog, list) and len(_fog) == 2 and None not in _fog and _fog[1] > max(_fog[0], 0.0): _percmod.FOG_END_M = _fog[1]   # s8t513 FOGVEH
         _percmod.VIS_M = _vi; _percmod.VIS_VEH_M = _vd; weapons.view = _vi; _percmod.VIEW_M = _vd   # s8t364 FOGCAP: perception.view_cap
         if isinstance(_fog, list) and len(_fog) == 2 and None not in _fog and _fog[1] > _fog[0]:   # s8t447 FOGGUN: crews see men this far
             _percmod.CREW_SOLDIER_M = _percmod.CREW_REPORT_M = min(_vd, max(_vi, _fog[0] + _percmod.GUN_FOG_FRAC * (_fog[1] - _fog[0])))

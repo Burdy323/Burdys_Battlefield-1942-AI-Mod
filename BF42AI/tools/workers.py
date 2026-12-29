@@ -7,8 +7,26 @@ import os, sys
 for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"): os.environ.setdefault(_k, "1")   # s8t498 ONEBLAS (facts at the top of bf42brain.py): a helper reserves 17 MB instead of 499 MB
 GAMES = ("bf1942.exe", "bf1942_w32ded.exe", "bf1942_r.exe")
 SMALL_CORES = 12
+def programs():
+    """the names (lowercase) of all running programs, asked from Windows itself (s8t513: no tasklist process every few seconds; works under Wine); None = not known"""
+    if os.name != "nt": return None
+    try:
+        import ctypes as C; from ctypes import wintypes as W
+        class E(C.Structure): _fields_ = [("size", W.DWORD), ("use", W.DWORD), ("pid", W.DWORD), ("heap", C.c_size_t), ("mod", W.DWORD), ("threads", W.DWORD), ("parent", W.DWORD), ("prio", C.c_long), ("flags", W.DWORD), ("exe", C.c_wchar * 260)]
+        k = C.WinDLL("kernel32"); k.CreateToolhelp32Snapshot.restype = C.c_void_p; k.CreateToolhelp32Snapshot.argtypes = [W.DWORD, W.DWORD]; k.CloseHandle.argtypes = [C.c_void_p]
+        for n in ("Process32FirstW", "Process32NextW"): getattr(k, n).argtypes = [C.c_void_p, C.POINTER(E)]
+        h = k.CreateToolhelp32Snapshot(2, 0)
+        if h in (None, C.c_void_p(-1).value): return None
+        try:
+            e = E(); e.size = C.sizeof(E); out = set(); ok = k.Process32FirstW(h, C.byref(e))
+            while ok: out.add(e.exe.rsplit("\\", 1)[-1].lower()); ok = k.Process32NextW(h, C.byref(e))
+            return out or None
+        finally: k.CloseHandle(h)
+    except Exception: return None
 def game_runs():
     if os.name != "nt": return False
+    p = programs()
+    if p is not None: return any(g in p for g in GAMES)
     try:
         import subprocess
         r = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=20).stdout.lower()
@@ -32,7 +50,9 @@ def run(fn, jobs, n, init=None, args=()):
     """fn(job) for every job on n processes -> results in the order of the jobs (biggest jobs should come first in time: give them sorted).
     A worker that dies (out of memory, killed) ends the pool, not the step: the rest is done here, one at a time (multiprocessing.Pool would start dead workers again for ever)"""
     import collections, itertools
-    jobs = iter(jobs); left = collections.deque()
+    jobs = iter(jobs); left = collections.deque(); note = os.environ.get("BF_HOLD")   # s8t513 BGWAIT: the slow stage gives out no further jobs while the player is in the game
+    def hold():
+        if note: import gamewait; gamewait.hold(lambda s: print(s, flush=True), "step", note)
     if n > 1:
         try:
             import multiprocessing as mp
@@ -41,10 +61,11 @@ def run(fn, jobs, n, init=None, args=()):
             ex = ProcessPoolExecutor(n, mp_context=mp.get_context("spawn"), initializer=init, initargs=args)
             try:
                 while True:
-                    for j in itertools.islice(jobs, 3 * n - len(left)): left.append((j, ex.submit(fn, j)))
+                    hold()
+                    for j in itertools.islice(jobs, max(0, (n + 1 if note else 3 * n) - len(left))): left.append((j, ex.submit(fn, j)))
                     if not left: return
                     r = left[0][1].result(); left.popleft(); yield r
             finally: ex.shutdown(wait=False, cancel_futures=True)
         except (BrokenProcessPool, OSError, MemoryError) as e: print(f"extra processes given up ({e!r}) - one at a time", flush=True)
     if init: init(*args)
-    for j in itertools.chain([q[0] for q in left], jobs): yield fn(j)
+    for j in itertools.chain([q[0] for q in left], jobs): hold(); yield fn(j)

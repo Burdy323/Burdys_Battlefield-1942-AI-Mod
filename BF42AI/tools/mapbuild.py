@@ -14,14 +14,14 @@ work folder first and copied into Maps/<key>/ only when the step succeeded.
 usage: python mapbuild.py <game root> <mod> <level> <key> [fast|slow|all]"""
 import sys, os, json, time, shutil, struct, subprocess, threading, traceback, zlib
 TOOLS = os.path.dirname(os.path.abspath(__file__)); HERE = os.path.dirname(TOOLS); sys.path.insert(0, TOOLS)
-import gamefs, objfiles, workers
+import gamefs, objfiles, workers, gamewait
 import navio   # s8t501: walking maps, packed or not (brainlib/navfile.py)
 LOCK = threading.RLock()   # s8t441: steps may run side by side (beside())
 SKIP_EXT = (".dds", ".tga", ".wav", ".ogg", ".bik", ".rs")
 WN_PROBE_S, WN_IDLE_S, WN_WAIT_S = 120, 900, 8 * 3600   # [D] s8t340 switch wnkeep: an earlier worldnav still running - probe / dead after / longest wait
 # s8t510 LADDERLINK / HOPLINK: 62 = laddergen again (ladders by their surface material, tools/laddergen.py) and bldseal (the jumps that lead to guns, spawns and kits: tools/hops.py); bldlinks too when the ladders a
 # man can climb are others than the ones its links were made with (st 'climbs')
-MAPGEN_VER = 62               # s8t500 FENCEWHOLE: 60 = geowalls again (tools/fences.py: walls of flooded trenches, at link ends, 'fence_holes'; switch fences is on now); s8t500 DECKUSE: 59 = vdeck again on maps with a deck kept for what stands on it (trench parapets were 'bridges' for their machine guns); s8t500 HILLSPEED: 58 = + the step climb (tools/climbgen.py: true terrain heights, the climb of every planner step; 1 s) and vledge again (things standing on bridges), buildings again (LOWPOSTS: thin posts of 2.5-4 m); s8t499 VLEDGE: 57 = + the step vledge (tools/vledge.py: the drop beside a bridge's road, 5-10 s and the survey); s8t498 FENCES (OFF, switch 'fences': 55 and 56 ask for nothing any more - before they are switched on geowalls needs a new number): 56 = geowalls again (the fences are made on the map without the cells men learned shut); 55 = geowalls again (tools/fences.py: borders between open cells nobody can cross -> geo_walls.json 'fences'); COLLWORD: 54 = everything again on maps with objects whose templates write 'HasCollisionPhysics' without 'set' (tools/tplres.py read only 'setHasCollisionPhysics': no collision mesh for EoD's temple, houses,
+MAPGEN_VER = 63               # s8t500 FENCEWHOLE: 60 = geowalls again (tools/fences.py: walls of flooded trenches, at link ends, 'fence_holes'; switch fences is on now); s8t500 DECKUSE: 59 = vdeck again on maps with a deck kept for what stands on it (trench parapets were 'bridges' for their machine guns); s8t500 HILLSPEED: 58 = + the step climb (tools/climbgen.py: true terrain heights, the climb of every planner step; 1 s) and vledge again (things standing on bridges), buildings again (LOWPOSTS: thin posts of 2.5-4 m); s8t499 VLEDGE: 57 = + the step vledge (tools/vledge.py: the drop beside a bridge's road, 5-10 s and the survey); s8t498 FENCES (OFF, switch 'fences': 55 and 56 ask for nothing any more - before they are switched on geowalls needs a new number): 56 = geowalls again (the fences are made on the map without the cells men learned shut); 55 = geowalls again (tools/fences.py: borders between open cells nobody can cross -> geo_walls.json 'fences'); COLLWORD: 54 = everything again on maps with objects whose templates write 'HasCollisionPhysics' without 'set' (tools/tplres.py read only 'setHasCollisionPhysics': no collision mesh for EoD's temple, houses,
 # bunkers, sandbags, palm trees, the houses 'r_ruswh_m1' of Goodwood / Kharkov, hangar1_m1, ammunition boxes, medicine lockers, repair depots) - _coll_plain; 53 = deckrim again on maps with a dry bridge (OWNROAD: a bridge's own road painted on the floor is no street under it; UNDERSIDE: passages through the open sides); s8t474: 52 = deckrim 'under' (UNDERWAY: walking passages on the floor under decks, the brain's second walking level); s8t472: 51 = vdeck 'spans' + deckrim dry bridges (DRYDECK: walking decks over dry drops, walled sides); s8t469: 50 = vdeck again (BRIDGEDECK: bridges the tank map cannot cross); s8t459 part 2: 49 = doors.json from bldseal with door-shaped breakables found by shape (BREAKFIND); s8t459: 48 = bldseal.json (tools/bldseal.py: building-map way out of every spawn / gun / kit with the doors shut; the narrow passages to open); s8t458: 47 = no building links that run under a deck from side to side (bldlinks UNDERPASS); s8t457 part 2: 46 = naval.json 'ramp' (travel / speed of the bundle the driver's pitch turns) + deck flag 32 for nodes an object touches; s8t457: 45 = ship deck nodes a man's body does not pass get flag 32 (tools/decktight.py); s8t455: 44 = naval.json with the spawn group of every ship / craft spawn point and damageFromWater per vehicle; s8t454: 43 = deck cells judged at deck level (geowalls), deck tails, links from under a deck dropped, vdeck.json (piers for vehicles); s8t453: 42 = navalgen ship walk check (naval.json walk_check, deck flag 8) on every ship map; s8t441: 41 = doorcheck (doors.json: way-in points behind a wall; bldlinks again when paths use one); 40 = wayout (wayout.bin: the ways out of closed ground) on every map; s8t440: 39 = shoregen (shore_walls.json: banks no swimmer can climb) on maps with water; s8t437: 38 = SHORELAND on maps with a played point on closed ground (navslope + vnavgen shore parts); s8t430: 37 = vehmap on levels with a point nobody can take in a round (cpmodes SLOWCP); s8t426: 36 = roadgen; s8t424: 35 = vburn; v57: a newer generator redoes the steps in GEN_REDO once (map data kept usable meanwhile); v59z175: 13 = stripprior
 # s8t366: 28 = wading cost (tools/navwater.py WADE COST, WATER_VER 3; USER 2026-12-07 'Yes, fix it here' - the Wake lagoon route waded at 1.0-1.28 m beside
 # 1.44 m swim water): navwater on the work walking map (re-patch keeps its grid), navslope (its fields carry the cost) and bldlinks (the file with building
@@ -286,6 +286,11 @@ def main():
     if st.get("steps") and int(st.get("gen") or 1) < 54:   # s8t498 COLLWORD
         cp_ = _coll_plain(objs, lv); log(f"GEN 54: {cp_} objects whose collision was not read before" + (" - everything is made again" if cp_ else ""))
         if cp_: st = {"steps": {}}
+    if st.get("steps") and int(st.get("gen") or 1) < 63:   # s8t513 MODEFILES (tools/gamefs.py): a level whose objects or ground stand in files of their own per game mode had none in our maps
+        gamefs.MODE_LEVELS.clear()
+        try: gamefs.read_entries(lv, lambda n: n.endswith(("/staticobjects.con", "/init/terrain.con", "/heightmap.raw")))
+        except (OSError, ValueError): pass
+        if gamefs.MODE_LEVELS: log(f"GEN 63: {', '.join(sorted({n_.rsplit('/', 1)[-1] for n_ in gamefs.MODE_LEVELS}))} per game mode - everything is made again"); st = {"steps": {}}
     for gv in range(int(st.get("gen") or 1) + 1, MAPGEN_VER + 1):
         if gv == 14 and not _cap_rotation(lv): continue   # v59z199: only levels whose StaticObjects write 'Object.Rotation'
         if gv == 53 and int(st.get("gen") or 1) >= 51 and not _dry_spans(out, work): continue   # s8t492: no dry bridge (vdeck of GEN 51 has looked)
@@ -391,6 +396,7 @@ def main():
         """child process; outputs = [(work file, Maps file)] copied when it succeeded"""
         if st["steps"].get(name, {}).get("ok"): return True
         if any(not st["steps"].get(n, {}).get("ok") for n in need): log(f"{name}: skipped (needs {need})"); return False
+        if env.get("BF_HOLD"): gamewait.hold(log, name, env["BF_HOLD"])   # s8t513 BGWAIT
         t0 = time.time(); fl = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         mk_ = {}
         if name == "worldnav":   # s8t340 (wnkeep): which survey this worldnav reads, recorded BEFORE it starts - a run that is killed leaves it for the next build
@@ -538,6 +544,9 @@ def main():
                 st["steps"]["taximap"]["sig"] = sig_; save()
         roads_ = beside(road_step)   # s8t426: after vnavgen (its ground) and taximap (its runways)
     if which in ("slow", "all") and st.get("fast_done"):
+        # s8t513 BGWAIT (tools/gamewait.py): an open slow step (a new map, a newer generator) waits for the end of the game; nothing to do = no waiting
+        if gamewait.on() and not all((st["steps"].get(n) or {}).get("ok") for n in ("worldnav", "navstep", "spotgen", "bldlinks")):
+            env["BF_HOLD"] = W("bgwait.txt"); roads_(); gamewait.hold(log, "building interiors", env["BF_HOLD"]); gamewait.turn()
         if which == "slow": naval_steps()   # v59z105
         if not st["steps"].get("worldnav", {}).get("ok"):   # v59z221: the building graph is made again - the files the learned building routes belong to
             _keep_old(out, W, lk)
@@ -719,7 +728,7 @@ def main():
                         "--mod", mod, "--level", level, "--vdb", vjs_ if os.path.exists(vjs_) else os.path.join(HERE, "vehicles_bf1942.json")], [(W("bldseal.json"), "bldseal.json")], need=("buildnav3", "bldlinks"))
         spots_w(); st["slow_done"] = all(st["steps"].get(n, {}).get("ok") for n in ("navstep", "spotgen", "bldlinks")); save()
         if st["slow_done"]:   # the big intermediates (graph.json can be hundreds of MB) - logs stay
-            for n in ("graph.bin", "graph.json", "graph.npz", "store.pkl"):
+            for n in ("graph.bin", "graph.json", "graph.npz", "store.pkl", "bgwait.txt"):
                 try: os.remove(W(n))
                 except OSError: pass
     if which in ("slow", "all") and not any(os.path.exists(os.path.join(out, n_)) and time.time() - os.path.getmtime(os.path.join(out, n_)) < 1800 for n_ in ("navlearn_auto.lock", "navwater_auto.lock", "navslope_auto.lock")):

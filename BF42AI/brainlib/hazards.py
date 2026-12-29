@@ -419,6 +419,11 @@ def _level_terrain(files):
                 raw = lzo.read(data, e) if e[1] != e[2] else data[e[3]:e[3] + e[2]]
                 if n_.endswith(".raw"): hm = raw
                 else: tc = raw.decode("latin1", "replace")
+    if not hm or "worldsize" not in (tc or "").lower():   # s8t513 MODEFILES (tools/gamefs.py): Terrain.con only runs another file, the heights have another name
+        import gamefs
+        for n_, (_o, b_) in gamefs.read_entries([f for f in files if os.path.exists(f)], lambda n: n.endswith(("/heightmap.raw", "/init/terrain.con"))).items():
+            if n_.endswith(".raw"): hm = b_
+            else: tc = b_.decode("latin1", "replace")
     if not hm: return None
     ws, ys = 1024.0, 0.7
     for line in (tc or "").splitlines():

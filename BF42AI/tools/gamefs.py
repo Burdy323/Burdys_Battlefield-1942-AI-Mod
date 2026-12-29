@@ -122,17 +122,69 @@ def strip_blockrem(b):
         out.append(ln)
     return b"\n".join(out)
 
+# s8t513 MODEFILES. FACT [player report 2026-12-28, BattleGroup42]: on 21 of 160 levels StaticObjects.con holds no object, only 'if v_gpm == GPM_COOP / run SPStaticObjects.con / else / run
+# MPStaticObjects.con'; on 5 levels Init/Terrain.con is such a switch and there are only HeightmapSP.raw / HeightmapMP.raw: no buildings or no ground in any map of ours. RULE (from the player's patch,
+# checked and rewritten): such a file reads as what it runs in co-op, the heights its terrain names read as Heightmap.raw. Nothing more is read on other levels. MODE_LEVELS notes the switches met
+MODE_LEVELS = []
+MODE_VALUES = {"v_gm": "gmcoop", "v_gpm": "gpm_coop", "game.gamemode": "gmcoop", "game.gameplaymode": "gpm_coop"}
+def coop_runs(txt):
+    """the files a .con text runs in co-op (lowercase, with .con), in order"""
+    st, out = [], []   # st: [this branch runs, a branch of this 'if' has run]
+    for l in txt.splitlines():
+        w = l.split(); k = w[0].lower() if w else ""
+        if k in ("if", "elseif"):
+            c = len(w) >= 4 and w[2] in ("==", "!=") and (MODE_VALUES.get(w[1].lower(), w[1].lower()) == w[3].lower()) == (w[2] == "==")
+            if k == "if": st.append([c, c])
+            elif st: st[-1] = [c and not st[-1][1], c or st[-1][1]]
+        elif k == "else" and st: st[-1] = [not st[-1][1], True]
+        elif k == "endif" and st: st.pop()
+        elif k == "run" and len(w) > 1 and all(b[0] for b in st): r = w[1].replace("\\", "/").lower(); out.append(r if r.endswith(".con") else r + ".con")
+    return out
+def _mode_files(have, get, want):
+    """{entry name: bytes} to read in place of the switches among the entries; have = {name: its bytes, None = not read}, get(name) -> bytes or None"""
+    out = {}
+    def text(n):
+        """the bytes of a switch's files in co-op, None = no switch"""
+        b = have.get(n); b = get(n) if b is None else b; t = (b or b"").decode("latin1").lower()
+        if b is None or len(t) > 4000 or "object.create" in t or "geometrytemplate." in t: return None
+        g = [q for q in (get(n.rsplit("/", 1)[0] + "/" + r) for r in coop_runs(t)) if q]
+        return b"\r\n".join(g) if g else None
+    for n in list(have):
+        so = n.endswith("/staticobjects.con")
+        if not so and not n.endswith("/init/terrain.con"): continue
+        hm = n[:-len("init/terrain.con")] + "heightmap.raw"; hw = not so and hm not in have and (want is None or want(hm)); w_ = want is None or want(n)
+        if not w_ and not hw: continue
+        b = text(n)
+        if b is not None and w_: out[n] = b; MODE_LEVELS.append(n)
+        if hw:
+            for l in (b if b is not None else have[n] if have[n] is not None else get(n) or b"").decode("latin1").splitlines():
+                p = l.split()
+                if len(p) > 1 and p[0].lower() == "geometrytemplate.file":
+                    h = get(hm[:-len("heightmap.raw")] + p[1].replace("\\", "/").rsplit("/", 1)[-1].lower() + ".raw")
+                    if h: out[hm] = h; MODE_LEVELS.append(hm); break
+    return out
+
 def read_entries(rfas, want=None):
     """{entry name (lowercase, '/'): (entry name as stored, bytes)} over the archives in order (later overrides); want(lowercase name) -> bool"""
-    out = {}
+    out = {}; where = {}
     for f in rfas:
         data = open(f, "rb").read()
         for e in rfa.entries(data):
             orig = e[0].replace("\\", "/"); n = orig.lower()
+            if n.endswith((".con", ".raw")): where[n] = (f, e)
             if want is not None and not want(n): continue
             try: out[n] = (orig, lzo.read(data, e) if e[1] != e[2] else data[e[3]:e[3] + e[2]])
             except (IndexError, ValueError, struct.error): BAD_ENTRIES.append((os.path.basename(f), orig)); continue   # s8t418: one broken entry no longer ends a whole map build
             if n.endswith(".con"): out[n] = (orig, strip_blockrem(out[n][1]))   # v59z88
+    def get(n):
+        if n in out: return out[n][1]
+        if n not in where: return None
+        f, e = where[n]
+        with open(f, "rb") as fh: fh.seek(e[3]); b = fh.read(e[2] if e[1] == e[2] else e[1] + 4096)
+        try: b = b if e[1] == e[2] else lzo.read(b, (e[0], e[1], e[2], 0))
+        except (IndexError, ValueError, struct.error): return None
+        return strip_blockrem(b) if n.endswith(".con") else b
+    for n, b in _mode_files({n: out[n][1] if n in out else None for n in where}, get, want).items(): out[n] = (out[n][0] if n in out else n, b)   # s8t513
     return out
 
 def extract(rfas, dest, want=None):
@@ -309,14 +361,22 @@ def read_some(path, want):
         for _ in range(n):
             L = struct.unpack_from("<I", dd, p)[0]; name = dd[p + 4:p + 4 + L].decode("latin1"); p += 4 + L
             cs, us, off = struct.unpack_from("<3I", dd, p); p += 24; ents.append((name, cs, us, off))
-        for name, cs, us, off in ents:
-            nl = name.replace("\\", "/").lower()
-            if not want(nl): continue
+        def body(name, cs, us, off):
             fh.seek(off)
-            if cs == us: out[nl] = fh.read(us); continue
+            if cs == us: return fh.read(us)
             blob = fh.read(cs + 4096)   # segment table + data (cs = compressed bytes incl. the table [U]; the margin covers either reading)
-            out[nl] = lzo.read(blob, (name, cs, us, 0))
-    for nl in [k for k in out if k.endswith(".con")]: out[nl] = strip_blockrem(out[nl])   # v59z88
+            return lzo.read(blob, (name, cs, us, 0))
+        where = {e[0].replace("\\", "/").lower(): e for e in ents}
+        for nl, e in where.items():
+            if want(nl): out[nl] = body(*e)
+        for nl in [k for k in out if k.endswith(".con")]: out[nl] = strip_blockrem(out[nl])   # v59z88
+        def get(n):
+            if n in out: return out[n]
+            if n not in where: return None
+            try: b = body(*where[n])
+            except (IndexError, ValueError, struct.error): return None
+            return strip_blockrem(b) if n.endswith(".con") else b
+        out.update(_mode_files({n: out.get(n) for n in where if n.endswith((".con", ".raw"))}, get, want))   # s8t513
     return out
 
 # s8t456: a lock file that dies with its process (an open file's byte 0 locked by the system) - tools/modgen.py holds it while it writes, the brain asks

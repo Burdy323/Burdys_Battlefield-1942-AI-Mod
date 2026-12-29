@@ -19,6 +19,14 @@ CORES_MIN = 4; ROUTES2_CORES = 8; JOB_MAX_S = 8.0; CRC_EVERY_S = 2.0; DROP_S = 6
 # good, and its whole queue fell on the brain, which is far slower at it. RULES [D]: (1) a helper says when it begins a job and, during long searches, every BEAT_S; only one that has work and says
 # nothing for HANG_S is given up; (2) a helper that broke off is started again (RESTART_MAX a round in all), its jobs go to the other one or wait for it (RESTART_WAIT_S), a job that saw
 # JOB_LIVES helpers end is done in the brain; (3) a route search not even begun after JOB_MAX_S may come back to the brain, ONE at a time; (4) a search nobody asks for any more is broken off
+# s8t513 CROUTE (brainlib/croute.py, croute.c): the helpers search land routes in C - the same routes in a small part of the time
+try: from . import switches as _swcr; CROUTE = _swcr.flag("croute", True)
+except Exception:
+    try: from brainlib import switches as _swcr; CROUTE = _swcr.flag("croute", True)
+    except Exception: CROUTE = True
+def _fastnav(c):
+    if not CROUTE: return c
+    from brainlib import croute; return croute.fast(c)
 HANG_S, BEAT_S, BEAT_CELLS = 60.0, 1.0, 5000; RESTART_MAX, RESTART_WAIT_S, JOB_LIVES = 4, 15.0, 2
 WAIT = "wait"   # a map generator yields this while a helper works on its map (nav.clean_tick: nothing to do in this loop)
 NOT_SENT = frozenset(("mesh", "mesh5", "hard", "free", "slip", "slip1", "slip_near", "gates", "prior", "burned", "rc", "wetf", "_pl", "_ro", "_hnp", "road_rows", "_plc", "vdy", "vdj", "vdc", "_fpl", "_fdry"))   # vnav: not read by a search
@@ -376,7 +384,7 @@ class Work:
         if key == "adj": self.adj = d; return
         o = getattr(self, key)
         if o is None:
-            C = self.V.VNav if key == "vn" else self.N.Nav; o = C.__new__(C)
+            C = self.V.VNav if key == "vn" else self.N.Nav; C = _fastnav(C) if key == "vn" else C; o = C.__new__(C)
             if key == "vn": o.rc = None; o.wetf = self.nav.is_wet if self.nav is not None else None
             elif self.vn is not None: self.vn.wetf = o.is_wet
             setattr(self, key, o)
@@ -389,6 +397,9 @@ class Work:
         import heapq as _h
         j = dict(ford=p.get("ford"), far_s=p.get("far_s"), s=p["s"], g=p["g"], gp=p["gp"], gxz=p["gxz"], open=[(0.0, p["s"])], cost={p["s"]: 0.0}, prev={}, extra=ex, n=0, cap=p["cap"], done=False, path=None, why=None, wc=vn.wetc if p["amph"] else None, h0=p["h0"],
                  solid=so, ring=p["ring"], start_xz=p["start_xz"], goal_xz=p["goal_xz"], dyn=p["dyn"], dyn_cost=True, expo=expo_of(p["ex"]), hill=p.get("hill"))
+        if CROUTE:   # s8t513: the search itself in C (brainlib/croute.py), the same route; the loop below then only finishes it
+            from brainlib import croute
+            if croute.search(vn, j, getattr(self, "beat", None), lambda: self.cur in self.drop, p["ex"], BEAT_CELLS) is None: return None, "dropped", j["n"], None, st
         while not vn.step(j, BEAT_CELLS):   # s8t511: in pieces - a sign of life, and an end when nobody asks for it any more
             self.beat()
             if self.cur in self.drop: return None, "dropped", j["n"], None, st
